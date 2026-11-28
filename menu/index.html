@@ -6,13 +6,13 @@
 <link rel="icon" href="/menu/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/menu/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/menu/icons/apple-touch-icon.png">
-<title>書籤</title>
+<title>起始頁</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a1628">
 <script>(function(){try{var t=localStorage.getItem('menu-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <style>
   /* Hallmark · macrostructure: Index-First (launcher) · theme: Midnight + light twin · genre: modern-minimal
-   * nav: none (search is the nav) · footer: Ft2 · 加料: none · tone: 實用 · 推斷: 受眾=本人 用途=最快打開常用頁面
+   * nav: none (search is the nav) · footer: Ft2 · 加料: none · tone: 實用 · 推斷: 受眾=本人 用途=瀏覽器首頁：今天的狀況＋最快打開常用頁面
    * pre-emit critique: P4 H5 E4 S5 R5 V4 · contrast: pass · mobile: pass (320–768)
    */
   :root {
@@ -96,6 +96,39 @@
   .search .hint { margin: var(--space-xs) 2px 0; font-size: 0.8125rem; color: var(--color-muted); min-height: 1lh; }
   @media (hover: none) { .search kbd { display: none; } }
 
+  /* today */
+  .today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
+  @media (max-width: 900px) { .today { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .today { grid-template-columns: minmax(0, 1fr); } }
+  .tcard { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--space-sm) var(--space-md) var(--space-md); border-radius: var(--radius); background: var(--color-paper-2); border: 1px solid var(--color-rule); text-decoration: none; transition: border-color 120ms var(--ease-out); }
+  a.tcard:hover { border-color: var(--color-accent); }
+  .tcard h2 { display: flex; align-items: center; gap: var(--space-xs); margin: 0 0 var(--space-2xs); font-size: 0.8125rem; font-weight: 600; color: var(--color-muted); }
+  .tcard h2 a { text-decoration: none; }
+  .tcard h2 a:hover { color: var(--color-ink); }
+  .tcard h2 .act { margin-left: auto; font-weight: 400; background: none; border: 0; padding: 2px 4px; color: var(--color-muted); font: inherit; cursor: pointer; border-radius: 4px; }
+  .tcard h2 .act:hover { color: var(--color-ink); }
+  .tcard .big { font-size: 1.625rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tcard .sub { font-size: 0.875rem; color: var(--color-muted); }
+  .tcard .note { font-size: 0.8125rem; color: var(--color-muted); margin-top: auto; padding-top: var(--space-2xs); }
+  .tcard .row { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: 0.875rem; padding: 3px 0; text-decoration: none; min-width: 0; }
+  .tcard .row span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tcard .row span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tcard a.row:hover span:first-child { color: var(--color-accent); }
+  .tcard .pos { color: var(--color-ok); }
+  .tcard .neg { color: var(--color-bad); }
+  .tcard .sk { height: 1.1em; border-radius: 4px; background: var(--color-paper-3); margin: 4px 0; }
+  .wxmenu { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--space-xs); }
+  .wxmenu button { height: 30px; padding: 0 var(--space-xs); border-radius: 999px; border: 1px solid var(--color-rule); background: var(--color-paper); color: var(--color-ink); font: inherit; font-size: 0.8125rem; cursor: pointer; white-space: nowrap; }
+  .wxmenu button:hover { border-color: var(--color-accent); }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--color-muted); font: inherit; font-size: 0.8125rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .linkbtn:hover { color: var(--color-accent); }
+  .mine-list { display: contents; }
+  .chip.add { font: inherit; font-size: 0.8125rem; color: var(--color-muted); cursor: pointer; border-style: dashed; }
+  .chip.add:hover { color: var(--color-ink); }
+  .mchip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+  .mchip .del { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--color-muted); cursor: pointer; font-size: 1rem; line-height: 1; }
+  .mchip .del:hover { color: var(--color-bad); }
+
   /* app tiles */
   .apps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
   @media (max-width: 720px) { .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -147,7 +180,7 @@
 <body>
 <main>
   <div class="top">
-    <h1>書籤</h1>
+    <h1 id="greet">書籤</h1>
     <span class="date" id="date"></span>
     <div class="right">
       <a class="pill" id="deploy" href="https://github.com/jschang0512/jschang0512.github.io/actions" target="_blank" rel="noopener" title="GitHub Pages 部署紀錄"><span class="dot"></span><span id="deploy-text">部署狀態</span></a>
@@ -157,10 +190,30 @@
 
   <div class="search" role="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="搜尋，例如 forest、投稿、apk" aria-label="搜尋書籤" aria-describedby="hint">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="搜尋書籤，或按 Enter 用 Google 搜尋" aria-label="搜尋書籤或網路" aria-describedby="hint">
     <kbd>/</kbd>
     <p class="hint" id="hint" aria-live="polite"></p>
   </div>
+
+  <section class="today" aria-label="今天">
+    <div class="tcard" id="wxCard">
+      <h2>天氣 · <span id="wxPlace">台北</span><button class="act" id="wxSet" type="button" aria-label="換地點">換地點</button></h2>
+      <div id="wxBody"><div class="sk" style="width:40%;height:1.6em"></div><div class="sk" style="width:80%"></div></div>
+      <div class="wxmenu" id="wxMenu" hidden></div>
+    </div>
+    <a class="tcard" id="tripCard" href="/trip/">
+      <h2>下一趟旅行</h2>
+      <div id="tripBody"><div class="sk" style="width:60%;height:1.6em"></div><div class="sk" style="width:80%"></div></div>
+    </a>
+    <div class="tcard" id="sbCard">
+      <h2><a href="/splitbill/">分帳</a><a class="act" href="/splitbill/summary.html">總覽</a></h2>
+      <div id="sbBody"><div class="sk" style="width:70%"></div><div class="sk" style="width:50%"></div></div>
+    </div>
+    <div class="tcard" id="trCard">
+      <h2><a href="/Research-toolkit/submissions/">投稿進度</a><a class="act" href="/Research-toolkit/submissions/#/deadlines">截止日</a></h2>
+      <div id="trBody"><div class="sk" style="width:85%"></div><div class="sk" style="width:65%"></div></div>
+    </div>
+  </section>
 
   <nav class="apps" aria-label="常用網站">
     <a class="app" href="/personalcv/" data-k="cv 簡歷 personal 個人"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M15 10h3M15 13h3"/></svg></span><b>個人網站</b></a>
@@ -170,6 +223,13 @@
     <a class="app" href="/Pharmacy/" data-k="pharmacy 調劑 藥局"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg></span><b>調劑台</b></a>
     <a class="app" href="/trip/" data-k="trip 旅遊 行程 travel"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5L3 11l1.5-1.5 7 1 4-4c1-1 2.6-1.5 3.5-.5s.5 2.5-.5 3.5l-4 4 1 7L14 22l-2.5-7.5"/></svg></span><b>旅遊</b></a>
   </nav>
+
+  <section class="recent mine" id="mine" aria-label="我的連結">
+    <h2>我的連結</h2>
+    <span id="mineList" class="mine-list"></span>
+    <button class="chip add" id="mineAdd" type="button" title="只存在這台裝置">＋ 加連結</button>
+    <button class="linkbtn" id="mineEdit" type="button" hidden>整理</button>
+  </section>
 
   <section class="recent" id="recent" hidden aria-label="最近打開">
     <h2>最近打開</h2>
@@ -293,9 +353,9 @@
     </section>
   </div>
   </div>
-  <p class="empty" id="none" hidden>找不到符合的書籤。</p>
+  <p class="empty" id="none" hidden>找不到符合的書籤，按 Enter 用 Google 搜尋。</p>
 
-  <footer>jschang0512.github.io/menu</footer>
+  <footer>jschang0512.github.io/menu · 可設為瀏覽器首頁</footer>
 </main>
 <script>
 (function () {
@@ -341,10 +401,41 @@
   });
   paintRecent();
 
-  /* search: filters tiles and lists; Enter opens the first match */
+  /* my links: kept on this device */
+  var MKEY = 'menu-links';
+  function mine() { try { var l = JSON.parse(store.get(MKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  var editing = false;
+  function paintMine() {
+    var box = $('mineList'), list = mine();
+    box.innerHTML = '';
+    list.forEach(function (m, i) {
+      var w = document.createElement('span'), a = document.createElement('a');
+      w.className = 'mchip'; a.className = 'chip'; a.href = m.url; a.textContent = m.name; a.setAttribute('data-k', m.url);
+      var host = ''; try { host = new URL(m.url, location.href).hostname; } catch (e) { /* relative */ }
+      if (/^https?:/.test(m.url) && host !== location.hostname) { a.target = '_blank'; a.rel = 'noopener'; }
+      w.appendChild(a);
+      if (editing) { var d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.textContent = '×'; d.setAttribute('aria-label', '移除 ' + m.name); d.onclick = function () { var l = mine(); l.splice(i, 1); store.set(MKEY, JSON.stringify(l)); if (!l.length) editing = false; paintMine(); }; w.appendChild(d); }
+      box.appendChild(w);
+    });
+    $('mineEdit').hidden = !list.length;
+    $('mineEdit').textContent = editing ? '完成' : '整理';
+    $('mineAdd').hidden = editing;
+    mineLinks = Array.prototype.slice.call(box.querySelectorAll('a'));
+  }
+  $('mineAdd').addEventListener('click', function () {
+    var url = prompt('網址（例如 https://scholar.google.com）'); if (!url) return;
+    url = url.trim(); if (!/^(https?:\/\/|\/)/i.test(url)) url = 'https://' + url;
+    var guess = ''; try { guess = new URL(url, location.href).hostname.replace(/^www\./, ''); } catch (e) { alert('這看起來不是網址'); return; }
+    var name = prompt('名稱', guess); if (name == null) return;
+    var l = mine(); l.push({ name: name.trim() || guess, url: url }); store.set(MKEY, JSON.stringify(l)); paintMine();
+  });
+  $('mineEdit').addEventListener('click', function () { editing = !editing; paintMine(); });
+
+  /* search: filters tiles and lists; Enter opens the first match, or searches Google when nothing matches */
   var q = $('q'), hint = $('hint');
   var tiles = Array.prototype.slice.call(document.querySelectorAll('.app'));
-  var items = Array.prototype.slice.call(document.querySelectorAll('#lists li'));
+  var items = Array.prototype.slice.call(document.querySelectorAll('#lists li')), mineLinks = [];
+  paintMine();
   var cards = Array.prototype.slice.call(document.querySelectorAll('#lists .card'));
   var norm = function (s) { return (s || '').toLowerCase().replace(/\s+/g, ' '); };
   function text(el) { var card = el.closest('.card'); return norm(el.textContent + ' ' + (el.getAttribute('data-k') || '') + ' ' + (el.querySelector('a') ? el.querySelector('a').getAttribute('href') : el.getAttribute('href')) + ' ' + (card ? card.querySelector('h3').textContent + ' ' + card.querySelector('.desc').textContent : '')); }
@@ -353,20 +444,25 @@
     var terms = norm(q.value).trim().split(' ').filter(Boolean), on = terms.length > 0;
     var match = function (el) { var t = text(el); return terms.every(function (w) { return t.indexOf(w) >= 0; }); };
     document.body.classList.toggle('searching', on);
+    document.querySelector('.today').hidden = on;
     if (first) first.classList.remove('first'); first = null;
     var n = 0;
     tiles.forEach(function (a) { var ok = !on || match(a); a.hidden = !ok; if (ok && on) { n++; if (!first) first = a; } });
+    mineLinks.forEach(function (a) { var ok = !on || match(a); a.parentNode.hidden = !ok; if (ok && on) { n++; if (!first) first = a; } });
+    $('mineAdd').hidden = on || editing; $('mineEdit').hidden = on || !mineLinks.length;
+    $('mine').hidden = on && !mineLinks.some(function (a) { return !a.parentNode.hidden; });
     items.forEach(function (li) { var ok = !on || match(li); li.hidden = !ok; if (ok && on) { n++; if (!first) first = li.querySelector('a'); } });
     cards.forEach(function (c) { c.hidden = on && !c.querySelector('li:not([hidden])'); });
     document.querySelectorAll('#lists .grid').forEach(function (g) { var vis = g.querySelector('.card:not([hidden])'); g.hidden = !vis; g.previousElementSibling.hidden = !vis; });
     $('none').hidden = !on || n > 0;
     if (first) first.classList.add('first');
-    hint.textContent = on ? (n ? n + ' 個結果，按 Enter 打開「' + labelOf(first) + '」' : '') : '';
+    hint.textContent = on ? (n ? n + ' 個結果，按 Enter 打開「' + labelOf(first) + '」' : '沒有符合的書籤，按 Enter 用 Google 搜尋') : '';
     paintRecent();
   }
   q.addEventListener('input', filter);
   q.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && first) { e.preventDefault(); first.click(); }
+    else if (e.key === 'Enter' && q.value.trim()) { e.preventDefault(); location.href = 'https://www.google.com/search?q=' + encodeURIComponent(q.value.trim()); }
     if (e.key === 'Escape') { q.value = ''; filter(); }
   });
   document.addEventListener('keydown', function (e) {
@@ -387,6 +483,173 @@
       pill.href = run.html_url;
     })
     .catch(function () { $('deploy-text').textContent = '部署狀態'; });
+})();
+</script>
+<script>
+/* ---------- today: weather, the next trip, Splitbill and the submission tracker ---------- */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+  };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var DAY = 864e5;
+  var startOf = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  var daysTo = function (d) { return Math.round((startOf(d) - startOf(new Date())) / DAY); };
+
+  /* greeting */
+  var h = new Date().getHours();
+  $('greet').textContent = h < 5 ? '夜深了' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '下午好' : '晚安';
+
+  /* weather (Open-Meteo, no key); the place is chosen here and kept on this device */
+  var CITIES = [['台北', 25.033, 121.5654], ['新北', 25.012, 121.4657], ['桃園', 24.9936, 121.301], ['新竹', 24.8138, 120.9675], ['台中', 24.1477, 120.6736], ['台南', 22.9999, 120.227], ['高雄', 22.6273, 120.3014], ['基隆', 25.1276, 121.7392], ['宜蘭', 24.7021, 121.7378], ['花蓮', 23.9872, 121.6015]];
+  var WMO = function (c) {
+    if (c === 0) return ['晴', 'sun']; if (c <= 2) return ['晴時多雲', 'cloud-sun']; if (c === 3) return ['陰', 'cloud'];
+    if (c <= 48) return ['有霧', 'cloud']; if (c <= 57) return ['毛毛雨', 'rain']; if (c <= 67) return ['雨', 'rain'];
+    if (c <= 77) return ['雪', 'snow']; if (c <= 82) return ['陣雨', 'rain']; if (c <= 86) return ['陣雪', 'snow']; return ['雷雨', 'storm'];
+  };
+  function place() { try { var p = JSON.parse(store.get('menu-wx') || 'null'); if (p && isFinite(p.lat) && isFinite(p.lon)) return p; } catch (e) { /* default */ } return { name: '台北', lat: 25.033, lon: 121.5654 }; }
+  function weatherAt(lat, lon) {
+    var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+      '&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto';
+    return fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function paintWeather() {
+    var p = place(), box = $('wxBody');
+    $('wxPlace').textContent = p.name;
+    weatherAt(p.lat, p.lon).then(function (w) {
+      var c = w.current, d = w.daily, k = WMO(c.weather_code), rain = d.precipitation_probability_max[0];
+      // the first hour from now with a good chance of rain
+      var nowH = new Date().getHours(), hp = (w.hourly && w.hourly.precipitation_probability) || [], when = -1;
+      for (var i = nowH; i < Math.min(24, hp.length); i++) if (hp[i] >= 50) { when = i; break; }
+      box.innerHTML = '<div class="big">' + Math.round(c.temperature_2m) + '°</div>' +
+        '<div class="sub">' + esc(k[0]) + ' · ' + Math.round(d.temperature_2m_min[0]) + '°–' + Math.round(d.temperature_2m_max[0]) + '° · 降雨 ' + rain + '%</div>' +
+        '<div class="note">' + (when === nowH ? '現在可能在下雨，記得帶傘' : when > nowH ? (when < 12 ? '上午 ' + when : '下午 ' + (when === 12 ? 12 : when - 12)) + ' 點後可能下雨，記得帶傘' : rain >= 50 ? '今天有機會下雨' : '今天大致不會下雨') + '</div>';
+    }).catch(function () { box.innerHTML = '<div class="sub">天氣讀不到（請確認網路）</div>'; });
+  }
+  $('wxSet').addEventListener('click', function (e) {
+    e.preventDefault();
+    var m = $('wxMenu'); m.hidden = !m.hidden;
+    if (!m.hidden) m.innerHTML = CITIES.map(function (c) { return '<button type="button" data-c="' + c[0] + '">' + c[0] + '</button>'; }).join('') + '<button type="button" data-geo>用目前位置</button>';
+  });
+  $('wxMenu').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-geo')) {
+      if (!navigator.geolocation) return;
+      b.textContent = '定位中…';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        store.set('menu-wx', JSON.stringify({ name: '目前位置', lat: pos.coords.latitude, lon: pos.coords.longitude }));
+        $('wxMenu').hidden = true; paintWeather();
+      }, function () { b.textContent = '無法取得位置'; }, { timeout: 10000, maximumAge: 3600000 });
+      return;
+    }
+    var c = CITIES.filter(function (x) { return x[0] === b.getAttribute('data-c'); })[0];
+    store.set('menu-wx', JSON.stringify({ name: c[0], lat: c[1], lon: c[2] }));
+    $('wxMenu').hidden = true; paintWeather();
+  });
+  paintWeather();
+
+  /* the next trip, read from the trip pages' own data */
+  function paintTrip() {
+    var box = $('tripBody'), card = $('tripCard');
+    fetch('/trip/index.html').then(function (r) { return r.text(); }).then(function (html) {
+      var dirs = []; html.replace(/href="([a-z0-9_-]+)\/schedule\.html"/gi, function (_, d) { if (dirs.indexOf(d) < 0) dirs.push(d); });
+      return Promise.all(dirs.map(function (d) {
+        return Promise.all([fetch('/trip/' + d + '/data.js').then(function (r) { return r.text(); }), fetch('/trip/' + d + '/schedule.html').then(function (r) { return r.text(); })]).then(function (t) {
+          var js = t[0], page = t[1];
+          var dep = (js.match(/departISO:\s*"([^"]+)"/) || [])[1], range = (js.match(/dateRange:\s*"([^"]+)"/) || [])[1] || '';
+          var ends = range.match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*$/), dests = (js.match(/dests:\s*\[([^\]]*)\]/) || [])[1] || '';
+          var city = js.match(/WEATHER_CITIES\s*=\s*\[\s*\{[^}]*name:\s*"([^"]+)"[^}]*lat:\s*([\d.-]+)[^}]*lng:\s*([\d.-]+)/);
+          var title = ((page.match(/<title>([^<]*)<\/title>/) || [])[1] || d).split('｜')[0];
+          return dep ? { dir: d, title: title, start: new Date(dep), end: ends ? new Date(+ends[1], ends[2] - 1, +ends[3]) : new Date(dep), dests: dests.replace(/"/g, '').split(',').map(function (s) { return s.trim(); }).filter(Boolean), city: city ? { name: city[1], lat: +city[2], lon: +city[3] } : null } : null;
+        }).catch(function () { return null; });
+      }));
+    }).then(function (trips) {
+      var now = new Date(), list = trips.filter(Boolean).filter(function (t) { return startOf(t.end) >= startOf(now); }).sort(function (a, b) { return a.start - b.start; });
+      var t = list[0];
+      if (!t) { box.innerHTML = '<div class="sub">還沒有排好的旅行</div>'; card.href = '/trip/'; return; }
+      card.href = '/trip/' + t.dir + '/schedule.html';
+      var left = daysTo(t.start), on = left <= 0;
+      var dayN = on ? -left + 1 : 0;
+      box.innerHTML = '<div class="big">' + (on ? '旅行中 · 第 ' + dayN + ' 天' : left === 1 ? '明天出發' : '倒數 ' + left + ' 天') + '</div>' +
+        '<div class="sub">' + esc(t.title) + ' · ' + (t.start.getMonth() + 1) + '/' + t.start.getDate() + ' 出發</div>' +
+        (t.dests.length ? '<div class="note">' + esc(t.dests.slice(0, 4).join('・')) + '</div>' : '') + '<div class="note" id="tripWx"></div>';
+      // weather there, when it is near enough to matter
+      if (t.city && left <= 16) weatherAt(t.city.lat, t.city.lon).then(function (w) { var el = $('tripWx'); if (el) el.textContent = t.city.name + ' 目前 ' + Math.round(w.current.temperature_2m) + '°，' + WMO(w.current.weather_code)[0]; }).catch(function () {});
+    }).catch(function () { box.innerHTML = '<div class="sub">讀不到旅遊行程</div>'; });
+  }
+  paintTrip();
+
+  /* Splitbill and the tracker: only when this browser is signed in to them (their sign-ins live on this same site) */
+  var SB = { url: 'https://ofevarwtqzvzrvhbanmf.supabase.co', key: 'sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX' };
+  var TR = { url: 'https://bskmkmhikmdhjyvzzocb.supabase.co', key: 'sb_publishable_WKcTPORXCW40EcLsgI9UOA_tff77jVi' };
+  var signedIn = function (url) { var ref = url.split('//')[1].split('.')[0]; return !!store.get('sb-' + ref + '-auth-token'); };
+  var libP = null;
+  function supa() {
+    if (!libP) libP = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0'; s.onload = function () { ok(window.supabase); }; s.onerror = no; document.head.appendChild(s); });
+    return libP;
+  }
+  var SYM = { TWD: 'NT$', JPY: '¥', USD: 'US$', EUR: '€', KRW: '₩', CNY: 'CN¥', HKD: 'HK$', GBP: '£', THB: '฿', SGD: 'S$', AUD: 'A$', VND: '₫' };
+  var money = function (cur, v) { var whole = ['TWD', 'JPY', 'KRW', 'VND'].indexOf(cur) >= 0; return (SYM[cur] || cur + ' ') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : 0 }); };
+  function paintSplit() {
+    var box = $('sbBody');
+    if (!signedIn(SB.url)) { box.innerHTML = '<div class="sub">登入分帳 App 後，你的款項會出現在這裡</div>'; return; }
+    supa().then(function (lib) {
+      var sb = lib.createClient(SB.url, SB.key);
+      return sb.auth.getSession().then(function (s) {
+        var user = s.data && s.data.session && s.data.session.user;
+        if (!user) { box.innerHTML = '<div class="sub">登入分帳 App 後，你的款項會出現在這裡</div>'; return; }
+        return sb.rpc('my_group_id').then(function (g) {
+          var q = sb.from('members').select('id,group_id').eq('user_id', user.id).is('left_at', null);
+          if (g.data) q = q.eq('group_id', g.data);
+          return q.limit(1);
+        }).then(function (m) {
+          var me = m.data && m.data[0]; if (!me) { box.innerHTML = '<div class="sub">還沒有加入群組</div>'; return; }
+          return Promise.all([sb.rpc('member_balances', { p_since: null }), sb.from('notifications').select('id', { count: 'exact', head: true }).eq('member_id', me.id).eq('is_read', false)]).then(function (r) {
+            if (r[0].error) throw r[0].error;
+            var mine = (r[0].data || []).filter(function (x) { return x.member_id === me.id && Math.abs(Number(x.balance)) > 0.05; });
+            var unread = r[1].count || 0;
+            box.innerHTML = (mine.length ? mine.map(function (x) { var v = Number(x.balance); return '<div class="row"><span>' + esc(x.currency) + '</span><span class="' + (v > 0 ? 'pos' : 'neg') + '">' + (v > 0 ? '別人欠你 ' : '你欠 ') + money(x.currency, v) + '</span></div>'; }).join('') : '<div class="big">全部結清</div>') +
+              '<div class="note">' + (unread ? unread + ' 則未讀通知' : '沒有未讀通知') + '</div>';
+          });
+        });
+      });
+    }).catch(function () { box.innerHTML = '<div class="sub">分帳資料讀不到（請稍後再試）</div>'; });
+  }
+  function paintTracker() {
+    var box = $('trBody'), card = $('trCard');
+    if (!signedIn(TR.url)) { box.innerHTML = '<div class="sub">登入投稿追蹤後，近期期限會出現在這裡</div>'; return; }
+    supa().then(function (lib) {
+      var sb = lib.createClient(TR.url, TR.key);
+      return sb.auth.getSession().then(function (s) {
+        if (!(s.data && s.data.session)) { box.innerHTML = '<div class="sub">登入投稿追蹤後，近期期限會出現在這裡</div>'; return; }
+        return Promise.all(['research_deadlines', 'research_papers', 'research_rounds', 'research_peer_reviews', 'research_todos'].map(function (t) { return sb.from(t).select('*'); })).then(function (r) {
+          if (r.some(function (x) { return x.error; })) throw new Error('read');
+          var dl = r[0].data, papers = r[1].data, rounds = r[2].data, peer = r[3].data, todos = r[4].data, items = [];
+          var add = function (due, title, href) { var left = daysTo(due); if (left >= -7 && left <= 30) items.push({ left: left, title: title, href: href }); };
+          dl.forEach(function (d) { if (!d.done && d.due) add(d.due, d.title, '#/deadlines'); });
+          var name = function (p) { return p.short_title || p.title || '論文'; };
+          papers.forEach(function (p) {
+            var rs = rounds.filter(function (x) { return x.paper_id === p.id; }).sort(function (a, b) { return String(a.submitted_on || '').localeCompare(String(b.submitted_on || '')); }), lr = rs[rs.length - 1];
+            if (lr && ['admin_return', 'major', 'minor'].indexOf(lr.decision) >= 0 && !lr.response_on && lr.revision_due) add(lr.revision_due, '修改稿交回：' + name(p), '#/paper/' + p.id);
+            if (p.deadline && ['accepted', 'pre_proof', 'published', 'rejected', 'withdrawn'].indexOf(p.status) < 0) add(p.deadline, '投稿期限：' + name(p), '#/paper/' + p.id);
+          });
+          peer.forEach(function (x) { if (['invited', 'accepted'].indexOf(x.status) >= 0 && x.due) add(x.due, '審稿：' + (x.journal || ''), '#/reviewing'); });
+          todos.forEach(function (t) { if (!t.done_at && t.due && daysTo(t.due) <= 0) add(t.due, '待辦：' + t.title, '#/todos'); });
+          items.sort(function (a, b) { return a.left - b.left; });
+          var count = function (st) { return papers.filter(function (p) { return p.status === st; }).length; };
+          var rev = count('revision'), rv = count('under_review') + count('submitted') + count('admin_check');
+          var when = function (n) { return n < 0 ? '已過 ' + (-n) + ' 天' : n === 0 ? '今天' : n === 1 ? '明天' : '剩 ' + n + ' 天'; };
+          box.innerHTML = (items.length ? items.slice(0, 3).map(function (it) { return '<a class="row" href="/Research-toolkit/submissions/' + it.href + '"><span>' + esc(it.title) + '</span><span class="' + (it.left <= 7 ? 'neg' : '') + '">' + when(it.left) + '</span></a>'; }).join('') : '<div class="sub">30 天內沒有到期的事</div>') +
+            '<div class="note">審查中 ' + rv + ' 篇' + (rev ? ' · 修改中 ' + rev + ' 篇' : '') + '</div>';
+          card.setAttribute('data-n', items.length);
+        });
+      });
+    }).catch(function () { box.innerHTML = '<div class="sub">投稿資料讀不到（請稍後再試）</div>'; });
+  }
+  paintSplit();
+  paintTracker();
 })();
 </script>
 </body>
