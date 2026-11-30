@@ -101,9 +101,9 @@
   const GLYPH_COLORS = { newyear:"#B8891F", lunar:"#C0272D", lantern:"#C2540A", valentine:"#D94C86", dragonboat:"#2F7D5B", qixi:"#6B4FBF", midautumn:"#C9962E", halloween:"#E06A12", christmas:"#1F7A4D" };
   const glyphSVG = (h, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${GLYPHS[h]}</svg>`;
 
-  // 標題旁的小標：倒數期間每頁都有；節日當天只有沒有場景的頁面才放問候語
+  // 大標下方的小標：倒數期間每頁都有；節日當天只有沒有場景的頁面才放問候語
   function syncChip(){
-    document.querySelectorAll(".sb-holiday-greet").forEach(el => el.remove());
+    document.querySelectorAll(".sb-holiday-line").forEach(el => el.remove());
     const row = document.querySelector(".title-row");
     if(!state || !row || typeof window.t !== "function") return;
     const hasScene = !!document.querySelector(".app-header > .header-utility-row");
@@ -117,7 +117,10 @@
     el.innerHTML = glyphSVG(state.id, 14) + "<span></span>";
     el.firstElementChild.style.color = GLYPH_COLORS[state.id];
     el.lastElementChild.textContent = text;
-    row.appendChild(el);
+    const line = document.createElement("div");
+    line.className = "sb-holiday-line";
+    line.appendChild(el);
+    row.insertAdjacentElement("afterend", line);
   }
 
   // 節日期間的常見花費：新增支出時點一下就帶入名稱和類別，倒數期間也有，
