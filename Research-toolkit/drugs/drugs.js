@@ -900,6 +900,14 @@ function render() {
   if (!nhiD) return;
   const t0 = performance.now();
   Qfix = '';
+  if (!tokens().length && !chips.length && !advCount()) {
+    last = { rows: [], lic: [] }; scale = null; renderChips();
+    $('advCount').textContent = (S.pack && S.pack !== 'foil' ? 1 : 0) || ''; $('advN').textContent = ''; $('tips').hidden = false;
+    $('ovWrap').innerHTML = ''; $('status').innerHTML = '';
+    $('out').innerHTML = homeHTML();
+    drawDash();
+    return;
+  }
   last = search();
   // nothing found: try the query with misspelt words corrected
   let fixNote = '';
@@ -956,7 +964,7 @@ function render() {
     (total > used ? `<div class="more"><button type="button" id="btnMore">${T(`再顯示 ${Math.min(100, total - used)} 筆`, `Show ${Math.min(100, total - used)} more`)}</button></div>` : '') +
     (last.lic.length ? `<section class="lic-sec"${S.scope === 'lic' ? ' data-only' : ''}><div class="lic-h"${S.scope === 'lic' ? ' hidden' : ''}><h2>${T('沒有健保代號的許可證', 'Licences without an NHI code')} <span class="n">${last.lic.length}</span></h2><p>${T('健保沒有收載，所以沒有健保價。多半是自費處方藥、指示藥或成藥；點開看許可證資料與同成分的健保品項。', 'Not on the NHI list, so there is no NHI price. Mostly self-paid prescription drugs, pharmacy medicines or general-sale products; open one for its licence record and the NHI items with the same ingredients.')}</p></div>${(() => { const ul = `<ul class="res${S.rview === 'table' ? ' tbl' : S.rview === 'cards' ? ' cards' : ''}">${S.rview === 'table' ? tblHeadHTML() : ''}${licListHTML(last.lic)}</ul>`; return S.rview === 'table' ? `<div class="tbl-wrap">${ul}</div>` : ul; })()}${last.lic.length > 50 ? `<p class="hint">${T(`只列前 50 張，請加關鍵字縮小範圍`, `Showing the first 50; add words to narrow it down`)}</p>` : ''}</section>` : '');
   hydrate($('out'));
-  if (total && !extraD) loadExtra();   // photos for the cards
+  if (total && !extraD) whenIdle(loadExtra);   // photos for the cards
   if (Q !== autoQ) {
     autoQ = Q;
     const t = qType();
@@ -973,14 +981,14 @@ const totalCodes = () => (metaD && metaD.counts ? metaD.counts.nhiCodes : nhiD.r
 let allP = null;
 function loadAll() {
   if (nhiD && nhiD.complete) return Promise.resolve(nhiD);
-  if (!allP) allP = TW.nhiAll().then((d) => { nhiD = d; hay = null; licOnly = null; indH = null; licInd = null; render(); return d; }).catch((e) => { allP = null; RT.toast(String(e.message || e), 5000); });
+  if (!allP) allP = TW.nhiAll().then((d) => { nhiD = d; hay = null; licOnly = null; indH = null; licInd = null; renderSoon(); return d; }).catch((e) => { allP = null; RT.toast(String(e.message || e), 5000); });
   return allP;
 }
 const moreP = {};
 function loadMore() {
   const all = !!(fdaD && fdaD.complete), k = all ? 'all' : 'paid';
   if (!moreP[k]) {
-    const p = TW.fdaMore(all).then(() => { p.done = true; indH = null; licInd = null; if (Q && S.view === 'search') render(); else refreshShown(); }).catch(() => { moreP[k] = null; });
+    const p = TW.fdaMore(all).then(() => { p.done = true; indH = null; licInd = null; if (Q && S.view === 'search') renderSoon(); else refreshShown(); }).catch(() => { moreP[k] = null; });
     moreP[k] = p;
   }
   return moreP[k];
@@ -1522,9 +1530,13 @@ function licOptions(d) {
     $('aCountry').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(countries).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([c]) => `<option value="${esc(c)}">${esc(countryName(c))}</option>`).join('');
     syncAdv();
 }
+// several files often arrive within a few frames of each other: draw once for all of them
+let renderQ = 0;
+function renderSoon() { if (renderQ) return; renderQ = requestAnimationFrame(() => { renderQ = 0; render(); }); }
+const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(() => fn(), { timeout: 1500 }) : setTimeout(fn, 200));
 function loadFda() {
   if (fdaP) return fdaP;
-  fdaP = TW.fda().then((d) => { fdaD = d; hay = null; indH = null; licOptions(d); render(); })
+  fdaP = TW.fda().then((d) => { fdaD = d; hay = null; indH = null; licOptions(d); renderSoon(); })
     .catch((e) => { fdaP = null; RT.toast(String(e.message || e), 5000); });
   return fdaP;
 }
@@ -1532,7 +1544,7 @@ function loadFda() {
 let fdaAllP = null;
 let fdaAtcD = null, fdaAtcP = null;
 function loadFdaAtc() {
-  if (!fdaAtcP) fdaAtcP = TW.fdaAtc().then((d) => { fdaAtcD = d.atc || {}; licOnly = null; if (fdaD && fdaD.complete && !open.size && !openLic.size) render(); }).catch(() => { fdaAtcP = null; });
+  if (!fdaAtcP) fdaAtcP = TW.fdaAtc().then((d) => { fdaAtcD = d.atc || {}; licOnly = null; if (fdaD && fdaD.complete && !open.size && !openLic.size) renderSoon(); }).catch(() => { fdaAtcP = null; });
   return fdaAtcP;
 }
 const licAtc = (f) => (fdaAtcD && f ? fdaAtcD[f[F.licence]] || '' : '');
@@ -1540,7 +1552,7 @@ function loadFdaAll() {
   loadFdaAtc();
   if (!fdaAllP) fdaAllP = TW.fdaAll().then((d) => {
     fdaD = d; hay = null; licOnly = null; indH = null; licInd = null; licIndex = null; licOptions(d);
-    if (open.size) { loadMore(); refreshShown(); } else render();
+    if (open.size) { loadMore(); refreshShown(); } else renderSoon();
   }).catch((e) => { fdaAllP = null; RT.toast(String(e.message || e), 5000); });
   return fdaAllP;
 }
@@ -2382,6 +2394,7 @@ showAdv(!!S.advOpen && !matchMedia('(max-width: 640px)').matches);
 $('aCls').innerHTML = `<option value="">${T('不限', 'All')}</option>` + CLS.map((c) => `<option value="${esc(c)}">${esc(clsName(c))}</option>`).join('');
 $('aCat').innerHTML = $('aCountry').innerHTML = `<option value="">${T('不限', 'All')}</option>`;
 syncAdv();
+window.addEventListener('twdrugs-newer', (e) => { RT.toast(T(`藥品資料已更新到 ${e.detail.built}，重新整理頁面即可使用。`, `Drug data of ${e.detail.built} is out; reload the page to use it.`), 6000); });
 TW.nhi().then((d) => {
   nhiD = d;
   drawTray();
@@ -2389,7 +2402,7 @@ TW.nhi().then((d) => {
   $('aForm').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(forms).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([f]) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
   syncAdv();
   if (S.scope !== 'paid') { loadAll(); loadFdaAll(); }
-  TW.meta().then((m) => { metaD = m; $('srcNote').textContent = TW.sourceNote() + T(` 本次資料整理於 ${m.built}。`, ` This copy was built on ${m.built}.`); });
+  TW.meta().then((m) => { const first = !metaD; metaD = m; if (first && $('act')) drawActivity(); $('srcNote').textContent = TW.sourceNote() + T(` 本次資料整理於 ${m.built}。`, ` This copy was built on ${m.built}.`); });
   render();
   if (startCode) { if (S.view !== 'search') setView('search', true); goCode(startCode); }
   // licences come second: search works as soon as the NHI list is in
@@ -2495,7 +2508,11 @@ async function drawDash() {
 let actCache = null;
 async function drawActivity() {
   const box = $('act'); if (!box) return;
+  if (!metaD) return;          // drawn again once the data version is known
+  const ck = 'rt:drugs:act', key = (metaD && metaD.v ? metaD.v : '') + '|' + RT.lang;
+  if (!actCache && metaD) { try { const k = JSON.parse(localStorage.getItem(ck) || 'null'); if (k && k.key === key) actCache = k.h; } catch (e) { /* none */ } }
   if (actCache) { box.innerHTML = actCache; return; }
+  if (!drawActivity.waited) { drawActivity.waited = true; await new Promise((r) => whenIdle(r)); if (!$('act')) return; if (actCache) { $('act').innerHTML = actCache; return; } }
   let H = null;
   try { [H] = await Promise.all([TW.histAll(), loadAlerts().catch(() => null)]); } catch (e) { box.innerHTML = `<p class="hint">${T('歷史價格讀不到。', 'Could not load the price history.')}</p>`; return; }
   const end = metaD && metaD.built ? metaD.built.slice(0, 7) : new Date().toISOString().slice(0, 7);
@@ -2531,6 +2548,7 @@ async function drawActivity() {
     + `<div class="ar ax"><span class="an"></span><span class="ab">${months.map((m) => `<span>${mlab(m)}</span>`).join('')}</span><b class="as">${T('合計', 'Total')}</b></div>`
     + `<p class="hint" style="margin:6px 0 0">${T('依健保署價格歷史與食藥署公告，到 ', 'From NHIA price history and TFDA notices, up to ')}${esc(end)}${T('。', '.')}</p>`;
   if ($('act')) $('act').innerHTML = actCache;
+  if (metaD && metaD.v) { try { localStorage.setItem('rt:drugs:act', JSON.stringify({ key: (metaD.v || '') + '|' + RT.lang, h: actCache })); } catch (e) { /* full */ } }
 }
 
 /* 3. ingredient page: every item's price, one row per strength and form, originators marked */

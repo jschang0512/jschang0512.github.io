@@ -48,19 +48,29 @@
   const N = {}, F = {};
   const colIndex = (cols, into) => cols.forEach((c, i) => (into[c] = i));
 
+  // The version this browser used last is taken at once, so a repeat visit does not wait for a round trip to GitHub
+  // before reading its stored copy; the fresh meta.json is fetched alongside, and when the data has moved on the
+  // page is told (event "twdrugs-newer") and the next visit uses it. A copy older than 8 days is not trusted: the
+  // data is rebuilt weekly, so then the page waits for the fresh one as before.
+  let freshP = null;
+  function fetchMeta() {
+    if (!freshP) freshP = fetch(BASE + 'meta.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((m) => { try { localStorage.setItem('rt:twdrugs:meta', JSON.stringify(m)); localStorage.setItem('rt:twdrugs:metaAt', String(Date.now())); } catch (e) { /* ignore */ } return m; });
+    return freshP;
+  }
   async function meta() {
     if (memo.meta) return memo.meta;
     memo.meta = (async () => {
-      try {
-        const r = await fetch(BASE + 'meta.json', { cache: 'no-cache' });
-        if (!r.ok) throw new Error(r.status);
-        const m = await r.json();
-        try { localStorage.setItem('rt:twdrugs:meta', JSON.stringify(m)); } catch (e) { /* ignore */ }
-        return m;
-      } catch (e) {
+      let kept = null, at = 0;
+      try { kept = JSON.parse(localStorage.getItem('rt:twdrugs:meta') || 'null'); at = +localStorage.getItem('rt:twdrugs:metaAt') || 0; } catch (x) { kept = null; }
+      if (kept && kept.v && !local && Date.now() - at < 8 * 864e5) {
+        fetchMeta().then((m) => { if (m.v !== kept.v) window.dispatchEvent(new CustomEvent('twdrugs-newer', { detail: m })); }).catch(() => { /* offline: keep using it */ });
+        return kept;
+      }
+      try { return await fetchMeta(); } catch (e) {
+        freshP = null;
         // offline: the last version this browser saw is still in the service-worker cache
-        let m = null; try { m = JSON.parse(localStorage.getItem('rt:twdrugs:meta') || 'null'); } catch (x) { m = null; }
-        if (m) return m;
+        if (kept) return kept;
         memo.meta = null;
         throw new Error(RT.t('無法取得藥品資料（請確認網路連線）', 'Could not load the drug data (check your connection)'));
       }
