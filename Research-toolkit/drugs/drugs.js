@@ -1132,7 +1132,16 @@ $('out').addEventListener('click', async (e) => {
   const cg = e.target.closest('[data-chipgroup]'); if (cg) { setChip('group', cg.dataset.chipgroup); return; }
   const sh = e.target.closest('[data-sorth]'); if (sh) { S.sort = sh.dataset.sorth === 'code' ? 'code' : S.sort === 'pa' ? 'pd' : 'pa'; S.byGroup = false; $('fSort').value = S.sort; save(); render(); return; }
   const tmb = e.target.closest('[data-tmby]'); if (tmb) { S.tmBy = tmb.dataset.tmby; save(); document.querySelectorAll('[data-tmby]').forEach((b) => b.setAttribute('aria-pressed', b === tmb)); drawDash(); return; }
-  const ta = e.target.closest('[data-tmatc]'); if (ta) { const v = ta.dataset.tmatc; if (v) { setChip('atc', v); window.scrollTo({ top: 0 }); } return; }
+  const ta = e.target.closest('[data-tmatc]'); if (ta) {
+    const v = ta.dataset.tmatc;
+    if (ta.dataset.leaf) { if (v) { setChip('atc', v); window.scrollTo({ top: 0 }); } return; }
+    // skip levels with only one block in them
+    let p = v; const kids = (q) => new Set(nhiD.rows.filter((r) => r[N.price] > 0 && String(r[N.atc] || '').startsWith(q) && String(r[N.atc]).length >= (TM_NEXT[q.length] || 7)).map((r) => String(r[N.atc]).slice(0, TM_NEXT[q.length] || 7)));
+    while (p.length < 5) { const k = kids(p); if (k.size !== 1) break; p = [...k][0]; }
+    S.tmPath = p; save(); drawDash(); return;
+  }
+  const tu = e.target.closest('[data-tmup]'); if (tu) { S.tmPath = tu.dataset.tmup; save(); drawDash(); return; }
+  const tl = e.target.closest('[data-tmlist]'); if (tl) { setChip('atc', tl.dataset.tmlist); window.scrollTo({ top: 0 }); return; }
   const hm = e.target.closest('[data-home]'); if (hm) { setView(hm.dataset.home); window.scrollTo({ top: 0 }); return; }
   const hq = e.target.closest('[data-homeq]'); if (hq) { Q = hq.dataset.homeq; $('q').value = Q; shown = 50; sync(); render(); return; }
   if (e.target.closest('[data-homeclr]')) { S.recent = []; S.recentQ = []; save(); render(); return; }
@@ -2411,34 +2420,74 @@ function dashHTML() {
   return `<section class="dash" aria-label="${T('資料庫概覽', 'The database at a glance')}">
     <div class="dcard tm-card"><div class="dh"><h3>${T('ATC 解剖分類', 'ATC anatomical groups')}</h3>
       <div class="seg2" role="group" aria-label="${T('面積代表', 'Area shows')}"><button type="button" data-tmby="n" aria-pressed="${S.tmBy !== 'q'}">${T('給付中品項', 'Reimbursed items')}</button><button type="button" data-tmby="q" aria-pressed="${S.tmBy === 'q'}">${T('醫令量', 'Claims')}</button></div></div>
-      <div class="tm" id="tm" role="group" aria-label="${T('依 ATC 大類，點一格篩選', 'By ATC group; click one to filter')}"></div>
+      <div class="tm-path" id="tmPath" hidden></div>
+      <div class="tm" id="tm" role="group" aria-label="${T('依 ATC 分類，點一格看下一層', 'By ATC group; click one to go deeper')}"></div>
       <p class="hint tm-note" id="tmNote"></p></div>
     <div class="dcard act-card"><div class="dh"><h3>${T('最近 12 個月的動態', 'The last 12 months')}</h3></div><div id="act"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>
   </section>`;
+}
+// second-level ATC names (WHO therapeutic subgroups)
+var ATC2 = {
+  A01: ['口腔用藥', 'Stomatological'], A02: ['制酸與抗潰瘍', 'Acid-related disorders'], A03: ['腸胃功能障礙', 'Functional GI disorders'], A04: ['止吐', 'Antiemetics'], A05: ['膽與肝臟', 'Bile and liver'], A06: ['便秘', 'Constipation'], A07: ['止瀉與腸道消炎', 'Antidiarrhoeals, intestinal anti-inflammatory'], A08: ['抗肥胖', 'Antiobesity'], A09: ['消化酵素', 'Digestives'], A10: ['糖尿病用藥', 'Diabetes'], A11: ['維生素', 'Vitamins'], A12: ['礦物質', 'Mineral supplements'], A13: ['補藥', 'Tonics'], A14: ['同化劑', 'Anabolic agents'], A16: ['其他代謝用藥', 'Other alimentary and metabolism'],
+  B01: ['抗血栓', 'Antithrombotics'], B02: ['止血', 'Antihaemorrhagics'], B03: ['抗貧血', 'Antianaemics'], B05: ['輸液與血液代用品', 'Blood substitutes and infusions'], B06: ['其他血液用藥', 'Other haematological'],
+  C01: ['心臟治療', 'Cardiac therapy'], C02: ['抗高血壓', 'Antihypertensives'], C03: ['利尿劑', 'Diuretics'], C04: ['周邊血管擴張', 'Peripheral vasodilators'], C05: ['血管保護', 'Vasoprotectives'], C07: ['乙型阻斷劑', 'Beta blockers'], C08: ['鈣離子通道阻斷劑', 'Calcium channel blockers'], C09: ['腎素-血管張力素系統', 'Renin–angiotensin system'], C10: ['調血脂', 'Lipid modifying'],
+  D01: ['皮膚抗黴菌', 'Topical antifungals'], D02: ['潤膚與保護', 'Emollients'], D03: ['傷口與潰瘍', 'Wounds and ulcers'], D04: ['止癢', 'Antipruritics'], D05: ['乾癬', 'Antipsoriatics'], D06: ['皮膚抗生素', 'Topical antibiotics'], D07: ['皮膚類固醇', 'Topical corticosteroids'], D08: ['消毒防腐', 'Antiseptics'], D09: ['含藥敷料', 'Medicated dressings'], D10: ['抗痘', 'Anti-acne'], D11: ['其他皮膚用藥', 'Other dermatologicals'],
+  G01: ['婦科抗感染', 'Gynaecological anti-infectives'], G02: ['其他婦科', 'Other gynaecologicals'], G03: ['性荷爾蒙', 'Sex hormones'], G04: ['泌尿科用藥', 'Urologicals'],
+  H01: ['腦下垂體與下視丘荷爾蒙', 'Pituitary and hypothalamic hormones'], H02: ['全身性類固醇', 'Systemic corticosteroids'], H03: ['甲狀腺', 'Thyroid therapy'], H04: ['胰臟荷爾蒙', 'Pancreatic hormones'], H05: ['鈣恆定', 'Calcium homeostasis'],
+  J01: ['全身性抗細菌', 'Systemic antibacterials'], J02: ['全身性抗黴菌', 'Systemic antimycotics'], J04: ['抗分枝桿菌', 'Antimycobacterials'], J05: ['全身性抗病毒', 'Systemic antivirals'], J06: ['免疫血清與免疫球蛋白', 'Immune sera and immunoglobulins'], J07: ['疫苗', 'Vaccines'],
+  L01: ['抗腫瘤', 'Antineoplastics'], L02: ['內分泌治療', 'Endocrine therapy'], L03: ['免疫刺激', 'Immunostimulants'], L04: ['免疫抑制', 'Immunosuppressants'],
+  M01: ['消炎與抗風濕', 'Anti-inflammatory and antirheumatic'], M02: ['關節肌肉疼痛外用', 'Topical for joint and muscle pain'], M03: ['肌肉鬆弛劑', 'Muscle relaxants'], M04: ['痛風', 'Antigout'], M05: ['骨病用藥', 'Bone diseases'], M09: ['其他肌肉骨骼', 'Other musculo-skeletal'],
+  N01: ['麻醉', 'Anaesthetics'], N02: ['止痛', 'Analgesics'], N03: ['抗癲癇', 'Antiepileptics'], N04: ['抗巴金森', 'Anti-parkinson'], N05: ['抗精神病、安眠、抗焦慮', 'Psycholeptics'], N06: ['抗憂鬱、失智、興奮劑', 'Psychoanaleptics'], N07: ['其他神經系統', 'Other nervous system'],
+  P01: ['抗原蟲', 'Antiprotozoals'], P02: ['驅蟲', 'Anthelmintics'], P03: ['體外寄生蟲', 'Ectoparasiticides'],
+  R01: ['鼻用', 'Nasal'], R02: ['喉用', 'Throat'], R03: ['阻塞性呼吸道疾病', 'Obstructive airway diseases'], R05: ['咳嗽與感冒', 'Cough and cold'], R06: ['全身性抗組織胺', 'Systemic antihistamines'], R07: ['其他呼吸系統', 'Other respiratory'],
+  S01: ['眼科', 'Ophthalmologicals'], S02: ['耳科', 'Otologicals'], S03: ['眼耳科', 'Eye and ear'],
+  V01: ['過敏原', 'Allergens'], V03: ['其他治療用藥', 'All other therapeutic'], V04: ['診斷用藥', 'Diagnostic agents'], V06: ['一般營養', 'General nutrients'], V07: ['其他非治療用', 'Other non-therapeutic'], V08: ['顯影劑', 'Contrast media'], V09: ['診斷用放射藥品', 'Diagnostic radiopharmaceuticals'], V10: ['治療用放射藥品', 'Therapeutic radiopharmaceuticals']
+};
+// ATC levels by code length: anatomical 1, therapeutic 3, pharmacological 4, chemical 5, substance 7
+var TM_NEXT = { 0: 1, 1: 3, 3: 4, 4: 5, 5: 7 };
+const ingOf = (r) => ingKey(r[N.ingredient], '+').split('+').join(' + ');
+function tmName(code, rs) {
+  if (!code) return T('未分類', 'No ATC');
+  if (code.length === 1) return atc1Name(code);
+  if (code.length === 3 && ATC2[code]) return T(ATC2[code][0], ATC2[code][1]);
+  // deeper levels have no names here: the ingredients in them say more anyway
+  const by = {}; rs.forEach((r) => { const k = ingOf(r); if (k) by[k] = (by[k] || 0) + r._v; });
+  const top = Object.entries(by).sort((x, y) => y[1] - x[1]).map((x) => x[0].toLowerCase());
+  return code.length === 7 ? (top[0] || code) : top.slice(0, 2).join(', ') + (top.length > 2 ? ' …' : '');
 }
 async function drawDash() {
   const box = $('tm'); if (!box) return;
   const byQ = S.tmBy === 'q';
   if (byQ && !usageD) { box.innerHTML = `<p class="hint">${T('載入醫令量…', 'Loading claims…')}</p>`; try { await loadUsage(); } catch (e) { /* fall back to items */ } if (!$('tm')) return; }
   const yi = usageD ? usageD.years.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop() : -1;
-  const sums = {};
-  nhiD.rows.forEach((r) => {
-    if (!(r[N.price] > 0)) return;
-    const l = (r[N.atc] || '')[0] || '';
-    const v = byQ && usageD && yi >= 0 ? ((usageD.q[r[N.code]] || [])[yi] || [0])[0] || 0 : 1;
-    sums[l] = (sums[l] || 0) + v;
-  });
-  const total = Object.values(sums).reduce((a, b) => a + b, 0) || 1;
-  const W = Math.max(1, $('tm').clientWidth), H = Math.max(1, $('tm').clientHeight);
-  const items = Object.entries(sums).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({ l, n: v, v: (v / total) * W * H }));
+  const val = (r) => (byQ && usageD && yi >= 0 ? ((usageD.q[r[N.code]] || [])[yi] || [0])[0] || 0 : 1);
+  let path = S.tmPath || '';
+  const pool = nhiD.rows.filter((r) => r[N.price] > 0 && (!path || String(r[N.atc] || '').startsWith(path)));
+  pool.forEach((r) => { r._v = val(r); });
+  const len = TM_NEXT[path.length] || 7;
+  const groups = new Map();
+  pool.forEach((r) => { if (!r._v) return; const a = String(r[N.atc] || ''); const k = a.length >= len ? a.slice(0, len) : (path ? a : ''); const g = groups.get(k) || { n: 0, rs: [] }; g.n += r._v; g.rs.push(r); groups.set(k, g); });
+  const total = [...groups.values()].reduce((s, g) => s + g.n, 0) || 1;
+  const W = Math.max(1, box.clientWidth), H = Math.max(1, box.clientHeight);
+  const items = [...groups.entries()].sort((x, y) => y[1].n - x[1].n).map(([l, g]) => ({ l, n: g.n, rs: g.rs, items: g.rs.length, v: (g.n / total) * W * H }));
   const cells = squarify(items, 0, 0, W, H);
-  const on = (chips.find((c) => c.k === 'atc') || {}).v;
-  $('tm').innerHTML = cells.map((c, i) => {
-    const pct = (c.n / total) * 100, big = c.w > 74 && c.h > 40, mid = c.w > 30 && c.h > 22;
-    return `<button type="button" class="tc${on === c.l ? ' on' : ''}" data-tmatc="${esc(c.l)}" style="left:${(c.x / W * 100).toFixed(3)}%;top:${(c.y / H * 100).toFixed(3)}%;width:${(c.w / W * 100).toFixed(3)}%;height:${(c.h / H * 100).toFixed(3)}%;--i:${i}" title="${esc((c.l || '—') + ' ' + atc1Name(c.l))}：${byQ ? fmtN(c.n) : c.n.toLocaleString()}（${pct.toFixed(1)}%）">
-      ${mid ? `<b>${esc(c.l || '—')}</b>` : ''}${big ? `<span>${esc(atc1Name(c.l))}</span><small>${pct >= 1 ? pct.toFixed(0) : pct.toFixed(1)}%</small>` : ''}</button>`;
+  const on = (chips.find((x) => x.k === 'atc') || {}).v;
+  const fmt = (n) => (byQ ? fmtN(n) : n.toLocaleString());
+  box.classList.toggle('deep', !!path);
+  box.innerHTML = cells.map((x, i) => {
+    const pct = (x.n / total) * 100, big = x.w > 74 && x.h > 40, mid = x.w > 30 && x.h > 22, name = tmName(x.l, x.rs);
+    const leaf = !x.l || x.l.length >= 7;
+    return `<button type="button" class="tc${on === x.l ? ' on' : ''}" data-tmatc="${esc(x.l)}" data-leaf="${leaf ? 1 : ''}" style="left:${(x.x / W * 100).toFixed(3)}%;top:${(x.y / H * 100).toFixed(3)}%;width:${(x.w / W * 100).toFixed(3)}%;height:${(x.h / H * 100).toFixed(3)}%;--i:${Math.min(i, 12)}" title="${esc((x.l || '—') + ' ' + name)}：${fmt(x.n)}（${pct.toFixed(1)}%）· ${T(`${x.items} 項`, `${x.items} items`)}${leaf ? '' : T('；點開看下一層', '; click to open')}">
+      ${mid ? `<b>${esc(x.l || '—')}</b>` : ''}${big ? `<span>${esc(name)}</span><small>${pct >= 1 ? pct.toFixed(0) : pct.toFixed(1)}%</small>` : ''}</button>`;
   }).join('');
-  $('tmNote').textContent = byQ && usageD && yi >= 0 ? T(`${usageD.years[yi].year} 年健保醫令量；點一格只看那一類。`, `NHI claims in ${usageD.years[yi].year}; click a block to see only that group.`) : T('每格面積是給付中的品項數；點一格只看那一類。', 'Area is the number of reimbursed items; click a block to see only that group.');
+  // where we are, and a way back up
+  const crumbs = [['', T('全部', 'All')]];
+  [1, 3, 4, 5].forEach((n) => { if (path.length >= n) { const p = path.slice(0, n); crumbs.push([p, p + (n <= 3 ? ' ' + tmName(p, []) : '')]); } });
+  $('tmPath').innerHTML = path ? crumbs.map(([p, t], i) => (i === crumbs.length - 1 ? `<b>${esc(t)}</b>` : `<button type="button" class="lnk" data-tmup="${esc(p)}">${esc(t)}</button><span aria-hidden="true">›</span>`)).join('') +
+    `<button type="button" class="small tm-list" data-tmlist="${esc(path)}">${T(`列出這 ${pool.length.toLocaleString()} 項`, `List these ${pool.length.toLocaleString()}`)} ›</button>` : '';
+  $('tmPath').hidden = !path;
+  $('tmNote').textContent = (byQ && usageD && yi >= 0 ? T(`${usageD.years[yi].year} 年健保醫令量。`, `NHI claims in ${usageD.years[yi].year}. `) : T('面積是給付中的品項數。', 'Area is the number of reimbursed items. '))
+    + (len >= 7 ? T('這一層是成分，點一格列出那個成分的品項。', 'This level is single substances; click one to list its items.') : T('點一格看下一層，最深到單一成分。', 'Click a block to go one level deeper, down to single substances.'));
   drawActivity();
 }
 
