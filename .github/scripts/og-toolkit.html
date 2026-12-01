@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!-- Share images for the Research Toolkit pages (assets/og/toolkit-<tool>.png). Open as file:///…/og-toolkit.html#forestplot and screenshot at 1200×630, e.g. msedge --headless=new --window-size=1200,630 --screenshot=out.png "file:///…/og-toolkit.html#forestplot" -->
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>og</title>
+<style>
+  :root { --bg-a: #0b1426; --bg-b: #12384a; --ink: #f4f7fb; --sub: #c9d4e2; --muted: #8796ad; --teal: #2ec4a6; --teal-2: #1f8f7a; --amber: #e8b04b; --red: #e0605a; --green: #3fbf7f; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--ink); background: radial-gradient(120% 140% at 85% 0%, var(--bg-b) 0%, var(--bg-a) 62%); position: relative; }
+  body::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--teal); }
+  .txt { position: absolute; left: 80px; top: 0; bottom: 0; width: 620px; display: flex; flex-direction: column; justify-content: center; }
+  .eb { font-family: "Segoe UI", sans-serif; font-size: 24px; font-weight: 700; letter-spacing: .04em; color: var(--teal); text-transform: uppercase; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 76px; line-height: 1.08; font-weight: 700; letter-spacing: -.01em; }
+  h1.long { font-size: 64px; }
+  .sub { margin-top: 26px; font-size: 30px; line-height: 1.45; color: var(--sub); max-width: 600px; }
+  .foot { position: absolute; left: 80px; bottom: 54px; font-family: "Segoe UI", sans-serif; font-size: 26px; color: var(--muted); }
+  .foot b { color: var(--sub); font-weight: 600; }
+  .art { position: absolute; right: 60px; top: 95px; width: 420px; height: 440px; }
+  .art svg { width: 100%; height: 100%; overflow: visible; }
+  .art text { font-family: "Segoe UI", sans-serif; }
+</style></head>
+<body>
+<div class="txt"><div class="eb" id="eb"></div><h1 id="h"></h1><div class="sub" id="s"></div></div>
+<div class="foot" id="f"></div>
+<div class="art" id="art"></div>
+<script>
+const T = '#2ec4a6', T2 = '#1f8f7a', A = '#e8b04b', R = '#e0605a', G = '#3fbf7f', M = '#8796ad', W = '#f4f7fb', D = '#16324a';
+const box = (x, y, w, h, o = {}) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r ?? 8}" fill="${o.fill || 'none'}" stroke="${o.stroke || T}" stroke-width="${o.sw || 3}"/>`;
+const ln = (x1, y1, x2, y2, c = T, w = 3, d = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"${d ? ` stroke-dasharray="${d}"` : ''}/>`;
+const arr = (x1, y1, x2, y2, c = T) => ln(x1, y1, x2, y2, c) + (() => { const a = Math.atan2(y2 - y1, x2 - x1), s = 12; return `<path d="M${x2},${y2} L${x2 - s * Math.cos(a - .45)},${y2 - s * Math.sin(a - .45)} L${x2 - s * Math.cos(a + .45)},${y2 - s * Math.sin(a + .45)}Z" fill="${c}"/>`; })();
+const circ = (x, y, r, fill, stroke = 'none', sw = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+const tx = (x, y, s, size = 22, c = W, a = 'middle', wgt = 700) => `<text x="${x}" y="${y}" font-size="${size}" fill="${c}" text-anchor="${a}" font-weight="${wgt}" dominant-baseline="middle">${s}</text>`;
+const ART = {
+  prismaflow: () => box(20, 10, 180, 70) + box(230, 10, 180, 70) + arr(110, 80, 110, 130) + arr(320, 80, 320, 130) + box(20, 130, 180, 70) + box(230, 130, 180, 70) + arr(110, 200, 215, 260) + arr(320, 200, 215, 260) + box(110, 260, 210, 70, { fill: 'rgba(46,196,166,.12)' }) + arr(215, 330, 215, 370) + box(110, 370, 210, 64, { fill: T, stroke: T }) + tx(215, 403, 'Included', 24, '#0b1426'),
+  cohortflow: () => box(110, 0, 200, 62, { fill: 'rgba(46,196,166,.12)' }) + arr(210, 62, 210, 132) + ln(210, 96, 300, 96, M) + box(300, 74, 110, 44, { stroke: M, sw: 2 }) + box(110, 132, 200, 62) + arr(210, 194, 210, 264) + ln(210, 228, 300, 228, M) + box(300, 206, 110, 44, { stroke: M, sw: 2 }) + box(110, 264, 200, 62) + arr(210, 326, 110, 380) + arr(210, 326, 310, 380) + box(20, 380, 170, 60, { fill: T, stroke: T }) + box(230, 380, 170, 60, { fill: A, stroke: A }) + tx(105, 410, 'Exposed', 22, '#0b1426') + tx(315, 410, 'Comparator', 22, '#0b1426'),
+  timeline: () => ln(10, 260, 410, 260, M, 3) + ln(250, 120, 250, 320, T, 4) + tx(250, 340, 'Day 0', 24, T) + box(30, 150, 200, 34, { fill: 'rgba(224,96,90,.25)', stroke: R, sw: 2, r: 6 }) + box(60, 200, 170, 34, { fill: 'rgba(232,176,75,.25)', stroke: A, sw: 2, r: 6 }) + box(250, 200, 160, 34, { fill: 'rgba(46,196,166,.3)', stroke: T, sw: 2, r: 6 }) + ln(10, 260, 410, 260, M) + [10, 90, 170, 330, 410].map((x) => ln(x, 252, x, 268, M, 2)).join('') + tx(130, 120, 'Washout', 20, R) + tx(330, 172, 'Follow-up', 20, T),
+  forestplot: () => ln(215, 10, 215, 430, T2, 3, '6 8') + [[60, 300, 140, 80], [140, 380, 290, 160], [40, 290, 160, 240], [110, 330, 230, 320]].map(([a, b, c, y]) => ln(a, y, b, y, T, 5) + `<rect x="${c - 14}" y="${y - 14}" width="28" height="28" fill="${T}"/>`).join('') + `<path d="M90,400 L210,400 M330,400 L270,400" stroke="${T}" stroke-width="5" stroke-linecap="round"/><path d="M180,400 L240,370 L300,400 L240,430Z" fill="${T}"/>`,
+  evalue: () => ln(30, 410, 410, 410, M) + ln(30, 410, 30, 20, M) + `<path d="M60,30 C90,260 160,350 400,385" fill="none" stroke="${T}" stroke-width="5"/>` + `<path d="M30,410 L60,30 C90,260 160,350 400,385 L400,410Z" fill="rgba(46,196,166,.12)"/>` + circ(150, 300, 12, A) + ln(150, 300, 150, 410, A, 2, '5 6') + ln(30, 300, 150, 300, A, 2, '5 6') + tx(240, 250, 'E = 2.8', 34, A),
+  effectsize: () => { const bell = (cx, c) => { let d = ''; for (let x = -190; x <= 190; x += 5) { const y = 360 - 250 * Math.exp(-(x * x) / (2 * 60 * 60)); d += (d ? 'L' : 'M') + (cx + x) + ',' + y.toFixed(1); } return `<path d="${d}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="4"/>`; }; return bell(150, M) + bell(270, T) + ln(0, 360, 420, 360, M) + ln(150, 100, 150, 360, M, 2, '5 6') + ln(270, 100, 270, 360, T, 2, '5 6') + arr(150, 90, 270, 90, A) + tx(210, 60, 'd = 0.5', 28, A); },
+  dag: () => { const n = { E: [70, 300], O: [350, 300], C: [210, 90], M: [210, 400] }; return arr(110, 300, 308, 300) + arr(180, 120, 95, 262, M) + arr(240, 120, 325, 262, M) + arr(100, 330, 175, 385, T2) + arr(245, 385, 320, 330, T2) + Object.entries(n).map(([k, [x, y]]) => circ(x, y, 38, k === 'E' ? T : k === 'O' ? A : 'rgba(135,150,173,.25)', k === 'C' || k === 'M' ? M : 'none', 3) + tx(x, y + 2, k, 30, k === 'E' || k === 'O' ? '#0b1426' : W)).join(''); },
+  sankey: () => { const band = (x1, y1, h1, x2, y2, h2, c) => `<path d="M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2} L${x2},${y2 + h2} C${(x1 + x2) / 2},${y2 + h2} ${(x1 + x2) / 2},${y1 + h1} ${x1},${y1 + h1}Z" fill="${c}" fill-opacity=".5"/>`; return band(30, 30, 200, 200, 20, 130, T) + band(30, 230, 120, 200, 180, 70, A) + band(30, 230, 120, 200, 280, 50, T) + band(200, 20, 130, 380, 20, 110, T) + band(200, 150, 0, 380, 150, 0, T) + band(200, 180, 70, 380, 160, 70, A) + band(200, 280, 50, 380, 260, 50, R) + band(200, 20 + 110, 20, 380, 340, 20, R) + [[18, 30, 200, T], [18, 230, 120, A], [188, 20, 130, T], [188, 180, 70, A], [188, 280, 50, T], [370, 20, 110, T], [370, 160, 70, A], [370, 260, 50, R], [370, 340, 20, R]].map(([x, y, h, c]) => `<rect x="${x}" y="${y}" width="22" height="${h}" rx="3" fill="${c}"/>`).join(''); },
+  exposure: () => [[60, [[0, 120], [140, 260], [280, 380]]], [150, [[0, 90], [170, 330]]], [240, [[0, 140], [140, 200], [200, 300]]], [330, [[30, 160], [250, 400]]]].map(([y, segs], i) => ln(0, y, 410, y, D, 26) + segs.map(([a, b], j) => `<rect x="${a}" y="${y - 13}" width="${b - a}" height="26" rx="5" fill="${i === 2 && j === 2 ? A : T}" fill-opacity="${j % 2 ? .75 : 1}"/>`).join('')).join('') + `<rect x="120" y="22" width="20" height="340" fill="rgba(224,96,90,.18)"/>` + tx(130, 405, 'grace', 22, R) + ln(0, 430, 410, 430, M, 2),
+  panels: () => [[0, 0, 'A', T], [215, 0, 'B', A], [0, 225, 'C', A], [215, 225, 'D', T]].map(([x, y, l, c]) => box(x, y, 200, 210, { stroke: M, sw: 2 }) + tx(x + 26, y + 30, l, 30, W) + (l === 'A' ? [40, 90, 60, 130].map((h, i) => `<rect x="${x + 40 + i * 38}" y="${y + 190 - h}" width="26" height="${h}" fill="${c}"/>`).join('') : l === 'B' ? `<path d="M${x + 30},${y + 180} L${x + 80},${y + 120} L${x + 120},${y + 140} L${x + 180},${y + 60}" fill="none" stroke="${c}" stroke-width="5"/>` : l === 'C' ? [[60, 150], [90, 110], [120, 130], [150, 80], [170, 100], [110, 170]].map(([a, b]) => circ(x + a, y + b, 9, c)).join('') : circ(x + 105, y + 120, 60, 'none', c, 22))).join(''),
+  rob2: () => { const g = [[G, G, A, G, G], [G, A, A, G, R], [G, G, G, G, G], [A, G, R, G, A], [G, G, A, G, G]]; return ['D1', 'D2', 'D3', 'D4', 'D5'].map((d, j) => tx(40 + j * 72, 10, d, 20, M)).join('') + g.map((row, i) => row.map((c, j) => circ(40 + j * 72, 70 + i * 74, 27, c)).join('')).join('') + `<text x="0" y="0"/>`; },
+  robinsi: () => [[G, 60, A, 30, R, 10], [G, 40, A, 45, R, 15], [G, 70, A, 20, R, 10], [G, 30, A, 40, R, 30], [G, 55, A, 35, R, 10], [G, 45, A, 25, R, 30], [G, 65, A, 30, R, 5]].map(([c1, a, c2, b, c3, c], i) => { const y = 10 + i * 62, w = 400; return `<rect x="0" y="${y}" width="${w * a / 100}" height="40" fill="${c1}"/><rect x="${w * a / 100}" y="${y}" width="${w * b / 100}" height="40" fill="${c2}"/><rect x="${w * (a + b) / 100}" y="${y}" width="${w * c / 100}" height="40" fill="${c3}"/>`; }).join(''),
+  figureconvert: () => box(0, 40, 230, 260, { stroke: M, sw: 3 }) + `<path d="M20,270 L90,170 L140,230 L170,190 L210,270Z" fill="${T}" fill-opacity=".6"/>` + circ(170, 100, 24, A) + arr(250, 170, 300, 170) + Array.from({ length: 8 }, (_, i) => Array.from({ length: 8 }, (_, j) => `<rect x="${310 + j * 14}" y="${110 + i * 14}" width="12" height="12" fill="${(i + j) % 3 ? T : T2}" fill-opacity="${.4 + ((i * 7 + j * 3) % 6) / 10}"/>`).join('')).join('') + tx(366, 260, '600 DPI', 26, A) + tx(115, 350, 'PDF · Word · PNG', 22, M),
+  codelist: () => ['I10', 'I11.*', 'I12.0', 'I13.9', 'E11.*', 'C09AA02', 'A10BA02'].map((c, i) => `<rect x="0" y="${10 + i * 60}" width="${[300, 250, 330, 280, 260, 360, 340][i]}" height="44" rx="8" fill="rgba(46,196,166,${i % 2 ? .1 : .18})"/>` + tx(20, 32 + i * 60, c, 28, i < 4 ? T : A, 'start') + tx([300, 250, 330, 280, 260, 360, 340][i] - 20, 32 + i * 60, '✓', 24, M, 'end')).join(''),
+  drugs: () => `<g transform="rotate(-30 120 120)"><rect x="40" y="80" width="200" height="80" rx="40" fill="${T}"/><rect x="140" y="80" width="100" height="80" rx="40" fill="${A}"/><rect x="140" y="80" width="40" height="80" fill="${A}"/></g>` + ln(30, 420, 410, 420, M) + `<path d="M30,300 L110,300 L110,330 L210,330 L210,360 L300,360 L300,375 L410,375" fill="none" stroke="${T}" stroke-width="5"/>` + circ(110, 300, 9, A) + circ(210, 330, 9, A) + circ(300, 360, 9, A) + tx(380, 330, '$', 34, T),
+  graphical: () => box(0, 30, 125, 380, { stroke: M, sw: 2 }) + box(147, 30, 125, 380, { stroke: M, sw: 2 }) + box(294, 30, 125, 380, { stroke: M, sw: 2 }) + Array.from({ length: 12 }, (_, i) => { const x = 22 + (i % 3) * 40, y = 90 + Math.floor(i / 3) * 62; return circ(x, y, 11, i < 5 ? T : M) + `<path d="M${x - 14},${y + 34} Q${x},${y + 8} ${x + 14},${y + 34}Z" fill="${i < 5 ? T : M}"/>`; }).join('') + `<rect x="175" y="120" width="70" height="38" rx="19" fill="${T}"/><rect x="175" y="250" width="70" height="38" rx="5" fill="${A}"/>` + tx(210, 205, 'vs', 26, M) + `<rect x="322" y="200" width="30" height="170" fill="${T}"/><rect x="362" y="260" width="30" height="110" fill="${A}"/>` + tx(356, 120, 'HR', 26, W) + tx(356, 160, '0.72', 30, T),
+  submissions: () => [['Submitted', T], ['Under review', A], ['Major revision', R], ['Resubmitted', T], ['Accepted', G]].map(([s, c], i) => circ(30, 30 + i * 95, 16, c) + (i < 4 ? ln(30, 50 + i * 95, 30, 105 + i * 95, M, 3) : '') + `<rect x="70" y="${8 + i * 95}" width="${[260, 300, 320, 280, 230][i]}" height="44" rx="8" fill="rgba(46,196,166,.1)"/>` + tx(88, 31 + i * 95, s, 24, c, 'start')).join('')
+};
+const INFO = {
+  prismaflow: ['PRISMA 2020', 'PRISMA 流程圖', '系統性回顧的文獻篩選流程，數字自動推算'],
+  cohortflow: ['Cohort selection', '病人選取流程圖', '逐步排除、自動算剩餘人數，分成暴露與對照組'],
+  timeline: ['Study design diagram', '研究設計時間軸', '以 Day 0 為中心，標出排除、共變項與追蹤期間'],
+  forestplot: ['Forest plot', '森林圖', '次族群、敏感度分析或統合分析的效果量與 95% CI'],
+  evalue: ['E-value', 'E-value 計算器', '未測量干擾要多強，才能推翻你的結果'],
+  effectsize: ['Effect size & sample size', '效果量與樣本數', '樣本數、NNT、OR 換 RR，附可貼進論文的句子'],
+  dag: ['Causal DAG', '因果圖 DAG', '找出後門路徑與最小充分調整集合'],
+  sankey: ['Treatment pathways', '治療路徑 Sankey 圖', '用藥轉換與停藥，一張圖看清楚'],
+  exposure: ['Exposure definition', '暴露定義示意圖', '給藥天數、grace period、stockpiling 與換藥'],
+  panels: ['Multi-panel figure', '多面板圖組合', '排成 A、B、C 面板，以期刊寬度與 DPI 匯出'],
+  rob2: ['Cochrane RoB 2', 'RoB 2 偏誤風險', '隨機對照試驗的偏誤風險評估與紅綠燈圖'],
+  robinsi: ['ROBINS-I V2', 'ROBINS-I 偏誤風險', '非隨機介入研究的偏誤風險評估與摘要圖'],
+  figureconvert: ['DPI & format', '圖片 DPI 與格式轉換', 'PDF、Word、圖片轉成期刊要的 DPI 與格式'],
+  codelist: ['Code lists', '代碼清單產生器', 'ICD、ATC 與健保代號清單，附 SAS／R／SQL 語法'],
+  drugs: ['Taiwan drug lookup', '台灣藥品速查', '健保價、價格歷程、給付規定、許可證與外觀'],
+  graphical: ['Graphical abstract', '圖文摘要', '族群、比較組與主要結果，排成期刊要的圖文摘要'],
+  submissions: ['Submission tracker', '投稿與專案追蹤', '每一輪投稿與 reviewer 往來，都在同一個地方']
+};
+const k = location.hash.slice(1) || 'forestplot', [eb, h, s] = INFO[k];
+document.getElementById('eb').textContent = eb;
+const hh = document.getElementById('h'); hh.textContent = h; if (h.length > 8) hh.className = 'long';
+document.getElementById('s').textContent = s;
+document.getElementById('f').innerHTML = `jschang0512.github.io/<b>Research-toolkit/${k}</b>`;
+document.getElementById('art').innerHTML = `<svg viewBox="0 0 420 440" aria-hidden="true">${ART[k]()}</svg>`;
+</script>
+</body></html>
