@@ -76,6 +76,7 @@ node .github/scripts/tw-drug-watch.mjs "$WORK/out" "$WORK/prev" "${args[@]}" || 
 node .github/scripts/tw-drug-safety.mjs "$WORK/out" "$WORK/prev" --comms "$WORK/src/fda53.json" --rmp "$WORK/src/fda54.json" || exit 1
 node .github/scripts/tw-drug-atc.mjs "$WORK/out" "$WORK/prev" --atc "$(ls "$WORK/src/fda41"/*.json 2>/dev/null | head -1)" || exit 1
 node .github/scripts/tw-drug-rules.mjs "$WORK/out" "$WORK/prev/rules.json" 2>&1 | grep -v '^Syntax Error' || true
+node .github/scripts/tw-drug-summary.mjs "$WORK/out" || exit 1
 [ -f "$WORK/out/rules.json" ] || { echo "ERROR: rules.json was not written"; exit 1; }
 
 # keep the local copy that localhost testing reads up to date

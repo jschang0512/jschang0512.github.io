@@ -105,6 +105,7 @@ jobs:
           node .github/scripts/tw-drug-safety.mjs /tmp/out /tmp/prev --comms /tmp/src/fda53.json --rmp /tmp/src/fda54.json
           node .github/scripts/tw-drug-atc.mjs /tmp/out /tmp/prev --atc "$(find /tmp/src/fda41 -name '*.json' 2>/dev/null | head -1)"
           node .github/scripts/tw-drug-rules.mjs /tmp/out /tmp/prev/rules.json
+          node .github/scripts/tw-drug-summary.mjs /tmp/out
           node -e "const m=require('/tmp/out/meta.json'); console.log('reused:', m.reused.join(', ') || 'none')" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to tw-drugs-data

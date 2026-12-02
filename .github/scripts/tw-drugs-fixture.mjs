@@ -30,6 +30,11 @@ const lics = new Set([...files['fda-paid'].rows, ...files['fda-rest'].rows].map(
 for (const n of ['fda-more-paid', 'fda-more-rest']) { const d = read(n); files[n] = { ...d, more: pick(d.more, lics) }; }
 
 const ex = read('extra'); files.extra = { ...ex, looks: pick(ex.looks, lics), leaflets: pick(ex.leaflets, lics) };
+if (fs.existsSync(path.join(src, 'looks.json'))) {
+  files.looks = { v: ex.v, base: ex.base, lookCols: ex.lookCols, looks: files.extra.looks };
+  files.leaflets = { v: ex.v, base: ex.base, leaflets: files.extra.leaflets };
+}
+if (fs.existsSync(path.join(src, 'summary.json'))) files.summary = read('summary');
 const hi = read('hist'); files.hist = { ...hi, hist: pick(hi.hist, codes) };
 const al = read('alerts'); files.alerts = { ...al, recalls: pick(al.recalls, lics), short: pick(al.short, lics), recovered: pick(al.recovered, lics) };
 const ai = read('alerts-index'); files['alerts-index'] = { ...ai, short: ai.short.filter((l) => lics.has(l)), recall: pick(ai.recall, lics) };

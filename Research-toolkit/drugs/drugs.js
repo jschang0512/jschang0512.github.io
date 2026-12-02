@@ -546,7 +546,8 @@ function groupBars(r) {
 function looksTab(r, f) {
   if (!f) return `<p class="hint">${fdaD ? T('找不到對應的許可證資料。', 'No matching licence record.') : T('許可證資料載入中…', 'Loading licence data…')}</p>`;
   if (!extraD) return `<p class="hint">${T('外觀資料載入中…', 'Loading appearance data…')}</p>`;
-  const looks = extraD.looks[f[F.licence]] || [], lf = extraD.leaflets[f[F.licence]];
+  const looks = extraD.looks[f[F.licence]] || [], lf = extraD.leaflets ? extraD.leaflets[f[F.licence]] : null;
+  if (!extraD.leaflets) loadLeaflets();
   const C = {}; extraD.lookCols.forEach((c, i) => (C[c] = i));
   const part = looks.length ? looks.map((l) => {
     const cap = [f[F.zh] || f[F.en], [l[C.shape], l[C.colour], l[C.size] ? l[C.size] + ' mm' : '', [l[C.mark1], l[C.mark2]].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')].join('\n');
@@ -906,6 +907,7 @@ function render() {
     $('ovWrap').innerHTML = ''; $('status').innerHTML = '';
     $('out').innerHTML = homeHTML();
     drawDash();
+    warmIndexes();
     return;
   }
   last = search();
@@ -964,6 +966,7 @@ function render() {
     (total > used ? `<div class="more"><button type="button" id="btnMore">${T(`再顯示 ${Math.min(100, total - used)} 筆`, `Show ${Math.min(100, total - used)} more`)}</button></div>` : '') +
     (last.lic.length ? `<section class="lic-sec"${S.scope === 'lic' ? ' data-only' : ''}><div class="lic-h"${S.scope === 'lic' ? ' hidden' : ''}><h2>${T('沒有健保代號的許可證', 'Licences without an NHI code')} <span class="n">${last.lic.length}</span></h2><p>${T('健保沒有收載，所以沒有健保價。多半是自費處方藥、指示藥或成藥；點開看許可證資料與同成分的健保品項。', 'Not on the NHI list, so there is no NHI price. Mostly self-paid prescription drugs, pharmacy medicines or general-sale products; open one for its licence record and the NHI items with the same ingredients.')}</p></div>${(() => { const ul = `<ul class="res${S.rview === 'table' ? ' tbl' : S.rview === 'cards' ? ' cards' : ''}">${S.rview === 'table' ? tblHeadHTML() : ''}${licListHTML(last.lic)}</ul>`; return S.rview === 'table' ? `<div class="tbl-wrap">${ul}</div>` : ul; })()}${last.lic.length > 50 ? `<p class="hint">${T(`只列前 50 張，請加關鍵字縮小範圍`, `Showing the first 50; add words to narrow it down`)}</p>` : ''}</section>` : '');
   hydrate($('out'));
+  warmIndexes();
   if (total && !extraD) whenIdle(loadExtra);   // photos for the cards
   if (Q !== autoQ) {
     autoQ = Q;
@@ -1533,6 +1536,11 @@ function licOptions(d) {
 // several files often arrive within a few frames of each other: draw once for all of them
 let renderQ = 0;
 function renderSoon() { if (renderQ) return; renderQ = requestAnimationFrame(() => { renderQ = 0; render(); }); }
+let warmQ = false;
+function warmIndexes() {
+  if (warmQ || !nhiD) return; warmQ = true;
+  whenIdle(() => { warmQ = false; if (!nhiD) return; haystack(); indHay(); if (fdaD && fdaD.complete) licOnlyRows(); vocabulary(); });
+}
 const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(() => fn(), { timeout: 1500 }) : setTimeout(fn, 200));
 function loadFda() {
   if (fdaP) return fdaP;
@@ -1555,6 +1563,11 @@ function loadFdaAll() {
     if (open.size) { loadMore(); refreshShown(); } else renderSoon();
   }).catch((e) => { fdaAllP = null; RT.toast(String(e.message || e), 5000); });
   return fdaAllP;
+}
+let leafP = null;
+function loadLeaflets() {
+  if (!leafP) leafP = TW.leaflets().then(() => refreshShown()).catch(() => { leafP = null; });
+  return leafP;
 }
 function loadExtra() {
   if (extraP) return extraP;
@@ -2402,7 +2415,7 @@ TW.nhi().then((d) => {
   $('aForm').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(forms).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([f]) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
   syncAdv();
   if (S.scope !== 'paid') { loadAll(); loadFdaAll(); }
-  TW.meta().then((m) => { const first = !metaD; metaD = m; if (first && $('act')) drawActivity(); $('srcNote').textContent = TW.sourceNote() + T(` 本次資料整理於 ${m.built}。`, ` This copy was built on ${m.built}.`); });
+  TW.meta().then((m) => { const first = !metaD; metaD = m; if (first && $('act')) drawActivity(); $('srcNote').textContent = TW.sourceNote() + T(` 本次資料整理於 ${m.built}。`, ` This copy was built on ${m.built}.`); drawOffline(); });
   render();
   if (startCode) { if (S.view !== 'search') setView('search', true); goCode(startCode); }
   // licences come second: search works as soon as the NHI list is in
@@ -2471,9 +2484,15 @@ function tmName(code, rs) {
 async function drawDash() {
   const box = $('tm'); if (!box) return;
   const byQ = S.tmBy === 'q';
-  if (byQ && !usageD) { box.innerHTML = `<p class="hint">${T('載入醫令量…', 'Loading claims…')}</p>`; try { await loadUsage(); } catch (e) { /* fall back to items */ } if (!$('tm')) return; }
+  let SM = null;
+  if (byQ) { try { SM = await TW.summary(); } catch (e) { SM = null; } if (!$('tm')) return; }
+  if (byQ && !(SM && SM.claims) && !usageD) { box.innerHTML = `<p class="hint">${T('載入醫令量…', 'Loading claims…')}</p>`; try { await loadUsage(); } catch (e) { /* fall back to items */ } if (!$('tm')) return; }
   const yi = usageD ? usageD.years.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop() : -1;
-  const val = (r) => (byQ && usageD && yi >= 0 ? ((usageD.q[r[N.code]] || [])[yi] || [0])[0] || 0 : 1);
+  // with the summary, an ATC code's claims are shared evenly among its reimbursed items (only the sums are drawn)
+  let perAtc = null;
+  if (byQ && SM && SM.claims) { const n = {}; nhiD.rows.forEach((r) => { if (r[N.price] > 0) n[r[N.atc] || ''] = (n[r[N.atc] || ''] || 0) + 1; }); perAtc = (r) => (SM.claims.atc[r[N.atc] || ''] || 0) / (n[r[N.atc] || ''] || 1); }
+  const claimYear = perAtc ? SM.claims.year : usageD && yi >= 0 ? usageD.years[yi].year : null;
+  const val = (r) => (!byQ ? 1 : perAtc ? perAtc(r) : usageD && yi >= 0 ? ((usageD.q[r[N.code]] || [])[yi] || [0])[0] || 0 : 1);
   let path = S.tmPath || '';
   const pool = nhiD.rows.filter((r) => r[N.price] > 0 && (!path || String(r[N.atc] || '').startsWith(path)));
   pool.forEach((r) => { r._v = val(r); });
@@ -2499,7 +2518,7 @@ async function drawDash() {
   $('tmPath').innerHTML = path ? crumbs.map(([p, t], i) => (i === crumbs.length - 1 ? `<b>${esc(t)}</b>` : `<button type="button" class="lnk" data-tmup="${esc(p)}">${esc(t)}</button><span aria-hidden="true">›</span>`)).join('') +
     `<button type="button" class="small tm-list" data-tmlist="${esc(path)}">${T(`列出這 ${pool.length.toLocaleString()} 項`, `List these ${pool.length.toLocaleString()}`)} ›</button>` : '';
   $('tmPath').hidden = !path;
-  $('tmNote').textContent = (byQ && usageD && yi >= 0 ? T(`${usageD.years[yi].year} 年健保醫令量。`, `NHI claims in ${usageD.years[yi].year}. `) : T('面積是給付中的品項數。', 'Area is the number of reimbursed items. '))
+  $('tmNote').textContent = (byQ && claimYear ? T(`${claimYear} 年健保醫令量。`, `NHI claims in ${claimYear}. `) : T('面積是給付中的品項數。', 'Area is the number of reimbursed items. '))
     + (len >= 7 ? T('這一層是成分，點一格列出那個成分的品項。', 'This level is single substances; click one to list its items.') : T('點一格看下一層，最深到單一成分。', 'Click a block to go one level deeper, down to single substances.'));
   drawActivity();
 }
@@ -2513,14 +2532,16 @@ async function drawActivity() {
   if (!actCache && metaD) { try { const k = JSON.parse(localStorage.getItem(ck) || 'null'); if (k && k.key === key) actCache = k.h; } catch (e) { /* none */ } }
   if (actCache) { box.innerHTML = actCache; return; }
   if (!drawActivity.waited) { drawActivity.waited = true; await new Promise((r) => whenIdle(r)); if (!$('act')) return; if (actCache) { $('act').innerHTML = actCache; return; } }
-  let H = null;
-  try { [H] = await Promise.all([TW.histAll(), loadAlerts().catch(() => null)]); } catch (e) { box.innerHTML = `<p class="hint">${T('歷史價格讀不到。', 'Could not load the price history.')}</p>`; return; }
-  const end = metaD && metaD.built ? metaD.built.slice(0, 7) : new Date().toISOString().slice(0, 7);
+  let H = null, SM = null;
+  try { SM = await TW.summary(); } catch (e) { SM = null; }
+  if (!SM) try { [H] = await Promise.all([TW.histAll(), loadAlerts().catch(() => null)]); } catch (e) { box.innerHTML = `<p class="hint">${T('歷史價格讀不到。', 'Could not load the price history.')}</p>`; return; }
+  const end = SM ? SM.end : metaD && metaD.built ? metaD.built.slice(0, 7) : new Date().toISOString().slice(0, 7);
   const months = []; { let [y, m] = end.split('-').map(Number); for (let i = 0; i < 12; i++) { months.unshift(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } }
   const idx = new Map(months.map((m, i) => [m, i])), z = () => months.map(() => 0);
   const R = { add: z(), down: z(), up: z(), off: z(), short: z(), back: z() };
   const first = months[0].replace('-', '');
-  Object.values(H.hist).forEach((s) => {
+  if (SM) Object.keys(R).forEach((k) => { R[k] = SM.act[k] || z(); });
+  else Object.values(H.hist).forEach((s) => {
     if (s.slice(s.lastIndexOf(';') + 1, s.lastIndexOf(';') + 7) < first) return;     // the last change is before the window: skip the parse
     let prev = null;
     s.split(';').forEach((x) => {
@@ -2534,7 +2555,8 @@ async function drawActivity() {
       prev = p;
     });
   });
-  if (alertsD) {
+  const withAlerts = SM ? SM.hasAlerts : !!alertsD;
+  if (!SM && alertsD) {
     Object.values(alertsD.short).forEach((s) => { const i = idx.get(String(s[0]).slice(0, 7)); if (i != null) R.short[i]++; });
     Object.values(alertsD.recovered).forEach((s) => { const i = idx.get(String(s[0]).slice(0, 7)); if (i != null) R.back[i]++; });
   }
@@ -2544,7 +2566,7 @@ async function drawActivity() {
   };
   const mlab = (m) => String(+m.slice(5));
   actCache = row('add', '新收載', 'Newly listed', 'g-add') + row('down', '調降價', 'Price cut', 'g-down') + row('up', '調升價', 'Price raised', 'g-up') + row('off', '取消給付', 'Delisted', 'g-off')
-    + (alertsD ? row('short', '缺藥公告', 'Shortage notices', 'g-short', T('仍在缺的', 'still short')) + row('back', '恢復供應', 'Back in supply', 'g-back') : '')
+    + (withAlerts ? row('short', '缺藥公告', 'Shortage notices', 'g-short', T('仍在缺的', 'still short')) + row('back', '恢復供應', 'Back in supply', 'g-back') : '')
     + `<div class="ar ax"><span class="an"></span><span class="ab">${months.map((m) => `<span>${mlab(m)}</span>`).join('')}</span><b class="as">${T('合計', 'Total')}</b></div>`
     + `<p class="hint" style="margin:6px 0 0">${T('依健保署價格歷史與食藥署公告，到 ', 'From NHIA price history and TFDA notices, up to ')}${esc(end)}${T('。', '.')}</p>`;
   if ($('act')) $('act').innerHTML = actCache;
@@ -2667,3 +2689,22 @@ function countryHTML(rows, lic) {
 
 // the treemap is laid out for its width: again when that changes
 window.addEventListener('resize', RT.debounce(() => { if ($('tm')) drawDash(); }, 200));
+
+/* ---------- F. without a connection ---------- */
+// every data file into this browser (IndexedDB), so the lookup works on a ward or a plane; the page itself is kept
+// by the service worker
+async function drawOffline() {
+  const box = $('offline'); if (!box) return;
+  const ready = await TW.offlineReady();
+  box.innerHTML = ready
+    ? `<span class="off-ok">${T(`已可離線使用（資料 ${esc(metaD ? metaD.built : '')}）`, `Ready to use offline (data of ${esc(metaD ? metaD.built : '')})`)}</span>`
+    : `<button type="button" class="small" id="offBtn">${T('下載全部資料，離線也能查', 'Download all data for offline use')}</button> <span class="hint" id="offMsg">${T('約 25 MB，存在這個瀏覽器裡', 'about 25 MB, kept in this browser')}</span>`;
+  const b = $('offBtn'); if (!b) return;
+  b.onclick = async () => {
+    b.disabled = true;
+    const r = await TW.fetchAll((d, n) => { $('offMsg').textContent = T(`下載中 ${d}/${n}…`, `Downloading ${d} of ${n}…`); });
+    if (r.failed.length) { b.disabled = false; $('offMsg').textContent = T(`有 ${r.failed.length} 個檔案沒有下載成功，請再試一次`, `${r.failed.length} file(s) failed; try again`); return; }
+    loadAll(); loadFdaAll(); loadMore();
+    drawOffline();
+  };
+}

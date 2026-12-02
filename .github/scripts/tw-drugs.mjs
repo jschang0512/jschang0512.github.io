@@ -219,7 +219,11 @@ console.log('fda-more-rest.json', w('fda-more-rest.json', { v, cols: FDA_MORE, m
 meta.counts.licencesPaid = fda.filter(isPaidLic).length;
 meta.fdaCols = coreCols;
 console.log('hist.json', w('hist.json', { v, hist }));
-console.log('extra.json', w('extra.json', { v, base: MCP, lookCols: LOOK_COLS, looks, leaflets }));
-meta.counts.looks = Object.keys(looks).length; meta.counts.leaflets = Object.keys(leaflets).length;
+console.log('extra.json', w('extra.json', { v, base: MCP, lookCols: LOOK_COLS, looks, leaflets }));   // kept for pages cached before the split
+// the same in two parts: appearance (small, read for the photos in the result list) and the leaflet and carton
+// links (most of the size, read only when an item's licence tab is opened)
+console.log('looks.json', w('looks.json', { v, base: MCP, lookCols: LOOK_COLS, looks }));
+console.log('leaflets.json', w('leaflets.json', { v, base: MCP, leaflets }));
+meta.counts.looks = Object.keys(looks).length; meta.counts.leaflets = Object.keys(leaflets).length; meta.counts.lookParts = 1;
 w('meta.json', meta);  // written last: meta.v names the data version the pages load
 console.log(JSON.stringify(meta.counts), 'licence types', Object.keys(typeMap).length, reused.length ? 'reused: ' + reused.join(', ') : 'all sources fresh');
