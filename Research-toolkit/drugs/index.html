@@ -24,7 +24,7 @@
 addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.catch(function(){});v.updateCallbackDone.catch(function(){});}});</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<link rel="stylesheet" href="drugs.css?v=49cd76f2">
+<link rel="stylesheet" href="drugs.css?v=c47aa247">
 </head>
 <body>
 <header class="topbar">
@@ -34,14 +34,14 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
 </header>
 
 <main class="dr">
-  <nav class="views" id="views" role="tablist" aria-label="檢視">
+  <nav class="views" id="views" role="tablist" aria-label="檢視" data-en-aria="Views">
     <button type="button" role="tab" data-view="search" data-en="Search">搜尋</button>
     <button type="button" role="tab" data-view="pill" data-en="Pill finder">認藥丸</button>
     <button type="button" role="tab" data-view="batch" data-en="Batch lookup">批次查詢</button>
     <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="缺藥中" data-en-title="In short supply"></span></button>
-    <button type="button" class="help-b" id="btnHelp" aria-haspopup="dialog" aria-label="使用說明與快捷鍵" title="使用說明與快捷鍵（按 ?）">?</button>
+    <button type="button" class="help-b" id="btnHelp" aria-haspopup="dialog" aria-label="使用說明與快捷鍵" data-en-aria="Help and keyboard shortcuts" title="使用說明與快捷鍵（按 ?）" data-en-title="Help and keyboard shortcuts (press ?)">?</button>
   </nav>
-  <div class="subv" id="newsBar" role="tablist" aria-label="最新動態" hidden>
+  <div class="subv" id="newsBar" role="tablist" aria-label="最新動態" data-en-aria="Latest changes" hidden>
     <button type="button" role="tab" data-view="changes" data-en="This week">本週異動</button>
     <button type="button" role="tab" data-view="alerts" data-en="Shortages and recalls">缺藥與回收</button>
     <button type="button" role="tab" data-view="rules" data-en="Rule revisions">給付規定修訂</button>
@@ -50,7 +50,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   <section class="dr-search">
     <label class="dr-q">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="q" autocomplete="off" spellcheck="false" aria-label="搜尋藥品" placeholder="藥名、成分、適應症、健保代號、ATC 或許可證字號（按 / 開始）" data-en-ph="Name, ingredient, indication, NHI code, ATC or licence number (press /)">
+      <input type="search" id="q" autocomplete="off" spellcheck="false" aria-label="搜尋藥品" data-en-aria="Search drugs" placeholder="藥名、成分、適應症、健保代號、ATC 或許可證字號（按 / 開始）" data-en-ph="Name, ingredient, indication, NHI code, ATC or licence number (press /)">
     </label>
     <div class="dr-filters">
       <select id="scope" aria-label="給付狀態" data-en-aria="Reimbursement status">
@@ -61,7 +61,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
       </select>
       <button type="button" id="btnAdv" aria-expanded="false" aria-controls="adv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-en="Filters">篩選</span><span class="badge" id="advCount"></span></button>
       <span class="spacer"></span>
-      <select id="fSort" aria-label="排序">
+      <select id="fSort" aria-label="排序" data-en-aria="Sort">
         <option value="rel" data-en="Best match">最相關</option>
         <option value="pa" data-en="Price, low to high">支付價 低→高</option>
         <option value="pd" data-en="Price, high to low">支付價 高→低</option>
@@ -71,11 +71,11 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
       </select>
     </div>
     <div class="adv-scrim" id="advScrim" hidden></div>
-    <div class="adv" id="adv" hidden role="group" aria-label="篩選">
+    <div class="adv" id="adv" hidden role="group" aria-label="篩選" data-en-aria="Filters">
       <div class="adv-head"><b data-en="Filters">篩選</b><button type="button" class="small" id="advDone" data-en="Done">完成</button></div>
       <fieldset data-grp="pay"><legend><span data-en="Price and NHI">價格與給付</span><span class="badge"></span></legend>
         <label class="wide2"><span data-en="Price (NT$)">支付價（元）</span><span class="pair"><input id="aPmin" inputmode="decimal" placeholder="最低" data-en-ph="min"><i>～</i><input id="aPmax" inputmode="decimal" placeholder="最高" data-en-ph="max"></span></label>
-        <label class="wide2"><span data-en="First listed">首次收載</span><span class="pair"><input id="aFrom" type="month" aria-label="從"><i>～</i><input id="aTo" type="month" aria-label="到"></span></label>
+        <label class="wide2"><span data-en="First listed">首次收載</span><span class="pair"><input id="aFrom" type="month" aria-label="從" data-en-aria="From"><i>～</i><input id="aTo" type="month" aria-label="到" data-en-aria="To"></span></label>
         <label class="wide2"><span data-en="When a product has both packs, list">同品項有兩種包裝時列</span><select id="pack" aria-label="同一品項有鋁箔與一般包裝時列哪一種" data-en-aria="When a product has both packs, list which" title="同一品項同時有鋁箔包裝（代號末兩碼 G0）與一般包裝（00）時，只列一種" data-en-title="When a product has both a foil pack (code ends in G0) and a standard pack (00), list one">
         <option value="foil" data-en="Foil pack first">列鋁箔包裝</option>
         <option value="can" data-en="Standard pack first">列一般包裝</option>
@@ -145,16 +145,16 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     </dl>
   </div></dialog>
   <div class="cmp-tray" id="cmpTray" hidden></div>
-  <dialog class="cmp-dlg" id="cmpDlg" aria-label="比較">
+  <dialog class="cmp-dlg" id="cmpDlg" aria-label="比較" data-en-aria="Compare">
     <div class="cmp-head"><h2 data-en="Compare">比較</h2><button type="button" class="small" id="cmpCopy" data-en="Copy table">複製表格</button><button type="button" class="small" id="cmpClose" data-en="Close">關閉</button></div>
     <div id="cmpBody"></div>
   </dialog>
-  <dialog class="ing-dlg" id="ingDlg" aria-label="成分全貌">
+  <dialog class="ing-dlg" id="ingDlg" aria-label="成分全貌" data-en-aria="Ingredient overview">
     <div class="cmp-head"><h2 data-en="Ingredient overview">成分全貌</h2><button type="button" class="small" id="ingClose" data-en="Close">關閉</button></div>
     <div id="ingBody"></div>
   </dialog>
 
-  <dialog class="photo" id="photo" aria-label="藥品照片">
+  <dialog class="photo" id="photo" aria-label="藥品照片" data-en-aria="Drug photo">
     <div class="ph-img"><img id="phImg" alt=""></div>
     <div class="ph-bar"><div class="ph-cap" id="phCap"></div><a id="phLink" target="_blank" rel="noopener" data-en="Original ↗">原圖 ↗</a><button type="button" id="phClose" data-en="Close">關閉</button></div>
   </dialog>
@@ -166,8 +166,8 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261203a"></script>
+<script src="../shared/common.js?v=20261203b"></script>
 <script src="../shared/twdrugs.js?v=20261202b"></script>
-<script src="drugs.js?v=5fcf1758"></script>
+<script src="drugs.js?v=739bbb9b"></script>
 </body>
 </html>

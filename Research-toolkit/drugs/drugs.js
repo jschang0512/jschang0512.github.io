@@ -22,6 +22,10 @@ const CLS_EN = { '研發廠': 'Originator', 'BA/BE學名藥': 'BA/BE generic', '
 const CLS_KEY = { '研發廠': 'orig', 'BA/BE學名藥': 'babe', '一般學名藥': 'gen', '生物製劑': 'bio' };
 const clsName = (c) => (RT.lang === 'en' ? CLS_EN[c] || c : c);
 const COUNTRY = { TW: '台灣', IN: '印度', JP: '日本', DE: '德國', US: '美國', IT: '義大利', CN: '中國', CH: '瑞士', FR: '法國', GB: '英國', ES: '西班牙', BE: '比利時', KR: '韓國', AT: '奧地利', IE: '愛爾蘭', NL: '荷蘭', SE: '瑞典', DK: '丹麥', AU: '澳洲', CA: '加拿大', PR: '波多黎各', SI: '斯洛維尼亞', PT: '葡萄牙', GR: '希臘', HU: '匈牙利', PL: '波蘭', IL: '以色列', SG: '新加坡', TH: '泰國', MY: '馬來西亞', ID: '印尼', VN: '越南', FI: '芬蘭', NO: '挪威', CZ: '捷克', HR: '克羅埃西亞', BR: '巴西', AR: '阿根廷', MX: '墨西哥', TR: '土耳其', PK: '巴基斯坦', KE: '肯亞', ZA: '南非' };
+// dosage forms and prescription categories as written in the NHI and TFDA data: English names for the menus
+const FORM_EN = { '錠劑': 'Tablet', '膜衣錠': 'Film-coated tablet', '注射劑': 'Injection', '膠囊劑': 'Capsule', '乳膏劑': 'Cream', '點眼液劑': 'Eye drops', '糖衣錠': 'Sugar-coated tablet', '乾粉注射劑': 'Powder for injection', '軟膏劑': 'Ointment', '凍晶注射劑': 'Lyophilised injection', '外用凝膠劑': 'Topical gel', '內服液劑': 'Oral solution', '注射液劑': 'Solution for injection', '持續性藥效錠': 'Extended-release tablet', '糖漿劑': 'Syrup', '口內膏': 'Oral paste', '腸溶膜衣錠': 'Enteric film-coated tablet', '栓劑': 'Suppository', '軟膠囊劑': 'Soft capsule', '腸溶錠': 'Enteric tablet', '懸液劑': 'Suspension', '外用液劑': 'Topical solution', '持續性藥效膠囊劑': 'Extended-release capsule', '透析用液劑': 'Dialysis solution', '持續性藥效膜衣錠': 'Extended-release film-coated tablet', '內服顆粒劑': 'Oral granules', '注射液': 'Injection solution', '點眼膏劑': 'Eye ointment', '鼻用噴液劑': 'Nasal spray', '口溶錠': 'Orally disintegrating tablet', '咀嚼錠': 'Chewable tablet', '腸溶微粒膠囊劑': 'Enteric-coated pellets in capsule', '陰道錠': 'Vaginal tablet', '腸溶膠囊劑': 'Enteric capsule', '凍晶乾燥注射劑': 'Freeze-dried injection', '持續性膜衣錠': 'Extended-release film-coated tablet', '穿皮貼片劑': 'Transdermal patch', '持續性釋放錠': 'Sustained-release tablet', '口腔吸入劑': 'Oral inhalation', '持續性藥效肌肉注射用懸浮液': 'Long-acting intramuscular suspension', '散劑': 'Powder', '吸入劑': 'Inhalation', '貼片劑': 'Patch', '溶液劑': 'Solution', '乳劑': 'Emulsion', '凝膠劑': 'Gel', '噴霧劑': 'Spray' };
+const CAT_EN = { '須由醫師處方使用': 'Prescription only', '限由醫師使用': 'For use by physicians only', '醫師藥師藥劑生指示藥品': 'Pharmacy OTC (pharmacist-advised)', '成藥': 'OTC (general sale)', '乙類成藥': 'OTC class B', '甲類成藥': 'OTC class A', '本藥須由醫師處方使用(限由皮膚科專科醫師使用)': 'Prescription only (dermatologists)', '本藥限由醫師使用': 'For use by physicians only' };
+const enName = (table, v) => (RT.lang === 'en' && table[v] ? `${table[v]} · ${v}` : v);
 const countryName = (c) => (RT.lang === 'en' ? c : (COUNTRY[c] ? `${COUNTRY[c]} ${c}` : c));
 
 /* ---------- data ---------- */
@@ -879,7 +883,7 @@ function homeHTML() {
   const nShort = $('nAlerts').textContent;
   const task = (v, zh, en, szh, sen) => `<button type="button" class="task" data-home="${v}">${HOME_IC[v]}<b>${T(zh, en)}</b><span>${T(szh, sen)}</span></button>`;
   return `<div class="home">
-    <p class="home-stat">${T(`收錄 <b>${totalCodes().toLocaleString()}</b> 個健保藥品代號（給付中 ${fmtCount()}）`, `<b>${totalCodes().toLocaleString()}</b> NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() ? T(`、<b>${licTotal().toLocaleString()}</b> 張許可證`, ` and <b>${licTotal().toLocaleString()}</b> licences`) : ''}${metaD ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}。${T('在上面打字開始查，或從這裡開始：', ' Type above to search, or start here:')}</p>
+    <p class="home-stat">${T(`收錄 <b>${totalCodes().toLocaleString()}</b> 個健保藥品代號（給付中 ${fmtCount()}）`, `<b>${totalCodes().toLocaleString()}</b> NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() ? T(`、<b>${licTotal().toLocaleString()}</b> 張許可證`, ` and <b>${licTotal().toLocaleString()}</b> licences`) : ''}${metaD ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}${T('。', '. ')}${T('在上面打字開始查，或從這裡開始：', ' Type above to search, or start here:')}</p>
     <div class="tasks">${task('pill', '認一顆藥丸', 'Identify a pill', '依顏色、形狀、藥上的字', 'by colour, shape and imprint')}${task('batch', '一次查一串代號', 'Look up a list', '貼上清單，匯出一張表', 'paste a list, export one table')}${task('alerts', '缺藥與回收', 'Shortages and recalls', nShort ? `${nShort} 項缺藥中` : '食藥署公告', nShort ? `${nShort} in short supply` : 'TFDA notices')}${task('changes', '本週異動', "This week's changes", '價格、收載、給付規定', 'prices, listings, rules')}</div>
     ${rec.length || rq.length ? `<div class="recent"><div class="rh"><b>${T('最近查過', 'Recently viewed')}</b><button type="button" class="small" data-homeclr>${T('清除', 'Clear')}</button></div>
       ${rec.map((r) => `<button type="button" class="rc" data-go="${esc(r[N.code])}"><span>${esc(r[N.zh] || r[N.en])}</span><span class="cd">${esc(r[N.code])}</span><b>${r[N.price] > 0 ? '$' + fmtP(r[N.price]) : T('已取消給付', 'Delisted')}</b></button>`).join('')}
@@ -1263,10 +1267,11 @@ function openCmp() {
   const rs = cmpList().map((c) => nhiD.byCode.get(c));
   if (rs.length < 2) return;
   const lab = (x) => (Array.isArray(x) ? T(...x) : x);
-  $('cmpBody').innerHTML = `<table class="cmp-t"><tbody>${CMP_ROWS.map(([k, h]) => `<tr><th scope="row">${lab(k)}</th>${rs.map((r) => `<td>${h(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  $('cmpBody').innerHTML = cmpVizHTML(rs) + `<table class="cmp-t"><tbody>${CMP_ROWS.map(([k, h]) => `<tr><th scope="row">${lab(k)}</th>${rs.map((r) => `<td>${h(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   $('cmpDlg').showModal();
   loadExtra(); loadAlerts();
-  loadUsage().then(() => { $('cmpBody').querySelectorAll('[data-cmpuse]').forEach((el) => { const u = cmpUse(nhiD.byCode.get(el.dataset.cmpuse)); el.innerHTML = u && u.v ? `<b>${fmtN(u.v)}</b><small>${u.y}</small>` : '—'; }); }).catch(() => {});
+  drawCmpHist(rs);
+  loadUsage().then(() => { drawCmpUse(rs); $('cmpBody').querySelectorAll('[data-cmpuse]').forEach((el) => { const u = cmpUse(nhiD.byCode.get(el.dataset.cmpuse)); el.innerHTML = u && u.v ? `<b>${fmtN(u.v)}</b><small>${u.y}</small>` : '—'; }); }).catch(() => {});
 }
 $('cmpTray').addEventListener('click', (e) => {
   const rm = e.target.closest('[data-cmprm]'); if (rm) { toggleCmp(rm.dataset.cmprm); return; }
@@ -1529,7 +1534,7 @@ let fdaP = null, extraP = null;
 function licOptions(d) {
     const cats = {}, countries = {};
     d.rows.forEach((f) => { if (f[F.category]) cats[f[F.category]] = (cats[f[F.category]] || 0) + 1; if (f[F.country]) countries[f[F.country]] = (countries[f[F.country]] || 0) + 1; });
-    $('aCat').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([c]) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    $('aCat').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([c]) => `<option value="${esc(c)}">${esc(enName(CAT_EN, c))}</option>`).join('');
     $('aCountry').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(countries).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([c]) => `<option value="${esc(c)}">${esc(countryName(c))}</option>`).join('');
     syncAdv();
 }
@@ -2412,7 +2417,7 @@ TW.nhi().then((d) => {
   nhiD = d;
   drawTray();
   const forms = {}; d.rows.forEach((r) => { if (r[N.price] > 0 && r[N.form]) forms[r[N.form]] = (forms[r[N.form]] || 0) + 1; });
-  $('aForm').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(forms).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([f]) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  $('aForm').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(forms).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([f]) => `<option value="${esc(f)}">${esc(enName(FORM_EN, f))}</option>`).join('');
   syncAdv();
   if (S.scope !== 'paid') { loadAll(); loadFdaAll(); }
   TW.meta().then((m) => { const first = !metaD; metaD = m; if (first && $('act')) drawActivity(); $('srcNote').textContent = TW.sourceNote() + T(` 本次資料整理於 ${m.built}。`, ` This copy was built on ${m.built}.`); drawOffline(); });
@@ -2509,7 +2514,7 @@ async function drawDash() {
   box.innerHTML = cells.map((x, i) => {
     const pct = (x.n / total) * 100, big = x.w > 74 && x.h > 40, mid = x.w > 30 && x.h > 22, name = tmName(x.l, x.rs);
     const leaf = !x.l || x.l.length >= 7;
-    return `<button type="button" class="tc${on === x.l ? ' on' : ''}" data-tmatc="${esc(x.l)}" data-leaf="${leaf ? 1 : ''}" style="left:${(x.x / W * 100).toFixed(3)}%;top:${(x.y / H * 100).toFixed(3)}%;width:${(x.w / W * 100).toFixed(3)}%;height:${(x.h / H * 100).toFixed(3)}%;--i:${Math.min(i, 12)}" title="${esc((x.l || '—') + ' ' + name)}：${fmt(x.n)}（${pct.toFixed(1)}%）· ${T(`${x.items} 項`, `${x.items} items`)}${leaf ? '' : T('；點開看下一層', '; click to open')}">
+    return `<button type="button" class="tc${on === x.l ? ' on' : ''}" data-tmatc="${esc(x.l)}" data-leaf="${leaf ? 1 : ''}" style="left:${(x.x / W * 100).toFixed(3)}%;top:${(x.y / H * 100).toFixed(3)}%;width:${(x.w / W * 100).toFixed(3)}%;height:${(x.h / H * 100).toFixed(3)}%;--i:${Math.min(i, 12)}" title="${esc((x.l || '—') + ' ' + name)}${T('：', ': ')}${fmt(x.n)}${T('（', ' (')}${pct.toFixed(1)}%${T('）', ')')} · ${T(`${x.items} 項`, `${x.items} items`)}${leaf ? '' : T('；點開看下一層', '; click to open')}">
       ${mid ? `<b>${esc(x.l || '—')}</b>` : ''}${big ? `<span>${esc(name)}</span><small>${pct >= 1 ? pct.toFixed(0) : pct.toFixed(1)}%</small>` : ''}</button>`;
   }).join('');
   // where we are, and a way back up
@@ -2562,7 +2567,7 @@ async function drawActivity() {
   }
   const row = (k, zh, en, tone, note) => {
     const a = R[k], mx = Math.max(1, ...a), sum = a.reduce((x, y) => x + y, 0);
-    return `<div class="ar"><span class="an">${T(zh, en)}${note ? `<small>${note}</small>` : ''}</span><span class="ab ${tone}" role="img" aria-label="${T(zh, en)}：${months.map((m, i) => m + ' ' + a[i]).join('、')}">${a.map((v, i) => `<i style="height:${v ? Math.max(8, (v / mx) * 100).toFixed(0) : 0}%" title="${months[i]}：${v.toLocaleString()}"></i>`).join('')}</span><b class="as">${sum.toLocaleString()}</b></div>`;
+    return `<div class="ar"><span class="an">${T(zh, en)}${note ? `<small>${note}</small>` : ''}</span><span class="ab ${tone}" role="img" aria-label="${T(zh, en)}${T('：', ': ')}${months.map((m, i) => m + ' ' + a[i]).join(T('、', ', '))}">${a.map((v, i) => `<i style="height:${v ? Math.max(8, (v / mx) * 100).toFixed(0) : 0}%" title="${months[i]}${T('：', ': ')}${v.toLocaleString()}"></i>`).join('')}</span><b class="as">${sum.toLocaleString()}</b></div>`;
   };
   const mlab = (m) => String(+m.slice(5));
   actCache = row('add', '新收載', 'Newly listed', 'g-add') + row('down', '調降價', 'Price cut', 'g-down') + row('up', '調升價', 'Price raised', 'g-up') + row('off', '取消給付', 'Delisted', 'g-off')
@@ -2653,7 +2658,7 @@ function dayHeatHTML(dates, tone, sel) {
   const mx = Math.max(1, ...days.map((k) => cnt[k] || 0)), n = days.reduce((a, k) => a + (cnt[k] || 0), 0);
   const weeks = Math.ceil(days.length / 7);
   const heads = []; for (let w = 0; w < weeks; w++) { const k = days[w * 7]; if (k && (w === 0 ? +k.slice(8) <= 7 : k.slice(8) <= '07')) heads.push(`<span style="grid-column:${w + 2}">${+k.slice(5, 7)}${T('月', '')}</span>`); }
-  const cells = days.map((k, i) => { const v = cnt[k] || 0, lv = v ? 1 + Math.min(3, Math.floor((v / mx) * 4)) : 0; return `<button type="button" class="d${lv ? ' l' + lv : ''}" style="grid-column:${Math.floor(i / 7) + 2};grid-row:${(i % 7) + 2}" data-amonth="${k}" aria-pressed="${sel === k}" title="${k}：${v}" aria-label="${k} ${v}"${v ? '' : ' tabindex="-1"'}></button>`; }).join('');
+  const cells = days.map((k, i) => { const v = cnt[k] || 0, lv = v ? 1 + Math.min(3, Math.floor((v / mx) * 4)) : 0; return `<button type="button" class="d${lv ? ' l' + lv : ''}" style="grid-column:${Math.floor(i / 7) + 2};grid-row:${(i % 7) + 2}" data-amonth="${k}" aria-pressed="${sel === k}" title="${k}${T('：', ': ')}${v}" aria-label="${k} ${v}"${v ? '' : ' tabindex="-1"'}></button>`; }).join('');
   return `<div class="dheat-w"><div class="dheat ${tone}" role="group" aria-label="${T(`過去一年每天的公告，共 ${n} 件`, `Notices each day of the past year, ${n} in all`)}">${heads.join('')}${['日', '一', '二', '三', '四', '五', '六'].map((d, i) => (i % 2 ? `<span class="wd" style="grid-row:${i + 2}">${T(d, 'SMTWTFS'[i])}</span>` : '')).join('')}${cells}</div></div>
     <p class="hint" style="margin:2px 0 10px">${T(`過去一年 ${n} 件；點一天只看那天。`, `${n} in the past year; click a day to see only that day.`)}</p>`;
 }
@@ -2684,7 +2689,7 @@ function countryHTML(rows, lic) {
   const top = list.slice(0, 7), rest = list.slice(7).reduce((a, b) => a + b[1], 0);
   return `<span class="k">${T('製造國', 'Made in')}</span><div><div class="bar cbar">${tw ? `<button type="button" class="c-tw" style="width:${pct(tw)}" data-ovcountry="TW" aria-label="${T('國產', 'Taiwan')} ${tw}"></button>` : ''}${top.map(([c, v], i) => `<button type="button" class="c-im" style="width:${pct(v)};--o:${(1 - i * 0.11).toFixed(2)}" data-ovcountry="${esc(c)}" aria-label="${esc(countryName(c))} ${v}"></button>`).join('')}${rest ? `<button type="button" class="c-im" style="width:${pct(rest)};--o:.2" aria-label="${T('其他', 'Other')} ${rest}" disabled></button>` : ''}</div>
     <div class="legend">${tw ? `<button type="button" data-ovcountry="TW" aria-pressed="${on === 'TW'}"><span class="dot c-tw"></span>${T('國產', 'Taiwan')} <b>${tw}</b> <small>${((tw / n) * 100).toFixed(0)}%</small></button>` : ''}${top.map(([c, v], i) => `<button type="button" data-ovcountry="${esc(c)}" aria-pressed="${on === c}"><span class="dot c-im" style="--o:${(1 - i * 0.11).toFixed(2)}"></span>${esc(countryName(c))} <b>${v}</b></button>`).join('')}${rest ? `<span>${T('其他', 'other')} <b>${rest}</b></span>` : ''}</div>
-    <p class="hint" style="margin:2px 0 0">${T(`依 ${n} 張許可證；輸入 ${n - tw}（${(((n - tw) / n) * 100).toFixed(0)}%）。`, `From ${n} licences; ${n - tw} imported (${(((n - tw) / n) * 100).toFixed(0)}%).`)}</p></div>`;
+    <p class="hint" style="margin:2px 0 0">${T(`依 ${n} 張許可證；輸入 ${n - tw}${T('（', ' (')}${(((n - tw) / n) * 100).toFixed(0)}%）。`, `From ${n} licences; ${n - tw} imported (${(((n - tw) / n) * 100).toFixed(0)}%).`)}</p></div>`;
 }
 
 // the treemap is laid out for its width: again when that changes
@@ -2707,4 +2712,59 @@ async function drawOffline() {
     loadAll(); loadFdaAll(); loadMore();
     drawOffline();
   };
+}
+
+/* ---------- G. the compare dialog in pictures: price now, price over the years, claims per year ---------- */
+var CMP_COL = ['#3b6fd8', '#d8572a', '#1d9e75', '#8f6bcf', '#c9962e', '#d4537e'];
+function cmpName(r) { const n = r[N.zh] || r[N.en] || r[N.code]; return n.length > 18 ? n.slice(0, 17) + '…' : n; }
+function cmpVizHTML(rs) {
+  const mx = Math.max(...rs.map((r) => r[N.price] || 0), 0.01);
+  const legend = `<div class="cv-leg">${rs.map((r, i) => `<span><i style="background:${CMP_COL[i]}"></i>${esc(cmpName(r))}</span>`).join('')}</div>`;
+  const bars = rs.map((r, i) => { const p = r[N.price] || 0; return `<div class="cv-row"><span class="cv-n" title="${esc(r[N.zh] || r[N.en])}">${esc(cmpName(r))}</span><span class="cv-b"><i style="width:${((p / mx) * 100).toFixed(1)}%;background:${CMP_COL[i]}"></i></span><b>${p > 0 ? '$' + fmtP(p) : T('已取消', 'Delisted')}</b></div>`; }).join('');
+  return `<section class="cmp-viz">${legend}
+    <div class="cv-grid">
+      <div class="cv-card"><h3>${T('支付價', 'NHI price')}</h3>${bars}</div>
+      <div class="cv-card"><h3>${T('價格歷程', 'Price over the years')}</h3><div id="cvHist"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>
+      <div class="cv-card"><h3>${T('每年醫令量', 'Claims per year')}</h3><div id="cvUse"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>
+    </div></section>`;
+}
+// step lines on one time axis; each item from its first listing
+async function drawCmpHist(rs) {
+  let H;
+  try { H = await Promise.all(rs.map((r) => TW.hist(r[N.code]))); } catch (e) { if ($('cvHist')) $('cvHist').innerHTML = `<p class="hint">${T('價格歷程讀不到。', 'Could not load the price history.')}</p>`; return; }
+  const box = $('cvHist'); if (!box) return;
+  const t = (d) => Date.parse(d + 'T00:00:00Z'), now = Date.now();
+  const all = H.flat().filter((x) => x.date);
+  if (!all.length) { box.innerHTML = `<p class="hint">${T('沒有價格歷程。', 'No price history.')}</p>`; return; }
+  const t0 = Math.min(...all.map((x) => t(x.date))), pmax = Math.max(...all.map((x) => x.price), 0.01);
+  const W = 320, Hh = 150, L = 38, Rr = 6, Tp = 8, B = 20, X = (v) => L + ((v - t0) / Math.max(1, now - t0)) * (W - L - Rr), Y = (p) => Tp + (1 - p / pmax) * (Hh - Tp - B);
+  const y0 = new Date(t0).getUTCFullYear(), y1 = new Date(now).getUTCFullYear(), step = Math.max(1, Math.ceil((y1 - y0) / 5));
+  let axis = '';
+  for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) { const x = X(Date.UTC(y, 0, 1)); axis += `<line x1="${x}" y1="${Hh - B}" x2="${x}" y2="${Hh - B + 3}" class="cv-ax"/><text x="${x}" y="${Hh - 6}" text-anchor="middle">${y}</text>`; }
+  [0, 0.5, 1].forEach((f) => { const p = pmax * f; axis += `<text x="${L - 4}" y="${Y(p) + 3}" text-anchor="end">${fmtP(+p.toFixed(p < 10 ? 2 : 0))}</text><line x1="${L}" y1="${Y(p)}" x2="${W - Rr}" y2="${Y(p)}" class="cv-grid-l"/>`; });
+  const lines = H.map((h, i) => {
+    if (!h.length) return '';
+    let d = '';
+    h.forEach((x, k) => { const xx = X(t(x.date)), yy = Y(x.price); d += k ? `H${xx.toFixed(1)}V${yy.toFixed(1)}` : `M${xx.toFixed(1)},${yy.toFixed(1)}`; });
+    const last = h[h.length - 1]; d += `H${X(now).toFixed(1)}`;
+    return `<path d="${d}" fill="none" stroke="${CMP_COL[i]}" stroke-width="2"${last.price === 0 ? ' stroke-dasharray="4 3"' : ''}/>`;
+  }).join('');
+  box.innerHTML = `<svg class="cv-svg" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${T('各品項的支付價歷程', 'Price history of each item')}">${axis}<line x1="${L}" y1="${Hh - B}" x2="${W - Rr}" y2="${Hh - B}" class="cv-ax"/>${lines}</svg>`;
+}
+// claims per year, grouped bars
+function drawCmpUse(rs) {
+  const box = $('cvUse'); if (!box) return;
+  if (!usageD || !usageD.years.length) { box.innerHTML = `<p class="hint">${T('沒有醫令量資料。', 'No claims data.')}</p>`; return; }
+  const ys = usageD.years, q = (r, i) => ((usageD.q[r[N.code]] || [])[i] || [0])[0] || 0;
+  const mx = Math.max(1, ...ys.flatMap((_, i) => rs.map((r) => q(r, i))));
+  if (mx <= 1 && !rs.some((r) => ys.some((_, i) => q(r, i)))) { box.innerHTML = `<p class="hint">${T('這幾個品項都沒有醫令量。', 'None of these items has claims.')}</p>`; return; }
+  const W = 320, Hh = 150, L = 38, Rr = 6, Tp = 8, B = 20, gw = (W - L - Rr) / ys.length, bw = Math.max(2, (gw * 0.8) / rs.length), Y = (v) => Tp + (1 - v / mx) * (Hh - Tp - B);
+  let s = '';
+  [0, 0.5, 1].forEach((f) => { const v = mx * f; s += `<text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${fmtN(Math.round(v))}</text><line x1="${L}" y1="${Y(v)}" x2="${W - Rr}" y2="${Y(v)}" class="cv-grid-l"/>`; });
+  ys.forEach((y, i) => {
+    const x0 = L + i * gw + gw * 0.1;
+    rs.forEach((r, k) => { const v = q(r, i); if (v) s += `<rect x="${(x0 + k * bw).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(Hh - B - Y(v)).toFixed(1)}" fill="${CMP_COL[k]}"${y.partial ? ' fill-opacity=".55"' : ''}><title>${esc(cmpName(r))} ${y.year}${T('：', ': ')}${v.toLocaleString()}</title></rect>`; });
+    s += `<text x="${(L + i * gw + gw / 2).toFixed(1)}" y="${Hh - 6}" text-anchor="middle">${y.year}${y.partial ? '*' : ''}</text>`;
+  });
+  box.innerHTML = `<svg class="cv-svg" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${T('各品項每年的醫令量', 'Claims per year for each item')}">${s}<line x1="${L}" y1="${Hh - B}" x2="${W - Rr}" y2="${Hh - B}" class="cv-ax"/></svg>${ys.some((y) => y.partial) ? `<p class="hint" style="margin:2px 0 0">${T('* 部分月份', '* part of the year')}</p>` : ''}`;
 }

@@ -332,7 +332,7 @@
 
   <section class="card" id="sec-pr">
     <div class="sechead"><span class="no">第 4 部分</span><h2>參數設定：每個旋鈕在做什麼</h2></div>
-    <p class="lead" style="margin:0 0 12px;">跑 brms 或 Stan 時要設的幾個數字，每一個都有它的作用。切換下面的分頁，用動畫看它們調高、調低會發生什麼事。最後的程式碼會跟著你的設定變動。</p>
+    <p class="lead" style="margin:0 0 12px;">跑 brms 或 Stan 時要設的幾個數字，每一個都有它的作用。切換下面的分頁，用動畫看它們調高、調低會發生什麼事。最後的程式碼會跟著你的設定變動。實際用 multinma 跑一次網絡統合分析的完整步驟，見 <a href="/NMA/#s03">貝氏 NMA 實作教學・主模型</a>。</p>
     <div class="tabs" id="pr-tabs">
       <button data-v="1">1 鏈的條數</button>
       <button data-v="2">2 iter 與 warmup</button>
@@ -426,7 +426,7 @@
 
     <div class="panel" id="pn5">
       <div class="how">
-        <div><b>它是什麼</b>你在看資料之前，對參數的看法（例如 log HR 的先驗是 N（0， 標準差²））。</div>
+        <div><b>它是什麼</b>你在看資料之前，對參數的看法（例如 log HR 的先驗是 N(0, 標準差²)）。</div>
         <div><b>先驗越窄</b>越相信「沒有效果」，把結果往 HR = 1 拉。</div>
         <div><b>資料越少</b>先驗佔的比例越大，所以研究少時一定要做先驗敏感度分析。</div>
       </div>
@@ -491,7 +491,7 @@
       <div class="term"><b>adapt_delta</b><span>漏斗情境的 ε 滑桿：adapt_delta 越高，ε 越小，發散越少，但每一步更慢。</span></div>
       <div class="term"><b>max treedepth</b><span>漏斗情境把 ε 調小時，「每條軌跡步數」變多，也就是每次轉移要走得更久；撞到上限會出現警告。</span></div>
     </div>
-    <p class="muted" style="margin-top:14px;">簡化說明：第 3 部分的資料用單一參數的固定效應模型，先驗為 log HR ~ N(0， 1)。隨機效應與 τ 只在漏斗情境示意。</p>
+    <p class="muted" style="margin-top:14px;">簡化說明：第 3 部分的資料用單一參數的固定效應模型，先驗為 log HR ~ N(0, 1)。隨機效應與 τ 只在漏斗情境示意。</p>
   </section>
 
   <section class="card" id="sec-rep">
@@ -512,10 +512,10 @@
     <div class="seg" id="rep-lang" style="margin-bottom:8px;"><button data-v="zh">中文</button><button data-v="en">English</button></div>
     <div class="rep" id="rep"></div>
     <div class="row" style="align-items:center;gap:12px;margin-top:8px;"><button id="copyrep">複製段落</button><span id="copyrep-res" class="muted"></span></div>
-    <p class="muted" style="margin-top:10px;">標成底色的地方請換成你的實際內容。整體寫法可參考 Kruschke JK. Bayesian Analysis Reporting Guidelines. Nature Human Behaviour 2021; 5： 1282–1291.</p>
+    <p class="muted" style="margin-top:10px;">標成底色的地方請換成你的實際內容。整體寫法可參考 Kruschke JK. Bayesian Analysis Reporting Guidelines. Nature Human Behaviour 2021; 5: 1282–1291. 從資料到報表的完整 R 程式，見 <a href="/NMA/">貝氏 NMA 實作教學</a>。</p>
   </section>
 </main>
-<script src="../shared/common.js?v=20261203a"></script>
+<script src="../shared/common.js?v=20261203b"></script>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i);};

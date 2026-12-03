@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Share images for the Research Toolkit pages (assets/og/toolkit-<tool>.png). Open as file:///…/og-toolkit.html#forestplot and screenshot at 1200×630, e.g. msedge --headless=new --window-size=1200,630 --screenshot=out.png "file:///…/og-toolkit.html#forestplot" -->
+<!-- Share images for the Research Toolkit pages (assets/og/toolkit-<tool>.png), drawn by og-toolkit.mjs (workflow "Toolkit share images") whenever this file or a tool page changes. A new tool needs an entry in INFO and ART below. By hand: open file:///…/og-toolkit.html#forestplot and screenshot at 1200×630. -->
 <html lang="zh-Hant"><head><meta charset="UTF-8"><title>og</title>
 <style>
   :root { --bg-a: #0b1426; --bg-b: #12384a; --ink: #f4f7fb; --sub: #c9d4e2; --muted: #8796ad; --teal: #2ec4a6; --teal-2: #1f8f7a; --amber: #e8b04b; --red: #e0605a; --green: #3fbf7f; }
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
-  body { font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--ink); background: radial-gradient(120% 140% at 85% 0%, var(--bg-b) 0%, var(--bg-a) 62%); position: relative; }
+  body { font-family: "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--ink); background: radial-gradient(120% 140% at 85% 0%, var(--bg-b) 0%, var(--bg-a) 62%); position: relative; }
   body::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--teal); }
   .txt { position: absolute; left: 80px; top: 0; bottom: 0; width: 620px; display: flex; flex-direction: column; justify-content: center; }
   .eb { font-family: "Segoe UI", sans-serif; font-size: 24px; font-weight: 700; letter-spacing: .04em; color: var(--teal); text-transform: uppercase; margin-bottom: 14px; }
@@ -74,5 +74,7 @@ const hh = document.getElementById('h'); hh.textContent = h; if (h.length > 8) h
 document.getElementById('s').textContent = s;
 document.getElementById('f').innerHTML = `jschang0512.github.io/<b>Research-toolkit/${k}</b>`;
 document.getElementById('art').innerHTML = `<svg viewBox="0 0 420 440" aria-hidden="true">${ART[k]()}</svg>`;
+// what og-toolkit.mjs compares to decide which images to draw again
+window.OG_SIG = Object.fromEntries(Object.keys(INFO).map((t) => [t, JSON.stringify(INFO[t]) + '|' + ART[t].toString()]));
 </script>
 </body></html>

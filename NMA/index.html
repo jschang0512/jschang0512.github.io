@@ -393,8 +393,9 @@ print(net)</code></pre>
 )</code></pre>
   <h3>先檢查收斂</h3>
   <p><code>print(fit_re)</code> 的表格中，每個參數的 <code>Rhat</code> 應 &lt; 1.01，<code>Bulk_ESS</code> 與 <code>Tail_ESS</code> 應 &gt; 400。沒有達到時，增加 <code>iter</code> 再跑一次。</p>
+  <div class="note">這些數字代表什麼、軌跡圖怎麼判讀，可以在 <a href="/Research-toolkit/mcmc/#sec-dx">MCMC 抽樣互動動畫的第 5 部分</a>用動畫看。</div>
   <h3>先驗與後驗分佈</h3>
-  <p>紅線是先驗、藍色是後驗。後驗明顯比先驗窄，代表結果主要由資料決定；如果後驗跟先驗幾乎重疊，代表這個參數的資料很少，結果主要受先驗影響，解讀時要保守。</p>
+  <p>紅線是先驗、藍色是後驗。後驗明顯比先驗窄，代表結果主要由資料決定；如果後驗跟先驗幾乎重疊，代表這個參數的資料很少，結果主要受先驗影響，解讀時要保守。<a href="/Research-toolkit/mcmc/#sec-pr">先驗寬窄怎麼影響結果，可以在這裡用動畫試</a>。</p>
   <figure><a href="example/output/prior_posterior_example.png" target="_blank" rel="noopener" title="開啟原始高解析度圖"><img src="example/output/web/prior_posterior_example.webp" alt="先驗與後驗分佈圖" loading="lazy" decoding="async"></a><figcaption>先驗（紅線）與後驗（藍色長條）分佈</figcaption></figure>
   <details data-src="steps/03_main_model.R"><summary>看完整程式碼</summary><pre><code class="language-r">載入中…</code></pre></details>
 </section>
@@ -530,7 +531,7 @@ source("run_all.R")</code></pre>
 <section id="faq">
   <h2>常見問題</h2>
   <h3>出現 divergent transitions 或 max treedepth 警告</h3>
-  <p>表示抽樣器在某些區域走得不順，常見於資料少、異質性難以估計時。可以提高 <code>adapt_delta</code>（如 0.99）、<code>max_treedepth</code>（如 15），meta-regression 預設已經這樣設定。少量警告通常不影響結果，但要確認 Rhat 與 ESS。</p>
+  <p>表示抽樣器在某些區域走得不順，常見於資料少、異質性難以估計時。可以提高 <code>adapt_delta</code>（如 0.99）、<code>max_treedepth</code>（如 15），meta-regression 預設已經這樣設定。少量警告通常不影響結果，但要確認 Rhat 與 ESS。發散是怎麼發生的、什麼時候只是偽陽性：<a href="/Research-toolkit/mcmc/#sec-anim">MCMC 抽樣互動動畫・第 3 部分</a>（選「資料少：漏斗與發散」與「判讀發散位置」）；各參數調高調低的效果見<a href="/Research-toolkit/mcmc/#sec-pr">第 4 部分</a>。</p>
   <h3>Rhat &gt; 1.01 或 ESS 太低</h3>
   <p>增加 <code>cfg$mcmc$iter</code>（例如 20,000），記得刪掉 <code>models</code> 資料夾再重跑。</p>
   <h3>改了資料，結果卻沒變</h3>

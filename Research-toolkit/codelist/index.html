@@ -141,14 +141,14 @@
   <section id="form">
     <div class="card">
       <h2 data-en="Find codes">找代碼</h2>
-      <div class="sys" role="group" aria-label="編碼系統" id="sys">
+      <div class="sys" role="group" aria-label="編碼系統" data-en-aria="Coding system" id="sys">
         <button type="button" data-v="icd10cm">ICD-10-CM</button>
         <button type="button" data-v="icd9cm" data-en="ICD-9-CM&lt;br&gt;diagnoses">ICD-9-CM<br>診斷</button>
         <button type="button" data-v="icd9pcs" data-en="ICD-9-CM&lt;br&gt;procedures">ICD-9-CM<br>處置</button>
         <button type="button" data-v="drug" data-en="Drugs&lt;br&gt;ATC / NHI">藥品<br>ATC／健保</button>
       </div>
-      <div class="qrow"><input type="search" id="q" autocomplete="off" spellcheck="false" aria-label="搜尋代碼"></div>
-      <label class="target"><span data-en="Add to">加入到</span><select id="target" aria-label="加入到哪個群組"></select></label>
+      <div class="qrow"><input type="search" id="q" autocomplete="off" spellcheck="false" aria-label="搜尋代碼" data-en-aria="Search codes"></div>
+      <label class="target"><span data-en="Add to">加入到</span><select id="target" aria-label="加入到哪個群組" data-en-aria="Group to add to"></select></label>
       <div id="hits" aria-live="polite"></div>
     </div>
     <div class="card" id="refs"></div>
@@ -166,8 +166,8 @@
       <div class="preset" id="presetBox" hidden>
         <b data-en="Ready-made definitions">一鍵建立共病群組</b>
         <div class="ex-row">
-          <select id="presetSet" aria-label="共病定義"><option value="charlson" data-en="Charlson (17 conditions, with weights)">Charlson（17 項，含權重）</option><option value="elixhauser" data-en="Elixhauser (31 conditions)">Elixhauser（31 項）</option></select>
-          <select id="presetVer" aria-label="代碼版本"><option value="both">ICD-9-CM + ICD-10-CM</option><option value="icd10cm" data-en="ICD-10-CM only">只要 ICD-10-CM</option><option value="icd9cm" data-en="ICD-9-CM only">只要 ICD-9-CM</option></select>
+          <select id="presetSet" aria-label="共病定義" data-en-aria="Comorbidity definition"><option value="charlson" data-en="Charlson (17 conditions, with weights)">Charlson（17 項，含權重）</option><option value="elixhauser" data-en="Elixhauser (31 conditions)">Elixhauser（31 項）</option></select>
+          <select id="presetVer" aria-label="代碼版本" data-en-aria="Code version"><option value="both">ICD-9-CM + ICD-10-CM</option><option value="icd10cm" data-en="ICD-10-CM only">只要 ICD-10-CM</option><option value="icd9cm" data-en="ICD-9-CM only">只要 ICD-9-CM</option></select>
           <button type="button" class="small" id="presetGo" data-en="Add groups">建立群組</button>
         </div>
         <p data-en="One group per condition, role Covariate, codes from Quan et al. (Med Care 2005). Quan’s ICD-10 list is the WHO edition; it is matched to ICD-10-CM by the start of each code, and WHO codes with no ICD-10-CM code are left out. Edit any group afterwards.">每項共病一個群組，角色為「共變項」，代碼取自 Quan 等人（Med Care 2005）。Quan 的 ICD-10 是 WHO 版，這裡以代碼開頭比對 ICD-10-CM；ICD-10-CM 裡沒有的 WHO 代碼會略過。建立後可以逐項修改。</p>
@@ -187,11 +187,11 @@
       </div>
       <h3 style="margin:16px 0 6px;font-size:14px" data-en="Selection code">篩選語法</h3>
       <div class="ex-row">
-        <select id="oLang" aria-label="語言"><option value="sas">SAS</option><option value="r">R</option><option value="stata">Stata</option><option value="sql">SQL</option><option value="py">Python (pandas)</option></select>
-        <label><span class="lbl" style="display:inline" data-en="Diagnosis column">診斷欄位</span> <input id="oDx" aria-label="診斷欄位"></label>
-        <label><span class="lbl" style="display:inline" data-en="Procedure column">處置欄位</span> <input id="oPx" aria-label="處置欄位"></label>
-        <label><span class="lbl" style="display:inline" data-en="Drug column">藥品欄位</span> <input id="oRx" aria-label="藥品欄位"></label>
-        <select id="oDrug" aria-label="藥品比對方式"><option value="nhi" data-en="Drugs by NHI code">藥品以健保代號比對</option><option value="atc" data-en="Drugs by ATC column">藥品以 ATC 欄位比對</option></select>
+        <select id="oLang" aria-label="語言" data-en-aria="Language"><option value="sas">SAS</option><option value="r">R</option><option value="stata">Stata</option><option value="sql">SQL</option><option value="py">Python (pandas)</option></select>
+        <label><span class="lbl" style="display:inline" data-en="Diagnosis column">診斷欄位</span> <input id="oDx" aria-label="診斷欄位" data-en-aria="Diagnosis column"></label>
+        <label><span class="lbl" style="display:inline" data-en="Procedure column">處置欄位</span> <input id="oPx" aria-label="處置欄位" data-en-aria="Procedure column"></label>
+        <label><span class="lbl" style="display:inline" data-en="Drug column">藥品欄位</span> <input id="oRx" aria-label="藥品欄位" data-en-aria="Drug column"></label>
+        <select id="oDrug" aria-label="藥品比對方式" data-en-aria="How drugs are matched"><option value="nhi" data-en="Drugs by NHI code">藥品以健保代號比對</option><option value="atc" data-en="Drugs by ATC column">藥品以 ATC 欄位比對</option></select>
       </div>
       <pre class="snip" id="snip"></pre>
       <div class="copyrow" style="margin-top:8px"><button type="button" class="small" id="btnSnip" data-en="Copy code">複製語法</button></div>
@@ -199,7 +199,7 @@
   </section>
 </main>
 
-<script src="../shared/common.js?v=20261203a"></script>
+<script src="../shared/common.js?v=20261203b"></script>
 <script src="../shared/twdrugs.js?v=20261202b"></script>
 <script>
 const T = RT.t, esc = RT.esc, TW = RT.twDrugs, N = TW.N;
@@ -657,7 +657,7 @@ function renderGroups() {
       ${xwHTML(g)}
       ${g.items.length ? `<div class="itemwrap"><table class="items"><tbody>${g.items.map((it) => itemRow(g, it)).join('')}</tbody></table></div>` : `<div class="gempty">${T('還沒有代碼：在左邊搜尋後按「＋」或「加入分支」。', 'No codes yet: search on the left and press “＋” or “Add branch”.')}</div>`}
     </div></div>`).join('');
-  $('target').innerHTML = S.groups.map((g) => `<option value="${g.id}"${g.id === S.active ? ' selected' : ''}>${esc(g.name || T('未命名群組', 'Untitled group'))}（${T(ROLES[g.role][0], ROLES[g.role][1])}）</option>`).join('');
+  $('target').innerHTML = S.groups.map((g) => `<option value="${g.id}"${g.id === S.active ? ' selected' : ''}>${esc(g.name || T('未命名群組', 'Untitled group'))}${T(`（${ROLES[g.role][0]}）`, ` (${ROLES[g.role][1]})`)}</option>`).join('');
   RT.save(KEY, S);
 }
 function commit() { renderGroups(); renderSnip(); warn(); hist.push(); fillCounts(); refreshMarks(); }

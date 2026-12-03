@@ -6,7 +6,7 @@
  */
 (function () {
   const RT = (window.RT = {});
-  RT.VERSION = 'v3.20 (2026-12-03)';
+  RT.VERSION = 'v3.21 (2026-12-03)';
   RT.DEV = { name: '張家菘', email: 'js.chang0512@gmail.com' };
 
   /* ---------- i18n ---------- */
@@ -20,6 +20,7 @@
     root.querySelectorAll('[data-en]').forEach((el) => (el.innerHTML = el.dataset.en));
     root.querySelectorAll('[data-en-ph]').forEach((el) => (el.placeholder = el.dataset.enPh));
     root.querySelectorAll('[data-en-title]').forEach((el) => (el.title = el.dataset.enTitle));
+    root.querySelectorAll('[data-en-aria]').forEach((el) => el.setAttribute('aria-label', el.dataset.enAria));
   };
   // colour theme: follow the system (default), or always light / always dark; the page head applies it before paint
   RT.theme = () => { try { const v = localStorage.getItem('rt:theme'); return v === 'light' || v === 'dark' ? v : 'auto'; } catch (e) { return 'auto'; } };
