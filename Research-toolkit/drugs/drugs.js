@@ -40,6 +40,83 @@ function photoOf(r) {
   const looks = looksOf(licOf(r)); if (!looks.length) return '';
   const i = extraD.lookCols.indexOf('photo'); const l = looks.find((x) => x[i]); return l ? mcp(l[i]) : '';
 }
+/* ---------- 3D pills: drawn from the appearance record (shape, colour, size, score line, imprint) ----------
+   Kept up here because the first render can happen before the end of this file is reached. three.js (about 170 KB compressed) and shared/pill3d.js load only when someone opens a 3D view. */
+const P3D_SHAPES = ['圓形', '橢圓形', '膠囊', '四邊形', '三角形', '五邊形', '六邊形', '八邊形', '水滴形', '雙圓形'];
+const P3D_COL = { 白: 'White', 黃: 'Yellow', 粉: 'Pink', 橘: 'Orange', 紅: 'Red', 藍: 'Blue', 綠: 'Green', 棕: 'Brown', 紫: 'Purple', 灰: 'Grey', 黑: 'Black', 透明: 'Clear' };
+const p3dOpen = new Set();
+let p3dMod = null;
+const loadP3d = () => (p3dMod = p3dMod || import('../shared/pill3d.js?v=29366c92').catch((e) => { p3dMod = null; throw e; }));
+// a record holding several pills (a kit) lists each field as a;;;b: draw the first one
+function pill3dSpec(l, C) {
+  const tok = (v) => String(v || '').split(';;;').map((x) => x.trim()), shapes = tok(l[C.shape]), shape = shapes[0];
+  if (!P3D_SHAPES.includes(shape)) return null;
+  const many = shapes.length > 1, cols = tok(l[C.colour]).filter((x) => P3D_COL[x]), size = parseFloat(tok(l[C.size])[0]), sc = tok(l[C.score])[0];
+  const ok = size >= 2 && size <= 40, mark = (v) => tok(v).filter(Boolean)[0] || '';
+  return { shape, cols: (many ? cols.slice(0, 1) : cols.slice(0, 2)).concat(cols.length ? [] : ['白']), score: /十字/.test(sc) ? 'cross' : /直線/.test(sc) ? 'line' : '',
+    size: ok ? size : shape === '膠囊' ? 18 : 8, sized: ok, m1: mark(l[C.mark1]), m2: mark(l[C.mark2]), many };
+}
+function p3dLabel(sp) {
+  const col = sp.cols.map((x) => T(x === '透明' ? x : x + '色', P3D_COL[x].toLowerCase())).join(T('／', '/'));
+  const shp = T(sp.shape, (PILL_SHAPE.find(([zh]) => zh === sp.shape) || [, sp.shape])[1].toLowerCase());
+  return T(`3D 模型：${col}${shp}，${sp.size} mm${sp.m1 ? '，印字 ' + sp.m1 : ''}`, `3D model: ${col} ${shp}, ${sp.size} mm${sp.m1 ? ', imprint ' + sp.m1 : ''}`);
+}
+const p3dSwitch = (key, on) => `<div class="p3d-sw" role="group" aria-label="${T('外觀顯示方式', 'How to show the looks')}"><button type="button" data-p3dsw="${esc(key)}" data-to="0" aria-pressed="${!on}">${T('照片', 'Photo')}</button><button type="button" data-p3dsw="${esc(key)}" data-to="1" aria-pressed="${on}">3D</button></div>`;
+function p3dBox(key, sp) {
+  const notes = [T('依食藥署外觀資料畫的示意圖，不是照片', 'A sketch from the TFDA appearance record, not a photo')];
+  if (!sp.sized) notes.push(T(`沒有登錄尺寸，以 ${sp.size} mm 畫`, `no size recorded; drawn at ${sp.size} mm`));
+  if (sp.many) notes.push(T('這筆有好幾種藥丸，只畫第一種', 'this record holds several pills; only the first is drawn'));
+  return `<div class="p3d"><canvas data-p3d="${esc(key)}" role="img" aria-label="${esc(p3dLabel(sp))}"></canvas>
+    <div class="p3d-bar">${sp.shape === '膠囊' ? '' : `<button type="button" class="small" data-p3dflip aria-pressed="false">${T('翻面', 'Flip')}</button>`}<span>${T('拖曳轉動，滾輪或兩指縮放。', 'Drag to turn; scroll or pinch to zoom.')}${notes.join(T('；', '; '))}${T('。', '.')}</span></div></div>`;
+}
+// which record a canvas shows: "licence|index" in the looks tab, "pick" for the pill finder's preview
+function p3dSpecFor(key) {
+  if (key === 'pick') return pickSpec();
+  const i = key.lastIndexOf('|'), l = extraD && (extraD.looks[key.slice(0, i)] || [])[+key.slice(i + 1)];
+  if (!l) return null;
+  const C = {}; extraD.lookCols.forEach((x, k) => (C[x] = k)); return pill3dSpec(l, C);
+}
+function p3dMount(cv) {
+  if (cv.dataset.on || cv.closest('[hidden]')) return;
+  const sp = p3dSpecFor(cv.dataset.p3d); if (!sp) return;
+  cv.dataset.on = '1';
+  loadP3d().then((m) => { if (cv.isConnected && !cv._v) cv._v = m.view(cv, sp); })
+    .catch(() => { cv.dataset.on = ''; cv.insertAdjacentHTML('afterend', `<p class="hint">${T('3D 圖載入失敗（需要網路連線）。', 'The 3D view could not load (it needs a connection).')}</p>`); });
+}
+const p3dScan = () => document.querySelectorAll('canvas[data-p3d]:not([data-on])').forEach(p3dMount);
+let p3dQueued = false;
+new MutationObserver(() => { if (!p3dQueued) { p3dQueued = true; queueMicrotask(() => { p3dQueued = false; p3dScan(); }); } }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('click', (e) => {
+  const sw = e.target.closest('[data-p3dsw]'), fl = e.target.closest('[data-p3dflip]');
+  if (sw) {
+    const key = sw.dataset.p3dsw, on = sw.dataset.to === '1', box = sw.closest('.looks');
+    if (on === p3dOpen.has(key) || !box) return;
+    on ? p3dOpen.add(key) : p3dOpen.delete(key);
+    const sp = p3dSpecFor(key), i = key.lastIndexOf('|'), f = licIdx().byNo.get(key.slice(0, i));
+    // redraw just this record: swap the picture for the 3D view or back
+    const tmp = document.createElement('div'); tmp.innerHTML = looksTab(null, f);
+    const fresh = tmp.querySelectorAll('.looks')[+key.slice(i + 1)];
+    if (fresh && sp) { box.replaceWith(fresh); fresh.querySelector(`[data-p3dsw][data-to="${on ? 1 : 0}"]`).focus(); }
+  } else if (fl) {
+    const v = fl.closest('.p3d').querySelector('canvas')._v; if (!v) return;
+    const up = v.flip(); fl.setAttribute('aria-pressed', String(up)); fl.textContent = up ? T('翻回正面', 'Flip back') : T('翻面', 'Flip');
+  }
+});
+// pill finder: a preview of what has been picked, drawn once a shape is chosen
+const PICK_SHAPE = { 多邊形: '六邊形' };
+function pickSpec() {
+  const p = pillS(), shape = PICK_SHAPE[p.shape] || p.shape;
+  if (!P3D_SHAPES.includes(shape)) return null;
+  const size = parseFloat(p.size), ok = size >= 2 && size <= 40;
+  return { shape, cols: p.col.length ? p.col.slice(0, 2) : ['白'], score: p.score === '十字' ? 'cross' : p.score === '直線' ? 'line' : '', size: ok ? size : shape === '膠囊' ? 18 : 8, sized: ok, m1: String(p.mark || '').trim().slice(0, 12), m2: '' };
+}
+function pickPreview() {
+  const row = $('pPrev'); if (!row) return;
+  const sp = pickSpec(); row.hidden = !sp; if (!sp) return;
+  const cv = row.querySelector('canvas'); cv.setAttribute('aria-label', p3dLabel(sp));
+  if (cv._v) cv._v.set(sp); else p3dMount(cv);
+}
+
 let hay = null, zF = null, eF = null, iF = null, rank = null, indHits = new Set();
 function haystack() {
   if (hay) return hay;
@@ -553,9 +630,11 @@ function looksTab(r, f) {
   const looks = extraD.looks[f[F.licence]] || [], lf = extraD.leaflets ? extraD.leaflets[f[F.licence]] : null;
   if (!extraD.leaflets) loadLeaflets();
   const C = {}; extraD.lookCols.forEach((c, i) => (C[c] = i));
-  const part = looks.length ? looks.map((l) => {
+  const part = looks.length ? looks.map((l, li) => {
     const cap = [f[F.zh] || f[F.en], [l[C.shape], l[C.colour], l[C.size] ? l[C.size] + ' mm' : '', [l[C.mark1], l[C.mark2]].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')].join('\n');
-    return `<div class="looks"><figure>${l[C.photo] ? zoomBtn(mcp(l[C.photo]), cap, `<img src="${esc(mcp(l[C.photo]))}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" loading="lazy" decoding="async">`) : `<span>${T('沒有照片', 'No photo')}</span>`}</figure>${kv([
+    const key = f[F.licence] + '|' + li, sp = pill3dSpec(l, C), on = sp && p3dOpen.has(key);
+    const pic = `<figure>${l[C.photo] ? zoomBtn(mcp(l[C.photo]), cap, `<img src="${esc(mcp(l[C.photo]))}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" loading="lazy" decoding="async">`) : `<span>${T('沒有照片', 'No photo')}</span>`}</figure>`;
+    return `<div class="looks${on ? ' is3d' : ''}"><div class="lk-fig">${on ? p3dBox(key, sp) : pic}${sp ? p3dSwitch(key, on) : ''}</div>${kv([
       [T('形狀', 'Shape'), esc(l[C.shape])], [T('特殊劑型', 'Special form'), esc(l[C.special])], [T('顏色', 'Colour'), esc(l[C.colour])],
       [T('氣味', 'Smell'), esc(l[C.smell])], [T('刻痕', 'Score line'), esc(l[C.score])], [T('尺寸', 'Size'), l[C.size] ? esc(l[C.size]) + ' mm' : ''],
       [T('標註', 'Markings'), [l[C.mark1], l[C.mark2]].filter(Boolean).map(esc).join(' / ')],
@@ -2203,6 +2282,7 @@ async function renderPill() {
       <div class="pf-row"><span class="pf-k">${T('形狀', 'Shape')}</span><div class="pf-v">${PILL_SHAPE.map(([zh, en]) => `<button type="button" class="pc" data-pshape="${zh}" aria-pressed="${p.shape === zh}">${T(zh, en)}</button>`).join('')}</div></div>
       <div class="pf-row"><span class="pf-k">${T('刻痕', 'Score line')}</span><div class="pf-v">${PILL_SCORE.map(([zh, en]) => `<button type="button" class="pc" data-pscore="${zh}" aria-pressed="${p.score === zh}">${T(zh, en)}</button>`).join('')}</div></div>
       <div class="pf-row"><span class="pf-k">${T('藥上的字', 'Imprint')}</span><div class="pf-v"><input id="pMark" autocomplete="off" spellcheck="false" placeholder="${T('例如 MF 1、SC B06', 'e.g. MF 1, SC B06')}" value="${esc(p.mark)}"><label class="pf-size">${T('大小約', 'About')} <input id="pSize" type="number" min="1" max="40" step="0.5" inputmode="decimal" value="${esc(p.size)}"> mm</label><button type="button" class="small" id="pClear">${T('清除', 'Clear')}</button></div></div>
+      <div class="pf-row" id="pPrev" hidden><span class="pf-k">${T('樣子', 'Preview')}<small>${T('依上面的條件畫', 'from your picks')}</small></span><div class="pf-v"><div class="p3d p3d-pick"><canvas data-p3d="pick" role="img"></canvas><div class="p3d-bar"><span>${T('拿來和手上的藥對照：是不是這個形狀、這面有沒有這些字。這是示意圖，不是某個藥品。', 'Hold it next to your pill: is this the shape, is this what the face says? A sketch, not any one product.')}</span></div></div></div></div>
     </div><div id="pOut"></div>`;
     box.addEventListener('click', (e) => {
       const p = pillS(), c = e.target.closest('[data-pcol]'), s = e.target.closest('[data-pshape]'), k = e.target.closest('[data-pscore]');
@@ -2219,9 +2299,10 @@ async function renderPill() {
       box.querySelectorAll('[data-pcol]').forEach((b) => b.setAttribute('aria-pressed', String(pillS().col.includes(b.dataset.pcol))));
       box.querySelectorAll('[data-pshape]').forEach((b) => b.setAttribute('aria-pressed', String(pillS().shape === b.dataset.pshape)));
       box.querySelectorAll('[data-pscore]').forEach((b) => b.setAttribute('aria-pressed', String(pillS().score === b.dataset.pscore)));
-      pillShown = 60; save(); drawPill();
+      pillShown = 60; save(); drawPill(); pickPreview();
     });
-    const typed = RT.debounce(() => { pillS().mark = $('pMark').value; pillS().size = $('pSize').value; pillShown = 60; save(); drawPill(); }, 200);
+    const typed = RT.debounce(() => { pillS().mark = $('pMark').value; pillS().size = $('pSize').value; pillShown = 60; save(); drawPill(); pickPreview(); }, 200);
+    pickPreview();
     $('pMark').addEventListener('input', typed); $('pSize').addEventListener('input', typed);
   }
   $('pOut').innerHTML = `<div class="loading">${T('載入外觀資料中…', 'Loading the appearance data…')}</div>`;

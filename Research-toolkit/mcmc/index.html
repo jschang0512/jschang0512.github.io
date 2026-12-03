@@ -101,7 +101,16 @@
 .mc table.mat tr.cur td,.mc table.mat tr.cur th{background:var(--bg-accent);color:var(--text-accent);}
 .mc .chip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--bg-neutral);font-size:13px;color:var(--text-secondary);}
 .mc h3{font-size:16px;margin:16px 0 4px;}
+.mc .t3-wrap{position:relative;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.mc .t3-wrap canvas{height:420px;cursor:grab;touch-action:none;}
+.mc .t3-wrap canvas:active{cursor:grabbing;}
+.mc .t3-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text-secondary);margin:0;}
+.mc .t3-wrap.ready .t3-load{display:none;}
+.mc [hidden]{display:none !important;}
+@media (max-width:600px){.mc .t3-wrap canvas{height:320px;}}
 </style>
+<!-- three.js for the 3D terrain, fetched only when that section comes near the screen -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 </head>
 <body>
 <header class="topbar">
@@ -330,6 +339,27 @@
     </div>
   </section>
 
+  <section class="card" id="sec-3d">
+    <h2>立體地形：NMA 的後驗長什麼樣</h2>
+    <p class="lead" style="margin:0 0 12px;">上面的動畫只有一個參數。NMA 至少有好幾個治療效果和一個異質性 τ，後驗是一座高維的山。這裡一次挑兩個參數，把那座山畫成立體地形：高度是後驗密度，綠球是抽樣的位置，綠點是走過的足跡；選 HMC 時，橘線是沿著坡度滾動的軌跡，紅點是發散。拖曳轉動，滾輪或兩指縮放。</p>
+    <div class="ctrl" style="margin-bottom:8px;gap:10px 20px;">
+      <span class="seg" id="t3-shape">地形<button data-v="corr" class="on">兩個治療效果</button><button data-v="trumpet">效果與 τ</button><button data-v="funnel">隨機效應與 τ</button></span>
+      <span class="seg" id="t3-algo">抽樣法<button data-v="rw" class="on">隨機漫步 Metropolis</button><button data-v="hmc">HMC（Stan 用的）</button></span>
+      <span class="seg" id="t3-optB">B 對 C 的研究<span class="seg" id="t3-bc"><button data-v="0" class="on">沒有</button><button data-v="0.5">和其他比較一樣多</button><button data-v="0.85">比其他多很多</button></span></span>
+      <span class="seg" id="t3-optK" hidden>研究篇數<span class="seg" id="t3-k"><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="6">6</button><button data-v="12">12</button></span></span>
+      <span class="seg" id="t3-optP" hidden>寫法<span class="seg" id="t3-param"><button data-v="c" class="on">centered</button><button data-v="nc">non-centered</button></span></span>
+      <span class="seg"><button id="t3-play">暫停</button><button id="t3-reset">重來</button></span>
+    </div>
+    <div class="t3-wrap" id="t3-wrap"><canvas id="t3-c" role="img" aria-label="後驗的立體地形"></canvas><p class="t3-load" id="t3-load">立體圖載入中…</p></div>
+    <p class="cap2" id="t3-axes" style="margin-top:8px;"></p>
+    <div class="metrics">
+      <div class="metric"><div class="k">已走步數</div><div class="v" id="t3-n">0</div></div>
+      <div class="metric"><div class="k">接受率</div><div class="v" id="t3-acc">-</div></div>
+      <div class="metric"><div class="k">發散次數（紅點）</div><div class="v" id="t3-div">0</div><div class="s">只有 HMC 會有</div></div>
+    </div>
+    <div class="explain" id="t3-note" style="margin:12px 0 0;"></div>
+  </section>
+
   <section class="card" id="sec-pr">
     <div class="sechead"><span class="no">第 4 部分</span><h2>參數設定：每個旋鈕在做什麼</h2></div>
     <p class="lead" style="margin:0 0 12px;">跑 brms 或 Stan 時要設的幾個數字，每一個都有它的作用。切換下面的分頁，用動畫看它們調高、調低會發生什麼事。最後的程式碼會跟著你的設定變動。實際用 multinma 跑一次網絡統合分析的完整步驟，見 <a href="/NMA/#s03">貝氏 NMA 實作教學・主模型</a>。</p>
@@ -515,7 +545,13 @@
     <p class="muted" style="margin-top:10px;">標成底色的地方請換成你的實際內容。整體寫法可參考 Kruschke JK. Bayesian Analysis Reporting Guidelines. Nature Human Behaviour 2021; 5: 1282–1291. 從資料到報表的完整 R 程式，見 <a href="/NMA/">貝氏 NMA 實作教學</a>。</p>
   </section>
 </main>
-<script src="../shared/common.js?v=20261203b"></script>
+<script src="../shared/common.js?v=20261203c"></script>
+<script>
+// the 3D terrain loads when its section comes within reach of the screen
+(function(){var box=document.getElementById('sec-3d');if(!box)return;
+function go(){import('./terrain3d.js?v=f49dc182').then(function(m){m.init();}).catch(function(){document.getElementById('t3-load').textContent='立體圖載入失敗（需要網路連線）。';});}
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){if(es[0].isIntersecting){io.disconnect();go();}},{rootMargin:'400px'});io.observe(box);}else go();})();
+</script>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i);};

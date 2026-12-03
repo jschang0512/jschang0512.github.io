@@ -151,6 +151,7 @@ await test('pill finder', async () => {
   await p.click('#vPill [data-pcol="白"]');
   await p.click('#vPill [data-pshape="橢圓形"]');
   await p.waitForSelector('#pOut .res li', { timeout: 10000 });
+  ok(!(await p.locator('#pPrev').isHidden()), 'no 3D preview after picking a shape');
   return p;
 });
 await test('batch lookup', async () => {
