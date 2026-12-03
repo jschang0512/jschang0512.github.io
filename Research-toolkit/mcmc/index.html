@@ -103,6 +103,8 @@
 .mc h3{font-size:16px;margin:16px 0 4px;}
 .mc .t3-wrap{position:relative;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
 .mc .t3-wrap canvas{height:420px;cursor:grab;touch-action:none;}
+.mc .t3-grab{position:absolute;top:8px;right:8px;background:var(--surface);box-shadow:0 1px 3px oklch(0% 0 0 / .2);}
+.mc .t3-grab[aria-pressed=true]{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent);}
 .mc .t3-wrap canvas:active{cursor:grabbing;}
 .mc .t3-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text-secondary);margin:0;}
 .mc .t3-wrap.ready .t3-load{display:none;}
@@ -292,6 +294,7 @@
         <button id="dn">改成 non-centered</button>
       </div>
       <p class="cap2">這是示意圖：用模擬的抽樣結果說明怎麼判讀發散的位置，不是即時跑 MCMC。綠點是抽到的樣本，紅 × 是發散點</p>
+      <p class="cap2">「改成 non-centered」示範的是自己寫 Stan 模型時的差別。brms 和 multinma 的隨機效應內部已經是 non-centered 寫法，用它們時沒有這個選項可以改，處理方式見下方的判讀。</p>
       <canvas id="cD" style="height:300px;" aria-label="發散點的位置分布示意圖"></canvas>
       <div class="metrics">
         <div class="metric"><div class="k">發散次數</div><div class="v" id="d-n">-</div><div class="s" id="d-np"></div></div>
@@ -324,7 +327,7 @@
         <ol>
           <li>軌跡的終點是這一次的提議。通過檢查就成為新的足跡（綠點），沒通過就留在原地。</li>
           <li>如果中途積分失控（能量爆掉），在出事的位置標紅 ×，整條軌跡丟棄，這就是 divergent transition。</li>
-          <li>步長 ε 越大，每一小步越粗，越容易在窄的頸部失控。調小 ε 或改成 non-centered 寫法可以避免。</li>
+          <li>步長 ε 越大，每一小步越粗，越容易在窄的頸部失控。調小 ε 或改成 non-centered 寫法可以避免。brms 與 multinma 內部已經是 non-centered，自己寫 Stan 模型時才需要改。</li>
         </ol>
       </div>
       <p class="cap2">橫軸：某篇研究的隨機效應。縱軸：異質性 τ 的對數（往下 = τ 越小）。這是教科書版的漏斗，與上面輸入的資料無關</p>
@@ -341,7 +344,7 @@
 
   <section class="card" id="sec-3d">
     <h2>立體地形：NMA 的後驗長什麼樣</h2>
-    <p class="lead" style="margin:0 0 12px;">上面的動畫只有一個參數。NMA 至少有好幾個治療效果和一個異質性 τ，後驗是一座高維的山。這裡一次挑兩個參數，把那座山畫成立體地形：高度是後驗密度，綠球是抽樣的位置，綠點是走過的足跡；選 HMC 時，橘線是沿著坡度滾動的軌跡，紅點是發散。拖曳轉動，滾輪或兩指縮放。</p>
+    <p class="lead" style="margin:0 0 12px;">上面的動畫只有一個參數。NMA 至少有好幾個治療效果和一個異質性 τ，後驗是一座高維的山。這裡一次挑兩個參數，把那座山畫成立體地形：高度是後驗密度，綠球是抽樣的位置，綠點是走過的足跡；選 HMC 時，橘線是沿著坡度滾動的軌跡，紅點是發散。拖曳轉動，滾輪或兩指縮放；手機上先按右上角的「轉動地形」。</p>
     <div class="ctrl" style="margin-bottom:8px;gap:10px 20px;">
       <span class="seg" id="t3-shape">地形<button data-v="corr" class="on">兩個治療效果</button><button data-v="trumpet">效果與 τ</button><button data-v="funnel">隨機效應與 τ</button></span>
       <span class="seg" id="t3-algo">抽樣法<button data-v="rw" class="on">隨機漫步 Metropolis</button><button data-v="hmc">HMC（Stan 用的）</button></span>
@@ -350,11 +353,12 @@
       <span class="seg" id="t3-optP" hidden>寫法<span class="seg" id="t3-param"><button data-v="c" class="on">centered</button><button data-v="nc">non-centered</button></span></span>
       <span class="seg"><button id="t3-play">暫停</button><button id="t3-reset">重來</button></span>
     </div>
-    <div class="t3-wrap" id="t3-wrap"><canvas id="t3-c" role="img" aria-label="後驗的立體地形"></canvas><p class="t3-load" id="t3-load">立體圖載入中…</p></div>
+    <div class="t3-wrap" id="t3-wrap"><canvas id="t3-c" role="img" aria-label="後驗的立體地形"></canvas><button type="button" class="t3-grab" id="t3-grab" aria-pressed="false" hidden>轉動地形</button><p class="t3-load" id="t3-load">立體圖載入中…</p></div>
     <p class="cap2" id="t3-axes" style="margin-top:8px;"></p>
     <div class="metrics">
       <div class="metric"><div class="k">已走步數</div><div class="v" id="t3-n">0</div></div>
       <div class="metric"><div class="k">接受率</div><div class="v" id="t3-acc">-</div></div>
+      <div class="metric"><div class="k">ESS（兩個參數中較小的）</div><div class="v" id="t3-ess">-</div><div class="s" id="t3-ess-s">走滿 30 步後開始算</div></div>
       <div class="metric"><div class="k">發散次數（紅點）</div><div class="v" id="t3-div">0</div><div class="s">只有 HMC 會有</div></div>
     </div>
     <div class="explain" id="t3-note" style="margin:12px 0 0;"></div>
@@ -534,7 +538,7 @@
       <li><b>先驗</b>每個參數的先驗分布和理由，尤其是治療效果與異質性 τ。</li>
       <li><b>取樣設定</b>鏈數、iter、warmup、adapt_delta、max_treedepth，以及亂數種子。</li>
       <li><b>收斂</b>所有參數的 R-hat 小於 1.01，bulk 與 tail ESS 至少 400；軌跡圖可以放在附錄。</li>
-      <li><b>發散</b>divergent transition 的次數；有的話，說明怎麼處理（提高 adapt_delta、改成 non-centered）。</li>
+      <li><b>發散</b>divergent transition 的次數；有的話，說明怎麼處理（例如提高 adapt_delta、改用比較有資訊的 τ 先驗；自己寫的 Stan 模型改成 non-centered）。</li>
       <li><b>結果</b>後驗中位數與 95% 可信區間（CrI）；需要時加上「效果小於 1 的後驗機率」。</li>
       <li><b>敏感度分析</b>換成不同的先驗（特別是 τ）時，結論有沒有改變。</li>
     </ol>
@@ -545,11 +549,11 @@
     <p class="muted" style="margin-top:10px;">標成底色的地方請換成你的實際內容。整體寫法可參考 Kruschke JK. Bayesian Analysis Reporting Guidelines. Nature Human Behaviour 2021; 5: 1282–1291. 從資料到報表的完整 R 程式，見 <a href="/NMA/">貝氏 NMA 實作教學</a>。</p>
   </section>
 </main>
-<script src="../shared/common.js?v=20261203d"></script>
+<script src="../shared/common.js?v=20261203e"></script>
 <script>
 // the 3D terrain loads when its section comes within reach of the screen
 (function(){var box=document.getElementById('sec-3d');if(!box)return;
-function go(){import('./terrain3d.js?v=f49dc182').then(function(m){m.init();}).catch(function(){document.getElementById('t3-load').textContent='立體圖載入失敗（需要網路連線）。';});}
+function go(){import('./terrain3d.js?v=c7def385').then(function(m){m.init();}).catch(function(){document.getElementById('t3-load').textContent='立體圖載入失敗（需要網路連線）。';});}
 if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){if(es[0].isIntersecting){io.disconnect();go();}},{rootMargin:'400px'});io.observe(box);}else go();})();
 </script>
 <script>
@@ -604,7 +608,7 @@ function INTRO(n){
   if(n===1)return '步長只有後驗寬度的 0.1 倍。幾乎每步都被接受，但每步只挪一點點：要花上百步才走進山區，進去後也只是小步慢慢晃。足跡的自相關很高，ESS 很低，長條遲遲長不成後驗的形狀。';
   if(n===2)return '步長是後驗寬度的 8 倍。大部分提議落在山外，被拒絕，足跡呈階梯狀，有效樣本很少。接受率很低是警訊。';
   if(n===4)return '同樣是「有發散」，位置不同，意義完全不同。先比較情境 A 與 B 的紅 × 落在哪裡，再試試提高 adapt_delta 或改成 non-centered，看各自會怎麼變。';
-  return '資料少又有階層結構（例如每個比較只有 2 到 3 篇研究）時，隨機效應與異質性 τ 會形成漏斗。試著把步長調小（相當於提高 adapt_delta），或改成 non-centered 寫法。';
+  return '資料少又有階層結構（例如每個比較只有 2 到 3 篇研究）時，隨機效應與異質性 τ 會形成漏斗。試著把步長調小（相當於提高 adapt_delta），或改成 non-centered 寫法（brms 與 multinma 已經內建這種寫法）。';
 }
 
 function resetA(){ACF={n:-1,r:[]};A={x:START,t:0,phase:0,pt:0,cand:null,logr:0,ratio:0,acc:false,accN:0,trace:[START],samples:[],cnt:new Array(NB).fill(0),rng:mul(Math.floor(Math.random()*1e9)+1),stN:-1,st:null,done:false};}
@@ -942,7 +946,7 @@ function metricsD(){
     t=(Dc==='A')?'發散消失了。少數、散在各處的發散，提高 adapt_delta 後消失，先前很可能是偽陽性。還是要再看 R-hat 與 ESS。':'改成 non-centered 後，發散歸零，頸部也重新有足跡，log τ 平均回到理論值附近。這才是真正解決問題，而不是把警告壓下去。';
   }else if(dfrac>=0.5){
     col='#E24B4A';
-    t='發散集中在頸部（'+Math.round(dfrac*100)+'%），而且樣本落在頸部的比例只有 '+sneck.toFixed(1)+'%（理論約 6.7%），log τ 平均偏高。這是真正的問題：那一塊沒被探索到，後驗有偏，不能直接拿來報告。'+(Dd?'提高 adapt_delta 只讓發散退到更深的地方，沒有根治。請改用 non-centered 寫法。':'請先試 non-centered 寫法，再收緊 τ 的先驗。');
+    t='發散集中在頸部（'+Math.round(dfrac*100)+'%），而且樣本落在頸部的比例只有 '+sneck.toFixed(1)+'%（理論約 6.7%），log τ 平均偏高。這是真正的問題：那一塊沒被探索到，後驗有偏，不能直接拿來報告。'+(Dd?'提高 adapt_delta 只讓發散退到更深的地方，沒有根治。自己寫的 Stan 模型請改用 non-centered 寫法；用 brms 或 multinma（已經是這種寫法）仍集中在頸部，代表研究太少、τ 估不出來，要改用比較有資訊的 τ 先驗，並在論文中報告敏感度分析。':'自己寫的 Stan 模型請先試 non-centered 寫法；用 brms 或 multinma（已經是這種寫法）時，先提高 adapt_delta，再檢查 τ 的先驗是否過寬。');
   }else{
     col='#D85A30';
     t='發散只有 '+n+' 個（佔 '+(n/TOT*100).toFixed(2)+'%），位置散在各處，和頸部無關，頸部也有足跡（'+sneck.toFixed(1)+'%）。較可能是偽陽性，是步長自適應不夠細造成的。提高 adapt_delta 或增加 iterations，看看是否消失。';
@@ -1586,7 +1590,7 @@ function tgDraw(){
 var TGV={
   good:['#1D9E75','四條鏈互相交織，上下快速擺動，像一條毛毛蟲（hairy caterpillar）。R-hat 接近 1，ESS 足夠，可以直接解讀結果。'],
   noconv:['#E24B4A','各條鏈停在不同的高度，還沒混在一起，右邊四個分布也沒有重疊。R-hat 遠大於 1.01。做法：先加長 warmup 與 iter；確認先驗與起點合理；如果怎麼跑都不收斂，通常是模型設定或參數無法辨識（identifiability）的問題，要回頭改模型。'],
-  sticky:['#D85A30','每條鏈都慢慢地飄，一小段時間內幾乎不變；相鄰兩步的自相關接近 1。R-hat 可能還過得去，但 ESS 很低，估計不準。做法：重新參數化（non-centered 寫法、把共變數標準化）、檢查先驗是不是寬得離譜，或增加 iter。用 NUTS 時這通常代表地形難走，也常伴隨 max treedepth 警告。'],
+  sticky:['#D85A30','每條鏈都慢慢地飄，一小段時間內幾乎不變；相鄰兩步的自相關接近 1。R-hat 可能還過得去，但 ESS 很低，估計不準。做法：重新參數化（自己寫的模型改成 non-centered 寫法、把共變數標準化）、檢查先驗是不是寬得離譜，或增加 iter。用 NUTS 時這通常代表地形難走，也常伴隨 max treedepth 警告。'],
   multi:['#E24B4A','有兩條鏈在下面那座山，一條在上面，還有一條中途才跳過去。R-hat 很大，各鏈的分布明顯分成兩群。做法：不要只是把鏈加長。先想模型是不是本來就有兩組解（例如標籤交換、研究結果互相矛盾、先驗太寬），檢查資料與先驗；確定是真的多峰時，要在報告裡說明。']
 };
 function tgMetrics(){

@@ -45,6 +45,16 @@ const H = (x, y) => Math.exp(cfg().temper * (lp(x, y) - PEAK));
 const HSCALE = 3;
 function findPeak() { let m = -Infinity; for (let i = 0; i <= 160; i++) for (let j = 0; j <= 160; j++) { const v = lp(-R + (2 * R * i) / 160, -R + (2 * R * j) / 160); if (v > m) m = v; } PEAK = m; }
 const grad = (x, y) => { const h = 1e-4; return [(lp(x + h, y) - lp(x - h, y)) / (2 * h), (lp(x, y + h) - lp(x, y - h)) / (2 * h)]; };
+// effective sample size of one chain: n / (1 + 2 Σ ρ_t), summing autocorrelations in pairs until a pair turns
+// negative (Geyer's initial positive sequence); the first 10% is dropped as warmup
+function essOf(a0) {
+  const a = a0.slice(Math.floor(a0.length * 0.1)), n = a.length; if (n < 30) return null;
+  let m = 0; for (const v of a) m += v; m /= n;
+  let v0 = 0; for (const v of a) v0 += (v - m) * (v - m); v0 /= n; if (v0 < 1e-12) return 1;
+  const rho = (t) => { let s = 0; for (let i = 0; i + t < n; i++) s += (a[i] - m) * (a[i + t] - m); return s / n / v0; };
+  let sum = 0; for (let t = 1; t < Math.min(n - 1, 600); t += 2) { const p = rho(t) + rho(t + 1); if (p < 0) break; sum += p; }
+  return Math.max(1, Math.min(n, n / (1 + 2 * sum - 0)));
+}
 // is the canvas drawn over a dark background? (the first ancestor with a background decides)
 function darkBehind(el) {
   const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -62,6 +72,13 @@ export function init() {
   const sc = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100); cam.position.set(7.8, 5.2, 2.2);
   const ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.enablePan = false; ctl.target.set(0, 0.6, 0); ctl.minDistance = 4; ctl.maxDistance = 20;
+  // on a touch screen a finger on the terrain would turn it instead of scrolling the page: it stays still (and the
+  // page scrolls) until 轉動地形 is pressed
+  const grab = $('t3-grab');
+  if (matchMedia('(pointer: coarse)').matches) {
+    const setGrab = (on) => { ctl.enabled = on; canvas.style.touchAction = on ? 'none' : 'pan-y'; grab.setAttribute('aria-pressed', String(on)); grab.textContent = on ? '轉好了' : '轉動地形'; };
+    grab.hidden = false; grab.addEventListener('click', () => setGrab(!ctl.enabled)); setGrab(false);
+  }
   sc.add(new THREE.HemisphereLight(0xffffff, 0x9aa7b4, 1.4));
   const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(4, 8, 3); sc.add(dl);
   const dark = darkBehind(canvas);
@@ -95,7 +112,7 @@ export function init() {
   let S;
   function reset() {
     const st = cfg().start;
-    S = { x: st[0], y: st[1], n: 0, acc: 0, fp: 0, anim: null, t: 0 };
+    S = { x: st[0], y: st[1], n: 0, acc: 0, fp: 0, anim: null, t: 0, xs: [], ys: [], ess: null };
     fpGeo.setDrawRange(0, 0); trajLine.geometry.setFromPoints([]); propDot.visible = false; divG.clear();
     const ax = SHAPE === 'funnel' ? FUN[PARAM] : cfg();
     $('t3-axes').innerHTML = ax.axes;
@@ -104,7 +121,7 @@ export function init() {
     canvas.setAttribute('aria-label', cfg().label + '（可拖曳轉動）');
     paint();
   }
-  function record() { if (S.fp < MAXP) { const v = P(S.x, S.y, 0.02); fpPos.set([v.x, v.y, v.z], S.fp * 3); S.fp++; fpGeo.setDrawRange(0, S.fp); fpGeo.attributes.position.needsUpdate = true; } }
+  function record() { S.xs.push(S.x); S.ys.push(S.y); if (S.n % 25 === 0) { const ex = essOf(S.xs), ey = essOf(S.ys); S.ess = ex && ey ? Math.min(ex, ey) : null; } if (S.fp < MAXP) { const v = P(S.x, S.y, 0.02); fpPos.set([v.x, v.y, v.z], S.fp * 3); S.fp++; fpGeo.setDrawRange(0, S.fp); fpGeo.attributes.position.needsUpdate = true; } }
   function stepRW() {
     const st = cfg().step, x2 = S.x + st * randn(), y2 = S.y + st * randn();
     return { path: [[S.x, S.y], [x2, y2]], end: [x2, y2], ok: inside(x2, y2) && Math.log(Math.random()) < lp(x2, y2) - lp(S.x, S.y), div: false };
@@ -135,6 +152,9 @@ export function init() {
   function paint() {
     $('t3-n').textContent = S.n; $('t3-acc').textContent = S.n ? Math.round((S.acc / S.n) * 100) + '%' : '-';
     $('t3-div').textContent = divG.children.length;
+    const kept = S.xs.length - Math.floor(S.xs.length * 0.1);
+    $('t3-ess').textContent = S.ess ? Math.round(S.ess) : '-';
+    $('t3-ess-s').textContent = S.ess ? `每 100 步約 ${Math.max(1, Math.round((S.ess / kept) * 100))} 個獨立樣本` : '走滿 30 步後開始算';
   }
   let seen = false, last = performance.now();
   new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; last = performance.now(); }).observe(canvas);

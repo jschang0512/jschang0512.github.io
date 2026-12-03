@@ -47,6 +47,18 @@ for (const p of pages) {
         note = 'example drawn';
       } else note = 'example loaded';
     }
+    // sections that load only when scrolled to (the MCMC page's 3D terrain): bring them on screen and check they draw
+    if (await page.$('#sec-3d')) {
+      await page.evaluate(() => document.getElementById('t3-wrap').scrollIntoView({ block: 'center' }));
+      const ok = await page.waitForSelector('#t3-wrap.ready', { timeout: 20000 }).then(() => true, () => false);
+      if (!ok) errs.push('3D terrain did not load: ' + (await page.textContent('#t3-load').catch(() => '')));
+      else {
+        await page.waitForTimeout(3000);
+        const n = +(await page.textContent('#t3-n'));
+        if (!(n > 0)) errs.push('3D terrain loaded but the sampler did not move');
+        note = `3D terrain drawn, ${n} steps`;
+      }
+    }
   } catch (e) { errs.push('could not open: ' + (e.message || e).split('\n')[0]); }
   console.log(`${errs.length ? '✗' : '✓'} ${p || '(home)'}${note ? ' · ' + note : ''}`);
   errs.forEach((e) => console.log('    ' + e));
