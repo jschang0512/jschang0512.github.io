@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/Research-toolkit/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/Research-toolkit/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/Research-toolkit/icons/apple-touch-icon.png">
+<title data-en="MCMC, animated · Research Toolkit">MCMC 抽樣互動動畫 · Research Toolkit</title>
+<meta name="description" content="用互動動畫從蒙地卡羅、馬可夫鏈講到 MCMC：用你的文獻 HR 當地形看抽樣怎麼走，brms／multinma 的鏈數、iter、warmup、adapt_delta、max_treedepth 與先驗各在做什麼，怎麼看軌跡圖、R-hat、ESS 與發散，以及論文裡怎麼寫。">
+<link rel="canonical" href="https://jschang0512.github.io/Research-toolkit/mcmc/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Research Toolkit">
+<meta property="og:title" content="MCMC 抽樣互動動畫 · Research Toolkit">
+<meta property="og:description" content="從蒙地卡羅、馬可夫鏈講到 MCMC：每個參數設定在做什麼、不順利時會怎樣、怎麼判讀診斷，以及論文裡怎麼寫。">
+<meta property="og:url" content="https://jschang0512.github.io/Research-toolkit/mcmc/">
+<meta property="og:image" content="https://jschang0512.github.io/assets/og/toolkit-mcmc.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../shared/style.css?v=20261126a">
+<script>try{var t=localStorage.getItem('rt:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* the animations come from a single-file page; its styles stay inside .mc and use the toolkit's colours */
+:root{--surface:var(--panel);--text-primary:var(--text);--text-secondary:var(--muted);--text-muted:var(--muted);--text-danger:var(--danger);--text-accent:var(--accent);--bg-neutral:var(--panel-2);--bg-accent:var(--accent-weak);--border-accent:var(--accent);}
+.mc{max-width:820px;margin:0 auto;padding:20px 16px 56px;display:flex;flex-direction:column;gap:20px;line-height:1.7;font-size:16px;}
+.mc .mc-head{display:flex;flex-direction:column;gap:10px;}
+.mc .mc-title{font-family:var(--font-display);font-size:30px;line-height:1.25;margin:0;font-weight:700;}
+.mc .guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;}
+.mc .guide>div{background:var(--panel-2);border-radius:var(--radius);padding:10px 12px;font-size:14px;color:var(--muted);}
+.mc .guide b{display:block;color:var(--text);}
+.mc .mc-en:empty{display:none;}
+.mc .mc-en{font-size:14px;color:var(--warn-text);background:var(--warn-bg);border-radius:var(--radius);padding:8px 12px;}
+.mc .mc-cap{background:var(--panel-2);border-radius:var(--radius);padding:8px 12px;font-size:14px;color:var(--text);margin:8px 0 0;min-height:3.4em;}
+.mc .chk{margin:6px 0 0;padding-left:22px;display:grid;gap:6px;font-size:15px;}
+.mc .chk b{margin-right:6px;}
+.mc .rep{background:var(--panel-2);border-radius:var(--radius);padding:12px 14px;font-size:15px;line-height:1.8;}
+.mc .rep mark{background:var(--warn-bg);color:var(--warn-text);padding:0 3px;border-radius:3px;}
+@media (prefers-reduced-motion:reduce){.mc *{scroll-behavior:auto;}}
+.mc{max-width:780px;margin:0 auto;padding:28px 16px 56px;display:flex;flex-direction:column;gap:20px;}
+.mc h1{font-family:var(--font-display);font-size:28px;line-height:1.3;margin:0;font-weight:600;text-wrap:balance;}
+.mc h2{font-size:18px;font-weight:700;margin:0 0 6px;text-wrap:balance;}
+.mc p{margin:0;}
+.mc .lead{color:var(--text-secondary);max-width:62ch;}
+.mc .muted{color:var(--text-secondary);font-size:14px;}
+.mc .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
+.mc button{font:inherit;font-size:14px;color:var(--text-primary);background:transparent;border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;cursor:pointer;min-height:34px;}
+.mc button:hover{background:var(--bg-neutral);}
+.mc button:focus-visible,.mc input:focus-visible{outline:2px solid var(--border-accent);outline-offset:2px;}
+.mc input[type=text],.mc input[type=number]{font:inherit;font-size:14px;color:var(--text-primary);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;width:100%;min-height:34px;font-variant-numeric:tabular-nums;}
+.mc input[type=range]{accent-color:var(--border-accent);}
+.mc .row{display:flex;flex-wrap:wrap;gap:8px;}
+.mc .ctrl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;}
+.mc .ctrl label{font-size:14px;color:var(--text-secondary);display:flex;align-items:center;gap:8px;}
+.mc .tblwrap{overflow-x:auto;margin:12px 0 8px;}
+.mc .tbl{display:grid;grid-template-columns:minmax(110px,1.4fr) 1fr 1fr 1fr minmax(110px,1.1fr) 40px;gap:6px 8px;min-width:560px;align-items:center;}
+.mc .tbl .h{font-size:13px;color:var(--text-muted);}
+.mc .tbl .c{font-size:13px;color:var(--text-secondary);font-variant-numeric:tabular-nums;}
+.mc .tbl button{padding:0;width:34px;}
+.mc #err{font-size:13px;color:var(--text-danger);min-height:20px;}
+.mc #cap{background:var(--bg-neutral);border-radius:var(--radius);padding:10px 14px;font-size:14px;min-height:46px;}
+.mc .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px;}
+.mc .metric{background:var(--bg-neutral);border-radius:var(--radius);padding:12px 14px;}
+.mc .metric .k{font-size:13px;color:var(--text-secondary);}
+.mc .metric .v{font-size:24px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.5;}
+.mc .metric .s{font-size:12px;color:var(--text-muted);}
+.mc canvas{width:100%;display:block;}
+.mc .cap2{font-size:13px;color:var(--text-secondary);margin:0 0 4px;}
+.mc .terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px;}
+.mc .term{border-top:2px solid var(--border-accent);padding-top:8px;}
+.mc .term b{display:block;font-size:15px;}
+.mc .term span{font-size:14px;color:var(--text-secondary);}
+.mc .sw{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;}
+.mc .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--text-secondary);margin:0 0 8px;}
+.mc .lg{display:inline-flex;align-items:center;gap:6px;}
+.mc .ln{display:inline-block;width:22px;height:0;border-top:2px solid;}
+.mc .ln.dash{border-top-style:dashed;}
+.mc .dt{display:inline-block;width:9px;height:9px;border-radius:50%;}
+.mc .explain{background:var(--bg-neutral);border-left:3px solid #D85A30;padding:10px 14px;font-size:14px;color:var(--text-secondary);margin:0 0 12px;}
+.mc .explain b{color:var(--text-primary);font-weight:700;}
+.mc .explain ol{margin:6px 0 0;padding-left:20px;}
+.mc .sechead{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;}
+.mc .sechead .no{font-size:13px;color:var(--text-accent);font-weight:700;letter-spacing:.06em;}
+.mc .sechead h2{font-family:var(--font-display);font-size:22px;line-height:1.4;margin:0;font-weight:600;}
+.mc button.on{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent);}
+.mc .seg{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--text-secondary);}
+.mc .two{display:flex;flex-wrap:wrap;gap:12px;}
+.mc .two>*{min-width:0;}
+.mc .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 12px;}
+.mc .how>div{background:var(--bg-neutral);border-radius:var(--radius);padding:10px 12px;font-size:14px;color:var(--text-secondary);}
+.mc .how b{display:block;color:var(--text-primary);font-size:14px;}
+.mc .panel{display:none;}
+.mc .panel.on{display:block;}
+.mc .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
+.mc pre.code{background:var(--bg-neutral);border-radius:var(--radius);padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.6;font-family:ui-monospace,Menlo,Consolas,monospace;margin:8px 0;color:var(--text-primary);}
+.mc table.dft{border-collapse:collapse;font-size:14px;min-width:560px;width:100%;}
+.mc table.dft th,.mc table.dft td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top;}
+.mc table.dft th{color:var(--text-muted);font-weight:500;font-size:13px;}
+.mc table.mat{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;}
+.mc table.mat th,.mc table.mat td{padding:4px 12px;text-align:center;border:1px solid var(--border);}
+.mc table.mat tr.cur td,.mc table.mat tr.cur th{background:var(--bg-accent);color:var(--text-accent);}
+.mc .chip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--bg-neutral);font-size:13px;color:var(--text-secondary);}
+.mc h3{font-size:16px;margin:16px 0 4px;}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="../index.html" data-en="← Home">← 工具首頁</a>
+  <h1>MCMC</h1>
+  <span class="sub" data-en="How Bayesian sampling works, animated">貝氏抽樣怎麼運作：互動動畫</span>
+  <span class="spacer"></span>
+  <div class="btns"></div>
+</header>
+<main class="mc">
+<header class="mc-head">
+    <h2 class="mc-title">MCMC 抽樣互動動畫</h2>
+    <p class="lead">從「蒙地卡羅是什麼」和「馬可夫鏈是什麼」講起，再看兩者合起來的 MCMC 怎麼用你的文獻數據抽樣，接著用動畫了解每個參數設定在做什麼、不順利時會發生什麼事，最後是怎麼判讀診斷結果、論文裡怎麼寫。</p>
+    <div class="guide">
+      <div><b>適合誰</b>做過一般的統合分析，準備第一次用 brms 或 multinma 跑貝氏模型的人。</div>
+      <div><b>要多久</b>從頭走一遍約 30 分鐘。只想知道參數怎麼設，直接跳到第 4 部分；跑完模型要判讀，看第 5 部分。</div>
+      <div><b>怎麼讀</b>1、2 部分是兩塊積木，3 把它們合起來，4 到 6 是實際操作會碰到的事。動畫都可以暫停、調速度、重來。</div>
+    </div>
+    <p class="mc-en" data-en="This tutorial is in Chinese only for now."></p>
+  </header>
+
+  <nav class="row" id="nav" aria-label="章節">
+    <button data-t="sec-mc">1 蒙地卡羅</button>
+    <button data-t="sec-mk">2 馬可夫鏈</button>
+    <button data-t="sec-mix">3 合起來：MCMC</button>
+    <button data-t="sec-pr">4 參數設定</button>
+    <button data-t="sec-dx">5 診斷</button>
+    <button data-t="sec-rep">6 論文寫法</button>
+  </nav>
+
+  <section class="card" id="sec-mc">
+    <div class="sechead"><span class="no">第 1 部分</span><h2>蒙地卡羅：用大量隨機抽樣，代替算不出的公式</h2></div>
+    <p class="lead" style="margin:0 0 12px;">有些問題用公式很難算，但「隨機試很多次再數結果」很容易。試的次數越多，答案越準，誤差大約跟 √次數 成反比。</p>
+    <div class="seg" id="mc-mode" style="margin-bottom:10px;">
+      <button data-v="pi">例子一：飛鏢估圓周率</button>
+      <button data-v="prob">例子二：估 HR 小於 1 的機率</button>
+    </div>
+    <p class="muted" id="mc-note" style="margin-bottom:10px;min-height:44px;"></p>
+    <div id="mc-ctl"></div>
+    <div class="two">
+      <canvas id="mcA" style="flex:1 1 260px;max-width:340px;height:300px;" aria-label="隨機抽樣的點或直方圖"></canvas>
+      <canvas id="mcB" style="flex:2 1 300px;height:300px;" aria-label="估計值隨抽樣次數收斂的圖"></canvas>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="k">已抽樣次數</div><div class="v" id="mc-n">0</div></div>
+      <div class="metric"><div class="k">目前估計值</div><div class="v" id="mc-est">-</div><div class="s" id="mc-true"></div></div>
+      <div class="metric"><div class="k">和真值的差</div><div class="v" id="mc-err">-</div></div>
+      <div class="metric"><div class="k">95% 誤差範圍</div><div class="v" id="mc-band">-</div><div class="s">約 ± 1.96 × 標準差 ÷ √n</div></div>
+    </div>
+    <div class="explain" style="margin:12px 0 0;"><b>蒙地卡羅的重點：</b>只要能「抽出樣本」，平均數、機率、分位數都能用數的算出來。右圖的灰帶是 95% 誤差範圍，抽越多越窄，但要把誤差縮小一半，需要抽四倍的樣本。<br>
+      <b>問題在哪？</b>貝氏的後驗分布通常寫不出能直接抽樣的公式，所以要靠第 2 部分的「馬可夫鏈」，一步一步把樣本產生出來。</div>
+  </section>
+
+  <section class="card" id="sec-mk">
+    <div class="sechead"><span class="no">第 2 部分</span><h2>馬可夫鏈：下一步只看現在站的位置</h2></div>
+    <p class="lead" style="margin:0 0 12px;">馬可夫鏈是一連串的狀態，每一步要去哪裡，只由「現在在哪」決定，和之前走過的路無關。跑得夠久，各狀態停留的時間比例會穩定下來，這個比例叫平穩分布。</p>
+    <div class="seg" id="mk-mode" style="margin-bottom:10px;">
+      <button data-v="weather">例子一：天氣預報</button>
+      <button data-v="design">例子二：反過來，設計規則</button>
+    </div>
+    <p class="muted" id="mk-note" style="margin-bottom:10px;min-height:44px;"></p>
+    <div id="mk-wctl">
+      <div class="ctrl" style="margin-bottom:8px;">
+        <label>晴天隔天還是晴天 <input type="range" id="mk-s0" min="0.1" max="0.95" step="0.05" value="0.7" aria-label="晴天留在晴天的機率"><span id="mk-s0v" style="min-width:36px;color:var(--text-primary);font-weight:500;">0.70</span></label>
+        <label>陰天隔天還是陰天 <input type="range" id="mk-s1" min="0.1" max="0.95" step="0.05" value="0.5" aria-label="陰天留在陰天的機率"><span id="mk-s1v" style="min-width:36px;color:var(--text-primary);font-weight:500;">0.50</span></label>
+        <label>雨天隔天還是雨天 <input type="range" id="mk-s2" min="0.1" max="0.95" step="0.05" value="0.6" aria-label="雨天留在雨天的機率"><span id="mk-s2v" style="min-width:36px;color:var(--text-primary);font-weight:500;">0.60</span></label>
+      </div>
+      <div class="seg" id="mk-start" style="margin-bottom:10px;">從哪一種天氣開始
+        <button data-v="0">晴</button><button data-v="1">陰</button><button data-v="2">雨</button>
+      </div>
+    </div>
+    <div id="mk-dctl" style="display:none;">
+      <div class="seg" id="mk-shape" style="margin-bottom:10px;">想要的長期比例（目標）
+        <button data-v="0">單峰</button><button data-v="1">雙峰</button><button data-v="2">偏一邊</button>
+      </div>
+    </div>
+    <div id="mk-ctl"></div>
+    <div class="two">
+      <canvas id="mkA" style="flex:3 1 320px;height:280px;" aria-label="狀態與轉移圖"></canvas>
+      <canvas id="mkB" style="flex:2 1 240px;height:280px;" aria-label="各狀態停留比例"></canvas>
+    </div>
+    <div class="tblwrap" id="mk-tblw"><div id="mk-tbl"></div></div>
+    <div class="metrics">
+      <div class="metric"><div class="k">已走步數</div><div class="v" id="mk-t">0</div></div>
+      <div class="metric"><div class="k">目前所在</div><div class="v" id="mk-cur">-</div></div>
+      <div class="metric"><div class="k">和長期比例的最大差距</div><div class="v" id="mk-err">-</div><div class="s">每個狀態的實際比例 − 理論比例</div></div>
+    </div>
+    <div class="explain" style="margin:12px 0 0;" id="mk-ex"></div>
+  </section>
+
+  <div class="sechead" id="sec-mix" style="margin:8px 0 -6px;"><span class="no">第 3 部分</span><h2>合起來：MCMC 怎麼用你的數據</h2>
+    <p class="lead" style="margin-top:4px;">蒙地卡羅負責「用樣本算答案」，馬可夫鏈負責「一步一步產生樣本」，合起來就是 MCMC（馬可夫鏈蒙地卡羅）。先輸入你的文獻數據，下面的動畫會用它當地形。</p>
+  </div>
+
+  <section class="card" id="data">
+    <h2>你的文獻數據</h2>
+    <p class="muted">每列是一篇研究的 HR 與 95% CI。程式把它換成 log HR 與標準誤（SE = （ln 上界 − ln 下界） ÷ 3.92），當作 likelihood 送進模型。改動後動畫會自動重跑。</p>
+    <div class="row" style="margin-top:10px;">
+      <button id="p-demo">示範資料（4 篇）</button>
+      <button id="p-few">資料很少（2 篇）</button>
+      <button id="p-conf">研究互相矛盾</button>
+    </div>
+    <div class="tblwrap"><div class="tbl" id="tbl"></div></div>
+    <div class="row" style="align-items:center;gap:14px;">
+      <button id="addrow">新增一篇研究</button>
+      <span id="err" role="alert"></span>
+    </div>
+  </section>
+
+  <section class="card" id="sec-anim">
+    <div class="row" id="scbtns" style="margin-bottom:10px;">
+      <button data-s="0">順利</button>
+      <button data-s="1">步長太小</button>
+      <button data-s="2">步長太大</button>
+      <button data-s="3">資料少：漏斗與發散</button>
+      <button data-s="4">判讀發散位置</button>
+    </div>
+    <p id="intro" class="muted" style="min-height:46px;margin-bottom:10px;"></p>
+    <div class="ctrl" id="pctrl" style="margin-bottom:10px;">
+      <button id="play">暫停</button>
+      <button id="reset">重來</button>
+      <button id="ff">快轉到結束</button>
+      <label>速度
+        <input type="range" id="speed" min="1" max="5" step="1" value="2" style="width:130px;" aria-label="動畫速度">
+        <span id="speedv" style="min-width:36px;color:var(--text-primary);font-weight:500;">中</span>
+      </label>
+    </div>
+
+    <div id="viewA" style="margin-top:14px;">
+      <div class="legend" aria-label="圖例">
+        <span class="lg"><span class="ln" style="border-color:#1D9E75;"></span><span class="dt" style="background:#1D9E75;"></span>目前站的位置</span>
+        <span class="lg"><span class="ln dash" style="border-color:#D85A30;"></span><span class="dt" style="background:#D85A30;"></span>這一步提議的新位置</span>
+        <span class="lg"><span class="dt" style="background:#7F77DD;"></span>一篇研究的意見（鐘形）</span>
+        <span class="lg"><span class="ln" style="border-color:var(--text-primary);"></span>相乘後的地形</span>
+        <span class="lg"><span class="sw" style="background:rgba(29,158,117,0.45);margin-right:0;"></span>足跡累積的長條</span>
+      </div>
+      <div class="explain"><b>橘色虛線 = 這一步「提議要去的新位置」（候選點）。</b>每一步，走路的人先在目前位置（青色）附近隨機丟出一個候選點，再做三件事：
+        <ol>
+          <li>橘線穿過每篇研究的鐘形，橘點的高度，就是這篇研究覺得「這個效果合不合理」。</li>
+          <li>把所有研究的高度相乘（再乘上先驗），得到候選點在下方地形上的海拔。</li>
+          <li>和目前位置比較：更高就接受，橘線變成新的青線；較低就擲骰決定（見下方）。被拒絕時橘線消失，人留在原地。</li>
+        </ol>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <b>如果比較低呢？不一定拒絕，而是按機率決定。</b>
+          <ul style="margin:6px 0 0;padding-left:20px;">
+            <li>海拔比 = 新位置的海拔 ÷ 目前位置的海拔，低的時候介於 0 到 1。</li>
+            <li>接受的機率就等於海拔比：擲一個 0 到 1 的隨機數，小於海拔比就接受，否則拒絕。</li>
+            <li>例：海拔比 0.8 → 80% 接受；0.3 → 30%;0.01（掉進很深的谷）→ 只有 1%。低很多的地方不是禁止進入，而是很少進去。</li>
+            <li>為什麼不乾脆低的都拒絕：那樣只會一路往上爬，停在最近的山頂，變成找最大值，畫不出整座山的形狀，也翻不過去另一座山。偶爾接受下坡，足跡停留的時間才會正比於海拔。</li>
+            <li>被拒絕時，人留在原地，足跡<b>重複記錄一次</b>目前位置，不是跳過這一步。高機率的位置因此被記錄很多次，密度才會正確。</li>
+          </ul>
+        </div>
+      </div>
+      <canvas id="cA" style="height:262px;" aria-label="研究意見與後驗地形圖"></canvas>
+      <p class="mc-cap" id="capA">&nbsp;</p>
+      <p class="cap2" style="margin-top:12px;">足跡：橫軸是第幾步，縱軸是 HR。灰帶是理論上的 95% 區間，灰色底是 warmup</p>
+      <canvas id="cT" style="height:120px;" aria-label="足跡圖"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">已走步數</div><div class="v" id="a-t">0</div></div>
+        <div class="metric"><div class="k">接受率</div><div class="v" id="a-acc">-</div></div>
+        <div class="metric"><div class="k">後驗 HR(95% CrI)</div><div class="v" id="a-hr" style="font-size:18px;">-</div><div class="s" id="a-th"></div></div>
+        <div class="metric"><div class="k">ESS</div><div class="v" id="a-ess">-</div></div>
+      </div>
+      <p class="cap2" style="margin-top:14px;">自相關：相隔幾步的兩個樣本有多像（warmup 之後）。長條降到虛線以下之前，樣本都還「記得」前面，ESS 因此比實際步數少</p>
+      <canvas id="cAcf" style="height:130px;" aria-label="樣本的自相關圖"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">自相關降到 0.05 以下</div><div class="v" id="a-lag">-</div><div class="s">越快降下來，每一步帶來的新資訊越多</div></div>
+      </div>
+      <div class="explain" style="margin:12px 0 0;"><b>ESS 從哪裡來：</b>ESS ≈ 樣本數 ÷（1 + 2 × 各 lag 自相關的總和）。「順利」情境的長條幾步就掉到虛線以下；切到「步長太小」，長條要隔幾十步才降下來，所以走了幾千步，ESS 也只有幾十。</div>
+    </div>
+
+    <div id="viewD" style="display:none;margin-top:14px;">
+      <div class="ctrl" style="margin-bottom:10px;gap:8px;">
+        <span class="muted">情境</span>
+        <button id="dA">A：少數、散在各處</button>
+        <button id="dB">B：集中在頸部</button>
+        <span class="muted" style="margin-left:10px;">試著</span>
+        <button id="dd">提高 adapt_delta</button>
+        <button id="dn">改成 non-centered</button>
+      </div>
+      <p class="cap2">這是示意圖：用模擬的抽樣結果說明怎麼判讀發散的位置，不是即時跑 MCMC。綠點是抽到的樣本，紅 × 是發散點</p>
+      <canvas id="cD" style="height:300px;" aria-label="發散點的位置分布示意圖"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">發散次數</div><div class="v" id="d-n">-</div><div class="s" id="d-np"></div></div>
+        <div class="metric"><div class="k">發散點落在頸部</div><div class="v" id="d-dn">-</div><div class="s">頸部 = log τ 小於 -3</div></div>
+        <div class="metric"><div class="k">樣本落在頸部</div><div class="v" id="d-sn">-</div><div class="s">理論約 6.7%</div></div>
+        <div class="metric"><div class="k">log τ 平均</div><div class="v" id="d-mv">-</div><div class="s">理論值 0</div></div>
+      </div>
+      <div class="explain" id="d-verdict" style="margin:12px 0 0;"></div>
+    </div>
+
+    <div id="viewB" style="display:none;margin-top:14px;">
+      <div class="ctrl" style="margin-bottom:8px;">
+        <label>步長 ε（adapt_delta 越高，ε 越小）
+          <input type="range" id="eps" min="0.05" max="1" step="0.05" value="0.6" style="width:130px;" aria-label="步長 epsilon">
+          <span id="epsv" style="min-width:32px;color:var(--text-primary);font-weight:500;">0.6</span>
+        </label>
+        <span class="ctrl" style="gap:8px;"><span class="muted">寫法</span>
+          <button id="mc">centered</button>
+          <button id="mn">non-centered</button>
+        </span>
+      </div>
+      <div class="legend" aria-label="圖例">
+        <span class="lg"><span class="ln" style="border-color:#D85A30;"></span><span class="dt" style="background:#D85A30;"></span>這一次模擬滾動的軌跡</span>
+        <span class="lg"><span class="dt" style="background:rgba(29,158,117,0.7);"></span>已記錄的足跡</span>
+        <span class="lg"><span class="dt" style="background:transparent;border:2px solid #1D9E75;"></span>目前位置</span>
+        <span class="lg" style="color:#E24B4A;">×&nbsp；發散（軌跡失控的位置）</span>
+        <span class="lg"><span class="ln dash" style="border-color:var(--text-secondary);"></span>理論漏斗邊界</span>
+      </div>
+      <div class="explain"><b>橘色線 = 一次 HMC 轉移的模擬軌跡。</b>球帶著隨機的衝勁，沿著地形的坡度滾動，每個小圓點是一小步（leapfrog，步數見下方「每條軌跡步數」）。
+        <ol>
+          <li>軌跡的終點是這一次的提議。通過檢查就成為新的足跡（綠點），沒通過就留在原地。</li>
+          <li>如果中途積分失控（能量爆掉），在出事的位置標紅 ×，整條軌跡丟棄，這就是 divergent transition。</li>
+          <li>步長 ε 越大，每一小步越粗，越容易在窄的頸部失控。調小 ε 或改成 non-centered 寫法可以避免。</li>
+        </ol>
+      </div>
+      <p class="cap2">橫軸：某篇研究的隨機效應。縱軸：異質性 τ 的對數（往下 = τ 越小）。這是教科書版的漏斗，與上面輸入的資料無關</p>
+      <canvas id="cF" style="height:300px;" aria-label="漏斗分布與發散轉移"></canvas>
+      <p class="mc-cap" id="capF">&nbsp;</p>
+      <div class="metrics">
+        <div class="metric"><div class="k">發散次數</div><div class="v" id="b-div">0</div></div>
+        <div class="metric"><div class="k">探索到頸部的比例</div><div class="v" id="b-neck">-</div><div class="s">理論約 6.7%</div></div>
+        <div class="metric"><div class="k">log τ 平均</div><div class="v" id="b-mean">-</div><div class="s">理論值 0</div></div>
+        <div class="metric"><div class="k">每條軌跡步數</div><div class="v" id="b-L">-</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="sec-pr">
+    <div class="sechead"><span class="no">第 4 部分</span><h2>參數設定：每個旋鈕在做什麼</h2></div>
+    <p class="lead" style="margin:0 0 12px;">跑 brms 或 Stan 時要設的幾個數字，每一個都有它的作用。切換下面的分頁，用動畫看它們調高、調低會發生什麼事。最後的程式碼會跟著你的設定變動。</p>
+    <div class="tabs" id="pr-tabs">
+      <button data-v="1">1 鏈的條數</button>
+      <button data-v="2">2 iter 與 warmup</button>
+      <button data-v="3">3 adapt_delta</button>
+      <button data-v="4">4 max_treedepth</button>
+      <button data-v="5">5 先驗</button>
+    </div>
+
+    <div class="panel on" id="pn1">
+      <div class="how">
+        <div><b>它是什麼</b>同時跑幾條獨立的鏈，各自從不同起點出發（brms 的 chains，預設 4）。</div>
+        <div><b>調多</b>可以用 R-hat 檢查大家有沒有走到同一個地方，更可靠，計算量成倍增加。</div>
+        <div><b>調少</b>只有 1 條鏈就無法檢查收斂，圖看起來再漂亮也不可信。</div>
+      </div>
+      <div id="p1-ctl"></div>
+      <div class="ctrl" style="margin-bottom:10px;">
+        <label>鏈的條數 <input type="range" id="p1-n" min="1" max="4" step="1" value="4" aria-label="鏈的條數"><span id="p1-nv" style="min-width:20px;color:var(--text-primary);font-weight:500;">4</span></label>
+        <span class="seg" id="p1-start">起點<button data-v="spread">分散</button><button data-v="same">同一點</button></span>
+        <span class="seg" id="p1-step">步長<button data-v="ok">適中</button><button data-v="small">太小</button></span>
+      </div>
+      <canvas id="p1c" style="height:230px;" aria-label="多條鏈的足跡"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">已走步數</div><div class="v" id="p1-t">0</div></div>
+        <div class="metric"><div class="k">R-hat（後半段）</div><div class="v" id="p1-r">-</div><div class="s">目標小於 1.01</div></div>
+      </div>
+      <div class="explain" style="margin:12px 0 0;" id="p1-v"></div>
+    </div>
+
+    <div class="panel" id="pn2">
+      <div class="how">
+        <div><b>它是什麼</b>iter 是每條鏈的總步數（含 warmup），warmup 是前面要丟掉的暖身步數（brms 預設 iter = 2000，warmup = iter ÷ 2）。</div>
+        <div><b>warmup 太短</b>起點附近的足跡沒丟乾淨，平均數被拉偏；Stan 也還沒調好步長。</div>
+        <div><b>iter 太少</b>留下的樣本少，ESS 低，估計的 Monte Carlo 誤差大。</div>
+      </div>
+      <div id="p2-ctl"></div>
+      <div class="ctrl" style="margin-bottom:10px;">
+        <label>iter（總步數） <input type="range" id="p2-i" min="500" max="5000" step="250" value="2000" aria-label="iter 總步數"><span id="p2-iv" style="min-width:44px;color:var(--text-primary);font-weight:500;">2000</span></label>
+        <label>warmup <input type="range" id="p2-w" min="0" max="1750" step="50" value="1000" aria-label="warmup 步數"><span id="p2-wv" style="min-width:44px;color:var(--text-primary);font-weight:500;">1000</span></label>
+      </div>
+      <div class="legend"><span class="lg"><span class="ln" style="border-color:#1D9E75;"></span>足跡</span><span class="lg"><span class="ln" style="border-color:#D85A30;"></span>warmup 之後的累積平均</span><span class="lg"><span class="ln dash" style="border-color:var(--text-secondary);"></span>理論後驗平均</span></div>
+      <canvas id="p2c" style="height:240px;" aria-label="warmup 與累積平均"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">保留的樣本數</div><div class="v" id="p2-n">0</div></div>
+        <div class="metric"><div class="k">後驗平均 HR</div><div class="v" id="p2-hr" style="font-size:18px;">-</div><div class="s" id="p2-th"></div></div>
+        <div class="metric"><div class="k">ESS</div><div class="v" id="p2-e">-</div></div>
+        <div class="metric"><div class="k">Monte Carlo 標準誤</div><div class="v" id="p2-m">-</div><div class="s">log HR 尺度，越小越準</div></div>
+      </div>
+      <div class="explain" style="margin:12px 0 0;" id="p2-v"></div>
+    </div>
+
+    <div class="panel" id="pn3">
+      <div class="how">
+        <div><b>它是什麼</b>warmup 時，Stan 會一邊走一邊調步長，目標是讓平均接受率靠近 adapt_delta（預設 0.8）。</div>
+        <div><b>調高</b>步長變小，積分更細，較不容易發散，但每一步走得更短、更慢。</div>
+        <div><b>調低</b>步長變大，走得快，但軌跡容易失控，發散變多。</div>
+      </div>
+      <div id="p3-ctl"></div>
+      <div class="ctrl" style="margin-bottom:10px;">
+        <label>adapt_delta（目標接受率） <input type="range" id="p3-d" min="0.5" max="0.99" step="0.01" value="0.8" aria-label="adapt_delta"><span id="p3-dv" style="min-width:40px;color:var(--text-primary);font-weight:500;">0.80</span></label>
+      </div>
+      <p class="cap2">上：步長（以後驗寬度為單位）。下：最近 50 步的接受率，虛線是你設的目標。warmup 結束後步長就固定了。這裡用隨機漫步當示意，真正的 HMC 做法類似</p>
+      <canvas id="p3c" style="height:290px;" aria-label="步長自適應過程"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">目前步長</div><div class="v" id="p3-e">-</div><div class="s">後驗寬度的幾倍</div></div>
+        <div class="metric"><div class="k">近 50 步接受率</div><div class="v" id="p3-a">-</div></div>
+        <div class="metric"><div class="k">取樣階段 ESS</div><div class="v" id="p3-s">-</div><div class="s">跑完才顯示</div></div>
+      </div>
+      <div class="explain" style="margin:12px 0 0;" id="p3-v"></div>
+    </div>
+
+    <div class="panel" id="pn4">
+      <div class="how">
+        <div><b>它是什麼</b>NUTS 每次轉移會一直把軌跡加長一倍，直到開始掉頭（U-turn），最多加倍到 max_treedepth 層（預設 10，最多 1023 步）。</div>
+        <div><b>調低</b>軌跡被提早截斷，每次走不遠，樣本自相關高，ESS 低。</div>
+        <div><b>調高</b>讓難走的地形有機會走完，代價是每次轉移更久。多半是效率問題，不是結果有偏。</div>
+      </div>
+      <div id="p4-ctl"></div>
+      <div class="ctrl" style="margin-bottom:10px;">
+        <label>max_treedepth <input type="range" id="p4-d" min="1" max="10" step="1" value="10" aria-label="max_treedepth"><span id="p4-dv" style="min-width:24px;color:var(--text-primary);font-weight:500;">10</span></label>
+        <span class="seg" id="p4-shape">地形<button data-v="round">圓形（好走）</button><button data-v="long">細長斜橢圓（難走）</button></span>
+      </div>
+      <canvas id="p4c" style="height:330px;" aria-label="NUTS 軌跡加倍示意"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">用到的樹深度</div><div class="v" id="p4-d2">-</div></div>
+        <div class="metric"><div class="k">軌跡步數</div><div class="v" id="p4-s">-</div><div class="s">2 的深度次方 − 1</div></div>
+        <div class="metric"><div class="k">為什麼停</div><div class="v" id="p4-r" style="font-size:18px;">-</div></div>
+        <div class="metric"><div class="k">不設上限需要的深度</div><div class="v" id="p4-n">-</div></div>
+      </div>
+      <div class="explain" style="margin:12px 0 0;" id="p4-v"></div>
+    </div>
+
+    <div class="panel" id="pn5">
+      <div class="how">
+        <div><b>它是什麼</b>你在看資料之前，對參數的看法（例如 log HR 的先驗是 N（0， 標準差²））。</div>
+        <div><b>先驗越窄</b>越相信「沒有效果」，把結果往 HR = 1 拉。</div>
+        <div><b>資料越少</b>先驗佔的比例越大，所以研究少時一定要做先驗敏感度分析。</div>
+      </div>
+      <div id="p5-ctl"></div>
+      <div class="ctrl" style="margin-bottom:10px;">
+        <label>先驗標準差 <input type="range" id="p5-s" min="-1" max="1" step="0.05" value="0" aria-label="先驗標準差（對數刻度）"><span id="p5-sv" style="min-width:44px;color:var(--text-primary);font-weight:500;">1</span></label>
+        <label>使用前幾篇研究 <input type="range" id="p5-k" min="1" max="4" step="1" value="4" aria-label="使用的研究篇數"><span id="p5-kv" style="min-width:20px;color:var(--text-primary);font-weight:500;">4</span></label>
+      </div>
+      <div class="legend"><span class="lg"><span class="dt" style="background:#888780;"></span>先驗</span><span class="lg"><span class="dt" style="background:#7F77DD;"></span>只看資料（likelihood）</span><span class="lg"><span class="dt" style="background:#1D9E75;"></span>後驗（兩者相乘）</span></div>
+      <canvas id="p5c" style="height:250px;" aria-label="先驗、概似與後驗"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="k">只看資料的 HR</div><div class="v" id="p5-d" style="font-size:18px;">-</div></div>
+        <div class="metric"><div class="k">後驗 HR</div><div class="v" id="p5-p" style="font-size:18px;">-</div></div>
+        <div class="metric"><div class="k">先驗被往 HR = 1 拉動</div><div class="v" id="p5-m">-</div></div>
+        <div class="metric"><div class="k">先驗占的資訊比例</div><div class="v" id="p5-sh">-</div></div>
+      </div>
+      <div class="explain" style="margin:12px 0 0;" id="p5-v"></div>
+    </div>
+
+    <h3>對應的程式碼設定</h3>
+    <div class="ctrl" style="margin-bottom:8px;"><div class="seg" id="code-pkg"><button data-v="brms">brms</button><button data-v="multinma">multinma</button></div></div>
+    <p class="muted" id="code-note">上面各分頁的滑桿會同步改這段程式碼。</p>
+    <pre class="code" id="code"></pre>
+    <div class="row" style="align-items:center;gap:12px;"><button id="copycode">複製程式碼</button><span id="copyres" class="muted"></span></div>
+
+    <h3 style="margin-top:20px;">預設值與常見做法</h3>
+    <div class="tblwrap"><table class="dft">
+      <tr><th>設定</th><th>brms 預設</th><th>常見做法</th></tr>
+      <tr><td>chains</td><td>4</td><td>維持 4，至少 3。</td></tr>
+      <tr><td>iter / warmup</td><td>2000 / 1000</td><td>先用預設；ESS 不夠（小於 400，報告想要 1000 以上）再加 iter。</td></tr>
+      <tr><td>adapt_delta</td><td>0.8</td><td>出現發散時改 0.95，再不行 0.99；發散還在就改模型寫法。</td></tr>
+      <tr><td>max_treedepth</td><td>10</td><td>撞到上限的警告先改模型（重新參數化、標準化），不要只調高上限。</td></tr>
+      <tr><td>prior</td><td>依參數而定</td><td>用弱資訊先驗，並做先驗敏感度分析，尤其是異質性 τ。</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card" id="sec-dx">
+    <div class="sechead"><span class="no">第 5 部分</span><h2>診斷：怎麼看軌跡圖、R-hat 與 ESS</h2></div>
+    <p class="lead" style="margin:0 0 12px;">模型跑完，先看每條鏈的軌跡圖（trace plot）。下面是最常見的四種樣子，點一下，看它的 R-hat、ESS，以及看到它時該怎麼做。</p>
+    <div class="seg" id="tg-kind" style="margin-bottom:10px;">
+      <button data-v="good">健康：毛毛蟲</button>
+      <button data-v="noconv">還沒收斂</button>
+      <button data-v="sticky">卡住、黏滯</button>
+      <button data-v="multi">兩座山（多峰）</button>
+    </div>
+    <p class="cap2">左：4 條鏈的軌跡（橫軸是第幾步，縱軸是參數值）。右：每條鏈樣本的分布。這是示意用的模擬軌跡</p>
+    <canvas id="tgc" style="height:250px;" aria-label="四條鏈的軌跡圖與各鏈分布"></canvas>
+    <div class="metrics">
+      <div class="metric"><div class="k">R-hat</div><div class="v" id="tg-r">-</div><div class="s">目標小於 1.01</div></div>
+      <div class="metric"><div class="k">ESS（4 條鏈合計）</div><div class="v" id="tg-e">-</div><div class="s">目標至少 400</div></div>
+      <div class="metric"><div class="k">相鄰兩步的自相關</div><div class="v" id="tg-a">-</div><div class="s">越接近 1，每一步帶來的新資訊越少</div></div>
+    </div>
+    <div class="explain" id="tg-v" style="margin:12px 0 0;"></div>
+
+    <h3>名詞對照</h3>
+    <div class="terms">
+      <div class="term"><b>R-hat</b><span>比較「鏈與鏈之間」和「每條鏈之內」的變異。各鏈走到同一個地方時接近 1；目前的建議是小於 1.01（Vehtari 等人 2021 年的 rank-normalized 版本，brms 與 multinma 都用它）。</span></div>
+      <div class="term"><b>Bulk ESS 與 Tail ESS</b><span>有效樣本數。Bulk 看分布中間（平均數、中位數）估得多準，tail 看兩端（95% 區間的邊界）估得多準。兩者都建議至少 400。</span></div>
+      <div class="term"><b>MCSE</b><span>Monte Carlo 標準誤：只抽了有限個樣本造成的誤差，約等於後驗標準差 ÷ √ESS。報告的小數位數不需要比它更細。</span></div>
+      <div class="term"><b>ESS 與自相關</b><span>第 3 部分「步長太小」的情境：接受率很高，但 ESS 極低，因為足跡幾乎是同一點的重複，自相關圖要隔很多步才降下來。</span></div>
+      <div class="term"><b>Divergent transition</b><span>第 3 部分漏斗情境的紅 ×：軌跡衝進頸部，積分失控。頸部探索不足，log τ 的平均因此偏離理論值。</span></div>
+      <div class="term"><b>adapt_delta</b><span>漏斗情境的 ε 滑桿：adapt_delta 越高，ε 越小，發散越少，但每一步更慢。</span></div>
+      <div class="term"><b>max treedepth</b><span>漏斗情境把 ε 調小時，「每條軌跡步數」變多，也就是每次轉移要走得更久；撞到上限會出現警告。</span></div>
+    </div>
+    <p class="muted" style="margin-top:14px;">簡化說明：第 3 部分的資料用單一參數的固定效應模型，先驗為 log HR ~ N(0， 1)。隨機效應與 τ 只在漏斗情境示意。</p>
+  </section>
+
+  <section class="card" id="sec-rep">
+    <div class="sechead"><span class="no">第 6 部分</span><h2>論文裡怎麼寫</h2></div>
+    <p class="lead" style="margin:0 0 12px;">審稿人最常追問的，就是下面這幾項。方法段落會跟著第 4 部分選的套件與設定（鏈數、iter、warmup、adapt_delta、先驗）一起變動。</p>
+    <h3>報告檢查清單</h3>
+    <ol class="chk">
+      <li><b>軟體與版本</b>R、brms 或 multinma、Stan（cmdstanr 或 rstan）的版本。</li>
+      <li><b>模型</b>固定或隨機效應、likelihood 與連結函數；網絡統合分析另外說明一致性（consistency）的假設與檢查。</li>
+      <li><b>先驗</b>每個參數的先驗分布和理由，尤其是治療效果與異質性 τ。</li>
+      <li><b>取樣設定</b>鏈數、iter、warmup、adapt_delta、max_treedepth，以及亂數種子。</li>
+      <li><b>收斂</b>所有參數的 R-hat 小於 1.01，bulk 與 tail ESS 至少 400；軌跡圖可以放在附錄。</li>
+      <li><b>發散</b>divergent transition 的次數；有的話，說明怎麼處理（提高 adapt_delta、改成 non-centered）。</li>
+      <li><b>結果</b>後驗中位數與 95% 可信區間（CrI）；需要時加上「效果小於 1 的後驗機率」。</li>
+      <li><b>敏感度分析</b>換成不同的先驗（特別是 τ）時，結論有沒有改變。</li>
+    </ol>
+    <h3>方法段落範例</h3>
+    <div class="seg" id="rep-lang" style="margin-bottom:8px;"><button data-v="zh">中文</button><button data-v="en">English</button></div>
+    <div class="rep" id="rep"></div>
+    <div class="row" style="align-items:center;gap:12px;margin-top:8px;"><button id="copyrep">複製段落</button><span id="copyrep-res" class="muted"></span></div>
+    <p class="muted" style="margin-top:10px;">標成底色的地方請換成你的實際內容。整體寫法可參考 Kruschke JK. Bayesian Analysis Reporting Guidelines. Nature Human Behaviour 2021; 5： 1282–1291.</p>
+  </section>
+</main>
+<script src="../shared/common.js?v=20261203a"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i);};
+function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function randn(r){var u=r()+1e-12,v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function css(n,f){var v=getComputedStyle(document.documentElement).getPropertyValue(n).trim();return v||f;}
+function setup(c,h){var dpr=window.devicePixelRatio||1,w=c.clientWidth;if(c._w!==w||c._h!==h||c._d!==dpr){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.height=h+'px';c._w=w;c._h=h;c._d=dpr;}var g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return {g:g,w:w,h:h};}
+function essOf(a){var n=a.length,m=0,i,k;for(i=0;i<n;i++)m+=a[i];m/=n;var v=0;for(i=0;i<n;i++)v+=(a[i]-m)*(a[i]-m);v/=n;if(v<1e-12)return 1;var s=0;for(k=1;k<Math.min(300,n-1);k++){var c=0;for(i=0;i+k<n;i++)c+=(a[i]-m)*(a[i+k]-m);var r=c/(n*v);if(r<0.02)break;s+=r;}return Math.max(1,n/(1+2*s));}
+
+var rows=[],S=[],XMIN=-0.9,XMAX=0.5,NB=56,BW=0.025,START=0.35,DS=0.1,DM=-0.3,LMAX=0,fpeak=1,TH={med:0,lo:0,hi:0},STEPS=[0.12,0.01,0.8];
+var WARM=250,MAXT=5000;
+var PRESETS={
+  demo:[['研究 1',0.64,0.45,0.91],['研究 2',0.82,0.50,1.34],['研究 3',0.74,0.55,0.99],['研究 4',1.05,0.58,1.89]],
+  few:[['研究 1',0.70,0.35,1.40],['研究 2',0.90,0.40,2.00]],
+  conf:[['研究 1',0.50,0.35,0.72],['研究 2',1.60,1.10,2.30],['研究 3',0.60,0.40,0.90],['研究 4',1.40,0.95,2.00]]
+};
+function lik(i,d){var z=(d-S[i].y)/S[i].s;return Math.exp(-0.5*z*z);}
+function lpost(d){var l=-0.5*d*d,i;for(i=0;i<S.length;i++){var z=(d-S[i].y)/S[i].s;l-=0.5*z*z;}return l;}
+function post(d){return Math.exp(lpost(d)-LMAX);}
+function prepare(){
+  var w=1,m=0,i;
+  for(i=0;i<S.length;i++){var wi=1/(S[i].s*S[i].s);w+=wi;m+=wi*S[i].y;}
+  m/=w;DM=m;DS=Math.sqrt(1/w);
+  var lo=m-6*DS,hi=m+9*DS;
+  for(i=0;i<S.length;i++){lo=Math.min(lo,S[i].y-2.5*S[i].s);hi=Math.max(hi,S[i].y+2.5*S[i].s);}
+  XMIN=lo;XMAX=hi;START=m+6.5*DS;NB=56;BW=(XMAX-XMIN)/NB;
+  var gn=3000,gdx=(XMAX-XMIN)/gn,k,lm=-1e300,gl=[];
+  for(k=0;k<=gn;k++){var l=lpost(XMIN+k*gdx);gl.push(l);if(l>lm)lm=l;}
+  LMAX=lm;
+  var Z=0,gp=[];
+  for(k=0;k<=gn;k++){var p=Math.exp(gl[k]-LMAX);gp.push(p);Z+=p*gdx;}
+  fpeak=1/Z;
+  function qnt(q){var c=0,j;for(j=0;j<=gn;j++){c+=gp[j]*gdx/Z;if(c>=q)return XMIN+j*gdx;}return XMAX;}
+  TH={med:qnt(0.5),lo:qnt(0.025),hi:qnt(0.975)};
+  STEPS=[1.2*DS,0.1*DS,8*DS];
+  $('a-th').textContent='理論 '+Math.exp(TH.med).toFixed(2)+'('+Math.exp(TH.lo).toFixed(2)+' to '+Math.exp(TH.hi).toFixed(2)+')';
+}
+function hrTicks(){
+  var c=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,1,1.25,1.5,2,3,4,5,8,10],lo=Math.exp(XMIN),hi=Math.exp(XMAX);
+  var t=c.filter(function(v){return v>=lo&&v<=hi;});
+  while(t.length>6){t=t.filter(function(v,i){return i%2===0;});}
+  if(t.length<2)t=[+Math.exp(XMIN).toFixed(2),+Math.exp((XMIN+XMAX)/2).toFixed(2),+Math.exp(XMAX).toFixed(2)];
+  return t;
+}
+
+var scene=0,playing=true,speed=2,A,F,nc=false,eps=0.6;
+var DUR=[450,950,750],SC=[0,1,0.45,0.18];
+function INTRO(n){
+  if(n===0)return '步長約為後驗寬度的 1.2 倍。走路的人很快從右邊進入山區，warmup 之後，足跡的長條會貼近真正的後驗。';
+  if(n===1)return '步長只有後驗寬度的 0.1 倍。幾乎每步都被接受，但每步只挪一點點：要花上百步才走進山區，進去後也只是小步慢慢晃。足跡的自相關很高，ESS 很低，長條遲遲長不成後驗的形狀。';
+  if(n===2)return '步長是後驗寬度的 8 倍。大部分提議落在山外，被拒絕，足跡呈階梯狀，有效樣本很少。接受率很低是警訊。';
+  if(n===4)return '同樣是「有發散」，位置不同，意義完全不同。先比較情境 A 與 B 的紅 × 落在哪裡，再試試提高 adapt_delta 或改成 non-centered，看各自會怎麼變。';
+  return '資料少又有階層結構（例如每個比較只有 2 到 3 篇研究）時，隨機效應與異質性 τ 會形成漏斗。試著把步長調小（相當於提高 adapt_delta），或改成 non-centered 寫法。';
+}
+
+function resetA(){ACF={n:-1,r:[]};A={x:START,t:0,phase:0,pt:0,cand:null,logr:0,ratio:0,acc:false,accN:0,trace:[START],samples:[],cnt:new Array(NB).fill(0),rng:mul(Math.floor(Math.random()*1e9)+1),stN:-1,st:null,done:false};}
+function propose(){var st=STEPS[scene];A.cand=A.x+st*randn(A.rng);A.logr=lpost(A.cand)-lpost(A.x);A.ratio=Math.exp(Math.min(A.logr,50));A.acc=Math.log(A.rng()+1e-300)<A.logr;}
+function commitA(){if(A.acc){A.x=A.cand;A.accN++;}A.t++;A.trace.push(A.x);if(A.t>WARM){A.samples.push(A.x);var k=Math.floor((A.x-XMIN)/BW);if(k>=0&&k<NB)A.cnt[k]++;}}
+function advA(dt){
+  if(A.t>=MAXT){A.done=true;return;}
+  if(speed>=4){var k=speed===4?10:60,j;for(j=0;j<k&&A.t<MAXT;j++){propose();commitA();A.cand=null;}A.phase=0;return;}
+  if(A.phase===0&&A.cand===null)propose();
+  A.pt+=dt;
+  if(A.pt>=DUR[A.phase]*SC[speed]){A.pt=0;A.phase++;if(A.phase>2){commitA();A.phase=0;A.cand=null;}}
+}
+function statsA(){
+  var n=A.samples.length;if(n<20)return null;
+  if(A.stN===n)return A.st;
+  if(A.st&&n-A.stN<50&&n<MAXT-WARM)return A.st;
+  var s=A.samples.slice().sort(function(a,b){return a-b;});
+  A.st={med:s[Math.floor(n*0.5)],lo:s[Math.floor(n*0.025)],hi:s[Math.min(n-1,Math.floor(n*0.975))],ess:essOf(A.samples)};
+  A.stN=n;return A.st;
+}
+function layoutA(){var n=S.length,rowsEnd=6+n*34,top2=rowsEnd+10,yb2=top2+92;return {n:n,top2:top2,yb2:yb2,h:yb2+26};}
+function drawA(){
+  var Lo=layoutA(),P=setup($('cA'),Lo.h);if(P.w<10)return;
+  var g=P.g,w=P.w,L=104,R=10,i,px,n=Lo.n;
+  var tc=css('--text-secondary','#888'),bc=css('--border','rgba(128,128,128,0.3)'),pc=css('--text-primary','#222');
+  function X(d){return L+(w-L-R)*(d-XMIN)/(XMAX-XMIN);}
+  g.font='12px sans-serif';
+  var showC=A.cand!==null&&A.phase>=1;
+  for(i=0;i<n;i++){
+    var r0=6+i*34,yb=r0+30,nm=S[i].n.length>9?S[i].n.slice(0,9)+'…':S[i].n;
+    g.strokeStyle=bc;g.lineWidth=0.5;g.beginPath();g.moveTo(L,yb);g.lineTo(w-R,yb);g.stroke();
+    g.fillStyle=tc;g.textAlign='left';g.fillText(nm,4,yb-13);g.fillText('HR '+S[i].hr.toFixed(2),4,yb-1);
+    g.beginPath();
+    for(px=L;px<=w-R;px+=2){var d=XMIN+(px-L)/(w-L-R)*(XMAX-XMIN),yy=yb-26*lik(i,d);if(px===L)g.moveTo(px,yy);else g.lineTo(px,yy);}
+    g.strokeStyle='#7F77DD';g.lineWidth=1.2;g.stroke();
+    g.lineTo(w-R,yb);g.lineTo(L,yb);g.closePath();g.fillStyle='rgba(127,119,221,0.16)';g.fill();
+    g.fillStyle='#7F77DD';g.beginPath();g.arc(X(S[i].y),yb,3,0,6.283);g.fill();
+    g.fillStyle='#1D9E75';g.beginPath();g.arc(X(A.x),yb-26*lik(i,A.x),3.5,0,6.283);g.fill();
+    if(showC){g.fillStyle='#D85A30';g.beginPath();g.arc(X(A.cand),yb-26*lik(i,A.cand),3.5,0,6.283);g.fill();}
+  }
+  var yb2=Lo.yb2,top2=Lo.top2;
+  g.strokeStyle=bc;g.lineWidth=0.5;g.beginPath();g.moveTo(L,yb2);g.lineTo(w-R,yb2);g.stroke();
+  g.fillStyle=tc;g.textAlign='left';g.fillText('資料 × 先驗',4,yb2-46);g.fillText('= 地形海拔',4,yb2-32);
+  var nS=A.samples.length,hS=82/fpeak,k;
+  if(nS>0){g.fillStyle='rgba(29,158,117,0.38)';for(k=0;k<NB;k++){var dd=A.cnt[k]/(nS*BW),hgt=Math.min(90,dd*hS);if(hgt>0){var x0=X(XMIN+k*BW),x1=X(XMIN+(k+1)*BW);g.fillRect(x0,yb2-hgt,x1-x0-0.5,hgt);}}}
+  g.strokeStyle=pc;g.lineWidth=1.5;g.beginPath();
+  for(px=L;px<=w-R;px+=2){var d2=XMIN+(px-L)/(w-L-R)*(XMAX-XMIN),y2=yb2-82*post(d2);if(px===L)g.moveTo(px,y2);else g.lineTo(px,y2);}
+  g.stroke();
+  function lbl(t,x,col,y0){g.font='12px sans-serif';var tw=g.measureText(t).width+8,lx=x+4;if(lx+tw>w-R)lx=x-4-tw;g.globalAlpha=0.92;g.fillStyle=css('--surface','#fff');g.fillRect(lx,y0,tw,16);g.globalAlpha=1;g.fillStyle=col;g.textAlign='left';g.fillText(t,lx+4,y0+12);}
+  g.strokeStyle='#1D9E75';g.lineWidth=1;g.beginPath();g.moveTo(X(A.x),4);g.lineTo(X(A.x),yb2);g.stroke();
+  g.fillStyle='#1D9E75';g.beginPath();g.arc(X(A.x),yb2-82*post(A.x),4,0,6.283);g.fill();
+  lbl('目前位置',X(A.x),'#1D9E75',2);
+  if(showC){
+    g.strokeStyle='#D85A30';g.lineWidth=1.6;g.setLineDash([4,3]);g.beginPath();g.moveTo(X(A.cand),4);g.lineTo(X(A.cand),yb2);g.stroke();g.setLineDash([]);
+    g.fillStyle='#D85A30';g.beginPath();g.arc(X(A.cand),yb2-82*post(A.cand),4.5,0,6.283);g.fill();
+    lbl('提議位置',X(A.cand),'#D85A30',Math.abs(X(A.cand)-X(A.x))<80?20:2);
+  }
+  if(showC&&A.phase===2){
+    var rs=A.ratio>=1000?'超過 1000':A.ratio.toFixed(2);
+    var txt=A.ratio>=1?('海拔比 '+rs+' 大於 1，接受'):('海拔比 '+rs+'，擲骰'+(A.acc?'通過，接受':'未過，拒絕'));
+    g.fillStyle=A.acc?'#1D9E75':'#E24B4A';g.textAlign='right';g.font='13px sans-serif';g.fillText(txt,w-R,top2+6);g.font='12px sans-serif';
+  }
+  g.fillStyle=tc;g.textAlign='center';
+  hrTicks().forEach(function(v){var dx=X(Math.log(v));g.fillText('HR '+v,dx,yb2+17);g.strokeStyle=bc;g.beginPath();g.moveTo(dx,yb2);g.lineTo(dx,yb2+3);g.stroke();});
+}
+function drawT(){
+  var P=setup($('cT'),120);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,L=40,R=10,Tp=6,B=16,pw=w-L-R,ph=h-Tp-B;
+  var tc=css('--text-secondary','#888'),bc=css('--border','rgba(128,128,128,0.3)');
+  function X(i){return L+pw*i/MAXT;}
+  function Y(d){return Tp+ph*(1-(d-XMIN)/(XMAX-XMIN));}
+  g.fillStyle='rgba(128,128,128,0.18)';g.fillRect(X(0),Tp,X(WARM)-X(0),ph);
+  g.fillStyle='rgba(128,128,128,0.10)';g.fillRect(L,Y(TH.hi),pw,Y(TH.lo)-Y(TH.hi));
+  g.strokeStyle=bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);
+  g.fillStyle=tc;g.font='12px sans-serif';g.textAlign='right';
+  hrTicks().forEach(function(v){g.fillText(v,L-5,Y(Math.log(v))+4);});
+  g.textAlign='center';[0,1000,2000,3000,4000,5000].forEach(function(i){g.fillText(i,X(i),h-3);});
+  g.strokeStyle='#1D9E75';g.lineWidth=1.2;g.beginPath();
+  var i,n=A.trace.length;
+  for(i=0;i<n;i++){var yy=Math.max(Tp,Math.min(Tp+ph,Y(A.trace[i])));if(i===0)g.moveTo(X(i),yy);else g.lineTo(X(i),yy);}
+  g.stroke();
+}
+function metricsA(){
+  $('a-t').textContent=A.t+' / '+MAXT;
+  $('a-acc').textContent=A.t>0?Math.round(A.accN/A.t*100)+'%':'-';
+  var st=statsA();
+  if(st){
+    var hr=Math.exp(st.med),bad=Math.abs(st.med-TH.med)>1.2*DS;
+    $('a-hr').textContent=hr.toFixed(2)+'('+Math.exp(st.lo).toFixed(2)+' to '+Math.exp(st.hi).toFixed(2)+')';
+    $('a-hr').style.color=bad?'var(--text-danger)':'var(--text-primary)';
+    $('a-ess').textContent=Math.round(st.ess).toLocaleString();
+    $('a-ess').style.color=st.ess<100?'var(--text-danger)':'var(--text-primary)';
+  }else{$('a-hr').textContent='-';$('a-hr').style.color='var(--text-primary)';$('a-ess').textContent='-';$('a-ess').style.color='var(--text-primary)';}
+}
+function capA(){
+  var c;
+  if(A.done)c='';
+  else if(speed>=4)c='快轉中：每一步都在做同樣的事（提議、向所有研究查詢、決定），只是畫面不再逐步展示。';
+  else if(A.phase===0)c=A.t<WARM?'Warmup 階段：這些足跡之後會丟掉。目前站在青色位置，準備提議下一步。':'目前站在青色位置，準備提議下一步。';
+  else if(A.phase===1)c='橘色虛線是這一步提議的新位置。向每篇研究詢問：橘線穿過你的鐘形時有多高？所有高度相乘，再乘上先驗，就是那裡的海拔。';
+  else c=A.ratio>=1?'新位置的海拔比目前高，一定接受。':(A.acc?'新位置比較低，但擲骰通過，仍然接受。這樣才不會卡在小山頭。':'新位置比較低，擲骰沒通過，留在原地。足跡會重複記錄這一點。');
+  setCap('capA',c);
+}
+
+function U(q){return nc?q[0]*q[0]/8+q[1]*q[1]/2:q[0]*q[0]/8+q[0]/2+q[1]*q[1]*Math.exp(-q[0])/2;}
+function G(q){return nc?[q[0]/4,q[1]]:[q[0]/4+0.5-0.5*q[1]*q[1]*Math.exp(-q[0]),q[1]*Math.exp(-q[0])];}
+function D(q){return nc?[Math.exp(q[0]/2)*q[1],q[0]]:[q[1],q[0]];}
+function Lsteps(){return Math.max(6,Math.min(50,Math.round(2.5/eps)));}
+var FX=24,FV=7,FMAX=500;
+function resetF(){F={q:nc?[0,0.3]:[0,0.5],t:0,phase:0,pt:0,traj:null,div:false,acc:false,newq:null,end:null,pts:[],divs:[],nDiv:0,neck:0,sumV:0,rng:mul(Math.floor(Math.random()*1e9)+1),done:false};}
+function fIter(){
+  var q=F.q,p=[randn(F.rng),randn(F.rng)],H0=U(q)+0.5*(p[0]*p[0]+p[1]*p[1]);
+  var qq=q.slice(),pp=p.slice(),g=G(qq),traj=[D(qq)],div=false,H=H0,l,L=Lsteps();
+  for(l=0;l<L;l++){
+    pp[0]-=0.5*eps*g[0];pp[1]-=0.5*eps*g[1];
+    qq[0]+=eps*pp[0];qq[1]+=eps*pp[1];
+    g=G(qq);
+    pp[0]-=0.5*eps*g[0];pp[1]-=0.5*eps*g[1];
+    H=U(qq)+0.5*(pp[0]*pp[0]+pp[1]*pp[1]);
+    traj.push(D(qq));
+    if(!isFinite(H)||H-H0>1000){div=true;break;}
+  }
+  F.traj=traj;F.div=div;F.end=traj[traj.length-1];
+  F.acc=!div&&F.rng()<Math.exp(H0-H);
+  F.newq=qq;
+}
+function fCommit(){
+  if(F.div){F.nDiv++;F.divs.push(F.end);}
+  else if(F.acc){F.q=F.newq;}
+  F.t++;
+  var d=D(F.q);F.pts.push(d);
+  if(d[1]<-3)F.neck++;
+  F.sumV+=d[1];
+}
+function advF(dt){
+  if(F.t>=FMAX){F.done=true;return;}
+  if(speed>=4){var k=speed===4?3:15,j;for(j=0;j<k&&F.t<FMAX;j++){fIter();fCommit();}F.traj=null;F.phase=0;return;}
+  var sc=SC[speed];
+  if(F.phase===0&&F.traj===null)fIter();
+  F.pt+=dt;
+  var dur=(F.phase===0?700:500)*sc;
+  if(F.pt>=dur){F.pt=0;F.phase++;if(F.phase>1){fCommit();F.phase=0;F.traj=null;}}
+}
+function drawF(){
+  var P=setup($('cF'),300);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,L=58,R=10,Tp=8,B=46;
+  var tc=css('--text-secondary','#888'),bc=css('--border','rgba(128,128,128,0.3)');
+  function X(x){return L+(w-L-R)*(Math.max(-FX,Math.min(FX,x))+FX)/(2*FX);}
+  function Y(v){return Tp+(h-Tp-B)*(1-(Math.max(-FV,Math.min(FV,v))+FV)/(2*FV));}
+  g.fillStyle='rgba(216,90,48,0.09)';g.fillRect(L,Y(-3),w-L-R,Y(-FV)-Y(-3));
+  g.strokeStyle=bc;g.lineWidth=0.5;g.strokeRect(L,Tp,w-L-R,h-Tp-B);
+  g.fillStyle=tc;g.font='12px sans-serif';g.textAlign='right';
+  [-6,-3,0,3,6].forEach(function(v){g.fillText(v,L-5,Y(v)+4);});
+  g.textAlign='center';[-20,-10,0,10,20].forEach(function(x){g.fillText(x,X(x),h-B+16);});
+  g.fillStyle=css('--text-primary','#222');g.font='13px sans-serif';
+  g.fillText('橫軸：某篇研究的隨機效應 θ（這篇研究偏離整體平均多少）',L+(w-L-R)/2,h-8);
+  g.save();g.translate(14,Tp+(h-Tp-B)/2);g.rotate(-Math.PI/2);g.fillText('縱軸：log τ（往下越小）',0,0);g.restore();
+  g.fillStyle=tc;g.font='12px sans-serif';
+  g.textAlign='left';g.fillText('上方：τ 大，研究之間差很多',L+6,Tp+14);
+  g.fillText('頸部：τ 很小，最難走進去',L+6,Y(-FV)-6);
+  g.strokeStyle=tc;g.lineWidth=1;g.setLineDash([4,4]);
+  var s,v;
+  for(s=-1;s<=1;s+=2){g.beginPath();for(v=-FV;v<=FV+0.01;v+=0.25){var xx=s*1.96*Math.exp(v/2);if(v===-FV)g.moveTo(X(xx),Y(v));else g.lineTo(X(xx),Y(v));}g.stroke();}
+  g.setLineDash([]);
+  var i;
+  g.fillStyle='rgba(29,158,117,0.45)';
+  for(i=0;i<F.pts.length;i++){g.beginPath();g.arc(X(F.pts[i][0]),Y(F.pts[i][1]),2.2,0,6.283);g.fill();}
+  g.strokeStyle='#E24B4A';g.lineWidth=1.6;
+  for(i=0;i<F.divs.length;i++){var dx=X(F.divs[i][0]),dy=Y(F.divs[i][1]);g.beginPath();g.moveTo(dx-4,dy-4);g.lineTo(dx+4,dy+4);g.moveTo(dx+4,dy-4);g.lineTo(dx-4,dy+4);g.stroke();}
+  var cur=D(F.q);g.strokeStyle='#1D9E75';g.lineWidth=2;g.beginPath();g.arc(X(cur[0]),Y(cur[1]),5,0,6.283);g.stroke();
+  if(F.traj){
+    var n=F.traj.length,frac=F.phase===0?Math.min(1,F.pt/(700*SC[Math.min(speed,3)])):1,m=Math.max(2,Math.round(n*frac));
+    if(speed>=4)m=n;
+    g.strokeStyle='#D85A30';g.lineWidth=1.5;g.beginPath();
+    for(i=0;i<m&&i<n;i++){var tx=X(F.traj[i][0]),ty=Y(F.traj[i][1]);if(i===0)g.moveTo(tx,ty);else g.lineTo(tx,ty);}
+    g.stroke();
+    g.fillStyle='#D85A30';
+    for(i=0;i<m&&i<n;i++){g.beginPath();g.arc(X(F.traj[i][0]),Y(F.traj[i][1]),2,0,6.283);g.fill();}
+    g.fillStyle='#D85A30';g.textAlign='right';g.font='12px sans-serif';g.fillText('橘線 = 這次模擬滾動的軌跡（每個圓點是一小步）',w-R-6,Tp+14);
+    if(F.phase===1){
+      var e=F.traj[n-1],ex=X(e[0]),ey=Y(e[1]);
+      if(F.div){g.strokeStyle='#E24B4A';g.lineWidth=2.4;g.beginPath();g.arc(ex,ey,9,0,6.283);g.stroke();g.beginPath();g.moveTo(ex-6,ey-6);g.lineTo(ex+6,ey+6);g.moveTo(ex+6,ey-6);g.lineTo(ex-6,ey+6);g.stroke();}
+      else{g.fillStyle=F.acc?'#1D9E75':'#888780';g.beginPath();g.arc(ex,ey,4.5,0,6.283);g.fill();}
+    }
+  }
+}
+function metricsF(){
+  $('b-div').textContent=F.nDiv;
+  $('b-div').style.color=F.nDiv>0?'var(--text-danger)':'var(--text-primary)';
+  if(F.t>=20){
+    var np=F.neck/F.t*100,mv=F.sumV/F.t;
+    $('b-neck').textContent=np.toFixed(1)+'%';
+    $('b-neck').style.color=np<3?'var(--text-danger)':'var(--text-primary)';
+    $('b-mean').textContent=mv.toFixed(2);
+    $('b-mean').style.color=Math.abs(mv)>0.7?'var(--text-danger)':'var(--text-primary)';
+  }else{$('b-neck').textContent='-';$('b-mean').textContent='-';}
+  $('b-L').textContent=Lsteps();
+}
+function capF(){
+  var c;
+  if(F.done)c='';
+  else if(speed>=4)c='快轉中：每個點都是一次完整的 HMC 轉移。留意紅 × 與下方頸部是否有點。';
+  else if(F.phase===0)c='沿著地形的坡度，一小步一小步模擬滾動（橘線，共 '+Lsteps()+' 步）…';
+  else if(F.div)c='軌跡衝進頸部，曲率太大、步伐太粗，積分失控（能量爆掉）。這就是 divergent transition，紅 × 是出事的位置，這次被丟棄。';
+  else c=F.acc?'軌跡順利走完，通過檢查，移動到新位置。':'軌跡走完，但接受檢查沒通過，留在原地。';
+  setCap('capF',c);
+}
+
+function paint(){
+  var bs=document.querySelectorAll('#scbtns button'),i;
+  for(i=0;i<bs.length;i++){var on=parseInt(bs[i].getAttribute('data-s'),10)===scene;bs[i].style.background=on?'var(--bg-accent)':'';bs[i].style.color=on?'var(--text-accent)':'';bs[i].style.borderColor=on?'var(--border-accent)':'';}
+  [['mc',!nc],['mn',nc]].forEach(function(a){var b=$(a[0]);b.style.background=a[1]?'var(--bg-accent)':'';b.style.color=a[1]?'var(--text-accent)':'';b.style.borderColor=a[1]?'var(--border-accent)':'';});
+  paintD();
+  $('play').textContent=playing?'暫停':'播放';
+  $('speedv').textContent=['','慢','中','快','很快','極快'][speed];
+  $('epsv').textContent=eps.toFixed(2).replace(/0$/,'');
+}
+function setScene(n){
+  scene=n;
+  $('viewA').style.display=n<3?'block':'none';
+  $('viewB').style.display=n===3?'block':'none';
+  $('viewD').style.display=n===4?'block':'none';
+  $('pctrl').style.display=n===4?'none':'';
+  $('intro').textContent=INTRO(n);
+  if(n<3)resetA();else if(n===3)resetF();else buildD();
+  paint();
+}
+
+function buildTable(){
+  var t=$('tbl'),html='',i;
+  html+='<div class="h">研究</div><div class="h">HR</div><div class="h">95% 下界</div><div class="h">95% 上界</div><div class="h">log HR / SE</div><div></div>';
+  for(i=0;i<rows.length;i++){
+    html+='<input type="text" maxlength="12" data-i="'+i+'" data-f="0" aria-label="研究名稱 '+(i+1)+'" value="'+rows[i][0].replace(/"/g,'&quot;')+'">';
+    html+='<input type="number" step="0.01" min="0.01" data-i="'+i+'" data-f="1" aria-label="HR '+(i+1)+'" value="'+rows[i][1]+'">';
+    html+='<input type="number" step="0.01" min="0.01" data-i="'+i+'" data-f="2" aria-label="95% 下界 '+(i+1)+'" value="'+rows[i][2]+'">';
+    html+='<input type="number" step="0.01" min="0.01" data-i="'+i+'" data-f="3" aria-label="95% 上界 '+(i+1)+'" value="'+rows[i][3]+'">';
+    html+='<div class="c" id="conv'+i+'"></div>';
+    html+='<button data-del="'+i+'" aria-label="刪除研究 '+(i+1)+'" title="刪除">×</button>';
+  }
+  t.innerHTML=html;
+  var ins=t.querySelectorAll('input'),k;
+  for(k=0;k<ins.length;k++){ins[k].addEventListener('input',onCell);}
+  var ds=t.querySelectorAll('button[data-del]');
+  for(k=0;k<ds.length;k++){ds[k].addEventListener('click',function(){if(rows.length<=1){$('err').textContent='至少要保留一篇研究。';return;}rows.splice(parseInt(this.getAttribute('data-del'),10),1);buildTable();applyData();});}
+  for(i=0;i<rows.length;i++)updConv(i);
+  $('addrow').style.display=rows.length>=8?'none':'';
+}
+function updConv(i){
+  var r=rows[i],hr=parseFloat(r[1]),lo=parseFloat(r[2]),hi=parseFloat(r[3]),el=$('conv'+i);
+  if(!el)return;
+  if(hr>0&&lo>0&&hi>0&&hi>lo){el.textContent=Math.log(hr).toFixed(2)+' / '+((Math.log(hi)-Math.log(lo))/3.92).toFixed(2);}else{el.textContent='-';}
+}
+function onCell(e){
+  var i=parseInt(e.target.getAttribute('data-i'),10),f=parseInt(e.target.getAttribute('data-f'),10);
+  rows[i][f]=f===0?e.target.value:e.target.value;
+  updConv(i);
+  clearTimeout(onCell.t);onCell.t=setTimeout(applyData,350);
+}
+function applyData(){
+  var ns=[],i;
+  for(i=0;i<rows.length;i++){
+    var hr=parseFloat(rows[i][1]),lo=parseFloat(rows[i][2]),hi=parseFloat(rows[i][3]);
+    if(!(hr>0&&lo>0&&hi>0)||!(lo<hr&&hr<hi)){$('err').textContent='第 '+(i+1)+' 列需要 0 < 下界 < HR < 上界。';return;}
+    ns.push({n:rows[i][0]||('研究 '+(i+1)),hr:hr,y:Math.log(hr),s:(Math.log(hi)-Math.log(lo))/3.92});
+  }
+  $('err').textContent='';
+  S=ns;prepare();setScene(scene);onDataChange();
+}
+function loadPreset(k){rows=PRESETS[k].map(function(r){return r.slice();});buildTable();applyData();}
+
+var Dc='A',Dd=false,Dn=false,DD=null;
+function buildD(){
+  var r=mul(20241202),pts=[],i;
+  for(i=0;i<1500;i++){var v=2*randn(r);pts.push([Math.exp(v/2)*randn(r),v]);}
+  function gen(n,vmax){var out=[],tries=0;while(out.length<n&&tries<300000){tries++;var v=2*randn(r);if(v<vmax)out.push([Math.exp(v/2)*randn(r),v]);}return out;}
+  DD={pts:pts,a:gen(6,99),b0:gen(42,-2.7),b1:gen(18,-5)};
+  paintD();
+}
+function stateD(){
+  var cut=(Dc==='B'&&!Dn)?(Dd?-4:-2.5):-99;
+  var shown=DD.pts.filter(function(p){return p[1]>cut;});
+  var divs=[];
+  if(Dc==='A'){divs=(Dd||Dn)?[]:DD.a;}
+  else{divs=Dn?[]:(Dd?DD.b1:DD.b0);}
+  return {shown:shown,divs:divs};
+}
+function paintD(){
+  [['dA',Dc==='A'],['dB',Dc==='B'],['dd',Dd],['dn',Dn]].forEach(function(a){var b=$(a[0]);if(!b)return;b.style.background=a[1]?'var(--bg-accent)':'';b.style.color=a[1]?'var(--text-accent)':'';b.style.borderColor=a[1]?'var(--border-accent)':'';});
+}
+function drawD(){
+  if(!DD)return;
+  var P=setup($('cD'),300);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,L=58,R=10,Tp=8,B=46,st=stateD(),i,s,v;
+  var tc=css('--text-secondary','#888'),bc=css('--border','rgba(128,128,128,0.3)');
+  function X(x){return L+(w-L-R)*(Math.max(-FX,Math.min(FX,x))+FX)/(2*FX);}
+  function Y(vv){return Tp+(h-Tp-B)*(1-(Math.max(-FV,Math.min(FV,vv))+FV)/(2*FV));}
+  g.fillStyle='rgba(216,90,48,0.09)';g.fillRect(L,Y(-3),w-L-R,Y(-FV)-Y(-3));
+  g.strokeStyle=bc;g.lineWidth=0.5;g.strokeRect(L,Tp,w-L-R,h-Tp-B);
+  g.fillStyle=tc;g.font='12px sans-serif';g.textAlign='right';
+  [-6,-3,0,3,6].forEach(function(t){g.fillText(t,L-5,Y(t)+4);});
+  g.textAlign='center';[-20,-10,0,10,20].forEach(function(x){g.fillText(x,X(x),h-B+16);});
+  g.fillStyle=css('--text-primary','#222');g.font='13px sans-serif';
+  g.fillText('橫軸：某篇研究的隨機效應 θ（這篇研究偏離整體平均多少）',L+(w-L-R)/2,h-8);
+  g.save();g.translate(14,Tp+(h-Tp-B)/2);g.rotate(-Math.PI/2);g.fillText('縱軸：log τ（往下越小）',0,0);g.restore();
+  g.fillStyle=tc;g.font='12px sans-serif';g.textAlign='left';
+  g.fillText('上方：τ 大，研究之間差很多',L+6,Tp+14);
+  g.fillText('頸部：τ 很小',L+6,Y(-FV)-6);
+  g.strokeStyle=tc;g.lineWidth=1;g.setLineDash([4,4]);
+  for(s=-1;s<=1;s+=2){g.beginPath();for(v=-FV;v<=FV+0.01;v+=0.25){var xx=s*1.96*Math.exp(v/2);if(v===-FV)g.moveTo(X(xx),Y(v));else g.lineTo(X(xx),Y(v));}g.stroke();}
+  g.setLineDash([]);
+  g.fillStyle='rgba(29,158,117,0.5)';
+  for(i=0;i<st.shown.length;i++){g.beginPath();g.arc(X(st.shown[i][0]),Y(st.shown[i][1]),2.2,0,6.283);g.fill();}
+  g.strokeStyle='#E24B4A';g.lineWidth=2;
+  for(i=0;i<st.divs.length;i++){var dx=X(st.divs[i][0]),dy=Y(st.divs[i][1]);g.beginPath();g.moveTo(dx-5,dy-5);g.lineTo(dx+5,dy+5);g.moveTo(dx+5,dy-5);g.lineTo(dx-5,dy+5);g.stroke();}
+}
+function metricsD(){
+  if(!DD)return;
+  var st=stateD(),n=st.divs.length,TOT=4000,i;
+  var dneck=0;for(i=0;i<n;i++){if(st.divs[i][1]<-3)dneck++;}
+  var sneck=0,mv=0;for(i=0;i<st.shown.length;i++){if(st.shown[i][1]<-3)sneck++;mv+=st.shown[i][1];}
+  sneck=sneck/st.shown.length*100;mv/=st.shown.length;
+  var dfrac=n>0?dneck/n:0;
+  $('d-n').textContent=n;
+  $('d-n').style.color=n>0?'var(--text-danger)':'var(--text-primary)';
+  $('d-np').textContent=n>0?('佔 '+TOT+' 個樣本的 '+(n/TOT*100).toFixed(2)+'%'):'';
+  $('d-dn').textContent=n>0?Math.round(dfrac*100)+'%':'-';
+  $('d-dn').style.color=dfrac>=0.5?'var(--text-danger)':'var(--text-primary)';
+  $('d-sn').textContent=sneck.toFixed(1)+'%';
+  $('d-sn').style.color=sneck<3?'var(--text-danger)':'var(--text-primary)';
+  $('d-mv').textContent=mv.toFixed(2);
+  $('d-mv').style.color=Math.abs(mv)>0.3?'var(--text-danger)':'var(--text-primary)';
+  var t,col;
+  if(n===0){
+    col='#1D9E75';
+    t=(Dc==='A')?'發散消失了。少數、散在各處的發散，提高 adapt_delta 後消失，先前很可能是偽陽性。還是要再看 R-hat 與 ESS。':'改成 non-centered 後，發散歸零，頸部也重新有足跡，log τ 平均回到理論值附近。這才是真正解決問題，而不是把警告壓下去。';
+  }else if(dfrac>=0.5){
+    col='#E24B4A';
+    t='發散集中在頸部（'+Math.round(dfrac*100)+'%），而且樣本落在頸部的比例只有 '+sneck.toFixed(1)+'%（理論約 6.7%），log τ 平均偏高。這是真正的問題：那一塊沒被探索到，後驗有偏，不能直接拿來報告。'+(Dd?'提高 adapt_delta 只讓發散退到更深的地方，沒有根治。請改用 non-centered 寫法。':'請先試 non-centered 寫法，再收緊 τ 的先驗。');
+  }else{
+    col='#D85A30';
+    t='發散只有 '+n+' 個（佔 '+(n/TOT*100).toFixed(2)+'%），位置散在各處，和頸部無關，頸部也有足跡（'+sneck.toFixed(1)+'%）。較可能是偽陽性，是步長自適應不夠細造成的。提高 adapt_delta 或增加 iterations，看看是否消失。';
+  }
+  $('d-verdict').textContent=t;
+  $('d-verdict').style.borderLeftColor=col;
+}
+$('dA').addEventListener('click',function(){Dc='A';Dd=false;Dn=false;paintD();});
+$('dB').addEventListener('click',function(){Dc='B';Dd=false;Dn=false;paintD();});
+$('dd').addEventListener('click',function(){Dd=!Dd;paintD();});
+$('dn').addEventListener('click',function(){Dn=!Dn;paintD();});
+var CT={},SPN=['','慢','中','快','很快','極快'],vis={},PAN=1;
+function ctlHtml(p){return '<div class="ctrl" style="margin:0 0 10px;"><button id="'+p+'-play">暫停</button><button id="'+p+'-reset">重來</button><label>速度<input type="range" id="'+p+'-speed" min="1" max="5" step="1" value="3" style="width:110px;" aria-label="速度"><span id="'+p+'-speedv" style="min-width:34px;color:var(--text-primary);font-weight:500;">快</span></label></div>';}
+function mountCtl(p,fn){
+  $(p+'-ctl').innerHTML=ctlHtml(p);
+  var st=CT[p]={playing:true,speed:3};
+  $(p+'-play').addEventListener('click',function(){st.playing=!st.playing;this.textContent=st.playing?'暫停':'播放';});
+  $(p+'-reset').addEventListener('click',function(){st.playing=true;$(p+'-play').textContent='暫停';fn();});
+  $(p+'-speed').addEventListener('input',function(){st.speed=parseInt(this.value,10);$(p+'-speedv').textContent=SPN[st.speed];});
+}
+function seg(id,cb,init){
+  var bs=$(id).querySelectorAll('button'),i;
+  function mark(v){var j;for(j=0;j<bs.length;j++)bs[j].classList.toggle('on',bs[j].getAttribute('data-v')===v);}
+  for(i=0;i<bs.length;i++){bs[i].addEventListener('click',function(){var v=this.getAttribute('data-v');mark(v);cb(v);});}
+  mark(init);
+}
+function watch(id){vis[id]=true;var el=$(id);if(el&&window.IntersectionObserver){new IntersectionObserver(function(es){vis[id]=es[es.length-1].isIntersecting;}).observe(el);}}
+function Phi(z){var x=Math.abs(z)/Math.SQRT2,t=1/(1+0.3275911*x),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return 0.5*(1+(z<0?-y:y));}
+function rhatOf(chs){
+  var n=chs[0].length,m=chs.length,means=[],vars=[],i,j;
+  for(j=0;j<m;j++){var mu=0;for(i=0;i<n;i++)mu+=chs[j][i];mu/=n;means.push(mu);var v=0;for(i=0;i<n;i++)v+=(chs[j][i]-mu)*(chs[j][i]-mu);vars.push(v/(n-1));}
+  var W=0;for(j=0;j<m;j++)W+=vars[j];W/=m;
+  var gm=0;for(j=0;j<m;j++)gm+=means[j];gm/=m;
+  var B=0;for(j=0;j<m;j++)B+=(means[j]-gm)*(means[j]-gm);B*=n/(m-1);
+  var vp=(n-1)/n*W+B/n;
+  return Math.sqrt(vp/Math.max(W,1e-300));
+}
+function rwm(x0,step,n,rng){var x=x0,lp=lpost(x),a=[x0],t;for(t=0;t<n;t++){var p=x+step*randn(rng),l2=lpost(p);if(Math.log(rng()+1e-300)<l2-lp){x=p;lp=l2;}a.push(x);}return {a:a};}
+function colors(){return {tc:css('--text-secondary','#888'),bc:css('--border','rgba(128,128,128,0.3)'),pc:css('--text-primary','#222')};}
+function setT(id,t){$(id).textContent=t;}
+
+var MC={mode:'pi',n:0,k:0,pts:[],hist:[],cnt:[],nb:40,lo:-1,hi:1,tp:0.5,rng:null,done:false},MCMAX=20000,MCR=[0,3,12,60,300,1500];
+function mcReset(){
+  MC.n=0;MC.k=0;MC.pts=[];MC.hist=[];MC.done=false;MC.rng=mul(Math.floor(Math.random()*1e9)+1);
+  MC.cnt=[];var i;for(i=0;i<MC.nb;i++)MC.cnt.push(0);
+  MC.lo=Math.min(DM-4*DS,-4*DS);MC.hi=Math.max(DM+4*DS,4*DS);MC.tp=Phi((0-DM)/DS);
+  setT('mc-note',MC.mode==='pi'?'在 1 × 1 的方格裡隨機丟點，落在四分之一圓內的比例，大約就是 π ÷ 4。你不需要知道圓的面積公式，只要丟夠多點，再把比例乘以 4。':'如果能從後驗抽樣，要知道「HR 小於 1 的機率」只要數：樣本裡有幾成落在 HR 小於 1。這裡用第 3 部分資料表算出的後驗，改資料，這裡也會跟著變。');
+}
+function mcOne(){
+  var r=MC.rng;
+  if(MC.mode==='pi'){var x=r(),y=r(),ins=(x*x+y*y<=1);MC.n++;if(ins)MC.k++;MC.pts.push([x,y,ins?1:0]);}
+  else{var d=DM+DS*randn(r);MC.n++;if(d<0)MC.k++;var b=Math.floor((d-MC.lo)/(MC.hi-MC.lo)*MC.nb);if(b>=0&&b<MC.nb)MC.cnt[b]++;}
+}
+function mcEst(){return MC.n>0?(MC.mode==='pi'?4*MC.k/MC.n:MC.k/MC.n):0;}
+function mcAdv(){
+  var st=CT.mc;if(!st||!st.playing||MC.done)return;
+  var k=MCR[st.speed],i;
+  for(i=0;i<k&&MC.n<MCMAX;i++)mcOne();
+  if(MC.pts.length>4000)MC.pts.splice(0,MC.pts.length-4000);
+  if(MC.n>=10)MC.hist.push([MC.n,mcEst()]);
+  if(MC.n>=MCMAX)MC.done=true;
+}
+function mcDrawA(){
+  var P=setup($('mcA'),300);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),i;
+  g.font='12px sans-serif';
+  if(MC.mode==='pi'){
+    var s=Math.min(w,h)-30,ox=(w-s)/2,oy=8;
+    g.strokeStyle=C.bc;g.lineWidth=1;g.strokeRect(ox,oy,s,s);
+    for(i=0;i<MC.pts.length;i++){var p=MC.pts[i];g.fillStyle=p[2]?'rgba(29,158,117,0.75)':'rgba(216,90,48,0.75)';g.fillRect(ox+p[0]*s-1,oy+s-p[1]*s-1,2,2);}
+    g.strokeStyle=C.pc;g.lineWidth=1.5;g.beginPath();g.arc(ox,oy+s,s,-Math.PI/2,0);g.stroke();
+    g.fillStyle=C.tc;g.textAlign='center';g.fillText('綠：落在圓內   橘：落在圓外',w/2,h-8);
+  }else{
+    var L=10,R=10,Tp=22,B=34,pw=w-L-R,ph=h-Tp-B,nb=MC.nb,mx=1,k;
+    for(k=0;k<nb;k++)if(MC.cnt[k]>mx)mx=MC.cnt[k];
+    var X=function(d){return L+pw*(d-MC.lo)/(MC.hi-MC.lo);};
+    for(k=0;k<nb;k++){
+      var d0=MC.lo+(MC.hi-MC.lo)*k/nb,d1=MC.lo+(MC.hi-MC.lo)*(k+1)/nb,bh=ph*MC.cnt[k]/mx*0.95;
+      g.fillStyle=(d0+d1)/2<0?'rgba(29,158,117,0.6)':'rgba(216,90,48,0.6)';
+      g.fillRect(X(d0),Tp+ph-bh,X(d1)-X(d0)-1,bh);
+    }
+    g.strokeStyle=C.bc;g.lineWidth=0.5;g.beginPath();g.moveTo(L,Tp+ph);g.lineTo(w-R,Tp+ph);g.stroke();
+    g.strokeStyle=C.pc;g.lineWidth=1.2;g.setLineDash([4,3]);g.beginPath();g.moveTo(X(0),Tp-4);g.lineTo(X(0),Tp+ph);g.stroke();g.setLineDash([]);
+    g.fillStyle=C.pc;g.textAlign='center';g.fillText('HR = 1',X(0),Tp-8);
+    g.fillStyle=C.tc;
+    var tk=[0.3,0.4,0.5,0.6,0.7,0.8,0.9,1,1.1,1.25,1.5,2].filter(function(v){var d=Math.log(v);return d>=MC.lo&&d<=MC.hi;});
+    while(tk.length>6)tk=tk.filter(function(v,i2){return i2%2===0;});
+    tk.forEach(function(v){g.fillText('HR '+v,X(Math.log(v)),Tp+ph+16);});
+    g.fillText('綠：HR 小於 1（數它的比例）   橘：HR 大於等於 1',w/2,h-6);
+  }
+}
+function mcDrawB(){
+  var P=setup($('mcB'),300);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=52,R=12,Tp=12,B=34,pw=w-L-R,ph=h-Tp-B,i;
+  var pi=MC.mode==='pi',tv=pi?Math.PI:MC.tp,sdv=pi?4*Math.sqrt(Math.PI/4*(1-Math.PI/4)):Math.sqrt(MC.tp*(1-MC.tp));
+  var y0=pi?2.6:Math.max(0,tv-0.3),y1=pi?3.7:Math.min(1,tv+0.3);
+  var lg0=Math.log(10),lg1=Math.log(MCMAX);
+  var X=function(n){return L+pw*(Math.log(n)-lg0)/(lg1-lg0);};
+  var Y=function(v){return Tp+ph*(1-(Math.max(y0,Math.min(y1,v))-y0)/(y1-y0));};
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);
+  g.fillStyle='rgba(128,128,128,0.16)';g.beginPath();
+  for(i=0;i<=60;i++){var n1=Math.exp(lg0+(lg1-lg0)*i/60),h1=1.96*sdv/Math.sqrt(n1);if(i===0)g.moveTo(X(n1),Y(tv+h1));else g.lineTo(X(n1),Y(tv+h1));}
+  for(i=60;i>=0;i--){var n2=Math.exp(lg0+(lg1-lg0)*i/60),h2=1.96*sdv/Math.sqrt(n2);g.lineTo(X(n2),Y(tv-h2));}
+  g.closePath();g.fill();
+  g.strokeStyle=C.pc;g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.moveTo(L,Y(tv));g.lineTo(L+pw,Y(tv));g.stroke();g.setLineDash([]);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';
+  for(i=0;i<=4;i++){var v=y0+(y1-y0)*i/4;g.fillText(v.toFixed(2),L-6,Y(v)+4);}
+  g.textAlign='center';[10,100,1000,10000].forEach(function(n){g.fillText(n.toLocaleString(),X(n),h-16);});
+  g.fillText('抽樣次數（對數刻度）',L+pw/2,h-2);
+  g.textAlign='left';g.fillText('真值 '+tv.toFixed(3)+'（虛線），灰帶 = 95% 誤差範圍',L+6,Tp+14);
+  g.strokeStyle='#1D9E75';g.lineWidth=1.6;g.beginPath();
+  for(i=0;i<MC.hist.length;i++){var xx=X(MC.hist[i][0]),yy=Y(MC.hist[i][1]);if(i===0)g.moveTo(xx,yy);else g.lineTo(xx,yy);}
+  g.stroke();
+}
+function mcMetrics(){
+  var pi=MC.mode==='pi',tv=pi?Math.PI:MC.tp,sdv=pi?4*Math.sqrt(Math.PI/4*(1-Math.PI/4)):Math.sqrt(MC.tp*(1-MC.tp));
+  setT('mc-n',MC.n.toLocaleString());setT('mc-true','真值 '+tv.toFixed(4));
+  if(MC.n>0){var est=mcEst();setT('mc-est',est.toFixed(4));setT('mc-err',Math.abs(est-tv).toFixed(4));setT('mc-band','± '+(1.96*sdv/Math.sqrt(MC.n)).toFixed(4));}
+  else{setT('mc-est','-');setT('mc-err','-');setT('mc-band','-');}
+}
+
+var MK={mode:'weather',stay:[0.7,0.5,0.6],start:0,shape:0,cur:0,t:0,counts:[0,0,0],ap:0,from:0,to:0,prop:0,ratio:1,acc:true,oob:false,anim:false,rng:null,tk:''};
+var MKW=[[1,3,6,3,1],[5,2,0.5,2,5],[8,4,2,1,0.5]],WN=['晴','陰','雨'],WCOL=['#BA7517','#888780','#378ADD'],DLAB=['0.5','0.7','0.9','1.1','1.3'];
+function mkP(){var P=[],i,j;for(i=0;i<3;i++){P.push([]);for(j=0;j<3;j++)P[i].push(i===j?MK.stay[i]:(1-MK.stay[i])/2);}return P;}
+function mkStat(){var P=mkP(),v=[1/3,1/3,1/3],it,i,j;for(it=0;it<500;it++){var nv=[0,0,0];for(i=0;i<3;i++)for(j=0;j<3;j++)nv[j]+=v[i]*P[i][j];v=nv;}return v;}
+function mkN(){return MK.mode==='weather'?3:5;}
+function mkTarget(){if(MK.mode==='weather')return mkStat();var w=MKW[MK.shape],s=0,i,o=[];for(i=0;i<5;i++)s+=w[i];for(i=0;i<5;i++)o.push(w[i]/s);return o;}
+function mkNames(){return MK.mode==='weather'?WN:DLAB;}
+function mkNotes(){
+  setT('mk-note',MK.mode==='weather'?'規則只看「現在站的位置」：明天是什麼天氣，只由今天那一行的機率決定，和前幾天無關。放它自己走很多天，三種天氣停留的比例會穩定下來。試試換不同的起點，最後的比例還是一樣。':'反過來想：先決定想要的長期比例（目標，紫色），再設計轉移規則。規則是「隨機提議左右鄰居；目標比較高就一定去，比較低就按比例機率去」。照這規則走，長期比例剛好等於目標。這就是 MCMC 裡的 Metropolis 演算法。');
+  $('mk-ex').innerHTML=MK.mode==='weather'?'<b>馬可夫性質：</b>下一步只看現在的位置。<b>平穩分布：</b>跑夠久之後，各狀態的停留比例固定下來（黑線），而且和起點無關，只由轉移機率決定。<br><b>接到 MCMC：</b>我們不想從轉移機率去算平穩分布，而是反過來，先決定平穩分布要等於「後驗」，再設計轉移規則。見例二。':'<b>你看到的重點：</b>綠長條會逐漸貼近目標（黑線），不管起點在哪。目標是雙峰時，中間低谷很少被接受，兩座山之間來回很慢，這就是 MCMC 的「混合不良」。<br><b>換成後驗：</b>目標換成「資料 × 先驗」的海拔，狀態換成連續的參數值，就是第 3 部分的動畫。';
+}
+function mkReset(){
+  MK.rng=mul(Math.floor(Math.random()*1e9)+1);MK.t=0;MK.ap=0;MK.anim=false;MK.tk='';
+  var n=mkN(),i;MK.counts=[];for(i=0;i<n;i++)MK.counts.push(0);
+  MK.cur=MK.mode==='weather'?MK.start:4;MK.from=MK.cur;MK.to=MK.cur;
+  $('mk-wctl').style.display=MK.mode==='weather'?'block':'none';
+  $('mk-dctl').style.display=MK.mode==='design'?'block':'none';
+  $('mk-tblw').style.display=MK.mode==='weather'?'block':'none';
+  mkNotes();
+}
+function mkPlan(){
+  var r=MK.rng.call?MK.rng():0;
+  MK.from=MK.cur;MK.oob=false;
+  if(MK.mode==='weather'){var P=mkP()[MK.cur];MK.to=r<P[0]?0:(r<P[0]+P[1]?1:2);MK.prop=MK.to;}
+  else{
+    var dir=r<0.5?-1:1,pr=MK.cur+dir,w=MKW[MK.shape];MK.prop=pr;
+    if(pr<0||pr>4){MK.oob=true;MK.ratio=0;MK.acc=false;MK.to=MK.cur;}
+    else{MK.ratio=w[pr]/w[MK.cur];MK.acc=MK.rng()<Math.min(1,MK.ratio);MK.to=MK.acc?pr:MK.cur;}
+  }
+}
+function mkCommit(){MK.cur=MK.to;MK.counts[MK.cur]++;MK.t++;}
+function mkAdv(dt){
+  var st=CT.mk;if(!st||!st.playing)return;
+  var sp=st.speed;
+  if(sp>=4){var k=sp===4?5:40,i;for(i=0;i<k;i++){mkPlan();mkCommit();}MK.anim=false;MK.ap=0;return;}
+  if(!MK.anim){mkPlan();MK.anim=true;MK.ap=0;}
+  MK.ap+=dt/[0,1200,650,280][sp];
+  if(MK.ap>=1){mkCommit();MK.anim=false;MK.ap=0;}
+}
+function mkDraw(){
+  var P=setup($('mkA'),280);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),i,j;
+  g.font='13px sans-serif';g.textAlign='center';
+  if(MK.mode==='weather'){
+    var pos=[[w*0.2,h*0.72],[w*0.5,h*0.2],[w*0.8,h*0.72]],Pm=mkP(),R=34;
+    g.strokeStyle=C.bc;g.lineWidth=1.5;
+    for(i=0;i<3;i++)for(j=i+1;j<3;j++){g.beginPath();g.moveTo(pos[i][0],pos[i][1]);g.lineTo(pos[j][0],pos[j][1]);g.stroke();}
+    g.fillStyle=C.tc;g.font='12px sans-serif';
+    for(i=0;i<3;i++)for(j=0;j<3;j++){if(i===j)continue;var dx=pos[j][0]-pos[i][0],dy=pos[j][1]-pos[i][1],ln=Math.sqrt(dx*dx+dy*dy);g.fillText(Pm[i][j].toFixed(2),pos[i][0]+dx*0.3-dy/ln*12,pos[i][1]+dy*0.3+dx/ln*12+4);}
+    var hi=MK.anim?MK.from:MK.cur;
+    for(i=0;i<3;i++){
+      g.fillStyle=WCOL[i]+'40';g.strokeStyle=WCOL[i];g.lineWidth=1.5;g.beginPath();g.arc(pos[i][0],pos[i][1],R,0,6.283);g.fill();g.stroke();
+      g.fillStyle=C.pc;g.font='16px sans-serif';g.fillText(WN[i],pos[i][0],pos[i][1]+2);
+      g.font='12px sans-serif';g.fillStyle=C.tc;g.fillText('留 '+MK.stay[i].toFixed(2),pos[i][0],pos[i][1]+20);
+    }
+    g.strokeStyle='#1D9E75';g.lineWidth=3;g.beginPath();g.arc(pos[hi][0],pos[hi][1],R+4,0,6.283);g.stroke();
+    var tx=pos[MK.cur][0],ty=pos[MK.cur][1];
+    if(MK.anim){var e=MK.ap;tx=pos[MK.from][0]+(pos[MK.to][0]-pos[MK.from][0])*e;ty=pos[MK.from][1]+(pos[MK.to][1]-pos[MK.from][1])*e-(MK.from===MK.to?0:0);
+      if(MK.from===MK.to){g.strokeStyle='rgba(29,158,117,'+(1-e)+')';g.lineWidth=2;g.beginPath();g.arc(pos[MK.from][0],pos[MK.from][1],R+6+10*e,0,6.283);g.stroke();}}
+    g.fillStyle='#1D9E75';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(tx,ty-(MK.anim&&MK.from===MK.to?0:0),9,0,6.283);g.fill();g.stroke();
+  }else{
+    var xs=[],y0=h-84,tg=mkTarget(),mx=0,nm=mkNames();
+    for(i=0;i<5;i++){xs.push(w*(i+0.5)/5);if(tg[i]>mx)mx=tg[i];}
+    for(i=0;i<5;i++){
+      var bh=(h-140)*tg[i]/mx;
+      g.fillStyle='rgba(127,119,221,0.3)';g.strokeStyle='#7F77DD';g.lineWidth=1;g.fillRect(xs[i]-24,y0-26-bh,48,bh);g.strokeRect(xs[i]-24,y0-26-bh,48,bh);
+      g.fillStyle=C.tc;g.font='12px sans-serif';g.fillText(Math.round(tg[i]*100)+'%',xs[i],y0-30-bh);
+    }
+    var hc=MK.anim?MK.from:MK.cur;
+    for(i=0;i<5;i++){
+      g.fillStyle=i===hc?'rgba(29,158,117,0.25)':'rgba(128,128,128,0.12)';g.strokeStyle=i===hc?'#1D9E75':C.bc;g.lineWidth=i===hc?3:1;
+      g.beginPath();g.arc(xs[i],y0,19,0,6.283);g.fill();g.stroke();
+      g.fillStyle=C.pc;g.font='12px sans-serif';g.fillText(DLAB[i],xs[i],y0+4);
+    }
+    g.fillStyle=C.tc;g.fillText('狀態：代表 HR 的值    紫色：目標（想要的長期比例）',w/2,16);
+    if(MK.anim){
+      var pr=MK.prop,inr=!MK.oob;
+      if(inr){
+        g.strokeStyle='#D85A30';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.moveTo(xs[MK.from],y0+19);g.quadraticCurveTo((xs[MK.from]+xs[pr])/2,y0+58,xs[pr],y0+19);g.stroke();g.setLineDash([]);
+        g.fillStyle='#D85A30';g.beginPath();g.arc(xs[pr],y0+19,4,0,6.283);g.fill();
+      }
+      g.textAlign='center';g.font='13px sans-serif';
+      if(MK.ap<0.45){g.fillStyle='#D85A30';g.fillText(inr?'提議：往'+(pr>MK.from?'右':'左')+'一格（橘色虛線）':'提議超出邊界',w/2,h-8);}
+      else{
+        g.fillStyle=MK.acc?'#1D9E75':'#E24B4A';
+        g.fillText(!inr?'超出邊界，留在原地':(MK.ratio>=1?'海拔比 '+MK.ratio.toFixed(2)+' 大於 1，接受':'海拔比 '+MK.ratio.toFixed(2)+'，擲骰'+(MK.acc?'通過，接受':'未過，拒絕')),w/2,h-8);
+      }
+    }
+  }
+}
+function mkDrawB(){
+  var P=setup($('mkB'),280);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),n=mkN(),tg=mkTarget(),nm=mkNames(),L=40,R=8,Tp=30,B=30,pw=w-L-R,ph=h-Tp-B,i,mx=0.1,ob=[];
+  for(i=0;i<n;i++){ob.push(MK.t>0?MK.counts[i]/MK.t:0);mx=Math.max(mx,tg[i],ob[i]);}
+  mx*=1.15;
+  var Y=function(v){return Tp+ph*(1-v/mx);};
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';
+  for(i=0;i<=4;i++){var v=mx*i/4;g.fillText(Math.round(v*100)+'%',L-5,Y(v)+4);}
+  g.textAlign='center';g.fillText('綠長條：實際比例   黑線：理論長期比例',L+pw/2,16);
+  for(i=0;i<n;i++){
+    var sx=L+pw*i/n,sw=pw/n,bw=sw*0.5;
+    g.fillStyle='rgba(29,158,117,0.65)';g.fillRect(sx+(sw-bw)/2,Y(ob[i]),bw,Tp+ph-Y(ob[i]));
+    g.strokeStyle=C.pc;g.lineWidth=2.5;g.beginPath();g.moveTo(sx+sw*0.12,Y(tg[i]));g.lineTo(sx+sw*0.88,Y(tg[i]));g.stroke();
+    g.fillStyle=C.tc;g.fillText(nm[i],sx+sw/2,h-12);
+  }
+}
+function mkTable(){
+  var Pm=mkP(),hi=MK.anim?MK.from:MK.cur,key=Pm.join('|')+hi+MK.mode;
+  if(key===MK.tk)return;MK.tk=key;
+  var h='<table class="mat"><tr><th></th><th>明天：晴</th><th>明天：陰</th><th>明天：雨</th></tr>',i,j;
+  for(i=0;i<3;i++){h+='<tr'+(i===hi?' class="cur"':'')+'><th>今天：'+WN[i]+'</th>';for(j=0;j<3;j++)h+='<td>'+Pm[i][j].toFixed(2)+'</td>';h+='</tr>';}
+  $('mk-tbl').innerHTML=h+'</table>';
+}
+function mkMetrics(){
+  if(MK.mode==='weather')mkTable();
+  var tg=mkTarget(),n=mkN(),i,mx=0;
+  for(i=0;i<n;i++){var o=MK.t>0?MK.counts[i]/MK.t:0;mx=Math.max(mx,Math.abs(o-tg[i]));}
+  setT('mk-t',MK.t.toLocaleString());setT('mk-cur',mkNames()[MK.cur]);
+  setT('mk-err',MK.t>=20?(mx*100).toFixed(1)+' 個百分點':'-');
+}
+
+var PR={chains:4,iter:2000,warm:1000,delta:0.8,depth:10,psd:1};
+var CODEPKG='brms';
+function updateCode(){
+  var ps=Number(PR.psd.toPrecision(2));
+  if(CODEPKG==='multinma'){
+    $('code').textContent=['fit <- nma(','  net,                        # 用 set_agd_contrast() 或 set_agd_arm() 建好的網絡','  trt_effects = "random",     # 或 "fixed"','  prior_trt   = normal(scale = '+ps+'),','  prior_het   = half_normal(scale = 1),   # 異質性 τ 的先驗','  chains = '+PR.chains+',','  iter   = '+PR.iter+',   # 含 warmup','  warmup = '+PR.warm+',','  cores  = '+PR.chains+',','  adapt_delta = '+PR.delta.toFixed(2)+',','  control = list(max_treedepth = '+PR.depth+'),','  seed   = 123',')'].join('\n');
+    $('code-note').textContent='multinma 的 adapt_delta 是獨立引數，chains、iter 等取樣設定會傳給 Stan。我只核對過 nma() 的引數表，warmup 與 control 的寫法請以 ?nma 為準。';
+    return;
+  }
+  $('code-note').textContent='上面各分頁的滑桿會同步改這段程式碼。';
+  $('code').textContent=['fit <- brm(','  formula = ...,    # 你的 NMA 模型','  data    = dat,','  family  = ...,','  prior   = prior(normal(0, '+ps+'), class = "b"),','  chains  = '+PR.chains+',','  iter    = '+PR.iter+',   # 含 warmup','  warmup  = '+PR.warm+',','  cores   = '+PR.chains+',','  control = list(adapt_delta = '+PR.delta.toFixed(2)+', max_treedepth = '+PR.depth+'),','  seed    = 123',')'].join('\n');
+}
+
+var P1={n:600,ch:[],t:0,seed:11,spread:true,small:false},P1COL=['#7F77DD','#1D9E75','#D85A30','#378ADD'],P1R=[0,0.5,1.5,4,12,40];
+function p1Build(){
+  var starts=P1.spread?[START,DM-6.5*DS,DM+3*DS,DM-3*DS]:[START,START,START,START],step=(P1.small?0.1:1.2)*DS,i;
+  P1.ch=[];for(i=0;i<4;i++)P1.ch.push(rwm(starts[i],step,P1.n,mul(P1.seed*7+i*131+1)).a);
+  P1.t=0;
+}
+function p1Adv(){var st=CT.p1;if(!st||!st.playing)return;if(P1.t<P1.n)P1.t=Math.min(P1.n,P1.t+P1R[st.speed]);}
+function p1Draw(){
+  var P=setup($('p1c'),230);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=44,R=10,Tp=8,B=22,pw=w-L-R,ph=h-Tp-B,i,c;
+  var X=function(k){return L+pw*k/P1.n;},Y=function(d){return Tp+ph*(1-(d-XMIN)/(XMAX-XMIN));};
+  g.fillStyle='rgba(128,128,128,0.12)';g.fillRect(L,Y(TH.hi),pw,Y(TH.lo)-Y(TH.hi));
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';
+  hrTicks().forEach(function(v){g.fillText(v,L-5,Y(Math.log(v))+4);});
+  g.textAlign='center';[0,150,300,450,600].forEach(function(k){g.fillText(k,X(k),h-5);});
+  var t=Math.floor(P1.t);
+  for(c=0;c<PR.chains;c++){
+    g.strokeStyle=P1COL[c];g.lineWidth=1.2;g.beginPath();
+    for(i=0;i<=t;i++){var yy=Math.max(Tp,Math.min(Tp+ph,Y(P1.ch[c][i])));if(i===0)g.moveTo(X(i),yy);else g.lineTo(X(i),yy);}
+    g.stroke();
+  }
+}
+function p1Metrics(){
+  var t=Math.floor(P1.t),n2=Math.floor(t/2),rh=null,i;
+  setT('p1-t',t+' / '+P1.n);
+  if(PR.chains>=2&&n2>=10){var chs=[];for(i=0;i<PR.chains;i++)chs.push(P1.ch[i].slice(t-n2+1,t+1));rh=rhatOf(chs);}
+  var el=$('p1-r'),vt,col='#D85A30';
+  if(PR.chains<2){el.textContent='-';vt='只有 1 條鏈，沒辦法檢查收斂。就算足跡看起來穩定，也不能確定它走到了整座山。這就是為什麼至少要 3 到 4 條鏈。';}
+  else if(rh===null){el.textContent='-';vt='再多走幾步，才有足夠的樣本計算 R-hat。';}
+  else{
+    el.textContent=rh.toFixed(2);
+    el.style.color=rh<1.01?'var(--text-primary)':'var(--text-danger)';
+    if(rh<1.01){col='#1D9E75';vt='各條鏈的足跡互相重疊，R-hat 小於 1.01，可以相信它們走到同一個地方。';}
+    else if(rh<1.1){vt='各鏈有點不一致（R-hat 介於 1.01 與 1.1），還需要更多步。';}
+    else{col='#E24B4A';vt='各鏈走到不同的地方，R-hat 很大，還沒收斂。步長太小時最容易看到。';}
+    if(!P1.spread)vt+=' 注意：起點全部相同時，即使大家一起卡在錯的地方，R-hat 也可能看起來不錯，所以起點要分散。';
+  }
+  if(PR.chains<2||rh===null)el.style.color='var(--text-primary)';
+  setT('p1-v',vt);$('p1-v').style.borderLeftColor=col;
+}
+
+var P2={N:5000,a:[],t:0,seed:5,cache:null},P2R=[0,2,8,25,80,250];
+function p2Build(){P2.a=rwm(START,1.2*DS,P2.N,mul(P2.seed)).a;P2.t=0;P2.cache=null;}
+function p2Adv(){var st=CT.p2;if(!st||!st.playing)return;if(P2.t<PR.iter)P2.t=Math.min(PR.iter,P2.t+P2R[st.speed]);}
+function p2Stats(){
+  var t=Math.floor(P2.t),w=PR.warm,n=t-w;
+  if(n<20)return null;
+  if(P2.cache&&(P2.cache.t===t||(t-P2.cache.t<150&&t<PR.iter)))return P2.cache;
+  var s=P2.a.slice(w+1,t+1),m=0,i;
+  for(i=0;i<s.length;i++)m+=s[i];m/=s.length;
+  var so=s.slice().sort(function(a,b){return a-b;}),e=essOf(s),v=0;
+  for(i=0;i<s.length;i++)v+=(s[i]-m)*(s[i]-m);
+  v=Math.sqrt(v/s.length);
+  P2.cache={t:t,mean:m,ess:e,mcse:v/Math.sqrt(e),n:s.length,lo:so[Math.floor(s.length*0.025)],hi:so[Math.min(s.length-1,Math.floor(s.length*0.975))]};
+  return P2.cache;
+}
+function p2Draw(){
+  var P=setup($('p2c'),240);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=44,R=10,Tp=8,B=22,pw=w-L-R,ph=h-Tp-B,i,N=PR.iter;
+  var X=function(k){return L+pw*k/N;},Y=function(d){return Tp+ph*(1-(d-XMIN)/(XMAX-XMIN));};
+  g.fillStyle='rgba(128,128,128,0.18)';g.fillRect(L,Tp,pw*PR.warm/N,ph);
+  g.fillStyle='rgba(128,128,128,0.10)';g.fillRect(L,Y(TH.hi),pw,Y(TH.lo)-Y(TH.hi));
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';
+  hrTicks().forEach(function(v){g.fillText(v,L-5,Y(Math.log(v))+4);});
+  g.textAlign='center';[0,0.25,0.5,0.75,1].forEach(function(f){g.fillText(Math.round(N*f),X(N*f),h-5);});
+  if(PR.warm>0){g.textAlign='left';g.fillText('warmup（丟棄）',L+6,Tp+14);}
+  var t=Math.floor(P2.t);
+  g.strokeStyle='#1D9E75';g.lineWidth=1;g.globalAlpha=0.85;g.beginPath();
+  for(i=0;i<=t;i++){var yy=Math.max(Tp,Math.min(Tp+ph,Y(P2.a[i])));if(i===0)g.moveTo(X(i),yy);else g.lineTo(X(i),yy);}
+  g.stroke();g.globalAlpha=1;
+  g.strokeStyle=C.tc;g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.moveTo(L,Y(DM));g.lineTo(L+pw,Y(DM));g.stroke();g.setLineDash([]);
+  if(t>PR.warm){
+    g.strokeStyle='#D85A30';g.lineWidth=2;g.beginPath();var sum=0,cnt=0,first=true;
+    for(i=PR.warm+1;i<=t;i++){sum+=P2.a[i];cnt++;if(cnt>=5){var yy2=Math.max(Tp,Math.min(Tp+ph,Y(sum/cnt)));if(first){g.moveTo(X(i),yy2);first=false;}else g.lineTo(X(i),yy2);}}
+    g.stroke();
+  }
+}
+function p2Metrics(){
+  var st=p2Stats(),t=Math.floor(P2.t);
+  setT('p2-n',Math.max(0,t-PR.warm).toLocaleString());
+  setT('p2-th','理論 '+Math.exp(DM).toFixed(2));
+  if(st){setT('p2-hr',Math.exp(st.mean).toFixed(2)+'('+Math.exp(st.lo).toFixed(2)+' to '+Math.exp(st.hi).toFixed(2)+')');setT('p2-e',Math.round(st.ess).toLocaleString());setT('p2-m',st.mcse.toFixed(4));}
+  else{setT('p2-hr','-');setT('p2-e','-');setT('p2-m','-');}
+  var kept=PR.iter-PR.warm,vt,col='#1D9E75';
+  if(PR.warm<100){vt='warmup 太短：起點附近的足跡被當成樣本，橘色累積平均一開始會偏離虛線，後驗被拉偏。';col='#E24B4A';}
+  else if(kept<500){vt='留下來的樣本太少（只有 '+kept+'），ESS 低，橘線還在晃，Monte Carlo 誤差大。';col='#D85A30';}
+  else if(PR.warm>PR.iter*0.7){vt='warmup 占太多，真正拿來估計的樣本偏少。一般用 iter 的一半就夠。';col='#D85A30';}
+  else vt='暖身夠長、樣本夠多：橘線會貼近虛線，ESS 足夠。這組設定和 brms 的預設（2000 / 1000）相近。';
+  setT('p2-v',vt);$('p2-v').style.borderLeftColor=col;
+}
+
+var P3={W:500,NS:1000,eps:[],acc:[],xs:[],t:0,seed:3,ess:0,epsF:0,accS:0},P3R=[0,1,3,10,30,100];
+function p3Build(){
+  var rng=mul(P3.seed),x=START,lp=lpost(x),lg=Math.log(3*DS),T=P3.W+P3.NS,i,win=[],sum=0,sn=0,okS=0;
+  P3.eps=[];P3.acc=[];P3.xs=[x];
+  for(i=1;i<=T;i++){
+    var e=Math.exp(lg),p=x+e*randn(rng),lp2=lpost(p),lr=lp2-lp,a=Math.min(1,Math.exp(Math.min(lr,0))),ok=Math.log(rng()+1e-300)<lr;
+    if(ok){x=p;lp=lp2;}
+    if(i<=P3.W){lg+=(a-PR.delta)*3/Math.pow(i+10,0.7);if(i>0.6*P3.W){sum+=lg;sn++;}}
+    if(i===P3.W)lg=sum/sn;
+    if(i>P3.W&&ok)okS++;
+    P3.eps.push(e);win.push(ok?1:0);if(win.length>50)win.shift();
+    var m=0,j;for(j=0;j<win.length;j++)m+=win[j];P3.acc.push(m/win.length);
+    P3.xs.push(x);
+  }
+  P3.t=0;P3.ess=essOf(P3.xs.slice(P3.W+1));P3.epsF=Math.exp(lg);P3.accS=okS/P3.NS;
+}
+function p3Adv(){var st=CT.p3;if(!st||!st.playing)return;var T=P3.W+P3.NS;if(P3.t<T)P3.t=Math.min(T,P3.t+P3R[st.speed]);}
+function p3Draw(){
+  var P=setup($('p3c'),290);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=44,R=10,pw=w-L-R,T=P3.W+P3.NS,i;
+  var t1=8,h1=118,t2=160,h2=96;
+  var X=function(k){return L+pw*k/T;};
+  var Y1=function(v){return t1+h1*(1-(Math.log(Math.max(0.02,Math.min(8,v)))-Math.log(0.02))/(Math.log(8)-Math.log(0.02)));};
+  var Y2=function(v){return t2+h2*(1-v);};
+  g.fillStyle='rgba(128,128,128,0.18)';g.fillRect(L,t1,pw*P3.W/T,h1);g.fillRect(L,t2,pw*P3.W/T,h2);
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,t1,pw,h1);g.strokeRect(L,t2,pw,h2);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';
+  [0.05,0.2,1,4].forEach(function(v){g.fillText(v,L-5,Y1(v)+4);});
+  [0,0.5,1].forEach(function(v){g.fillText(v,L-5,Y2(v)+4);});
+  g.textAlign='center';[0,500,1000,1500].forEach(function(k){g.fillText(k,X(k),t2+h2+16);});
+  g.textAlign='left';g.fillText('warmup：一邊走一邊調步長',L+6,t1+14);g.fillText('取樣：步長固定',X(P3.W)+6,t1+14);
+  g.fillText('步長 ÷ 後驗寬度',L+6,t1+h1-6);g.fillText('接受率',L+6,t2+14);
+  var t=Math.floor(P3.t);
+  g.strokeStyle='#7F77DD';g.lineWidth=1.8;g.beginPath();
+  for(i=0;i<t&&i<P3.eps.length;i++){var yy=Y1(P3.eps[i]/DS);if(i===0)g.moveTo(X(i+1),yy);else g.lineTo(X(i+1),yy);}
+  g.stroke();
+  g.strokeStyle=C.pc;g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.moveTo(L,Y2(PR.delta));g.lineTo(L+pw,Y2(PR.delta));g.stroke();g.setLineDash([]);
+  g.fillStyle=C.pc;g.textAlign='right';g.fillText('目標 '+PR.delta.toFixed(2),L+pw-4,Y2(PR.delta)-4);
+  g.strokeStyle='#1D9E75';g.lineWidth=1.4;g.beginPath();
+  for(i=0;i<t&&i<P3.acc.length;i++){var y3=Y2(P3.acc[i]);if(i===0)g.moveTo(X(i+1),y3);else g.lineTo(X(i+1),y3);}
+  g.stroke();
+}
+function p3Metrics(){
+  var t=Math.floor(P3.t),T=P3.W+P3.NS;
+  if(t>0&&t<=P3.eps.length){setT('p3-e',(P3.eps[t-1]/DS).toFixed(2)+' 倍');setT('p3-a',Math.round(P3.acc[t-1]*100)+'%');}
+  else{setT('p3-e','-');setT('p3-a','-');}
+  setT('p3-s',t>=T?Math.round(P3.ess).toLocaleString():'-');
+  var d=PR.delta,vt,col='#1D9E75';
+  if(d>=0.95){vt='目標接受率很高，步長被壓得很小（約後驗寬度的 '+(P3.epsF/DS).toFixed(2)+' 倍）。很穩，但每步只挪一點點，自相關高，ESS 低。真正的 HMC 裡，這能減少發散，代價是更慢。';col='#D85A30';}
+  else if(d<=0.6){vt='目標接受率低，步長放得很大（約後驗寬度的 '+(P3.epsF/DS).toFixed(2)+' 倍），走得快。在真正的 HMC 裡，步長太大會讓軌跡在高曲率的地方失控，發散變多。';col='#D85A30';}
+  else{vt='折衷區間：步長約為後驗寬度的 '+(P3.epsF/DS).toFixed(2)+' 倍，取樣階段的實際接受率約 '+Math.round(P3.accS*100)+'%。Stan 預設是 0.8，出現發散時再往 0.95、0.99 調。';}
+  setT('p3-v',vt);$('p3-v').style.borderLeftColor=col;
+}
+
+var P4={shape:'long',dom:12,sig:[3,0.3],ang:0.61,q0:[0,0],pts:[],bend:[0],used:10,reason:'cap',need:0,r:0,rng:null},P4R=[0,0.5,1.5,4,10,30],P4COL=['#7F77DD','#1D9E75','#D85A30','#378ADD','#BA7517','#D4537E','#639922','#534AB7','#0F6E56','#993C1D'];
+function p4Shape(){if(P4.shape==='round'){P4.sig=[1,1];P4.ang=0;P4.dom=5;}else{P4.sig=[3,0.3];P4.ang=0.61;P4.dom=12;}}
+function p4Prec(q){var c=Math.cos(P4.ang),s=Math.sin(P4.ang),u=c*q[0]+s*q[1],v=-s*q[0]+c*q[1],u2=u/(P4.sig[0]*P4.sig[0]),v2=v/(P4.sig[1]*P4.sig[1]);return [c*u2-s*v2,s*u2+c*v2];}
+function p4Gen(){
+  p4Shape();if(!P4.rng)P4.rng=mul(77);
+  var r=P4.rng,c=Math.cos(P4.ang),s=Math.sin(P4.ang),a=randn(r)*P4.sig[0],b=randn(r)*P4.sig[1];
+  var q0=[c*a-s*b,s*a+c*b],p0=[randn(r),randn(r)],e=0.2,q=q0.slice(),p=p0.slice(),g=p4Prec(q),pts=[q0.slice()],bend=[0],d,k,u=0;
+  for(d=1;d<=10&&!u;d++){
+    var size=Math.pow(2,d-1);
+    for(k=0;k<size;k++){p[0]-=0.5*e*g[0];p[1]-=0.5*e*g[1];q[0]+=e*p[0];q[1]+=e*p[1];g=p4Prec(q);p[0]-=0.5*e*g[0];p[1]-=0.5*e*g[1];pts.push(q.slice());}
+    bend.push(pts.length-1);
+    var dx=q[0]-q0[0],dy=q[1]-q0[1];
+    if(dx*p[0]+dy*p[1]<0||dx*p0[0]+dy*p0[1]<0)u=d;
+  }
+  P4.q0=q0;P4.pts=pts;P4.bend=bend;P4.need=u;
+  p4Apply();
+}
+function p4Apply(){
+  var dep=PR.depth,blocks=P4.bend.length-1;
+  if(P4.need>0&&P4.need<=dep){P4.used=P4.need;P4.reason='uturn';}
+  else{P4.used=Math.min(dep,blocks);P4.reason='cap';}
+  P4.r=0;
+}
+function p4Adv(){var st=CT.p4;if(!st||!st.playing)return;var end=P4.bend[P4.used];if(P4.r<end)P4.r=Math.min(end,P4.r+P4R[st.speed]);}
+function p4Draw(){
+  var P=setup($('p4c'),330);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),sc=Math.min(w,h-16)/(2*P4.dom),i,d,k;
+  var SX=function(x){return w/2+Math.max(-P4.dom*1.06,Math.min(P4.dom*1.06,x))*sc;},SY=function(y){return h/2-Math.max(-P4.dom*1.06,Math.min(P4.dom*1.06,y))*sc;};
+  var c=Math.cos(P4.ang),s=Math.sin(P4.ang);
+  g.strokeStyle=C.bc;g.lineWidth=1;
+  [1,2].forEach(function(m){g.beginPath();for(i=0;i<=60;i++){var th=i/60*6.2832,u=m*P4.sig[0]*Math.cos(th),v=m*P4.sig[1]*Math.sin(th),x=c*u-s*v,y=s*u+c*v;if(i===0)g.moveTo(SX(x),SY(y));else g.lineTo(SX(x),SY(y));}g.stroke();});
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='left';g.fillText('灰色橢圓：地形的 1 倍與 2 倍標準差',8,16);
+  g.fillText('每種顏色是一次「加倍」：第 d 層新增 2^(d−1) 步',8,32);
+  var rv=Math.floor(P4.r),endI=P4.bend[P4.used];
+  for(d=1;d<=P4.used;d++){
+    var a0=P4.bend[d-1],a1=Math.min(P4.bend[d],rv);if(a1<=a0)break;
+    g.strokeStyle=P4COL[(d-1)%P4COL.length];g.lineWidth=2.4;g.beginPath();g.moveTo(SX(P4.pts[a0][0]),SY(P4.pts[a0][1]));
+    for(k=a0+1;k<=a1;k++)g.lineTo(SX(P4.pts[k][0]),SY(P4.pts[k][1]));
+    g.stroke();
+  }
+  if(P4.reason==='cap'&&rv>=endI&&P4.pts.length-1>endI){
+    g.strokeStyle='rgba(128,128,128,0.7)';g.lineWidth=1.5;g.setLineDash([3,4]);g.beginPath();g.moveTo(SX(P4.pts[endI][0]),SY(P4.pts[endI][1]));
+    for(k=endI+1;k<P4.pts.length;k++)g.lineTo(SX(P4.pts[k][0]),SY(P4.pts[k][1]));
+    g.stroke();g.setLineDash([]);
+    g.fillStyle=C.tc;g.textAlign='right';g.fillText('灰色虛線：被截掉、原本還會走的部分',w-8,16);
+  }
+  g.fillStyle='#1D9E75';g.beginPath();g.arc(SX(P4.q0[0]),SY(P4.q0[1]),5,0,6.283);g.fill();
+  var cur=P4.pts[Math.min(rv,P4.pts.length-1)];
+  g.fillStyle='#D85A30';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(SX(cur[0]),SY(cur[1]),5,0,6.283);g.fill();g.stroke();
+  g.fillStyle=C.tc;g.textAlign='left';g.fillText('青點：出發位置   橘點：目前軌跡走到哪',8,h-8);
+}
+function p4Metrics(){
+  var done=P4.r>=P4.bend[P4.used];
+  setT('p4-d2',P4.used);setT('p4-s',P4.bend[P4.used]);
+  setT('p4-r',P4.reason==='uturn'?'掉頭了（U-turn）':'撞到上限');
+  setT('p4-n',P4.need>0?P4.need+' 層':'超過 10 層');
+  var vt,col='#1D9E75';
+  if(P4.reason==='uturn'){vt='軌跡在第 '+P4.used+' 層開始往回走（U-turn），自然停下來。深度夠用，不需要調高。';}
+  else{vt='軌跡還沒掉頭，就被 max_treedepth = '+PR.depth+' 截斷了（灰色虛線是被截掉的部分）。這次轉移走不遠，樣本自相關變高，ESS 變低。不設上限需要約 '+(P4.need>0?P4.need:'10 以上')+' 層。調高上限能讓它走完，代價是每次更久；更根本的解法是改模型（標準化、重新參數化），讓地形變好走。這是效率問題，結果不會因此有偏。';col='#D85A30';}
+  if(!done&&P4.reason==='uturn')vt='軌跡成長中⋯';
+  setT('p4-v',vt);$('p4-v').style.borderLeftColor=col;
+}
+
+var P5={lg:0,k:4,ph:0};
+function p5Calc(){
+  var k=Math.min(P5.k,S.length),i,pr=0,pm=0,sd=Math.pow(10,P5.lg);
+  for(i=0;i<k;i++){var wi=1/(S[i].s*S[i].s);pr+=wi;pm+=wi*S[i].y;}
+  var pp=1/(sd*sd),tot=pr+pp;
+  return {k:k,dm:pm/pr,dsd:Math.sqrt(1/pr),pm:pm/tot,psd:Math.sqrt(1/tot),share:pp/tot,sd:sd};
+}
+function p5Sync(){
+  var el=$('p5-k');el.max=Math.max(1,S.length);if(P5.k>S.length)P5.k=Math.max(1,S.length);el.value=P5.k;setT('p5-kv',P5.k);
+}
+function p5Adv(dt){
+  var st=CT.p5;if(!st||!st.playing)return;
+  P5.ph+=dt*0.0003*st.speed;P5.lg=Math.sin(P5.ph);
+  $('p5-s').value=P5.lg;PR.psd=Math.pow(10,P5.lg);setT('p5-sv',PR.psd.toFixed(2));updateCode();
+}
+function p5Draw(){
+  var P=setup($('p5c'),250);if(P.w<10||!S.length)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=20,R=14,Tp=14,B=30,pw=w-L-R,ph=h-Tp-B,i,r=p5Calc();
+  var X=function(d){return L+pw*(d-XMIN)/(XMAX-XMIN);},Y=function(v){return Tp+ph*(1-v);};
+  var curves=[
+    {f:function(d){return Math.exp(-0.5*d*d/(r.sd*r.sd));},c:'136,135,128'},
+    {f:function(d){var z=(d-r.dm)/r.dsd;return Math.exp(-0.5*z*z);},c:'127,119,221'},
+    {f:function(d){var z=(d-r.pm)/r.psd;return Math.exp(-0.5*z*z);},c:'29,158,117'}
+  ];
+  curves.forEach(function(cv){
+    g.beginPath();var px;
+    for(px=L;px<=L+pw;px+=2){var d=XMIN+(px-L)/pw*(XMAX-XMIN),yy=Y(cv.f(d));if(px===L)g.moveTo(px,yy);else g.lineTo(px,yy);}
+    g.strokeStyle='rgb('+cv.c+')';g.lineWidth=1.8;g.stroke();
+    g.lineTo(L+pw,Y(0));g.lineTo(L,Y(0));g.closePath();g.fillStyle='rgba('+cv.c+',0.16)';g.fill();
+  });
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.beginPath();g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();
+  g.strokeStyle=C.pc;g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(X(0),Tp);g.lineTo(X(0),Y(0));g.stroke();g.setLineDash([]);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='center';
+  hrTicks().forEach(function(v){g.fillText('HR '+v,X(Math.log(v)),h-10);});
+  g.fillStyle=C.pc;g.textAlign='left';g.fillText('HR = 1（沒有效果）',Math.min(X(0)+4,w-120),Tp+10);
+}
+function p5Metrics(){
+  if(!S.length)return;
+  var r=p5Calc(),f=function(m,s){return Math.exp(m).toFixed(2)+'('+Math.exp(m-1.96*s).toFixed(2)+' to '+Math.exp(m+1.96*s).toFixed(2)+')';};
+  setT('p5-d',f(r.dm,r.dsd));setT('p5-p',f(r.pm,r.psd));
+  var mv=(Math.exp(r.pm-r.dm)-1)*100;
+  setT('p5-m',(mv>=0?'+':'')+mv.toFixed(1)+'%');setT('p5-sh',(r.share*100).toFixed(1)+'%');
+  var vt,col='#1D9E75';
+  if(r.share>0.2){vt='先驗占了 '+(r.share*100).toFixed(0)+'% 的資訊，後驗被明顯往 HR = 1 拉。這時結論主要靠先驗撐著，要小心，並做敏感度分析。';col='#E24B4A';}
+  else if(r.share>0.05){vt='先驗占 '+(r.share*100).toFixed(0)+'% 的資訊，後驗有被輕微拉動。研究越少、先驗越窄，這個比例越大。';col='#D85A30';}
+  else vt='資料占了絕大部分資訊，先驗只占 '+(r.share*100).toFixed(1)+'%，後驗幾乎等於只看資料的結果。把「使用前幾篇研究」調成 1 或 2，再看看先驗的影響。';
+  vt+=' 這裡用公式直接算，MCMC 跑出來會得到同一條後驗曲線。異質性 τ 的先驗在研究少時影響更大，這裡沒有畫出來。';
+  setT('p5-v',vt);$('p5-v').style.borderLeftColor=col;
+}
+
+function onDataChange(){mcReset();p1Build();p2Build();p3Build();p4Gen();p5Sync();}
+function newTick(dt){
+  if(vis['sec-mc']){mcAdv();mcDrawA();mcDrawB();mcMetrics();}
+  if(vis['sec-mk']){mkAdv(dt);mkDraw();mkDrawB();mkMetrics();}
+  if(vis['sec-pr']){
+    if(PAN===1){p1Adv();p1Draw();p1Metrics();}
+    else if(PAN===2){p2Adv();p2Draw();p2Metrics();}
+    else if(PAN===3){p3Adv();p3Draw();p3Metrics();}
+    else if(PAN===4){p4Adv();p4Draw();p4Metrics();}
+    else{p5Adv(dt);p5Draw();p5Metrics();}
+  }
+}
+mountCtl('mc',function(){mcReset();});
+mountCtl('mk',function(){mkReset();});
+mountCtl('p1',function(){P1.seed=Math.floor(Math.random()*1000)+1;p1Build();});
+mountCtl('p2',function(){P2.seed=Math.floor(Math.random()*1000)+1;p2Build();});
+mountCtl('p3',function(){P3.seed=Math.floor(Math.random()*1000)+1;p3Build();});
+mountCtl('p4',function(){p4Gen();});
+mountCtl('p5',function(){P5.ph=0;});
+seg('mc-mode',function(v){MC.mode=v;mcReset();},'pi');
+seg('mk-mode',function(v){MK.mode=v;mkReset();},'weather');
+seg('mk-start',function(v){MK.start=parseInt(v,10);mkReset();},'0');
+seg('mk-shape',function(v){MK.shape=parseInt(v,10);mkReset();},'0');
+[0,1,2].forEach(function(i){$('mk-s'+i).addEventListener('input',function(){MK.stay[i]=parseFloat(this.value);setT('mk-s'+i+'v',MK.stay[i].toFixed(2));MK.tk='';mkReset();});});
+seg('pr-tabs',function(v){PAN=parseInt(v,10);var i;for(i=1;i<=5;i++)$('pn'+i).classList.toggle('on',i===PAN);},'1');
+$('p1-n').addEventListener('input',function(){PR.chains=parseInt(this.value,10);setT('p1-nv',PR.chains);updateCode();});
+seg('p1-start',function(v){P1.spread=(v==='spread');p1Build();},'spread');
+seg('p1-step',function(v){P1.small=(v==='small');p1Build();},'ok');
+function p2Slide(){
+  var iter=parseInt($('p2-i').value,10),w=parseInt($('p2-w').value,10),mx=iter-250;
+  if(w>mx)w=mx;
+  $('p2-w').max=mx;$('p2-w').value=w;
+  PR.iter=iter;PR.warm=w;setT('p2-iv',iter);setT('p2-wv',w);
+  P2.t=0;P2.cache=null;updateCode();
+}
+$('p2-i').addEventListener('input',p2Slide);
+$('p2-w').addEventListener('input',p2Slide);
+$('p3-d').addEventListener('input',function(){PR.delta=parseFloat(this.value);setT('p3-dv',PR.delta.toFixed(2));p3Build();updateCode();});
+$('p4-d').addEventListener('input',function(){PR.depth=parseInt(this.value,10);setT('p4-dv',PR.depth);p4Apply();updateCode();});
+seg('p4-shape',function(v){P4.shape=v;p4Gen();},'long');
+$('p5-s').addEventListener('input',function(){P5.lg=parseFloat(this.value);PR.psd=Math.pow(10,P5.lg);setT('p5-sv',PR.psd.toFixed(2));CT.p5.playing=false;$('p5-play').textContent='播放';updateCode();});
+$('p5-k').addEventListener('input',function(){P5.k=parseInt(this.value,10);setT('p5-kv',P5.k);});
+seg('code-pkg',function(v){CODEPKG=v;updateCode();},'brms');
+$('copycode').addEventListener('click',function(){
+  var t=$('code').textContent;
+  try{navigator.clipboard.writeText(t).then(function(){setT('copyres','已複製');},function(){setT('copyres','無法自動複製，請手動選取上方文字');});}
+  catch(e){setT('copyres','無法自動複製，請手動選取上方文字');}
+});
+var nvb=document.querySelectorAll('#nav button'),nvi;
+for(nvi=0;nvi<nvb.length;nvi++){nvb[nvi].addEventListener('click',function(){var el=$(this.getAttribute('data-t'));try{el.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){el.scrollIntoView();}});}
+watch('sec-mc');watch('sec-mk');watch('sec-pr');watch('sec-anim');
+mkReset();updateCode();
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){var ck;for(ck in CT){CT[ck].playing=false;$(ck+'-play').textContent='播放';}}
+
+/* ---- added for the Research Toolkit version ---- */
+// step-by-step caption under the animation: written only when it changes
+function setCap(id,c){var el=$(id);if(el&&el._c!==c){el._c=c;el.textContent=c||' ';}}
+
+// autocorrelation of the kept samples: how alike two samples k steps apart are; ESS = n / (1 + 2 × the sum)
+var ACF={n:-1,r:[]};
+function acfOf(a,K){var n=a.length,m=0,i,k;for(i=0;i<n;i++)m+=a[i];m/=n;var v=0;for(i=0;i<n;i++)v+=(a[i]-m)*(a[i]-m);var out=[1];if(v<1e-12){for(k=1;k<=K;k++)out.push(1);return out;}for(k=1;k<=K;k++){var c=0;for(i=0;i+k<n;i++)c+=(a[i]-m)*(a[i+k]-m);out.push(c/v);}return out;}
+function drawAcf(){
+  var s=A.samples,K=40;
+  if(s.length>=30&&(ACF.n<0||s.length-ACF.n>=25||A.done&&ACF.n!==s.length)){ACF.r=acfOf(s.length>3000?s.slice(s.length-3000):s,K);ACF.n=s.length;}
+  if(s.length<30){ACF.r=[];ACF.n=-1;}
+  var P=setup($('cAcf'),130);if(P.w<10)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=40,R=10,Tp=8,B=22,pw=w-L-R,ph=h-Tp-B,k;
+  var X=function(k){return L+pw*(k+0.5)/(K+1);},Y=function(v){return Tp+ph*(1-(Math.max(-0.2,Math.min(1,v))+0.2)/1.2);};
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);
+  g.beginPath();g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();
+  g.strokeStyle=C.tc;g.setLineDash([4,4]);g.beginPath();g.moveTo(L,Y(0.05));g.lineTo(L+pw,Y(0.05));g.stroke();g.setLineDash([]);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';[0,0.5,1].forEach(function(v){g.fillText(v,L-5,Y(v)+4);});
+  g.textAlign='center';[0,10,20,30,40].forEach(function(k){g.fillText(k,X(k),h-6);});
+  if(!ACF.r.length){g.textAlign='left';g.fillText('warmup 之後累積 30 個樣本才開始計算',L+8,Tp+16);setT('a-lag','-');return;}
+  var bw=Math.max(2,pw/(K+1)*0.6),cut=-1;
+  for(k=0;k<=K;k++){var v=ACF.r[k],y0=Y(0),y1=Y(v);if(cut<0&&k>0&&v<0.05)cut=k;g.fillStyle=k===0?'rgba(128,128,128,0.5)':(cut<0?'rgba(216,90,48,0.75)':'rgba(29,158,117,0.7)');g.fillRect(X(k)-bw/2,Math.min(y0,y1),bw,Math.abs(y1-y0));}
+  g.textAlign='right';g.fillStyle=C.tc;g.fillText('虛線：0.05',L+pw-6,Y(0.05)-4);
+  setT('a-lag',cut>0?cut+' 步':'超過 40 步');
+  $('a-lag').style.color=cut<0||cut>20?'var(--text-danger)':'var(--text-primary)';
+}
+
+// trace plots: four typical pictures, made up so each shows one thing clearly
+var TG={kind:'good',ch:[],st:null},TGCOL=['#7F77DD','#1D9E75','#D85A30','#378ADD'];
+function tgBuild(){
+  var N=400,k=TG.kind,r=mul({good:5,noconv:6,sticky:7,multi:8}[k]),c,i,out=[];
+  for(c=0;c<4;c++){
+    var a=[],x=0,phi=0.3,mu=0,sd=1;
+    if(k==='noconv'){mu=[-1.6,-0.3,0.7,1.8][c];phi=0.6;x=mu;}
+    if(k==='sticky'){phi=0.985;x=[-1.5,0.5,1.2,-0.4][c];}
+    if(k==='multi'){mu=c<2?-2:2;phi=0.5;sd=0.5;x=mu;}
+    for(i=0;i<N;i++){
+      if(k==='multi'&&c===3&&i===230)mu=-2;
+      x=mu+phi*(x-mu)+sd*Math.sqrt(1-phi*phi)*randn(r);
+      a.push(x);
+    }
+    out.push(a);
+  }
+  TG.ch=out;
+  var all=[],ess=0,ac=0;
+  for(c=0;c<4;c++){ess+=essOf(out[c]);ac+=acfOf(out[c],1)[1];all=all.concat(out[c]);}
+  TG.st={rhat:rhatOf(out),ess:ess,ac:ac/4};
+  tgDraw();tgMetrics();
+}
+function tgDraw(){
+  var P=setup($('tgc'),250);if(P.w<10||!TG.ch.length)return;
+  var g=P.g,w=P.w,h=P.h,C=colors(),L=36,Rw=Math.min(130,w*0.25),gap=12,Tp=8,B=22,pw=w-L-Rw-gap-6,ph=h-Tp-B,c,i,N=TG.ch[0].length,lo=-4,hi=4;
+  var X=function(i){return L+pw*i/(N-1);},Y=function(v){return Tp+ph*(1-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo));};
+  g.strokeStyle=C.bc;g.lineWidth=0.5;g.strokeRect(L,Tp,pw,ph);g.strokeRect(L+pw+gap,Tp,Rw,ph);
+  g.fillStyle=C.tc;g.font='12px sans-serif';g.textAlign='right';[-4,-2,0,2,4].forEach(function(v){g.fillText(v,L-5,Y(v)+4);});
+  g.textAlign='center';[0,100,200,300,400].forEach(function(k){g.fillText(k,X(Math.min(k,N-1)),h-6);});
+  for(c=0;c<4;c++){g.strokeStyle=TGCOL[c];g.globalAlpha=0.85;g.lineWidth=1;g.beginPath();for(i=0;i<N;i++){if(i===0)g.moveTo(X(i),Y(TG.ch[c][i]));else g.lineTo(X(i),Y(TG.ch[c][i]));}g.stroke();}
+  g.globalAlpha=1;
+  // each chain's distribution, as an outline turned on its side
+  var nb=32,bh=(hi-lo)/nb,x0=L+pw+gap;
+  for(c=0;c<4;c++){
+    var cnt=new Array(nb).fill(0),mx=0;
+    for(i=0;i<N;i++){var b=Math.floor((TG.ch[c][i]-lo)/bh);if(b>=0&&b<nb)cnt[b]++;}
+    for(i=0;i<nb;i++)if(cnt[i]>mx)mx=cnt[i];
+    g.strokeStyle=TGCOL[c];g.lineWidth=1.5;g.beginPath();
+    for(i=0;i<nb;i++){var yy=Y(lo+(i+0.5)*bh),xx=x0+(Rw-6)*cnt[i]/Math.max(1,mx);if(i===0)g.moveTo(xx,yy);else g.lineTo(xx,yy);}
+    g.stroke();
+  }
+  g.fillStyle=C.tc;g.textAlign='center';g.fillText('各鏈的分布',x0+Rw/2,h-6);
+}
+var TGV={
+  good:['#1D9E75','四條鏈互相交織，上下快速擺動，像一條毛毛蟲（hairy caterpillar）。R-hat 接近 1，ESS 足夠，可以直接解讀結果。'],
+  noconv:['#E24B4A','各條鏈停在不同的高度，還沒混在一起，右邊四個分布也沒有重疊。R-hat 遠大於 1.01。做法：先加長 warmup 與 iter；確認先驗與起點合理；如果怎麼跑都不收斂，通常是模型設定或參數無法辨識（identifiability）的問題，要回頭改模型。'],
+  sticky:['#D85A30','每條鏈都慢慢地飄，一小段時間內幾乎不變；相鄰兩步的自相關接近 1。R-hat 可能還過得去，但 ESS 很低，估計不準。做法：重新參數化（non-centered 寫法、把共變數標準化）、檢查先驗是不是寬得離譜，或增加 iter。用 NUTS 時這通常代表地形難走，也常伴隨 max treedepth 警告。'],
+  multi:['#E24B4A','有兩條鏈在下面那座山，一條在上面，還有一條中途才跳過去。R-hat 很大，各鏈的分布明顯分成兩群。做法：不要只是把鏈加長。先想模型是不是本來就有兩組解（例如標籤交換、研究結果互相矛盾、先驗太寬），檢查資料與先驗；確定是真的多峰時，要在報告裡說明。']
+};
+function tgMetrics(){
+  var s=TG.st;if(!s)return;
+  setT('tg-r',s.rhat.toFixed(2));$('tg-r').style.color=s.rhat<1.01?'var(--text-primary)':'var(--text-danger)';
+  setT('tg-e',Math.round(s.ess).toLocaleString());$('tg-e').style.color=s.ess<400?'var(--text-danger)':'var(--text-primary)';
+  setT('tg-a',s.ac.toFixed(2));$('tg-a').style.color=s.ac>0.9?'var(--text-danger)':'var(--text-primary)';
+  var v=TGV[TG.kind];setT('tg-v',v[1]);$('tg-v').style.borderLeftColor=v[0];
+}
+
+// the methods paragraph, following the settings in part 4
+var REPLANG='zh';
+function renderReport(){
+  var el=$('rep');if(!el)return;
+  var ps=Number(PR.psd.toPrecision(2)),c=PR.chains,it=PR.iter,wm=PR.warm,n=c*(it-wm),d=PR.delta.toFixed(2),dp=PR.depth,nma=CODEPKG==='multinma',pkg=nma?'multinma':'brms';
+  var f=function(s){return '<mark>'+s+'</mark>';};
+  var zh='我們以 R（版本 '+f('x.x.x')+'）的 '+pkg+' 套件（版本 '+f('x.x')+'）透過 Stan 進行貝氏'+(nma?'網絡':'')+'統合分析。治療效果（log HR）的先驗為 N(0, '+ps+'²)，研究間異質性 τ 的先驗為半常態分布 HN(0, 1)。共執行 '+c+' 條馬可夫鏈，每條 '+it.toLocaleString()+' 次迭代，前 '+wm.toLocaleString()+' 次為 warmup 並捨棄，合計保留 '+n.toLocaleString()+' 個後驗樣本；取樣設定為 adapt_delta = '+d+'、max_treedepth = '+dp+'。收斂以所有參數的 R-hat 小於 1.01、bulk 與 tail ESS 皆大於 400，並目視檢查軌跡圖確認；取樣過程中發生 '+f('0')+' 次 divergent transition。結果以後驗中位數與 95% 可信區間（CrI）呈現。為評估先驗的影響，我們另以 '+f('較寬與較窄的先驗')+' 進行敏感度分析。';
+  var en='Bayesian '+(nma?'network ':'')+'meta-analysis was performed with the '+pkg+' package (version '+f('x.x')+') in R (version '+f('x.x.x')+'), which fits models with Stan. The treatment effect (log HR) was given a N(0, '+ps+'²) prior and the between-study heterogeneity τ a half-normal HN(0, 1) prior. We ran '+c+' Markov chain'+(c>1?'s':'')+' of '+it.toLocaleString('en-US')+' iterations each, discarding the first '+wm.toLocaleString('en-US')+' as warmup, which left '+n.toLocaleString('en-US')+' posterior draws; adapt_delta was '+d+' and max_treedepth '+dp+'. Convergence was assessed by requiring R-hat below 1.01 and bulk and tail effective sample sizes above 400 for all parameters, and by inspecting trace plots; '+f('no')+' divergent transitions occurred. Results are reported as posterior medians with 95% credible intervals (CrI). To assess the influence of the priors, the analysis was repeated with '+f('wider and narrower priors')+'.';
+  el.innerHTML=REPLANG==='en'?en:zh;
+  el.lang=REPLANG==='en'?'en':'zh-Hant';
+}
+
+seg('tg-kind',function(v){TG.kind=v;tgBuild();},'good');
+seg('rep-lang',function(v){REPLANG=v;renderReport();},'zh');
+(function(){var _u=updateCode;updateCode=function(){_u();renderReport();};})();
+renderReport();
+$('copyrep').addEventListener('click',function(){
+  var t=$('rep').textContent;
+  try{navigator.clipboard.writeText(t).then(function(){setT('copyrep-res','已複製');},function(){setT('copyrep-res','無法自動複製，請手動選取上方文字');});}
+  catch(e){setT('copyrep-res','無法自動複製，請手動選取上方文字');}
+});
+// figures drawn once (not every frame) follow the theme when it changes
+function redrawStatic(){tgDraw();}
+new MutationObserver(redrawStatic).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawStatic);
+window.addEventListener('resize',function(){clearTimeout(redrawStatic.t);redrawStatic.t=setTimeout(redrawStatic,150);});
+var last=0;
+function loop(ts){
+  var dt=Math.min(60,ts-last);last=ts;
+  if(vis['sec-anim']){
+    if(playing){if(scene<3)advA(dt);else if(scene===3)advF(dt);}
+    if(scene<3){drawA();drawT();metricsA();capA();drawAcf();}else if(scene===3){drawF();metricsF();capF();}else{drawD();metricsD();}
+  }
+  newTick(dt);
+  requestAnimationFrame(loop);
+}
+var sb=document.querySelectorAll('#scbtns button'),si;
+for(si=0;si<sb.length;si++){sb[si].addEventListener('click',function(){setScene(parseInt(this.getAttribute('data-s'),10));});}
+$('play').addEventListener('click',function(){playing=!playing;paint();});
+$('reset').addEventListener('click',function(){if(scene<3)resetA();else resetF();playing=true;paint();});
+$('ff').addEventListener('click',function(){
+  if(scene<3){while(A.t<MAXT){if(A.cand===null)propose();commitA();A.cand=null;}A.phase=0;A.pt=0;}
+  else{while(F.t<FMAX){if(F.traj===null)fIter();fCommit();F.traj=null;}F.phase=0;F.pt=0;}
+});
+$('speed').addEventListener('input',function(){speed=parseInt(this.value,10);paint();});
+$('eps').addEventListener('input',function(){eps=parseFloat(this.value);resetF();paint();});
+$('mc').addEventListener('click',function(){nc=false;resetF();paint();});
+$('mn').addEventListener('click',function(){nc=true;resetF();paint();});
+$('p-demo').addEventListener('click',function(){loadPreset('demo');});
+$('p-few').addEventListener('click',function(){loadPreset('few');});
+$('p-conf').addEventListener('click',function(){loadPreset('conf');});
+$('addrow').addEventListener('click',function(){if(rows.length>=8)return;rows.push(['研究 '+(rows.length+1),0.80,0.55,1.15]);buildTable();applyData();});
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;}
+loadPreset('demo');tgBuild();
+requestAnimationFrame(function(t){last=t;loop(t);});
+})();
+</script>
+</body>
+</html>

@@ -115,7 +115,7 @@
 <div class="hero-band"><section class="hero">
   <h1>Research Toolkit</h1>
   <p data-en="Figure tools for research papers. Everything runs in your browser — files are never uploaded. Unless noted, every figure exports as PNG, TIFF, JPG, PDF, SVG and editable Word shapes.">研究論文圖表小工具。所有處理都在你的瀏覽器中完成，檔案不會上傳。除另有註明，每張圖都能匯出 PNG、TIFF、JPG、PDF、SVG 與可編輯的 Word 圖形。</p>
-  <nav class="jump"><a href="#g-design" data-en="Study design">研究設計</a><a href="#g-data" data-en="Drugs & codes">藥品與代碼</a><a href="#g-select" data-en="Selection & screening">選樣與篩選</a><a href="#g-results" data-en="Results">結果呈現</a><a href="#g-bias" data-en="Risk of bias">偏誤評估</a><a href="#g-submit" data-en="Getting ready to submit">投稿準備</a></nav>
+  <nav class="jump"><a href="#g-design" data-en="Study design">研究設計</a><a href="#g-data" data-en="Drugs & codes">藥品與代碼</a><a href="#g-select" data-en="Selection & screening">選樣與篩選</a><a href="#g-results" data-en="Results">結果呈現</a><a href="#g-bias" data-en="Risk of bias">偏誤評估</a><a href="#g-submit" data-en="Getting ready to submit">投稿準備</a><a href="#g-learn" data-en="Learn">方法教學</a></nav>
   <div class="find"><input type="search" id="q" autocomplete="off" placeholder="搜尋工具，例如 PRISMA、森林圖、樣本數（按 / 開始）" data-en-placeholder="Search tools, e.g. PRISMA, forest plot, sample size (press /)" aria-label="搜尋工具" data-en-aria="Search tools"></div>
 </section></div>
 
@@ -252,6 +252,16 @@
     <div class="tags"><span class="pill" data-en="Sign-in">登入使用</span><span class="pill section" data-en="Submission">投稿</span></div>
   </a>
   </section>
+  <section class="group" id="g-learn">
+  <h2 class="group-label" data-en="Learn">方法教學</h2>
+  <p class="group-desc" data-en="Interactive explanations of the methods behind the analyses (in Chinese).">用互動動畫弄懂分析背後的方法。</p>
+  <a class="tile" href="mcmc/index.html" data-key="mcmc">
+    <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 14l2-5 2 7 2-9 2 6 2-3 2 8 2-10 2 7 2-4 2 3"/><path d="M2 21h20"/></svg></div>
+    <h2>MCMC</h2>
+    <p data-en="How Bayesian sampling works, animated: Monte Carlo and Markov chains, sampling on the HRs you enter, what chains, iter, warmup, adapt_delta, max_treedepth and the prior do in brms and multinma, reading trace plots, R-hat and ESS, and a methods paragraph to copy. In Chinese.">用動畫看貝氏抽樣怎麼運作：從蒙地卡羅、馬可夫鏈講起，用你輸入的 HR 當地形；brms 與 multinma 的鏈數、iter、warmup、adapt_delta、max_treedepth 和先驗各在做什麼，怎麼看軌跡圖、R-hat 與 ESS。<span class="out">附：會跟著設定變動的方法段落，中英文</span></p>
+    <div class="tags"><span class="pill">brms · multinma</span><span class="pill section" data-en="Learn">教學</span></div>
+  </a>
+  </section>
   <p class="empty" id="noMatch" hidden data-en="No tool matches. Try another word, e.g. flow, bias or sample size.">找不到符合的工具，換個關鍵字試試，例如：流程、偏誤、樣本數。</p>
 </main>
 
@@ -264,7 +274,7 @@
   <div class="card" id="refs"></div>
 </div>
 
-<script src="shared/common.js?v=20261127c"></script>
+<script src="shared/common.js?v=20261203a"></script>
 <script>
 document.getElementById('refs').innerHTML = RT.refsHTML([
   RT.REFS.prisma, RT.REFS.prismaFlow, RT.REFS.strobe, RT.REFS.record, RT.REFS.schneeweiss, RT.REFS.acnu, RT.REFS.tte, RT.REFS.cco, RT.REFS.sccs, RT.REFS.okabe,
