@@ -7,3 +7,6 @@ skills-lock.json
 
 # Taiwan drug data, built locally for testing (published from the tw-drugs-data branch)
 Research-toolkit/data/
+
+# PhD adverts, built locally for testing (published from the phd-data branch)
+phd/data/

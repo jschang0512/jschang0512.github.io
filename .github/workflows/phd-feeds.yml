@@ -1,0 +1,74 @@
+# Daily refresh of the PhD adverts behind /phd/.
+# Reads the Google Alerts RSS feeds listed in the repository secret PHD_FEEDS (one URL per line; a secret
+# because the URLs carry the Google account's alert ids), keeps the PhD / studentship adverts with
+# .github/scripts/phd-feeds.mjs, and force-pushes phd.json to the orphan branch "phd-data" (one commit,
+# no history). The page reads it from raw.githubusercontent.com. Items keep their first-seen date from
+# the previous phd.json, so "new" on the page means new to the tracker, not just re-sent by Google.
+name: Refresh PhD adverts
+
+on:
+  schedule:
+    - cron: "20 22 * * *"   # 06:20 Taipei time every day
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/phd-feeds.mjs"
+      - ".github/scripts/phd-test.mjs"
+      - ".github/fixtures/phd/**"
+      - ".github/workflows/phd-feeds.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phd-feeds
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # a reader that no longer passes its tests does not get to overwrite the data
+      - name: Test the reader
+        run: node .github/scripts/phd-test.mjs
+
+      - name: Previous data
+        run: |
+          git fetch origin phd-data --depth 1 || true
+          git show origin/phd-data:phd.json > /tmp/prev.json 2>/dev/null || rm -f /tmp/prev.json
+
+      - name: Read the feeds
+        id: read
+        env:
+          PHD_FEEDS: ${{ secrets.PHD_FEEDS }}
+        run: |
+          if [ -z "$PHD_FEEDS" ]; then
+            echo "::warning::The PHD_FEEDS secret is empty: add the Google Alerts RSS URLs (one per line) under Settings > Secrets and variables > Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p /tmp/out
+          if PREV=/tmp/prev.json OUT=/tmp/out/phd.json node .github/scripts/phd-feeds.mjs; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No feed could be read today; the previous data stays."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to phd-data
+        if: steps.read.outputs.ok == 'true'
+        run: |
+          cd /tmp/out
+          git init -q -b phd-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add phd.json
+          git commit -q -m "PhD adverts $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" phd-data

@@ -1,9 +1,10 @@
-// Runs the Research Toolkit smoke test and the drug lookup tests on this computer with one command:
+// Runs the Research Toolkit smoke test, the drug lookup tests and the PhD tracker's feed tests on this
+// computer with one command:
 //   node .github/scripts/test-local.mjs
 // Playwright (the same version as CI) is installed once into a folder outside the repository (~/.cache/rt-tests),
 // the two test scripts are run from there against this checkout, and a local server on port 8765 is started if none
 // is running. The browser is Microsoft Edge by default; CHANNEL=chrome uses Chrome, CHANNEL=chromium downloads
-// Playwright's own Chromium. ONLY=smoke or ONLY=drugs runs one of the two.
+// Playwright's own Chromium. ONLY=smoke, ONLY=drugs or ONLY=phd runs one of them.
 import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -37,11 +38,11 @@ function stop() {
 }
 
 const env = { ...process.env, BASE, ROOT: join(repo, 'Research-toolkit'), FIX: join(repo, '.github', 'fixtures', 'tw-drugs'), ...(channel === 'chromium' ? { CHANNEL: '' } : { CHANNEL: channel }) };
-const runs = [['smoke', 'toolkit-smoke.mjs', 'Toolkit smoke test'], ['drugs', 'drugs-test.mjs', 'Drug lookup tests']].filter(([k]) => !only || k === only);
+const runs = [['smoke', 'toolkit-smoke.mjs', 'Toolkit smoke test'], ['drugs', 'drugs-test.mjs', 'Drug lookup tests'], ['phd', 'phd-test.mjs', 'PhD feed tests', here]].filter(([k]) => !only || k === only);
 let failed = [];
-for (const [, file, name] of runs) {
+for (const [, file, name, dir = cache] of runs) {
   console.log(`\n=== ${name} ===`);
-  const r = spawnSync(process.execPath, [join(cache, file)], { cwd: cache, env, stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [join(dir, file)], { cwd: dir, env, stdio: 'inherit' });
   if (r.status !== 0) failed.push(name);
 }
 stop();
