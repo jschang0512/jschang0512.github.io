@@ -268,6 +268,10 @@ select.pill { padding-right: var(--space-sm); appearance: auto; }
     st.replaceChildren();
     if (!rows.length) {
       const box = el('div', 'empty');
+      if (!data.items.length) {
+        box.append(el('h2', null, '快訊還沒送來職缺'), el('p', null, 'Google 快訊剛建立時要等幾天才會有內容；每天早上更新後，新的 PhD 職缺會出現在這裡。'));
+        st.append(box); return;
+      }
       box.append(el('h2', null, state.onlyNew ? '沒有新的職缺' : '沒有符合的職缺'),
         el('p', null, state.q ? '換個關鍵字，或切回「全部」看看。' : state.topic === 'star' ? '按職缺右邊的星號就會收在這裡。' : '有新的職缺時會出現在這裡。'));
       st.append(box);
