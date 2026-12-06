@@ -5904,3 +5904,7 @@ html body .sb-claim-add input{ min-width:0; flex:1; }
   .sb-claim-pick{ transition:none; }
   .sb-claim-pick:active{ transform:none; }
 }
+
+/* 服務費／稅／都有（幣別頁記帳、首頁快速記帳共用） */
+html body .tax-kind{ margin-bottom:4px; }
+html body .tax-kind-hint{ margin:2px 0 10px; }

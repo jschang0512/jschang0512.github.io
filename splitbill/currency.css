@@ -4153,7 +4153,6 @@ html body .rp-note.ok{ color:var(--positive-text); }
 @media (prefers-reduced-motion: reduce){ html body .rp-track i{ transition:none; } }
 
 /* 支出明細：分攤比例條，圓圈圖例＝付錢的人 */
-html body .exp-share-bar{ margin:10px 0 4px; }
 html body .split-prev-leg span.is-payer i{ box-shadow:0 0 0 1.5px var(--card), 0 0 0 3px var(--btn-primary); border-radius:50%; }
 
 /* 類別分頁：星期幾分布 */
@@ -4168,8 +4167,6 @@ html body .wd-cell.is-top{ box-shadow:inset 0 0 0 2px var(--btn-primary); }
 html body .wd-cell.is-dark .wd-d, html body .wd-cell.is-dark b{ color:#fff; }
 
 /* 記一筆：服務費／稅／都有 */
-html body .tax-kind{ margin-bottom:4px; }
-html body .tax-kind-hint{ margin:2px 0 10px; }
 
 /* 支出明細（新版） */
 html body .xd-head{ padding:2px 2px 12px; border-bottom:1px solid var(--line); }
@@ -4186,7 +4183,6 @@ html body .xd-sec + .xd-sec{ border-top:1px solid var(--line); }
 html body .xd-h{ margin:0 0 8px; font-size:13px; font-weight:700; color:var(--ink-soft); }
 html body .xd-h-row{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
 html body .xd-h-row .xd-h{ margin:0; }
-html body .xd-sec .exp-share-bar{ margin:0 0 10px; }
 html body .xd-thead, html body .xd-row-main{ display:grid; grid-template-columns:minmax(0,1fr) 58px 58px 64px; gap:6px; align-items:center; }
 html body .xd-thead{ font-size:10.5px; color:var(--ink-soft); padding:0 0 4px; text-align:right; }
 html body .xd-row{ padding:7px 0; border-top:1px solid var(--line); }
@@ -4197,14 +4193,20 @@ html body .xd-num{ text-align:right; font-size:12.5px; font-variant-numeric:tabu
 html body .xd-num small{ display:none; }
 html body .xd-num.net{ font-weight:700; }
 html body .xd-num.net.pos{ color:var(--positive-text); } html body .xd-num.net.neg{ color:var(--negative-text); } html body .xd-num.net.zero{ color:var(--ink-soft); font-weight:500; }
-html body .xd-calc{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 3px; margin:5px 0 0 26px; font-size:11px; line-height:1.5; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
-html body .xd-calc i{ font-style:normal; color:var(--ink-soft); opacity:.7; padding:0 1px; }
-html body .xd-calc-k{ flex:none; min-width:2.2em; white-space:nowrap; font-size:10.5px; color:var(--ink-soft); }
-html body .xd-expr{ color:var(--ink); }
-html body .xd-calc + .xd-calc{ margin-top:3px; }
 html body .xd-part{ padding:0 7px; border-radius:999px; white-space:nowrap; background:var(--tint); color:var(--ink); }
 html body .xd-part.addon{ background:color-mix(in srgb, #F59F00 16%, transparent); }
 html body .xd-part.svc, html body .xd-part.tax, html body .xd-part.fee{ background:color-mix(in srgb, var(--ink-soft) 13%, transparent); }
+html body .xd-part.ratio{ background:var(--tint); }
+html body .xd-base{ background:var(--tint); border-radius:10px; padding:8px 10px; margin:0 0 6px; font-size:12.5px; line-height:1.6; color:var(--ink); font-variant-numeric:tabular-nums; }
+html body .xd-base b{ font-weight:700; }
+html body .xd-base-sub{ display:block; font-size:11.5px; color:var(--ink-soft); }
+html body .xd-num.none{ color:var(--ink-soft); }
+html body .xd-bar{ height:5px; margin:6px 0 0 26px; border-radius:3px; background:color-mix(in srgb, var(--ink-soft) 12%, transparent); overflow:hidden; }
+html body .xd-bar i{ display:block; height:100%; border-radius:3px; background:color-mix(in srgb, var(--btn-primary) 55%, transparent); }
+html body .xd-row.is-me .xd-bar i{ background:var(--btn-primary); }
+html body .xd-f{ margin:4px 0 0 26px; font-size:11.5px; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.5; }
+html body .xd-f-k{ display:inline-block; min-width:2.6em; margin-right:4px; font-size:10.5px; color:var(--ink-soft); }
+html body .xd-ex{ display:flex; flex-wrap:wrap; gap:4px; margin:5px 0 0 26px; font-size:11px; line-height:1.5; font-variant-numeric:tabular-nums; }
 html body .xd-flows{ display:flex; flex-direction:column; gap:6px; }
 html body .xd-flow{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:var(--tint); }
 html body .xd-flow .xd-who:last-child{ justify-content:flex-end; }

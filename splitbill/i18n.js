@@ -535,6 +535,8 @@ const I18N = {
     "summary.manualSwitchBadge": "手動切換 ({code})",
     "summary.amountLabelInclusive": "支出總金額 (已含稅/免稅)",
     "summary.amountLabelExclusive": "支出小計 (未含服務費/稅)",
+    "summary.amountLabelSubSvc": "支出小計 (未含服務費)",
+    "summary.amountLabelSubTax": "未稅金額",
     "summary.untaxedAmountPlaceholder": "未稅金額",
     "summary.taxModeRatioDesc": "依照個人消費額比例分配",
     "summary.taxPreviewSummary": "<b>費用加總</b>：小計 {subtotal} + 服務費/稅 {tax} = <b>總支出 {total}</b>",
@@ -721,7 +723,6 @@ const I18N = {
     "currency.rpOverFrom": "這樣還多了：{name}會變成該收回 {amt}",
     "currency.rpOverTo": "這樣還多了：{name}會變成倒欠 {amt}",
     "currency.rpClears": "{name}還完就全部清了",
-    "currency.shareBarTitle": "每個人的份額",
     "currency.wdTitle": "星期幾花的",
     "currency.wdAria": "{d}：{amt}，{n} 筆",
     "currency.wdSummary": "這段期間週{d}花最多，週末佔 {p}",
@@ -751,7 +752,14 @@ const I18N = {
     "currency.colPaid": "預付",
     "currency.colShare": "份額",
     "currency.colNet": "淨額",
-    "currency.xdWhoTitle": "誰付、誰分",
+    "currency.xdWhoTitle": "怎麼分的",
+    "currency.xdBaseEven": "共同項目 <b>{total}</b> ÷ {n} 人 = 每人 <b>{each}</b>",
+    "currency.xdBaseEvenApprox": "共同項目 <b>{total}</b> ÷ {n} 人 ≈ 每人 <b>{each}</b>",
+    "currency.xdBaseExtra": "再加上各自的{list}",
+    "currency.xdBaseEqual": "{n} 人平分，每人 <b>{each}</b>",
+    "currency.xdBaseCustom": "自訂金額，每人分的不一樣",
+    "currency.xdBaseRatio": "依比例分攤（{ratio}）",
+    "currency.xdBaseItems": "依收據品項，各自分自己點的",
     "currency.xdFlowTitle": "誰要還誰",
     "currency.xdShowMatrix": "看矩陣",
     "currency.xdItemsTitle": "品項",
@@ -2289,7 +2297,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "dad62f5f7e", "ja": "d0376a9ba0"};
+const SB_LANG_V = {"en": "66ed4c6e8e", "ja": "e6db224c45"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

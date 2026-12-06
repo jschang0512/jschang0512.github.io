@@ -8,6 +8,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1004",
+    date: "2026-12-06",
+    "zh-Hant": [
+      "帳單明細更好讀：上面先寫「共同項目 ÷ 幾人 = 每人多少」，下面每個人只列自己不一樣的部分（個人項目、服務費／稅），名字下方的細條是每人份額的比例",
+      "用計算機打的算式會顯示在明細裡；個人項目、加了服務費／稅的自訂金額，算式現在也會存下來，編輯時一起帶回",
+      "首頁快速記帳也能選「服務費／稅／都有」，金額欄會跟著改成小計或未稅金額"
+    ],
+    "ja": [
+      "支出の詳細が読みやすく：最初に「共通の項目 ÷ 人数 = 1人あたり」を表示し、各自の行には個人の項目や税・サービス料など違う部分だけを表示。名前の下の細い棒は負担の比率です",
+      "電卓で入力した式が詳細に表示されます。個人の項目や、税・サービス料ありの個別金額の式も保存され、編集時に復元されます",
+      "ホームのクイック入力でも「サービス料／税／両方」を選べ、金額欄が小計や税抜き金額に変わります"
+    ],
+    "en": [
+      "Expense details are easier to read: the shared part comes first (shared items ÷ people = each), then each row lists only what differs, like own items or service fee / tax, with a thin bar for each person's share",
+      "Calculator formulas now appear in the details, and formulas for own items and for custom amounts with service fee or tax are saved and restored when editing",
+      "Quick add on the home screen also lets you pick Service fee, Tax or Both, and the amount label changes to Subtotal or Pre-tax amount"
+    ]
+  },
+  {
     version: "1003",
     date: "2026-12-06",
     "zh-Hant": [

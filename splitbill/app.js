@@ -2168,14 +2168,14 @@
         } else {
           // 均分/自訂分攤的計算已經抽成共用的 expense-form-shared.js（ES
           // module），跟「快速記帳」共用同一套演算法，不用再各自維護一份。
-          const addonAmounts = {};
-          Object.keys(addonItems).forEach(id => { addonAmounts[id] = addonItems[id].finalAmt; });
+          const addonAmounts = {}, addonCalcs = {};
+          Object.keys(addonItems).forEach(id => { addonAmounts[id] = addonItems[id].finalAmt; if(addonItems[id].calc) addonCalcs[id] = addonItems[id].calc; });
           const formShared = await import("./" + sbAsset("expense-form-shared.js"));
           shares = formShared.computeEqualSplitShares({
             subtotal, taxAmount, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(),
             participantIds: participants,
             payerIds: payers.map(p => p.member_id),
-            addonAmounts
+            addonAmounts, addonCalcs
           });
         }
       } else if(splitMode === "custom"){
@@ -2546,20 +2546,25 @@
     const addonMatch = s.match(/自付(\d+(?:\.\d+)?)/);
     const customMatch = s.match(/^自訂(\d+(?:\.\d+)?)/);
     const equalBaseMatch = s.match(/^平分(\d+(?:\.\d+)?)/);
-    const addonOnlyMatch = s.match(/^自付(\d+(?:\.\d+)?)$/);
+    const addonOnlyMatch = s.match(/^自付(\d+(?:\.\d+)?)(?:\[[^\]]*\])?$/);
+    const addonCalcMatch = s.match(/自付\d+(?:\.\d+)?\[([^\]]*)\]/);
+    const customCalcMatch = s.match(/^自訂\d+(?:\.\d+)?\[([^\]]*)\]/);
+    const addonCalc = addonCalcMatch ? addonCalcMatch[1] : "";
     const tax = taxMatch ? parseFloat(taxMatch[1]) : 0;
     const addon = addonMatch ? parseFloat(addonMatch[1]) : 0;
     if(customMatch){
-      return { base: parseFloat(customMatch[1]), addon: 0, tax, isCustom: true, isAddonOnly: false, hasCalc: true };
+      return { base: parseFloat(customMatch[1]), addon: 0, tax, isCustom: true, isAddonOnly: false, hasCalc: true, baseCalc: customCalcMatch ? customCalcMatch[1] : "" };
     }
     if(addonOnlyMatch){
-      return { base: 0, addon, tax: 0, isCustom: false, isAddonOnly: true, hasCalc: true };
+      return { base: 0, addon, tax: 0, isCustom: false, isAddonOnly: true, hasCalc: true, addonCalc };
     }
     if(equalBaseMatch){
-      return { base: parseFloat(equalBaseMatch[1]), addon, tax, isCustom: false, isAddonOnly: false, hasCalc: true };
+      return { base: parseFloat(equalBaseMatch[1]), addon, tax, isCustom: false, isAddonOnly: false, hasCalc: true, addonCalc };
     }
     // 沒有算式可解析：視為單純的一份金額，沒有稅／加點資訊
-    return { base: Number(rawAmount) || 0, addon: 0, tax: 0, isCustom: false, isAddonOnly: false, hasCalc: false };
+    // 自訂金額沒加稅時，calc 存的就是計算機算式本身
+    const rawExpr = /^[\d.+\-*/()]+$/.test(s) && /[+\-*/()]/.test(s) ? s : "";
+    return { base: Number(rawAmount) || 0, addon: 0, tax: 0, isCustom: false, isAddonOnly: false, hasCalc: false, baseCalc: rawExpr };
   }
 
   // 🔁 週期性支出自動產生的那一筆，編輯前先問清楚範圍：「只改這一筆」直接照
@@ -2741,6 +2746,9 @@
         document.querySelectorAll("#expAddonsList .exp-addon-input").forEach(inp=>{
           const amt = restoredAddonMap[inp.dataset.member];
           if(amt) inp.value = amt;
+          const ps = parsedShares.find(p => p.member_id === inp.dataset.member);
+          const ac = ps && ps.addonCalc;
+          applyRowCalc(inp, ac && /^[\d.+\-*/()]+$/.test(ac) ? ac : null);
         });
         updateAddonsPreview();
         if(addonsBody){
@@ -2756,7 +2764,7 @@
       document.querySelectorAll("#expSharesCustom .amt-row-input").forEach(inp=>{
         const match = parsedShares.find(p => p.member_id === inp.dataset.member);
         inp.value = match ? match.base : "";
-        applyRowCalc(inp, null);
+        applyRowCalc(inp, (match && match.baseCalc) || null);
       });
       updateShareSumCheck();
     }
@@ -6675,44 +6683,24 @@ async function copyToClipboard(text){
     return false;
   }
 }
-// 支出明細上方的分攤比例條（跟「記一筆」的分攤預覽同一種圖）：你＝主色，其他人深淺不同的灰；圓圈圖例＝付錢的人
-function expShareBarHTML(e){
-  const me = (typeof myMember !== "undefined" && myMember) || window.myMember;
-  const myId = me && me.id;
-  const list = (e.shares || []).map(x => ({ id: x.member_id, amt: Number(x.amount) || 0 })).filter(x => x.amt > 0.004);
-  if(list.length < 2) return "";
-  list.sort((a, b) => ((b.id === myId) - (a.id === myId)) || (b.amt - a.amt));
-  const payIds = new Set((e.payers || []).filter(p => Number(p.amount) > 0.005).map(p => p.member_id));
-  const name = id => id === myId ? t("dash.me") : (memberById[id] || "?");
-  let k = 0;
-  const segs = list.map(x => ({ x, c: x.id === myId ? "me" : "s" + ((k++ % 4) + 1) }));
-  const MAX = 8;
-  const bar = segs.map(({ x, c }) => `<i class="${c}" style="flex-grow:${x.amt.toFixed(2)}"></i>`).join("");
-  const leg = segs.slice(0, MAX).map(({ x, c }) => `<span${payIds.has(x.id) ? ' class="is-payer"' : ""}><i class="${c}"></i>${escapeHtml(name(x.id))} <b>${SYM}${formatAmt(x.amt)}</b></span>`).join("")
-    + (segs.length > MAX ? `<span>${escapeHtml(t("currency.splitPrevMore", { n: segs.length - MAX }))}</span>` : "");
-  const aria = list.map(x => name(x.id) + " " + SYM + formatAmt(x.amt)).join("、");
-  return `<div class="split-prev exp-share-bar"><div class="split-prev-head"><span>${escapeHtml(t("currency.shareBarTitle"))}</span><span>${escapeHtml(t("currency.payerRingKey"))}</span></div>
-    <div class="split-prev-bar" role="img" aria-label="${escapeHtml(aria)}">${bar}</div><div class="split-prev-leg">${leg}</div></div>`;
-}
-
 // ---------- 支出明細（點開一筆）：新版排法 ----------
 // 上：金額、日期・誰記的・類別、這筆對你的影響、（有的話）服務費／稅／加點的組成
 // 中：誰付、誰分合成一張表——一人一列，付多少、份多少、淨額；有算式的直接寫在下面（翻成看得懂的話）
 // 下：誰要還誰（箭頭）；多人付款時矩陣收在「看矩陣」裡；AI 拆單的品項表；備註原文；留言
 
-// 把算式拆成一段一段：平分／自訂／比例 N 份／自己加點／服務費／稅／稅或服務費；
-// AI 拆單前面沒有標籤的那一串是品項（1280/2+450），小算盤打的整串也是沒有標籤的
+// 把算式拆成一段一段：平分／自訂／比例 N 份／個人項目（自付）／服務費／稅／稅或服務費；
+// 金額後面的 [..] 是計算機算式（例如 自付180[120+60]）；
+// AI 拆單前面沒有標籤的那一串是品項（1280/2+450），計算機打的整串也是沒有標籤的
 function parseCalcParts(calc){
   const s = String(calc || "").replace(/\s+/g, "");
   if(!s) return [];
-  const re = /(平分|自訂|比例(\d+(?:\.\d+)?)份|自付|稅額|稅金|服務費)(-?\d+(?:\.\d+)?)/g;
+  const re = /(平分|自訂|比例(\d+(?:\.\d+)?)份|自付|稅額|稅金|服務費)(-?\d+(?:\.\d+)?)(?:\[([^\]]*)\])?/g;
   const parts = [];
-  let m, last = 0, firstIdx = -1;
+  let m, firstIdx = -1;
   while((m = re.exec(s))){
     if(firstIdx < 0) firstIdx = m.index;
     const kind = m[1].startsWith("比例") ? "ratio" : ({ "平分": "even", "自訂": "custom", "自付": "addon", "稅額": "fee", "稅金": "tax", "服務費": "svc" })[m[1]];
-    parts.push({ kind, amt: Number(m[3]) || 0, n: m[2] || "" });
-    last = re.lastIndex;
+    parts.push({ kind, amt: Number(m[3]) || 0, n: m[2] || "", expr: m[4] || "" });
   }
   const head = firstIdx < 0 ? s : s.slice(0, firstIdx).replace(/\+$/, "");
   if(head) parts.unshift({ kind: firstIdx < 0 ? "expr" : "items", expr: head });
@@ -6731,20 +6719,8 @@ function calcPartLabel(p){
   }
 }
 const prettyExpr = x => String(x).replace(/\*/g, "×").replace(/\//g, "÷").replace(/([+\-×÷])/g, " $1 ").replace(/\s+/g, " ").trim();
-function calcPartsHTML(calc, isPayer){
-  const parts = parseCalcParts(calc);
-  if(!parts.length) return "";
-  if(parts.length === 1 && parts[0].kind === "expr"){
-    // 小算盤打的整串：付 1,500（1,200 ＋ 300）
-    return `<div class="xd-calc is-pay"><span class="xd-calc-k">${escapeHtml(t("currency.colPaid"))}</span><span class="xd-expr">${escapeHtml(prettyExpr(parts[0].expr))}</span></div>`;
-  }
-  const bits = parts.map(p => {
-    if(p.kind === "items") return `<span class="xd-part items">${escapeHtml(t("currency.partItems"))} ${escapeHtml(prettyExpr(p.expr))}</span>`;
-    if(p.kind === "expr") return `<span class="xd-part">${escapeHtml(prettyExpr(p.expr))}</span>`;
-    return `<span class="xd-part ${p.kind}">${escapeHtml(calcPartLabel(p))} ${formatAmt(p.amt)}</span>`;
-  });
-  return `<div class="xd-calc${isPayer ? " is-pay" : ""}"><span class="xd-calc-k">${escapeHtml(t(isPayer ? "currency.colPaid" : "currency.colShare"))}</span>${bits.join('<i aria-hidden="true">+</i>')}</div>`;
-}
+// 一行算式：「預付 = 2000 + 1000」「份額 = 280 + 130」
+const xdFormula = (label, expr) => `<div class="xd-f"><span class="xd-f-k">${escapeHtml(label)}</span>= ${escapeHtml(prettyExpr(expr))}</div>`;
 
 function expDetailBodyHTML(e, ctx){
   const me = (typeof myMember !== "undefined" && myMember) || window.myMember;
@@ -6779,23 +6755,78 @@ function expDetailBodyHTML(e, ctx){
       ${mineHtml}
     </div>`;
 
+  // 怎麼分的：共同的部分只寫一次，每列只列跟別人不一樣的（個人項目、服務費／稅、計算機算式）
+  const shareList = list.filter(r => r.share > 0.004);
+  const partsOf = {};
+  shareList.forEach(r => { partsOf[r.id] = parseCalcParts(r.shareCalc); });
+  const all = shareList.map(r => partsOf[r.id]);
+  const has = k => all.some(ps => ps.some(p => p.kind === k));
+  const baseKinds = ["even", "custom", "ratio"];
+  let baseHtml = "";
+  const evenRows = shareList.filter(r => partsOf[r.id].some(p => p.kind === "even"));
+  const extrasKinds = [];
+  if(has("addon")) extrasKinds.push(t("currency.partAddon"));
+  if(has("svc")) extrasKinds.push(t("currency.calcServiceLabel"));
+  if(has("tax")) extrasKinds.push(t("currency.calcTaxOnlyLabel"));
+  if(has("fee")) extrasKinds.push(t("currency.calcTaxLabel"));
+  const extraLine = extrasKinds.length ? `<span class="xd-base-sub">${escapeHtml(t("currency.xdBaseExtra", { list: extrasKinds.join("、") }))}</span>` : "";
+  const shareAmts = shareList.map(r => r.share);
+  const allSame = shareAmts.length > 1 && Math.max(...shareAmts) - Math.min(...shareAmts) <= 1.0001;
+  if(ai){
+    baseHtml = t("currency.xdBaseItems");
+  } else if(evenRows.length >= 2 && !has("custom") && !has("ratio")){
+    const evenAmts = evenRows.map(r => partsOf[r.id].find(p => p.kind === "even").amt);
+    const tot = evenAmts.reduce((a, b) => a + b, 0);
+    const same = Math.max(...evenAmts) - Math.min(...evenAmts) < 0.005;
+    baseHtml = t(same ? "currency.xdBaseEven" : "currency.xdBaseEvenApprox", { total: SYM + formatAmt(tot), n: evenRows.length, each: formatAmt(same ? evenAmts[0] : Math.round(tot / evenRows.length)) }) + extraLine;
+  } else if(has("ratio")){
+    const ratioTxt = shareList.map(r => { const p = partsOf[r.id].find(x => x.kind === "ratio"); return p ? p.n : null; }).filter(Boolean).join(" : ");
+    baseHtml = t("currency.xdBaseRatio", { ratio: ratioTxt }) + extraLine;
+  } else if(has("custom") || shareList.some(r => partsOf[r.id].some(p => p.kind === "expr"))){
+    baseHtml = t("currency.xdBaseCustom") + extraLine;
+  } else if(allSame && !all.some(ps => ps.length)){
+    baseHtml = t("currency.xdBaseEqual", { n: shareList.length, each: formatAmt(shareAmts[0]) });
+  }
+  const showBars = shareList.length > 1 && !allSame;
+  const shareSum = shareAmts.reduce((a, b) => a + b, 0) || 1;
+
   const tableRows = list.map(r => {
     const net = r.paid - r.share;
     const netCls = net > 0.004 ? "pos" : net < -0.004 ? "neg" : "zero";
+    const ps = partsOf[r.id] || [];
+    const lines = [];
+    // 預付的計算機算式
+    const payParts = parseCalcParts(r.payCalc);
+    if(payParts.length === 1 && payParts[0].kind === "expr") lines.push(xdFormula(t("currency.colPaid"), payParts[0].expr));
+    // 份額：自訂金額的算式、AI 品項算式
+    ps.forEach(p => {
+      if(p.kind === "expr") lines.push(xdFormula(t("currency.colShare"), p.expr));
+      else if(p.kind === "custom" && p.expr) lines.push(xdFormula(t("currency.colShare"), p.expr));
+      else if(p.kind === "items") lines.push(xdFormula(t("currency.partItems"), p.expr));
+    });
+    // 跟別人不一樣的部分：個人項目、服務費／稅，比例分攤的份數
+    const chips = ps.filter(p => !["even", "custom", "expr", "items"].includes(p.kind)).map(p => {
+      const label = p.kind === "ratio" ? t("currency.calcRatioLabel", { n: p.n }) : calcPartLabel(p);
+      // 比例只寫份數（金額就是右邊的份額，不重複）
+      if(p.kind === "ratio") return `<span class="xd-part ratio">${escapeHtml(label)}</span>`;
+      const tail = p.expr ? ` = ${prettyExpr(p.expr)}` : "";
+      return `<span class="xd-part ${p.kind}">${escapeHtml(label)} ${formatAmt(p.amt)}${escapeHtml(tail)}</span>`;
+    });
     return `<div class="xd-row${r.id === myId ? " is-me" : ""}">
         <div class="xd-row-main">
           <span class="xd-who">${av(r.id)}<span>${escapeHtml(name(r.id))}</span></span>
-          <span class="xd-num pay">${r.paid > 0.004 ? `<small>${escapeHtml(t("currency.colPaid"))}</small>${formatAmt(r.paid)}` : ""}</span>
-          <span class="xd-num share">${r.share > 0.004 ? `<small>${escapeHtml(t("currency.colShare"))}</small>${formatAmt(r.share)}` : ""}</span>
+          <span class="xd-num pay${r.paid > 0.004 ? "" : " none"}">${r.paid > 0.004 ? formatAmt(r.paid) : "—"}</span>
+          <span class="xd-num share">${r.share > 0.004 ? formatAmt(r.share) : "—"}</span>
           <span class="xd-num net ${netCls}">${netCls === "zero" ? "±0" : (net > 0 ? "+" : "−") + formatAmt(Math.abs(net))}</span>
         </div>
-        ${r.payCalc ? calcPartsHTML(r.payCalc, true) : ""}
-        ${r.shareCalc ? calcPartsHTML(r.shareCalc, false) : ""}
+        ${showBars && r.share > 0.004 ? `<div class="xd-bar" aria-hidden="true"><i style="width:${(r.share / shareSum * 100).toFixed(1)}%"></i></div>` : ""}
+        ${lines.join("")}
+        ${chips.length ? `<div class="xd-ex">${chips.join("")}</div>` : ""}
       </div>`;
   }).join("");
   const whoSec = `<section class="xd-sec">
       <h3 class="xd-h">${escapeHtml(t("currency.xdWhoTitle"))}</h3>
-      ${expShareBarHTML(e)}
+      ${baseHtml ? `<div class="xd-base">${baseHtml}</div>` : ""}
       <div class="xd-table" role="table" aria-label="${escapeHtml(t("currency.xdWhoTitle"))}">
         <div class="xd-thead" aria-hidden="true"><span></span><span>${escapeHtml(t("currency.colPaid"))}</span><span>${escapeHtml(t("currency.colShare"))}</span><span>${escapeHtml(t("currency.colNet"))}</span></div>
         ${tableRows}

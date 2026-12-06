@@ -30,14 +30,14 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=8f4fd2a7b0">
+<link rel="stylesheet" href="shared.css?v=6d420e57f3">
 <link rel="stylesheet" href="summary.css?v=0c3d271b26">
 <script src="holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.js?v=6331f53ade"></script>
+<script src="i18n.js?v=017cfa0d3d"></script>
 <script src="currencies.js?v=7c67460b0e"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=35fb56f33a"></script>
+<script src="version.js?v=0562c5ed16"></script>
 <script src="notif-text.js?v=aa30591492"></script>
 <script src="shared-ui.js?v=d6af313822"></script>
 <script src="paipai.js?v=d376b3ab85"></script>
@@ -338,7 +338,7 @@ if("serviceWorker" in navigator){
         </div>
 
         <!-- 金額 -->
-        <label id="quickExpAmountLabel" data-i18n="summary.amountLabelInclusive">支出總金額 (已含稅/免稅)</label>
+        <label id="quickExpAmountLabel">支出總金額 (已含稅/免稅)</label>
         <div class="input-calc-wrap">
           <input type="number" id="quickExpAmount" data-i18n-placeholder="currency.amountPlaceholder" placeholder="例如 850" min="0" step="1">
           <button type="button" class="amt-row-calc-btn input-calc-btn" id="quickExpAmountCalcBtn" data-i18n-title="common.calculator" title="小計算機"><span class="sb-ico" style="--ico:var(--ico-calc)" aria-hidden="true"></span></button>
@@ -354,7 +354,14 @@ if("serviceWorker" in navigator){
           </div>
           <div class="exp-addons-body hidden" id="quickTaxBody">
             <div class="exp-addons-hint" data-i18n="currency.taxHint">若有餐廳服務費、消費稅或附加稅額，在此填入金額並選擇分配方式。系統會自動計算各成員最終應付金額。</div>
-            <label class="exp-addon-label" data-i18n="currency.taxAmountLabel">服務費 / 稅額金額</label>
+            <label class="exp-addon-label" id="quickTaxKindLabel" data-i18n="currency.taxKindLabel">加的是？</label>
+            <div class="filter-type-toggle tax-kind" id="quickTaxKind" role="group" aria-labelledby="quickTaxKindLabel">
+              <button type="button" class="split-mode-btn" data-tax-kind="service" aria-pressed="false" data-i18n="currency.taxKindService">服務費</button>
+              <button type="button" class="split-mode-btn" data-tax-kind="tax" aria-pressed="false" data-i18n="currency.taxKindTax">稅</button>
+              <button type="button" class="split-mode-btn" data-tax-kind="both" aria-pressed="false" data-i18n="currency.taxKindBoth">都有</button>
+            </div>
+            <p class="exp-addons-hint tax-kind-hint" data-i18n="currency.taxKindHint">選了明細才會寫對；不選就顯示「稅／服務費」</p>
+            <label class="exp-addon-label" id="quickTaxAmountLabel" for="quickTaxAmount">服務費 / 稅額金額</label>
             <div class="input-calc-wrap exp-addon-calc-wrap">
               <input type="number" id="quickTaxAmount" data-i18n-placeholder="summary.taxAmountPlaceholder" placeholder="例如 85" min="0" step="1">
               <button type="button" class="amt-row-calc-btn input-calc-btn" id="quickTaxCalcBtn" data-i18n-title="common.calculator" title="小計算機"><span class="sb-ico" style="--ico:var(--ico-calc)" aria-hidden="true"></span></button>
@@ -1861,6 +1868,7 @@ renderNavLinks();
     let quickPayerMode = "single";
     let quickSplitMode = "equal";
     let quickTaxSplitMode = "ratio";
+    let quickTaxKind = ""; // "service" | "tax" | "both" | ""：只決定明細上寫服務費還是稅
     let quickActiveMembers = []; // populateMembers() 填入，個人自付區共用同一份成員清單
     let quickAddonMode = "custom"; // "custom" | "shared"
     let quickSharedAddonItems = []; // [{ id, name, price, memberIds: [] }]
@@ -1948,10 +1956,36 @@ renderNavLinks();
     // --- 稅費模式切換 ---
     function setTaxMode(mode){
       quickTaxMode = mode;
-      if(amtLabel){
-        amtLabel.textContent = mode === "inclusive" ? t("summary.amountLabelInclusive") : t("summary.amountLabelExclusive");
-      }
+      updateQuickAmountLabels();
     }
+    // 金額欄位的標題跟著「有沒有另外加」和「加的是什麼」走，跟幣別頁同一套
+    function quickTaxHasExtraOn(){ return !!(taxHasYesBtn && taxHasYesBtn.classList.contains("active")); }
+    function quickTaxLabel(){ return quickTaxKind === "service" ? "服務費" : quickTaxKind === "tax" ? "稅金" : "稅額"; }
+    function quickFeeName(){ return quickTaxKind === "service" ? t("currency.calcServiceLabel") : quickTaxKind === "tax" ? t("currency.calcTaxOnlyLabel") : t("currency.calcTaxLabel"); }
+    function updateQuickAmountLabels(){
+      if(amtLabel){
+        amtLabel.textContent = !quickTaxHasExtraOn() ? t("summary.amountLabelInclusive")
+          : quickTaxKind === "service" ? t("summary.amountLabelSubSvc")
+          : quickTaxKind === "tax" ? t("summary.amountLabelSubTax")
+          : t("summary.amountLabelExclusive");
+      }
+      const taxLbl = document.getElementById("quickTaxAmountLabel");
+      if(taxLbl) taxLbl.textContent = quickTaxKind === "service" ? t("currency.taxAmountLabelSvc") : quickTaxKind === "tax" ? t("currency.taxAmountLabelTax") : t("currency.taxAmountLabel");
+    }
+    function setQuickTaxKind(k){
+      quickTaxKind = k || "";
+      document.querySelectorAll("#quickTaxKind [data-tax-kind]").forEach(b => {
+        const on = b.dataset.taxKind === quickTaxKind;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      updateQuickAmountLabels();
+    }
+    document.querySelectorAll("#quickTaxKind [data-tax-kind]").forEach(b => b.addEventListener("click", () => {
+      setQuickTaxKind(quickTaxKind === b.dataset.taxKind ? "" : b.dataset.taxKind);
+      updateQuickTaxPreview();
+    }));
+    document.addEventListener("splitbill-lang-changed", () => setTimeout(() => { updateQuickAmountLabels(); updateQuickTaxPreview(); }, 0));
     // 是否算有稅，改成只看「稅額欄位有沒有數字」，跟折疊卡片展開/收合是
     // 兩件事——收合起來只是暫時看不到欄位，資料跟計算都還在。
     function recomputeQuickTaxMode(){
@@ -1983,13 +2017,14 @@ renderNavLinks();
       const modeText = quickTaxSplitMode === "ratio" ? t("summary.taxModeRatioDesc") : t("currency.taxEqual");
       previewEl.classList.remove("hidden");
       previewEl.innerHTML = `
-        <div>${t("summary.taxPreviewSummary", {subtotal: sym+formatAmt(subtotal), tax: sym+formatAmt(taxAmt), total: sym+formatAmt(total)})}</div>
+        <div>${t("currency.taxPreviewFee", {subtotal: sym+formatAmt(subtotal), fee: escapeHtml(quickFeeName()), tax: sym+formatAmt(taxAmt), total: sym+formatAmt(total)})}</div>
         <div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">${t("summary.taxPreviewMode", {mode: modeText})}</div>
       `;
     }
 
     // --- 服務費/稅：有沒有另外加，改成明確的 有/沒有 按鈕 ---
     function collapseQuickTaxBody(){
+      setQuickTaxKind("");
       if(taxBody) taxBody.classList.add("hidden");
       if(taxHasYesBtn) taxHasYesBtn.classList.remove("active");
       if(taxHasNoBtn) taxHasNoBtn.classList.add("active");
@@ -2007,12 +2042,14 @@ renderNavLinks();
       if(taxHasNoBtn) taxHasNoBtn.classList.toggle("active", !hasExtra);
       if(taxBody) taxBody.classList.toggle("hidden", !hasExtra);
       if(!hasExtra){
+        setQuickTaxKind("");
         if(taxAmtInput) taxAmtInput.value = "";
         quickTaxSplitMode = "ratio";
         document.getElementById("quickTaxRatioBtn") && document.getElementById("quickTaxRatioBtn").classList.add("active");
         document.getElementById("quickTaxEqualBtn") && document.getElementById("quickTaxEqualBtn").classList.remove("active");
       }
       recomputeQuickTaxMode();
+      updateQuickAmountLabels();
       updateQuickTaxPreview();
       updateQuickShareTaxWarn();
     }
@@ -2458,6 +2495,8 @@ renderNavLinks();
       const subtotal = Number(rawAmt);
       if(isNaN(subtotal) || subtotal <= 0) return { ok:false, message:t("summary.amountMustBePositive") };
       if(!Number.isInteger(subtotal)) return { ok:false, message:t("summary.amountMustBeInteger") };
+      // 選了「有，要另外加」卻沒填金額：不擋的話會被當成已含稅存下去
+      if(quickTaxHasExtraOn() && !(Number(taxAmtInput && taxAmtInput.value) > 0)) return { ok:false, message:t("currency.taxAmountMissing") };
       return { ok:true };
     }
 
@@ -2690,7 +2729,7 @@ renderNavLinks();
         // module），跟「新增支出」完整表單共用同一套演算法，不用再各自維護一份。
         const formShared = await import("./" + sbAsset("expense-form-shared.js"));
         shares = formShared.computeEqualSplitShares({
-          subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode,
+          subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode, taxLabel: quickTaxLabel(),
           participantIds: checked,
           payerIds: payers.map(p => p.member_id),
           addonAmounts: addonItems
@@ -2707,7 +2746,7 @@ renderNavLinks();
         // 均分/自訂分攤的計算已經抽成共用的 expense-form-shared.js（ES
         // module），跟「新增支出」完整表單共用同一套演算法，不用再各自維護一份。
         const formShared = await import("./" + sbAsset("expense-form-shared.js"));
-        shares = formShared.computeCustomSplitShares({ subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode, rows: customRows });
+        shares = formShared.computeCustomSplitShares({ subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode, taxLabel: quickTaxLabel(), rows: customRows });
       } else {
         const quickSharesRatio = document.getElementById("quickSharesRatio");
         const ratioRows = [];
@@ -2719,7 +2758,7 @@ renderNavLinks();
         }
         const formShared = await import("./" + sbAsset("expense-form-shared.js"));
         shares = formShared.computeRatioSplitShares({
-          subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode,
+          subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode, taxLabel: quickTaxLabel(),
           rows: ratioRows,
           payerIds: payers.map(p => p.member_id)
         });
