@@ -407,7 +407,7 @@ function showToast(title, body, actionLabel, actionFn){
     }
 
     // 嚴格排除所有類別相關與圖表元素
-    if(e.target.closest(".donut-slice, .donut-legend-item, .exp-cat-badge, .exp-cat-chip, .category-detail-modal-title, #catModalTitleWrap, .cat-modal-icon, .donut-center-info, .donut-svg-wrap, #donutScopeTabs, .exp-cat-dot")) return;
+    if(e.target.closest(".cat-bar-row, .donut-slice, .donut-legend-item, .exp-cat-badge, .exp-cat-chip, .category-detail-modal-title, #catModalTitleWrap, .cat-modal-icon, .donut-center-info, .donut-svg-wrap, #donutScopeTabs, .exp-cat-dot")) return;
 
     const avatar = e.target.closest(".sb-avatar, .cat-exp-avatar-bubble, .mem-avatar, .avatar-wrap");
     if(!avatar) return;
@@ -2400,6 +2400,7 @@ function sbRenderNag(el, opts){
   const mode = sbNagMode();
   const clear = () => { el.innerHTML = ""; el.hidden = true; };
   if(mode === "off"){ clear(); sbNagSetLogo(null); sbNagSetStreak(0); window.__sbNagCurrent = null; window.__sbNagItems = []; return; }
+  window.__sbNagSlim = null;
   const gentle = mode === "gentle";
   const today = sbNagToday();
   const items = sbNagItems(opts.myId, opts.expenses, opts.repayments);
@@ -2571,6 +2572,9 @@ function sbRenderNag(el, opts){
       + '<span class="sb-nag-slim-text">' + escapeHtml(t(it.iOwe ? "pai.slimOwe" : "pai.slimOwed", vars)) + '</span>'
       + '<span class="sb-nag-slim-chev" aria-hidden="true">›</span></button>';
     el.querySelector(".sb-nag-slim").addEventListener("click", () => sbRenderNag(el, Object.assign({}, opts, { expand: true })));
+    // 首頁的「誰欠誰」列表有同一個人時，這一行由列表接手（那一列換成派派小臉），見 home-dash.js
+    window.__sbNagSlim = { other, level: Math.min(level, 3), mood };
+    if(opts.hideSlimFor && opts.hideSlimFor(other)) el.hidden = true;
     return;
   }
   shownThisVisit[surfaceId] = true;

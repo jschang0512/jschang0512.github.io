@@ -8,6 +8,55 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1002",
+    date: "2026-12-06",
+    "zh-Hant": [
+      "首頁「最近半年」點某個月，下面整張就換成那個月的花費、日曆和類別",
+      "對帳單上方多了一條累計欠款走勢，看得出什麼時候結清、之後越欠越多",
+      "幣別頁的花費類別改成長條，細線是前一段同樣長度的期間，比之前多還少一眼就知道",
+      "固定收支：多了「你每月固定負擔由哪些組成」，「接下來 30 天」上方有時間軸，點一下跳到那天",
+      "幣別頁的「債務趨勢」改成一條淨額線：往上是別人欠你、往下是你欠別人，看得出這段期間怎麼變",
+      "記一筆時多了分攤預覽：每個人分多少畫成一條比例條，也會告訴你記完這筆會多被欠還是多欠",
+      "首頁派派要唸的那筆，直接在「誰欠誰」那一列標出來，不再另外佔一行",
+      "紀錄頁上方多了每日長條（範圍長就每週／每月一條），跟著搜尋和篩選變，點一下跳到那天；每一筆改成頭像列，外框是付錢的人，右邊直接寫「你墊／你欠多少」",
+      "還款：填好誰還誰、多少，下面直接畫出兩個人還完之後還欠或該收多少，還多了也會提醒；還款紀錄也有每日長條和「你收到／你付出」",
+      "帳單明細重新整理：最上面是總額和你墊或你欠多少；下面依序是每個人預付多少、份額多少（算式拆成一塊塊標籤）、誰要還誰的箭頭，AI 收據會列出每個品項是誰點的",
+      "記帳時的稅／服務費可以選「服務費／稅／都有」，明細就不會把稅寫成服務費",
+      "類別分頁多了「星期幾花的」",
+      "節日主題的配色現在整個 App 都會跟著換（按鈕、選中狀態、首頁圖表、年度回顧入口等）"
+    ],
+    "ja": [
+      "ホームの「この半年」で月をタップすると、その月の支出・カレンダー・カテゴリに切り替わります",
+      "明細書の上に累計残高の推移グラフを追加。いつ精算して、その後どれだけ増えたかがわかります",
+      "通貨ページのカテゴリ別支出を棒グラフに。細い線は直前の同じ長さの期間で、増減がひと目でわかります",
+      "固定費：毎月の負担の内訳を表示。「この先 30 日」の上にタイムラインを追加し、タップでその日に移動します",
+      "通貨ページの「残高推移」を純残高の折れ線に。上は貸し、下は借りで、この期間の変化がわかります",
+      "支出入力に割り勘プレビューを追加。各自の負担を比率バーで表示し、記録後に貸し借りがどう変わるかも表示します",
+      "ホームでパイパイが催促中の相手は、一覧のその行に印が付くようになり、別の行を使わなくなりました",
+      "履歴ページの上に日別の棒グラフを追加（期間が長いと週・月ごと）。検索や絞り込みに連動し、タップでその日へ。各行はアイコン表示になり、枠が支払った人、右側に「立替／借り」の金額を表示します",
+      "返済：誰から誰へ・金額を入れると、返済後に二人の貸し借りがどうなるかをグラフで表示。払いすぎも警告します。返済履歴にも日別の棒グラフと「受け取り／支払い」を追加",
+      "支出の詳細を整理：上に合計とあなたの立替／借り。その下に各自の支払い・負担（計算式はタグで表示）、誰が誰に返すかの矢印、AI レシートは品目ごとに誰が頼んだかを表示します",
+      "税・サービス料を入力するとき「サービス料／税／両方」を選べるようになり、税をサービス料と表示しなくなりました",
+      "カテゴリタブに「曜日別」を追加",
+      "季節のテーマカラーがアプリ全体（ボタン、選択状態、ホームのグラフ、年間まとめの入口など）に反映されるようになりました"
+    ],
+    "en": [
+      "On the home screen, tap a month in \"Last six months\" to see that month's spending, calendar and categories",
+      "Statements now open with a running-balance chart, so you can see when you last settled and how it has grown since",
+      "Spending by category on the currency page is now a bar chart, with a thin line for the previous period of the same length",
+      "Fixed costs: see what makes up your monthly share, plus a timeline above \"Next 30 days\" — tap a dot to jump to that day",
+      "The debt trend on the currency page is now a single net-balance line: above zero others owe you, below zero you owe",
+      "Adding an expense now shows a split preview bar with everyone's share, plus how this expense changes what you owe or are owed",
+      "On the home screen, the person Pie is nagging you about is now marked right in the who-owes-who list instead of taking a separate line",
+      "History now opens with a bar per day (or week/month for long ranges) that follows your search and filters — tap one to jump there. Each row shows avatars (ring = who paid) and what it means for you: fronted or owed",
+      "Repayments: enter who pays whom and how much to see where both people stand afterwards, with a warning if it is too much. Repayment history also gets the daily bars and \"You got / You paid\"",
+      "Expense details are reorganised: the total and what you fronted or owe come first, then who paid and who shares (formulas shown as small tags), arrows for who pays whom, and for AI receipts who ordered each item",
+      "When adding tax or a service charge you can now pick Service charge, Tax or Both, so tax is no longer labelled as a service charge",
+      "The category tab adds a day-of-week view",
+      "Holiday color themes now apply across the whole app, including buttons, selected states, home charts and the year-recap card"
+    ]
+  },
+  {
     version: "1001",
     date: "2026-12-06",
     "zh-Hant": [

@@ -30,18 +30,18 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=f02b57bf3b">
-<link rel="stylesheet" href="summary.css?v=18590eec19">
+<link rel="stylesheet" href="shared.css?v=8f4fd2a7b0">
+<link rel="stylesheet" href="summary.css?v=0c3d271b26">
 <script src="holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.js?v=c9fc2628a7"></script>
+<script src="i18n.js?v=f59f484ff3"></script>
 <script src="currencies.js?v=7c67460b0e"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=f7cf49d62e"></script>
+<script src="version.js?v=656269272b"></script>
 <script src="notif-text.js?v=aa30591492"></script>
-<script src="shared-ui.js?v=c42082beab"></script>
+<script src="shared-ui.js?v=d6af313822"></script>
 <script src="paipai.js?v=d376b3ab85"></script>
-<script src="home-dash.js?v=0acb07fb4a"></script>
+<script src="home-dash.js?v=291c8a284a"></script>
 <script src="claim.js?v=6fed58526b"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
 <script src="app-banner.js?v=c400decf5d" defer></script>
@@ -1398,6 +1398,8 @@ renderNavLinks();
       repayments: window.allGroupRepayments || [],
       nameOf: id => memberById[id], sb,
       surface: "home",
+      // 縮成一行時，首頁「誰欠誰」已經有這個人就不重複顯示（那一列會放派派小臉）
+      hideSlimFor: id => !!document.querySelector(".hd-whos .hd-who[data-pid=\"" + CSS.escape(id) + "\"]"),
       onPay: it => { location.href = "currency.html?c=" + encodeURIComponent(it.currency) + "&pay=" + encodeURIComponent(it.creditor); },
       onNudge: it => { location.href = "currency.html?c=" + encodeURIComponent(it.currency) + "&nudge=" + encodeURIComponent(it.debtor); }
     });

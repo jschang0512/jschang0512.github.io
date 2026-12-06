@@ -64,19 +64,24 @@
     // 誰欠誰：一人一列，左邊（紅）你欠他、右邊（綠）他欠你，長度＝金額，旁邊是欠了幾天
     const shown = list.slice(0, 6), extra = list.length - shown.length;
     const maxAmt = Math.max(...shown.map(p => Math.abs(p.net)), 1);
+    // 派派今天已經唸過、縮成一行時：不再另外佔一行，改在那個人的列上放派派小臉（點標題的派派可以展開）
+    const slim = window.__sbNagSlim;
+    const paiRow = slim && shown.some(p => p.id === slim.other) ? slim.other : null;
+    const nagEl = document.getElementById("nagCard");
+    if(nagEl && nagEl.querySelector(".sb-nag-slim")) nagEl.hidden = !!paiRow;
     const rows = shown.map((p, i) => {
       const it = p.best, iOwe = p.net < 0;
       const url = it ? "currency.html?c=" + encodeURIComponent(it.currency) + (it.iOwe ? "&pay=" + encodeURIComponent(it.creditor) : "&nudge=" + encodeURIComponent(it.debtor)) : "";
       const prog = p.total > 0 ? Math.round(Math.min(1, p.paid / p.total) * 100) : 0;
       const lv = typeof sbNagLevel === "function" ? sbNagLevel(p.score) : 0;
       const amt = (iOwe ? "−" : "+") + money(Math.abs(p.net));
-      const aria = name(p.id) + "，" + (iOwe ? T("dash.youOwe", { amt: money(-p.net) }) : T("dash.owesYou", { amt: money(p.net) })) + (p.days >= 1 ? "，" + T("dash.days", { n: p.days }) : "") + (prog ? "，" + T("dash.progress", { p: prog }) : "");
+      const aria = name(p.id) + "，" + (iOwe ? T("dash.youOwe", { amt: money(-p.net) }) : T("dash.owesYou", { amt: money(p.net) })) + (p.days >= 1 ? "，" + T("dash.days", { n: p.days }) : "") + (prog ? "，" + T("dash.progress", { p: prog }) : "") + (p.id === paiRow ? "，" + T("dash.paiOn") : "");
       const w = Math.max(2, Math.abs(p.net) / maxAmt * 100).toFixed(1);
       const bar = `<i style="--w:${w}%"></i>`;
-      return `<a class="hd-who" ${url ? `href="${esc(url)}"` : ""} aria-label="${esc(aria)}" style="--d:${i * 70}ms">
+      return `<a class="hd-who" data-pid="${esc(p.id)}" ${url ? `href="${esc(url)}"` : ""} aria-label="${esc(aria)}" style="--d:${i * 70}ms">
         <span class="hd-who-p">${typeof renderAvatarHTML === "function" ? renderAvatarHTML(member(p.id), "avatar-sm") : ""}<span class="hd-who-name">${esc(name(p.id))}</span></span>
         <span class="hd-who-track" aria-hidden="true"><span class="hd-who-half neg">${iOwe ? bar : ""}</span><span class="hd-who-half pos">${iOwe ? "" : bar}</span></span>
-        <span class="hd-who-v"><b class="${iOwe ? "neg" : "pos"}">${esc(amt)}</b>${p.days >= 1 ? `<span class="hd-age lv${Math.min(lv, 3)}">${esc(T("dash.days", { n: p.days }))}</span>` : ""}</span></a>`;
+        <span class="hd-who-v"><b class="${iOwe ? "neg" : "pos"}">${esc(amt)}</b>${p.days >= 1 ? `<span class="hd-age lv${Math.min(lv, 3)}${p.id === paiRow ? " has-pai" : ""}">${p.id === paiRow && typeof sbPieMascotSVG === "function" ? sbPieMascotSVG(slim.level, slim.mood) : ""}${esc(T("dash.days", { n: p.days }))}</span>` : ""}</span></a>`;
     }).join("");
     html += `<div class="hd-who-head" aria-hidden="true"><span></span><span class="hd-who-cols"><span>${esc(T("dash.colIOwe"))}</span><span>${esc(T("dash.colOwesMe"))}</span></span><span></span></div>
       <div class="hd-whos">${rows}</div>${extra > 0 ? `<p class="hd-more">${esc(T("dash.more", { n: extra }))}</p>` : ""}
@@ -95,64 +100,73 @@
   }
 
   // ---------------- 2. 這個月 ----------------
-  function monthCard(el, o){
+  // off：往回幾個月（0＝這個月）。點「最近半年」的某個月，整張卡換成那個月
+  function monthCard(el, o, off){
+    off = off || 0;
     const now = new Date();
-    const y = now.getFullYear(), m = now.getMonth(), today = now.getDate();
-    const ym = isoDay(now).slice(0, 7);
-    const prev = new Date(y, m - 1, 1), pym = isoDay(prev).slice(0, 7);
+    const base = new Date(now.getFullYear(), now.getMonth() - off, 1);
+    const y = base.getFullYear(), m = base.getMonth(), isCur = off === 0;
     const dim = new Date(y, m + 1, 0).getDate(), pdim = new Date(y, m, 0).getDate();
+    const today = isCur ? now.getDate() : dim;
+    const ym = isoDay(base).slice(0, 7), pym = isoDay(new Date(y, m - 1, 1)).slice(0, 7);
     const all = (o.expenses || []).filter(realExp);
     const cur = all.filter(e => String(e.expense_date || "").startsWith(ym));
     const last = all.filter(e => String(e.expense_date || "").startsWith(pym));
-    if(!cur.length && !last.length){ el.closest(".card").classList.add("hidden"); return; }
+    if(isCur && !cur.length && !last.length){ el.closest(".card").classList.add("hidden"); return; }
     el.closest(".card").classList.remove("hidden");
+    el.dataset.cat = "";
+    el.dataset.mark = isCur ? String(today) : "0";
+    const title = document.getElementById("hdMonthTitle");
+    if(title) title.textContent = T("dash.monthTitle", { m: m + 1, name: base.toLocaleDateString("en-US", { month: "long" }) + (y !== now.getFullYear() ? " " + y : "") });
     const v = e => twd(e.amount, e.currency);
     const dayOf = e => Number(String(e.expense_date).slice(8, 10));
     const total = cur.reduce((s, e) => s + v(e), 0);
     const lastSame = last.filter(e => dayOf(e) <= today).reduce((s, e) => s + v(e), 0);
     const lastTotal = last.reduce((s, e) => s + v(e), 0);
-    const mine = (arr, k) => cur.reduce((s, e) => s + (e[k] || []).filter(x => x.member_id === o.myId).reduce((a, x) => a + twd(x.amount, e.currency), 0), 0);
-    const myShare = mine(null, "shares"), myPaid = mine(null, "payers");
+    const mine = k => cur.reduce((s, e) => s + (e[k] || []).filter(x => x.member_id === o.myId).reduce((a, x) => a + twd(x.amount, e.currency), 0), 0);
+    const myShare = mine("shares"), myPaid = mine("payers");
     const pct = lastSame > 0 ? Math.round((total - lastSame) / lastSame * 100) : null;
     const foreign = cur.some(e => (e.currency || "TWD") !== "TWD");
+    const pctTxt = pct != null ? "・" + esc(T(isCur ? "dash.vsLast" : "dash.vsPrev", { p: (pct > 0 ? "+" : "") + pct + "%" })) : "";
 
     let html = `<div class="hd-month-head">
       <div class="hd-stat"><span class="hd-stat-lb">${esc(T("dash.groupSpend"))}</span><b class="hd-stat-v" data-count="${Math.round(total)}">${esc(money(total))}</b>
-        <span class="hd-stat-sub">${esc(T("dash.bills", { n: cur.length }))}${pct != null ? "・" + esc(T("dash.vsLast", { p: (pct > 0 ? "+" : "") + pct + "%" })) : ""}</span></div>
+        <span class="hd-stat-sub">${esc(T("dash.bills", { n: cur.length }))}${pctTxt}</span></div>
       <div class="hd-stat"><span class="hd-stat-lb">${esc(T("dash.myShare"))}</span><b class="hd-stat-v" data-count="${Math.round(myShare)}">${esc(money(myShare))}</b>
         <span class="hd-stat-sub">${myPaid - myShare > 1 ? esc(T("dash.myFront", { amt: money(myPaid - myShare) })) : "&nbsp;"}</span></div></div>`;
 
-    html += trendHtml(all, o.myId, y, m);
+    html += trendHtml(all, o.myId, now.getFullYear(), now.getMonth(), off);
 
     if(cur.length < 3){
-      html += `<p class="hd-few">${esc(T("dash.fewBills", { n: cur.length }))}</p>` + calendarHtml(cur, y, m, dim, today, null);
-      el.innerHTML = html; wireCalendar(el, cur, y, m, dim, today, o); wireTrend(el); play(el); return;
+      html += `<p class="hd-few">${esc(T(isCur ? "dash.fewBills" : "dash.fewBillsPast", { n: cur.length }))}</p>` + calendarHtml(cur, y, m, dim, today, null, Number(el.dataset.mark));
+      el.innerHTML = html; wireCalendar(el, cur, y, m, dim, today, o); wireTrend(el, o); play(el); return;
     }
 
-    // 步調線
+    // 步調線（過去的月份畫整個月，沒有預估）
     const cum = [], pcum = [];
     for(let d = 1, s = 0; d <= dim; d++){ s += cur.filter(e => dayOf(e) === d).reduce((a, e) => a + v(e), 0); cum.push(s); }
     for(let d = 1, s = 0; d <= pdim; d++){ s += last.filter(e => dayOf(e) === d).reduce((a, e) => a + v(e), 0); pcum.push(s); }
-    const projection = today >= 7 && today < dim ? total / today * dim : null;
+    const projection = isCur && today >= 7 && today < dim ? total / today * dim : null;
     const top = Math.max(projection || 0, lastTotal, total, 1) * 1.08;
     const PW = 320, PH = 118, L = 8, Rr = 8, TT = 14, B = 22;
     const X = d => L + (d - 1) / (dim - 1) * (PW - L - Rr), Xp = d => L + (d - 1) / (pdim - 1) * (PW - L - Rr), Y = val => PH - B - val / top * (PH - B - TT);
     const pts = (arr, upto, fx) => arr.slice(0, upto).map((val, i) => fx(i + 1).toFixed(1) + "," + Y(val).toFixed(1)).join(" ");
-    let pace = `<svg class="hd-pace" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="${esc(projection ? T("dash.pace", { amt: money(projection) }) : T("dash.paceEarly", { amt: money(lastTotal) }))}">
+    const note = isCur ? (projection ? T("dash.pace", { amt: money(projection) }) : T("dash.paceEarly", { amt: money(lastTotal) })) : "";
+    let pace = `<svg class="hd-pace" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="${esc(note || T("dash.groupSpend") + " " + money(total))}">
       <line class="hd-pace-base" x1="${L}" y1="${PH - B}" x2="${PW - Rr}" y2="${PH - B}"/>
       ${lastTotal ? `<polyline class="hd-pace-last" points="${pts(pcum, pdim, Xp)}"/>` : ""}
       <polygon class="hd-pace-area" points="${X(1).toFixed(1)},${PH - B} ${pts(cum, today, X)} ${X(today).toFixed(1)},${PH - B}"/>
       <polyline class="hd-pace-now" points="${pts(cum, today, X)}" style="--len:600"/>
       ${projection ? `<line class="hd-pace-proj" x1="${X(today).toFixed(1)}" y1="${Y(total).toFixed(1)}" x2="${X(dim).toFixed(1)}" y2="${Y(projection).toFixed(1)}"/><circle class="hd-pace-end" cx="${X(dim).toFixed(1)}" cy="${Y(projection).toFixed(1)}" r="3.5"/>` : ""}
       <circle class="hd-pace-dot" cx="${X(today).toFixed(1)}" cy="${Y(total).toFixed(1)}" r="5"/>
-      <text class="hd-pace-tx" x="${L}" y="${PH - 5}">1</text><text class="hd-pace-tx" x="${X(today).toFixed(1)}" y="${PH - 5}" text-anchor="middle">${esc(T("dash.today"))}</text><text class="hd-pace-tx" x="${PW - Rr}" y="${PH - 5}" text-anchor="end">${dim}</text>
+      <text class="hd-pace-tx" x="${L}" y="${PH - 5}">1</text>${isCur ? `<text class="hd-pace-tx" x="${X(today).toFixed(1)}" y="${PH - 5}" text-anchor="middle">${esc(T("dash.today"))}</text>` : ""}<text class="hd-pace-tx" x="${PW - Rr}" y="${PH - 5}" text-anchor="end">${dim}</text>
     </svg>
-    <div class="hd-pace-legend"><span class="now">${esc(T("dash.thisMonth"))}</span>${lastTotal ? `<span class="last">${esc(T("dash.lastMonth"))}</span>` : ""}</div>
-    <p class="hd-pace-note">${esc(projection ? T("dash.pace", { amt: money(projection) }) : T("dash.paceEarly", { amt: money(lastTotal) }))}</p>`;
+    <div class="hd-pace-legend"><span class="now">${esc(isCur ? T("dash.thisMonth") : T("dash.monthTitle", { m: m + 1, name: base.toLocaleDateString("en-US", { month: "long" }) }))}</span>${lastTotal ? `<span class="last">${esc(T(isCur ? "dash.lastMonth" : "dash.prevMonth"))}</span>` : ""}</div>
+    ${note ? `<p class="hd-pace-note">${esc(note)}</p>` : ""}`;
     html += pace;
 
     // 日曆＋類別長條
-    html += `<div class="hd-month-grid"><div class="hd-cal-col">${calendarHtml(cur, y, m, dim, today, null)}</div><div class="hd-cat-col">${catHtml(cur, last.filter(e => dayOf(e) <= today), v)}</div></div>`;
+    html += `<div class="hd-month-grid"><div class="hd-cal-col">${calendarHtml(cur, y, m, dim, today, null, Number(el.dataset.mark))}</div><div class="hd-cat-col">${catHtml(cur, last.filter(e => dayOf(e) <= today), v, isCur)}</div></div>`;
 
     // 誰先墊錢
     const fr = {};
@@ -173,12 +187,12 @@
     el.innerHTML = html;
     wireCalendar(el, cur, y, m, dim, today, o);
     wireCats(el, cur, y, m, dim, today, o);
-    wireTrend(el);
+    wireTrend(el, o);
     play(el);
   }
 
-  // 最近半年：每月一組長條，淺色＝群組花費、深色＝你的分攤；這個月只算到今天。點一個月看數字
-  function trendHtml(all, myId, y, m){
+  // 最近半年：每月一組長條，淺色＝群組花費、深色＝你的分攤；這個月只算到今天（斜紋）。點一個月，整張卡換成那個月
+  function trendHtml(all, myId, y, m, off){
     const lang = typeof getLang === "function" ? getLang() : "zh-Hant";
     const loc = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
     const firstYm = all.reduce((a, e) => { const s = String(e.expense_date || "").slice(0, 7); return s && (!a || s < a) ? s : a; }, "");
@@ -192,28 +206,27 @@
         g += twd(e.amount, e.currency);
         (e.shares || []).forEach(x => { if(x.member_id === myId) me += twd(x.amount, e.currency); });
       });
-      months.push({ ym, g, me, cur: i === 0, label: d.toLocaleDateString(loc, { month: "short" }) });
+      months.push({ off: i, g, me, label: d.toLocaleDateString(loc, { month: "short" }) });
     }
     if(months.filter(x => x.g > 0).length < 2) return "";
     const max = Math.max(...months.map(x => x.g), 1);
     const cols = months.map((x, i) => {
-      const tip = T(x.cur ? "dash.trendTipNow" : "dash.trendTip", { m: x.label, g: money(x.g), me: money(x.me) });
-      return `<button type="button" class="hd-tr-col${x.cur ? " is-cur is-picked" : ""}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${x.cur}">
+      const tip = T(x.off === 0 ? "dash.trendTipNow" : "dash.trendTip", { m: x.label, g: money(x.g), me: money(x.me) });
+      return `<button type="button" class="hd-tr-col${x.off === 0 ? " is-cur" : ""}${x.off === off ? " is-picked" : ""}" data-off="${x.off}" aria-label="${esc(tip)}" aria-pressed="${x.off === off}">
         <span class="hd-tr-bars"><i class="g" style="--h:${(x.g / max * 100).toFixed(1)}%;--d:${i * 60}ms"></i><i class="me" style="--h:${(x.me / max * 100).toFixed(1)}%;--d:${i * 60 + 30}ms"></i></span>
         <span class="hd-tr-lb">${esc(x.label)}</span></button>`;
     }).join("");
-    const now = months[months.length - 1];
     return `<div class="hd-sub-head">${esc(T("dash.trend"))}</div>
       <div class="hd-tr">${cols}</div>
-      <div class="hd-tr-foot"><span class="hd-tr-leg"><span class="g">${esc(T("dash.groupSpend"))}</span><span class="me">${esc(T("dash.myShare"))}</span></span></div>
-      <p class="hd-tr-tip" aria-live="polite">${esc(T("dash.trendTipNow", { m: now.label, g: money(now.g), me: money(now.me) }))}</p>`;
+      <div class="hd-tr-foot">${off ? `<button type="button" class="hd-tr-back" data-off="0">${esc(T("dash.backToNow"))}</button>` : `<span class="hd-hint hd-hint-l">${esc(T("dash.trendHint"))}</span>`}<span class="hd-tr-leg"><span class="g">${esc(T("dash.groupSpend"))}</span><span class="me">${esc(T("dash.myShare"))}</span></span></div>`;
   }
 
-  function wireTrend(el){
-    const tip = el.querySelector(".hd-tr-tip");
-    el.querySelectorAll(".hd-tr-col").forEach(b => b.addEventListener("click", () => {
-      el.querySelectorAll(".hd-tr-col").forEach(x => { x.classList.toggle("is-picked", x === b); x.setAttribute("aria-pressed", String(x === b)); });
-      if(tip) tip.textContent = b.dataset.tip;
+  function wireTrend(el, o){
+    el.querySelectorAll(".hd-tr-col, .hd-tr-back").forEach(b => b.addEventListener("click", () => {
+      const k = Number(b.dataset.off) || 0;
+      if(b.classList.contains("is-picked")) return;
+      monthCard(el, o, k);
+      const t = el.querySelector(".hd-tr-col.is-picked"); if(t) t.focus({ preventScroll: true });
     }));
   }
 
@@ -222,7 +235,7 @@
     return c ? { key: c.type || "general", name: c.name, color: c.color } : { key: "general", name: T("dash.other"), color: "#868E96" };
   }
 
-  function calendarHtml(cur, y, m, dim, today, cat){
+  function calendarHtml(cur, y, m, dim, today, cat, mark){
     const v = e => twd(e.amount, e.currency);
     const day = {};
     cur.filter(e => !cat || catOf(e).key === cat).forEach(e => { const d = Number(String(e.expense_date).slice(8, 10)); day[d] = (day[d] || 0) + v(e); });
@@ -236,7 +249,7 @@
     let cells = wk.map(w => `<span class="hd-cal-wk">${esc(w)}</span>`).join("") + "<span></span>".repeat(first);
     for(let d = 1; d <= dim; d++){
       const future = d > today, lv = lvOf(day[d]);
-      cells += `<button type="button" class="hd-cal-d lv${lv}${d === today ? " is-today" : ""}${future ? " is-future" : ""}" data-day="${d}" style="--d:${d * 14}ms" ${future ? "disabled" : ""} aria-label="${m + 1}/${d}${day[d] ? " " + esc(money(day[d])) : ""}">${d}</button>`;
+      cells += `<button type="button" class="hd-cal-d lv${lv}${d === (mark == null ? today : mark) ? " is-today" : ""}${future ? " is-future" : ""}" data-day="${d}" style="--d:${d * 14}ms" ${future ? "disabled" : ""} aria-label="${m + 1}/${d}${day[d] ? " " + esc(money(day[d])) : ""}">${d}</button>`;
     }
     // 點某天的明細緊接在日曆下面，手機上不用往下找
     return `<div class="hd-cal" role="group">${cells}</div><div class="hd-daylist" aria-live="polite"></div>`;
@@ -262,7 +275,7 @@
   }
 
   // 錢花去哪：每類一條長條（這個月），細黑線是上個月同一天為止花的，一眼看出比上月多還少
-  function catHtml(cur, lastS, v){
+  function catHtml(cur, lastS, v, isCur){
     const sum = {}, prev = {}, info = {};
     cur.forEach(e => { const c = catOf(e); sum[c.key] = (sum[c.key] || 0) + v(e); info[c.key] = c; });
     lastS.forEach(e => { const c = catOf(e); prev[c.key] = (prev[c.key] || 0) + v(e); if(!info[c.key]) info[c.key] = c; });
@@ -286,7 +299,7 @@
       return k === "__other" ? `<div class="hd-cat is-static" aria-label="${esc(aria)}">${inner}</div>`
         : `<button type="button" class="hd-cat" data-cat="${esc(k)}" aria-pressed="false" aria-label="${esc(aria)}">${inner}</button>`;
     }).join("");
-    return `<div class="hd-sub-head">${esc(T("dash.where"))}</div>${hasPrev ? `<p class="hd-hint hd-hint-l">${esc(T("dash.catHint"))}</p>` : ""}<div class="hd-cats">${rows}</div>`;
+    return `<div class="hd-sub-head">${esc(T("dash.where"))}</div>${hasPrev ? `<p class="hd-hint hd-hint-l">${esc(T(isCur === false ? "dash.catHintPast" : "dash.catHint"))}</p>` : ""}<div class="hd-cats">${rows}</div>`;
   }
 
   // 點類別：日曆只顯示那一類，再點一次取消
@@ -297,7 +310,7 @@
       el.querySelectorAll(".hd-cat").forEach(x => x.classList.toggle("is-dim", !!now && x.dataset.cat !== now));
       el.querySelectorAll(".hd-cat[data-cat]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.cat === now)));
       const col = el.querySelector(".hd-cal-col");
-      if(col){ col.innerHTML = calendarHtml(cur, y, m, dim, today, now || null); wireCalendar(el, cur, y, m, dim, today, o); }
+      if(col){ col.innerHTML = calendarHtml(cur, y, m, dim, today, now || null, Number(el.dataset.mark)); wireCalendar(el, cur, y, m, dim, today, o); }
     };
     el.querySelectorAll(".hd-cat[data-cat]").forEach(b => b.addEventListener("click", () => pick(b.dataset.cat)));
   }
@@ -323,7 +336,7 @@
     render(o){
       const s = document.getElementById("hdStatus"), mo = document.getElementById("hdMonth");
       try { if(s) statusCard(s, o); } catch(e){ console.error("home dash status", e); }
-      try { if(mo){ const h = document.getElementById("hdMonthTitle"); if(h) h.textContent = T("dash.monthTitle", { m: new Date().getMonth() + 1, name: new Date().toLocaleDateString("en-US", { month: "long" }) }); monthCard(mo, o); } } catch(e){ console.error("home dash month", e); }
+      try { if(mo) monthCard(mo, o, 0); } catch(e){ console.error("home dash month", e); }
     }
   };
 })();

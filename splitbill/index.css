@@ -166,7 +166,7 @@
   color:#FFFFFF;
 }
 .login-card .btn:hover{
-  box-shadow:0 6px 20px rgba(99, 106, 177,.45);
+  box-shadow:0 6px 20px color-mix(in srgb, var(--btn-primary) 45%, transparent);
   transform:translateY(-1px);
 }
 .login-card .btn:active{ transform:scale(.98); }
@@ -216,7 +216,7 @@
   background:var(--card);
   border-color:var(--btn-primary);
   transform:translateY(-1px);
-  box-shadow:0 4px 12px rgba(99, 106, 177,.12);
+  box-shadow:0 4px 12px color-mix(in srgb, var(--btn-primary) 12%, transparent);
 }
 .oauth-btn:active{ transform:scale(.97); }
 .oauth-svg{ width:18px; height:18px; flex-shrink:0; }
@@ -244,7 +244,7 @@
   color:var(--ink);
 }
 .login-card .dd-option:hover{
-  background:rgba(99, 106, 177,.12);
+  background:color-mix(in srgb, var(--btn-primary) 12%, transparent);
   color:var(--btn-primary);
 }
 .login-card .dd-option.active{
@@ -260,7 +260,7 @@
   color:#FFFFFF;
 }
 :root[data-theme="dark"] .login-card .dd-option.active{
-  background:#52417C !important;
+  background:color-mix(in srgb, var(--btn-primary) 75%, #000) !important;
   color:#FFFFFF !important;
   font-weight:700 !important;
 }

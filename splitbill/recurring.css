@@ -105,3 +105,22 @@ html body .fx-up-empty{ padding:28px 12px; text-align:center; color:var(--ink-so
   html body #recurringTemplatesList > .fx-item{ display:flex; flex-direction:column; }
   html body #recurringTemplatesList > .fx-item > .fx-bottom{ margin-top:auto; }
 }
+
+/* 固定收支：每月負擔組成、接下來 30 天時間軸 */
+html body .fx-mix{ margin-top:10px; }
+html body .fx-mix-bar{ display:flex; gap:2px; height:12px; border-radius:4px; overflow:hidden; }
+html body .fx-mix i{ display:block; background:var(--btn-primary); }
+html body .fx-mix .s1{ opacity:.72; } html body .fx-mix .s2{ opacity:.5; } html body .fx-mix .s3{ opacity:.34; } html body .fx-mix .s4{ opacity:.2; }
+html body .fx-mix-leg{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:6px; font-size:11.5px; color:var(--ink-soft); }
+html body .fx-mix-leg span{ display:inline-flex; align-items:center; gap:5px; }
+html body .fx-mix-leg i{ width:9px; height:9px; border-radius:2px; }
+html body .fx-strip{ margin:0 0 14px; padding:14px 16px 10px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
+html body .fx-strip-line{ position:relative; height:34px; margin:0 13px; border-bottom:2px solid var(--line); }
+html body .fx-strip-dot{ position:absolute; bottom:0; width:var(--sz); height:var(--sz); padding:0; border:2px solid var(--card); border-radius:50%; background:var(--c); transform:translate(-50%,50%); cursor:pointer; }
+html body .fx-strip-dot.is-late{ box-shadow:0 0 0 2px var(--negative-text); }
+html body .fx-strip-dot:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .fx-strip-ax{ display:flex; justify-content:space-between; margin-top:14px; font-size:11px; color:var(--ink-soft); }
+html body .fx-up-day.is-flash{ animation:fxFlash 1.2s ease; border-radius:12px; }
+@keyframes fxFlash{ 0%,40%{ background:var(--tint); } 100%{ background:transparent; } }
+@media (prefers-reduced-motion: reduce){ html body .fx-up-day.is-flash{ animation:none; } }
+@media (min-width:900px){ html body .fx-strip{ max-width:760px; } }

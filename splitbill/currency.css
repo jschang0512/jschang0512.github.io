@@ -139,7 +139,7 @@
 .history-type-toggle .history-type-btn.active{
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary)) !important;
   color:#FFFFFF !important;
-  box-shadow:0 3px 10px rgba(99, 106, 177,.35) !important;
+  box-shadow:0 3px 10px color-mix(in srgb, var(--btn-primary) 35%, transparent) !important;
 }
 
 .history-pagesize-wrap{
@@ -286,16 +286,21 @@
 .spend-chart{ width:100%; height:auto; display:block; overflow:visible; }
 .spend-bar-label{ font-size:10px; font-family:"Noto Sans TC",monospace; fill:var(--ink-soft); }
 .flow-zero-line{ stroke:var(--line); stroke-width:1; }
-.flow-bar-up{ fill:var(--negative-text); transition:opacity .15s ease; }
-.flow-bar-up:hover{ opacity:.8; }
-.flow-bar-down{ fill:var(--positive-text); transition:opacity .15s ease; }
-.flow-bar-down:hover{ opacity:.8; }
+/* 我的淨額走勢（債務趨勢）：跟對帳單的累計線同一種畫法，零線以上綠、以下紅 */
+.net-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; margin:2px 0 6px; font-size:12px; color:var(--ink-soft); }
+.net-head b{ font-size:15px; color:var(--ink); font-variant-numeric:tabular-nums; }
+.net-head b.pos{ color:var(--positive-text); }
+.net-head b.neg{ color:var(--negative-text); }
+.net-grid{ stroke:var(--line); stroke-width:1; }
+.net-chart .flow-zero-line{ stroke:var(--ink-soft); stroke-opacity:.45; stroke-dasharray:3 4; }
+.net-area{ stroke:none; }
+.net-area.pos{ fill:var(--positive-text); fill-opacity:.12; }
+.net-area.neg{ fill:var(--negative-text); fill-opacity:.12; }
+.net-line{ fill:none; stroke:var(--btn-primary); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+.net-end{ fill:var(--btn-primary); stroke:var(--card); stroke-width:2; }
 .flow-chart-legend{ display:flex; justify-content:center; gap:16px; margin:8px 0 0; font-size:12px; color:var(--ink-soft); }
 .flow-chart-legend .legend-up{ color:var(--negative-text); }
 .flow-chart-legend .legend-down{ color:var(--positive-text); }
-.flow-amt-label{ font-size:10px; font-family:"Noto Sans TC",monospace; font-weight:700; }
-.flow-amt-label.up{ fill:var(--negative-text); }
-.flow-amt-label.down{ fill:var(--positive-text); }
 /* 「進階篩選」原本是卡片內展開的區塊，改成彈出視窗——欄位本身沒動，
    只是換了個容器，內容比較多，卡片本身固定高度、內容區自己捲動，
    標題列跟關閉鈕才不會被捲走。 */
@@ -323,7 +328,7 @@
   padding:8px 12px;
   margin-bottom:14px;
   font-size:12.5px;
-  color:#636AB1;
+  color:var(--btn-primary);
   font-weight:700;
 }
 :root[data-theme="dark"] .edit-banner{ background:#2A2A2A; }
@@ -341,7 +346,7 @@
   padding:10px 12px;
   margin-bottom:14px;
   font-size:12px;
-  color:#636AB1;
+  color:var(--btn-primary);
   font-weight:600;
 }
 :root[data-theme="dark"] .exp-edit-currency-row{ background:#2A2A2A; }
@@ -416,11 +421,11 @@
 /* 十字高亮 (Crosshair Focus) */
 .debt-matrix tr.matrix-row-hover th.matrix-row-name{
   background:#EDEAF5 !important;
-  color:#4F569A !important;
+  color:color-mix(in srgb, var(--btn-primary) 80%, #000) !important;
 }
 .debt-matrix th.matrix-col-hover{
   background:#EDEAF5 !important;
-  color:#4F569A !important;
+  color:color-mix(in srgb, var(--btn-primary) 80%, #000) !important;
 }
 
 .debt-matrix .matrix-total{
@@ -471,7 +476,7 @@
 }
 :root[data-theme="dark"] .debt-matrix tr.matrix-row-hover th.matrix-row-name,
 :root[data-theme="dark"] .debt-matrix th.matrix-col-hover {
-  background: #503E73 !important;
+  background: color-mix(in srgb, var(--btn-primary) 70%, #000) !important;
   color: #FFFFFF !important;
 }
 #matrixDetail{ display:none; }
@@ -999,8 +1004,8 @@
   margin-top:var(--sp-5);
   padding:14px;
   border-radius:11px;
-  background:color-mix(in srgb, #636AB1 8%, var(--card));
-  border:1px solid color-mix(in srgb, #636AB1 20%, var(--line));
+  background:color-mix(in srgb, var(--btn-primary) 8%, var(--card));
+  border:1px solid color-mix(in srgb, var(--btn-primary) 20%, var(--line));
   text-align:center;
 }
 .debt-offset-text{
@@ -1036,7 +1041,7 @@
   background:var(--btn-primary);
   color:#FFFFFF !important;
   border:none;
-  box-shadow:0 4px 14px rgba(99, 106, 177,.3);
+  box-shadow:0 4px 14px color-mix(in srgb, var(--btn-primary) 30%, transparent);
 }
 
 .btn-remind-direct{
@@ -1143,9 +1148,9 @@
   border-radius:6px;
   font-size:12px;
   font-weight:700;
-  background:color-mix(in srgb, #636AB1 18%, var(--card));
+  background:color-mix(in srgb, var(--btn-primary) 18%, var(--card));
   color:var(--btn-primary);
-  border:1px solid color-mix(in srgb, #636AB1 32%, var(--line));
+  border:1px solid color-mix(in srgb, var(--btn-primary) 32%, var(--line));
   vertical-align:middle;
   margin-left:4px;
 }
@@ -1382,7 +1387,7 @@
 }
 .exp-debt-breakdown-card{
   background:#F8F7FB;
-  border:1px solid rgba(99, 106, 177, 0.15);
+  border:1px solid color-mix(in srgb, var(--btn-primary) 15%, transparent);
   border-radius:16px;
   padding:14px;
   margin-bottom:14px;
@@ -1416,7 +1421,7 @@
 }
 .exp-debt-info-card{
   background:#F8F7FB;
-  border:1px solid rgba(99, 106, 177, 0.15);
+  border:1px solid color-mix(in srgb, var(--btn-primary) 15%, transparent);
   border-radius:16px;
   padding:14px;
   margin-bottom:14px;
@@ -1563,7 +1568,7 @@
   width:100%;
   overflow-x:auto;
   border-radius:14px;
-  border:1px solid rgba(99, 106, 177, 0.16);
+  border:1px solid color-mix(in srgb, var(--btn-primary) 16%, transparent);
   background:#FFFFFF;
   margin-bottom:12px;
 }
@@ -1587,7 +1592,7 @@
 }
 .exp-debt-table-wrap .debt-matrix th,
 .exp-debt-table-wrap .debt-matrix td{
-  border:1px solid rgba(99, 106, 177, 0.12) !important;
+  border:1px solid color-mix(in srgb, var(--btn-primary) 12%, transparent) !important;
 }
 :root[data-theme="dark"] .exp-debt-table-wrap .debt-matrix th,
 :root[data-theme="dark"] .exp-debt-table-wrap .debt-matrix td{
@@ -1605,7 +1610,7 @@
   padding:10px 14px;
   border-radius:14px;
   background:#F8F7FB;
-  border:1px solid rgba(99, 106, 177, 0.15);
+  border:1px solid color-mix(in srgb, var(--btn-primary) 15%, transparent);
   font-size:12.5px;
 }
 :root[data-theme="dark"] .exp-debt-flow-card{
@@ -1734,7 +1739,7 @@
 }
 .ai-receipt-dropzone:hover, .ai-receipt-dropzone.dragover{
   border-color:var(--btn-primary);
-  background:rgba(99, 106, 177,.08);
+  background:color-mix(in srgb, var(--btn-primary) 8%, transparent);
 }
 .ai-receipt-drop-icon{
   font-size:42px;
@@ -1801,7 +1806,7 @@
 .ai-loading-splash-logo{
   width:64px;
   height:64px;
-  filter:drop-shadow(0 8px 24px rgba(99, 106, 177,.35));
+  filter:drop-shadow(0 8px 24px color-mix(in srgb, var(--btn-primary) 35%, transparent));
 }
 .ai-loading-splash-logo .s1,
 .ai-loading-splash-logo .s2,
@@ -1847,10 +1852,10 @@
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--btn-primary) 0%, #9298D2 50%, #60a5fa 100%);
+  background: linear-gradient(90deg, var(--btn-primary) 0%, color-mix(in srgb, var(--btn-primary) 62%, #fff) 50%, #60a5fa 100%);
   background-size: 200% 100%;
   animation: aiProgressGradient 2s linear infinite;
-  box-shadow: 0 0 10px rgba(99, 106, 177, 0.5);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--btn-primary) 50%, transparent);
   transition: width 0.15s ease-out;
 }
 .ai-progress-label-row {
@@ -1875,7 +1880,7 @@
   flex-shrink: 0;
 }
 :root[data-theme="dark"] .ai-progress-percent {
-  color: #c4b5fd;
+  color: color-mix(in srgb, var(--btn-primary) 45%, #fff);
 }
 
 /* Claim Screen */
@@ -1956,7 +1961,7 @@
 .ai-receipt-store-input:focus{
   border-color: var(--btn-primary);
   background: var(--paper);
-  box-shadow: 0 0 0 2px rgba(99, 106, 177,0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 .ai-receipt-header-total-row{
   display: flex;
@@ -1997,7 +2002,7 @@
 .ai-receipt-currency-select-compact:focus{
   border-color: var(--btn-primary);
   background: var(--paper);
-  box-shadow: 0 0 0 2px rgba(108, 92, 231, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 .ai-header-total-right{
   display: flex !important;
@@ -2095,7 +2100,7 @@
 .ai-tax-price-wrap:focus-within{
   background: var(--paper) !important;
   border-color: var(--btn-primary) !important;
-  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.18) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 18%, transparent) !important;
 }
 .ai-tax-price-wrap .ai-receipt-cur-prefix{
   font-size: 12.5px !important;
@@ -2228,7 +2233,7 @@
 .ai-receipt-item-card:hover,
 .ai-receipt-item-card:focus-within{
   border-color: var(--btn-primary);
-  box-shadow: 0 3px 10px rgba(99, 106, 177, 0.12);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--btn-primary) 12%, transparent);
 }
 
 /* 第一列：序號 + 品名，獨立一整列、不跟金額/數量/刪除搶空間，品名才有
@@ -2274,7 +2279,7 @@
 .ai-receipt-item-name:focus{
   background: var(--paper);
   border-color: var(--btn-primary);
-  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 /* 第二列：「單價」金額／×數量／「個」／＝總計，一整列完全置中且手機版絕不跳行 */
 .ai-item-price-col{
@@ -2318,7 +2323,7 @@
 .ai-receipt-price-wrap:focus-within{
   background: var(--paper);
   border-color: var(--btn-primary);
-  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 .ai-receipt-cur-prefix{
   font-size: 12px;
@@ -2430,7 +2435,7 @@
 .ai-receipt-item-qty:focus{
   background: var(--paper) !important;
   border-color: var(--btn-primary) !important;
-  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent) !important;
 }
 
 .ai-item-equal-sign{
@@ -2540,7 +2545,7 @@
 .ai-receipt-member-qty:focus{
   background: var(--paper);
   border-color: var(--btn-primary);
-  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 .ai-qty-allocated-hint{
   margin-top: 6px;
@@ -2932,7 +2937,7 @@
 .ai-select-custom:focus, .ai-input-custom:focus{
   border-color:var(--btn-primary);
   background:var(--paper);
-  box-shadow:0 0 0 2px rgba(108,92,231,0.15);
+  box-shadow:0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 .ai-payer-multi-list{
   display:flex;
@@ -3477,61 +3482,6 @@ input#aiExpenseTime {
 .category-donut-wrap{
   margin-top:12px;
 }
-.donut-main-row{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:20px;
-  flex-wrap:wrap;
-}
-.donut-svg{
-  width:100%;
-  height:100%;
-  display:block;
-  transform:rotate(-90deg);
-  transform-origin:center;
-}
-.donut-center-info.is-pop{
-  animation:donutCenterPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.donut-center-label{
-  font-size:12px;
-  color:var(--ink-soft);
-  font-weight:600;
-  margin-bottom:2px;
-}
-.donut-center-amt{
-  font-family:"Noto Sans TC", monospace;
-  font-size:15px;
-  font-weight:700;
-  color:var(--ink);
-  line-height:1.2;
-}
-.donut-center-sub{
-  font-size:10px;
-  color:var(--ink-soft);
-  opacity:0.8;
-  margin-top:2px;
-}
-.donut-legend-list{
-  flex:1;
-  min-width:180px;
-  max-width:320px;
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-  max-height:190px;
-  overflow-y:auto;
-  padding-right:4px;
-}
-.donut-legend-left{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  font-size:12px;
-  font-weight:600;
-  color:var(--ink);
-}
 .donut-legend-dot{
   width:7px;
   height:7px;
@@ -3539,16 +3489,6 @@ input#aiExpenseTime {
   flex-shrink:0;
 }
 .donut-legend-icon{ font-size:13px; }
-.donut-legend-name{ white-space:nowrap; }
-.donut-legend-right{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  font-family:"Noto Sans TC", monospace;
-  font-size:12px;
-}
-.donut-legend-amt{ font-weight:700; color:var(--ink); }
-.donut-legend-pct{ font-size:12px; color:var(--ink-soft); }
 /* 類別是套用「學過」的紀錄（不是內建字庫猜的）時，在標籤旁邊閃一個小
    提示，讓這個功能被感知到，也方便使用者發現猜錯了要改回來。 */
 .category-learned-hint{
@@ -4104,3 +4044,185 @@ html body .pair-stmt-table td.is-down{ color:var(--positive-text); font-weight:7
 /* 空白頁、全部結清 */
 html body .debt-empty-state.has-pie .debt-empty-icon{ background:none; box-shadow:none; width:64px; height:64px; }
 html body .debt-empty-state.has-pie .debt-empty-icon .sb-pie{ width:64px; height:64px; }
+
+/* 兩人對帳單：累計欠款走勢（app.js pairStmtChart） */
+html body .pair-stmt-chart{ margin:10px 0 12px; padding:10px 12px 8px; border-radius:12px; background:var(--tint); }
+html body .pair-stmt-chart svg{ display:block; width:100%; height:auto; overflow:visible; }
+html body .pair-stmt-chart-lb{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:11.5px; color:var(--ink-soft); }
+html body .pair-stmt-chart-lb b{ font-size:12.5px; color:var(--ink); font-variant-numeric:tabular-nums; text-align:right; }
+html body .pair-stmt-chart-lb.is-bottom{ margin-top:2px; }
+html body .pair-stmt-chart-zero{ stroke:var(--ink-soft); stroke-opacity:.45; stroke-width:1; stroke-dasharray:3 4; }
+html body .pair-stmt-chart-line{ fill:none; stroke:var(--btn-primary); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+html body .pair-stmt-chart-clear{ fill:var(--positive-text); stroke:var(--card); stroke-width:2; }
+html body .pair-stmt-chart-end{ fill:var(--btn-primary); stroke:var(--card); stroke-width:2; }
+html body .pair-stmt-chart-tx{ font-size:10px; fill:var(--ink-soft); }
+html body .pair-stmt-chart-key::before{ content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--positive-text); margin-right:5px; vertical-align:0; }
+
+/* 幣別頁：類別長條（取代圓餅圖） */
+html body .cat-bar-head{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-soft); }
+html body .cat-bar-head b{ font-size:19px; color:var(--ink); font-variant-numeric:tabular-nums; }
+html body .cat-bar-hint{ font-size:11.5px; color:var(--ink-soft); margin:4px 0 0; }
+html body .cat-bars{ display:flex; flex-direction:column; gap:2px; margin-top:10px; }
+html body .cat-bar-row{ display:grid; grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto; gap:10px; align-items:center; width:100%; padding:7px 6px; border:0; border-radius:10px; background:none; font:inherit; color:var(--ink); text-align:left; cursor:pointer; transition:background-color .2s; -webkit-tap-highlight-color:transparent; }
+html body .cat-bar-row:hover, html body .cat-bar-row:active{ background:var(--tint); }
+html body .cat-bar-row:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+html body .cat-bar-name{ display:flex; align-items:center; gap:6px; min-width:0; font-size:13px; }
+html body .cat-bar-label{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .cat-bar-track{ position:relative; height:12px; border-radius:3px; background:var(--line); }
+html body .cat-bar-track i{ position:absolute; left:0; top:0; bottom:0; border-radius:3px; transform-origin:left; animation:catBarGrow .6s cubic-bezier(.16,1,.3,1) both; animation-delay:var(--d); }
+html body .cat-bar-track b{ position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; border-radius:1px; background:var(--ink); }
+html body .cat-bar-v{ display:flex; flex-direction:column; align-items:flex-end; line-height:1.25; min-width:5.5em; }
+html body .cat-bar-v b{ font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+html body .cat-bar-v span{ font-size:11px; color:var(--ink-soft); }
+@keyframes catBarGrow{ from{ transform:scaleX(0); } to{ transform:none; } }
+@media (prefers-reduced-motion: reduce){ html body .cat-bar-track i{ animation:none; } }
+
+/* 記一筆：分攤預覽條（你＝主色，其他人深淺不同的灰） */
+html body .split-prev{ margin-top:12px; padding:10px 12px; border-radius:12px; background:var(--tint); }
+html body .split-prev-head{ display:flex; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--ink-soft); margin-bottom:6px; }
+html body .split-prev-bar{ display:flex; gap:2px; height:12px; border-radius:4px; overflow:hidden; }
+html body .split-prev-bar i{ display:block; flex-basis:0; min-width:3px; transition:flex-grow .25s cubic-bezier(.16,1,.3,1); }
+html body .split-prev i.me{ background:var(--btn-primary); }
+html body .split-prev i.s1, html body .split-prev i.s2, html body .split-prev i.s3, html body .split-prev i.s4{ background:var(--ink-soft); }
+html body .split-prev i.s1{ opacity:.62; } html body .split-prev i.s2{ opacity:.44; } html body .split-prev i.s3{ opacity:.3; } html body .split-prev i.s4{ opacity:.2; }
+html body .split-prev-leg{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:7px; font-size:12px; color:var(--ink-soft); }
+html body .split-prev-leg span{ display:inline-flex; align-items:center; gap:5px; }
+html body .split-prev-leg i{ width:9px; height:9px; border-radius:2px; }
+html body .split-prev-leg b{ color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
+html body .split-prev-note{ margin:7px 0 0; font-size:12.5px; color:var(--ink); }
+html body .split-prev-note.pos{ color:var(--positive-text); }
+html body .split-prev-note.neg{ color:var(--negative-text); }
+@media (prefers-reduced-motion: reduce){ html body .split-prev-bar i{ transition:none; } }
+
+/* 紀錄頁：每日長條（淺＝群組花費、深＝你的分攤） */
+html body .hist-strip{ margin:4px 0 14px; padding:12px 12px 8px; border-radius:14px; background:var(--tint); }
+html body .hs-bars{ display:flex; align-items:flex-end; gap:2px; height:64px; }
+html body .hs-col{ position:relative; flex:1 1 0; min-width:0; height:100%; padding:0; border:0; background:none; cursor:pointer; border-radius:3px 3px 0 0; }
+html body .hs-col.is-empty{ cursor:default; }
+html body .hs-col.is-empty::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:2px; background:var(--line); border-radius:1px; }
+html body .hs-col i{ position:absolute; left:0; right:0; bottom:0; border-radius:3px 3px 0 0; }
+html body .hs-col i.g{ background:var(--btn-primary); opacity:.28; transition:opacity .15s ease; }
+html body .hs-col i.me{ left:22%; right:22%; background:var(--btn-primary); }
+html body .hs-col.is-onpage i.g{ opacity:.5; }
+html body .hs-col:hover i.g{ opacity:.6; }
+html body .hs-col:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+html body .hs-axis{ display:flex; justify-content:space-between; margin-top:4px; font-size:10.5px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+html body .hs-foot{ display:flex; justify-content:space-between; align-items:center; gap:4px 10px; flex-wrap:wrap; margin-top:6px; font-size:11px; color:var(--ink-soft); }
+html body .hs-leg{ display:inline-flex; gap:10px; flex-wrap:wrap; }
+html body .hs-leg > span{ display:inline-flex; align-items:center; gap:4px; }
+html body .hs-leg > span::before{ content:""; width:9px; height:9px; border-radius:2px; background:var(--btn-primary); }
+html body .hs-leg > .g::before{ opacity:.28; }
+html body .hs-leg > .pay::before{ width:9px; height:9px; border-radius:50%; background:transparent; box-shadow:0 0 0 1.5px var(--btn-primary); }
+html body .exp-date-group.is-flash{ animation:histFlash 1.2s ease; border-radius:14px; }
+@keyframes histFlash{ 0%,40%{ box-shadow:0 0 0 3px color-mix(in srgb, var(--btn-primary) 45%, transparent); } 100%{ box-shadow:0 0 0 3px transparent; } }
+
+/* 紀錄頁：頭像列（外框＝付錢的人）與「這筆對你的影響」 */
+html body .exp-who{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px; }
+html body .exp-avs{ display:inline-flex; align-items:center; }
+html body .exp-av{ display:inline-flex; border-radius:50%; margin-right:-4px; box-shadow:0 0 0 2px var(--paper); }
+html body .exp-av.is-payer{ box-shadow:0 0 0 2px var(--paper), 0 0 0 3.5px var(--btn-primary); margin-right:0; margin-left:2px; }
+html body .exp-av.no-share{ opacity:.55; }
+html body .exp-av.is-hit{ box-shadow:0 0 0 2px var(--paper), 0 0 0 3.5px #F59F00; }
+html body .exp-av-more{ margin-left:8px; font-size:11px; color:var(--ink-soft); }
+html body .exp-who-by{ font-size:11.5px; color:var(--ink-soft); }
+html body .exp-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+html body .exp-mine{ font-size:11.5px; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+html body .exp-mine.pos{ color:var(--positive-text); }
+html body .exp-mine.neg{ color:var(--negative-text); }
+html body .exp-mine.none{ font-weight:400; opacity:.75; }
+@media (prefers-reduced-motion: reduce){ html body .exp-date-group.is-flash{ animation:none; } }
+
+/* 還款預覽：兩個人整體欠款／該收的變化（淺色＝還之前、深色＝還之後） */
+html body .repay-prev{ margin:10px 0 4px; padding:10px 12px; border-radius:12px; background:var(--tint); }
+html body .rp-head{ font-size:11.5px; color:var(--ink-soft); margin-bottom:6px; }
+html body .rp-row{ display:grid; grid-template-columns:minmax(0,4.5em) minmax(0,1fr); gap:3px 10px; align-items:center; padding:4px 0; }
+html body .rp-name{ font-size:12.5px; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .rp-track{ position:relative; height:10px; border-radius:5px; background:var(--line); overflow:hidden; }
+html body .rp-track i{ position:absolute; left:0; top:0; bottom:0; border-radius:5px; transition:width .3s cubic-bezier(.16,1,.3,1); }
+html body .rp-before{ opacity:.3; }
+html body .rp-track .neg{ background:var(--negative-text); }
+html body .rp-track .pos{ background:var(--positive-text); }
+html body .rp-track .zero{ background:transparent; }
+html body .rp-txt{ grid-column:2; font-size:11.5px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+html body .rp-txt s{ text-decoration-thickness:1px; opacity:.8; }
+html body .rp-txt b.neg{ color:var(--negative-text); } html body .rp-txt b.pos{ color:var(--positive-text); } html body .rp-txt b.zero{ color:var(--ink); }
+html body .rp-note{ margin:6px 0 0; font-size:12.5px; }
+html body .rp-note.warn{ color:#B35C00; }
+:root[data-theme="dark"] html body .rp-note.warn, :root[data-theme="dark"] .rp-note.warn{ color:#F5C26B; }
+html body .rp-note.ok{ color:var(--positive-text); }
+@media (prefers-reduced-motion: reduce){ html body .rp-track i{ transition:none; } }
+
+/* 支出明細：分攤比例條，圓圈圖例＝付錢的人 */
+html body .exp-share-bar{ margin:10px 0 4px; }
+html body .split-prev-leg span.is-payer i{ box-shadow:0 0 0 1.5px var(--card), 0 0 0 3px var(--btn-primary); border-radius:50%; }
+
+/* 類別分頁：星期幾分布 */
+html body .wd-block{ margin-top:16px; }
+html body .wd-row{ display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
+html body .wd-cell{ position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 2px 7px; border-radius:10px; overflow:hidden; isolation:isolate; }
+html body .wd-cell::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--btn-primary); opacity:var(--a); }
+html body .wd-cell::after{ content:""; position:absolute; inset:0; z-index:-2; background:var(--tint); }
+html body .wd-d{ font-size:11.5px; font-weight:700; color:var(--ink); }
+html body .wd-cell b{ font-size:9.5px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .wd-cell.is-top{ box-shadow:inset 0 0 0 2px var(--btn-primary); }
+html body .wd-cell.is-dark .wd-d, html body .wd-cell.is-dark b{ color:#fff; }
+
+/* 記一筆：服務費／稅／都有 */
+html body .tax-kind{ margin-bottom:4px; }
+html body .tax-kind-hint{ margin:2px 0 10px; }
+
+/* 支出明細（新版） */
+html body .xd-head{ padding:2px 2px 12px; border-bottom:1px solid var(--line); }
+html body .xd-total{ font-size:26px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.15; }
+html body .xd-meta{ display:flex; flex-wrap:wrap; gap:2px 10px; margin-top:4px; font-size:12px; color:var(--ink-soft); }
+html body .xd-cat{ display:inline-flex; align-items:center; gap:5px; }
+html body .xd-cat::before{ content:""; width:8px; height:8px; border-radius:50%; background:var(--cat, var(--ink-soft)); }
+html body .xd-mine{ display:inline-block; margin-top:9px; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:700; background:var(--tint); color:var(--ink); font-variant-numeric:tabular-nums; }
+html body .xd-mine.pos{ color:var(--positive-text); background:color-mix(in srgb, var(--positive-text) 12%, transparent); }
+html body .xd-mine.neg{ color:var(--negative-text); background:color-mix(in srgb, var(--negative-text) 12%, transparent); }
+html body .xd-mine.none{ font-weight:500; color:var(--ink-soft); }
+html body .xd-sec{ padding:14px 2px 4px; }
+html body .xd-sec + .xd-sec{ border-top:1px solid var(--line); }
+html body .xd-h{ margin:0 0 8px; font-size:13px; font-weight:700; color:var(--ink-soft); }
+html body .xd-h-row{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+html body .xd-h-row .xd-h{ margin:0; }
+html body .xd-sec .exp-share-bar{ margin:0 0 10px; }
+html body .xd-thead, html body .xd-row-main{ display:grid; grid-template-columns:minmax(0,1fr) 58px 58px 64px; gap:6px; align-items:center; }
+html body .xd-thead{ font-size:10.5px; color:var(--ink-soft); padding:0 0 4px; text-align:right; }
+html body .xd-row{ padding:7px 0; border-top:1px solid var(--line); }
+html body .xd-row.is-me .xd-who > span{ font-weight:700; }
+html body .xd-who{ display:inline-flex; align-items:center; gap:6px; min-width:0; font-size:13px; color:var(--ink); }
+html body .xd-who > span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .xd-num{ text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--ink); }
+html body .xd-num small{ display:none; }
+html body .xd-num.net{ font-weight:700; }
+html body .xd-num.net.pos{ color:var(--positive-text); } html body .xd-num.net.neg{ color:var(--negative-text); } html body .xd-num.net.zero{ color:var(--ink-soft); font-weight:500; }
+html body .xd-calc{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 3px; margin:5px 0 0 26px; font-size:11px; line-height:1.5; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+html body .xd-calc i{ font-style:normal; color:var(--ink-soft); opacity:.7; padding:0 1px; }
+html body .xd-calc-k{ flex:none; min-width:2.2em; white-space:nowrap; font-size:10.5px; color:var(--ink-soft); }
+html body .xd-expr{ color:var(--ink); }
+html body .xd-calc + .xd-calc{ margin-top:3px; }
+html body .xd-part{ padding:0 7px; border-radius:999px; white-space:nowrap; background:var(--tint); color:var(--ink); }
+html body .xd-part.addon{ background:color-mix(in srgb, #F59F00 16%, transparent); }
+html body .xd-part.svc, html body .xd-part.tax, html body .xd-part.fee{ background:color-mix(in srgb, var(--ink-soft) 13%, transparent); }
+html body .xd-flows{ display:flex; flex-direction:column; gap:6px; }
+html body .xd-flow{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:var(--tint); }
+html body .xd-flow .xd-who:last-child{ justify-content:flex-end; }
+html body .xd-flow.is-me{ box-shadow:inset 0 0 0 1.5px var(--btn-primary); }
+html body .xd-arrow{ position:relative; display:inline-flex; align-items:center; padding:0 14px 0 4px; font-size:12.5px; color:var(--ink); white-space:nowrap; }
+html body .xd-arrow::before{ content:""; position:absolute; left:0; right:6px; bottom:-3px; height:1.5px; background:var(--ink-soft); opacity:.6; }
+html body .xd-arrow::after{ content:""; position:absolute; right:2px; bottom:-6px; border:4px solid transparent; border-left:6px solid var(--ink-soft); opacity:.6; }
+html body .xd-flow.is-me .xd-arrow b{ color:var(--btn-primary); }
+html body .xd-empty{ margin:0; font-size:12.5px; color:var(--ink-soft); }
+html body .xd-more{ margin-top:10px; }
+html body .xd-more summary{ cursor:pointer; font-size:12.5px; color:var(--btn-primary); font-weight:600; padding:4px 0; }
+html body .xd-more summary:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:4px; }
+html body .xd-more .exp-debt-table-wrap{ margin-top:8px; }
+html body .xd-items{ display:flex; flex-direction:column; }
+html body .xd-item{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 10px; padding:7px 0; border-top:1px solid var(--line); font-size:13px; color:var(--ink); }
+html body .xd-item:first-child{ border-top:0; }
+html body .xd-item-p{ text-align:right; font-variant-numeric:tabular-nums; }
+html body .xd-item-w{ grid-column:1 / -1; font-size:11.5px; color:var(--ink-soft); }
+html body .xd-item-w.none{ font-style:normal; opacity:.75; }
+html body .xd-item small{ color:var(--ink-soft); }
+html body .xd-sec .ai-copy-btn-group{ margin-top:8px; }

@@ -1353,6 +1353,22 @@
 
   // ---------- 服務費 / 稅額 (選填) ----------
   let manualTaxSplitMode = "ratio"; // "ratio" | "equal"
+  // 這筆加的是服務費、稅，還是都有：只影響算式裡那一段的名稱（明細才寫得對）。
+  // 沒選＝不確定，照舊存「稅額」，顯示成「稅／服務費」
+  let manualTaxKind = ""; // "" | "service" | "tax" | "both"
+  function manualTaxLabel(){ return manualTaxKind === "service" ? "服務費" : manualTaxKind === "tax" ? "稅金" : "稅額"; }
+  function setManualTaxKind(k){
+    manualTaxKind = k || "";
+    document.querySelectorAll("#expTaxKind [data-tax-kind]").forEach(b => {
+      const on = b.dataset.taxKind === manualTaxKind;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  document.querySelectorAll("#expTaxKind [data-tax-kind]").forEach(b => b.addEventListener("click", () => {
+    setManualTaxKind(manualTaxKind === b.dataset.taxKind ? "" : b.dataset.taxKind);
+    updateTaxPreview();
+  }));
   let manualTaxType = "inclusive"; // "inclusive" (內含) | "exclusive" (外加)
 
   const expAmountLabel = document.getElementById("expAmountLabel");
@@ -1375,6 +1391,7 @@
   }
 
   function collapseTaxBody(){
+    setManualTaxKind("");
     const body = document.getElementById("expTaxBody");
     const yesBtn = document.getElementById("expTaxHasYesBtn");
     const noBtn = document.getElementById("expTaxHasNoBtn");
@@ -1790,6 +1807,85 @@
     }
   }
 
+  // ---------- 分攤預覽：表單一有變動就用存檔時同一套算法試算，畫成一條比例條 ----------
+  // 你那段用主色、其他人用深淺不同的灰；下面一行寫「記完這筆你會多被欠／多欠多少」
+  let splitPreviewMod = null, splitPreviewQueued = false;
+  function queueSplitPreview(){
+    if(splitPreviewQueued) return;
+    splitPreviewQueued = true;
+    requestAnimationFrame(() => { splitPreviewQueued = false; updateSplitPreview(); });
+  }
+  async function updateSplitPreview(){
+    const el = document.getElementById("expSplitPreview");
+    if(!el) return;
+    const hide = () => { el.innerHTML = ""; el.classList.add("hidden"); };
+    const { subtotal, tax, total } = getManualExpenseTotals();
+    if(!(total > 0)) return hide();
+    if(!splitPreviewMod){
+      try{ splitPreviewMod = await import("./" + sbAsset("expense-form-shared.js")); }catch(e){ return hide(); }
+    }
+    const single = payerMode === "single";
+    const payerRows = single ? [{ member_id: document.getElementById("expPaidBySingle").value, amount: total }] : readAmountRows("expPayers");
+    const payerIds = payerRows.map(p => p.member_id);
+    let shares = [];
+    const rnd = Math.random;
+    try{
+      // 均分除不盡的零頭是隨機給人的；預覽先固定下來，免得每打一個字金額就跳一下
+      Math.random = () => 0.5;
+      if(splitMode === "equal"){
+        const ids = Array.from(document.querySelectorAll("#expParticipants input:checked")).map(i => i.value);
+        if(!ids.length) return hide();
+        const { items } = getAddonsData();
+        const addonAmounts = {};
+        Object.keys(items).forEach(id => { addonAmounts[id] = items[id].finalAmt; });
+        shares = splitPreviewMod.computeEqualSplitShares({ subtotal, taxAmount: tax, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(), participantIds: ids, payerIds, addonAmounts });
+      } else if(splitMode === "custom"){
+        shares = splitPreviewMod.computeCustomSplitShares({ subtotal, taxAmount: tax, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(), rows: readAmountRows("expSharesCustom") });
+      } else {
+        const rows = readRatioRows("expSharesRatio");
+        if(!rows.length) return hide();
+        shares = splitPreviewMod.computeRatioSplitShares({ subtotal, taxAmount: tax, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(), rows, payerIds });
+      }
+    }catch(e){ return hide(); }
+    finally{ Math.random = rnd; }
+
+    const myId = myMember && myMember.id;
+    const list = (shares || []).map(s => ({ id: s.member_id, amt: Number(s.amount) || 0 })).filter(s => s.amt > 0.004);
+    if(!list.length) return hide();
+    list.sort((a, b) => ((b.id === myId) - (a.id === myId)) || (b.amt - a.amt));
+    const name = id => id === myId ? t("dash.me") : (memberById[id] || "?");
+    let k = 0;
+    const cls = s => s.id === myId ? "me" : "s" + ((k++ % 4) + 1);
+    const segs = list.map(s => ({ s, c: cls(s) }));
+    const bar = segs.map(({ s, c }) => `<i class="${c}" style="flex-grow:${s.amt.toFixed(2)}"></i>`).join("");
+    const MAX = 6;
+    const leg = segs.slice(0, MAX).map(({ s, c }) => `<span><i class="${c}"></i>${escapeHtml(name(s.id))} <b>${SYM}${formatAmt(s.amt)}</b></span>`).join("")
+      + (segs.length > MAX ? `<span>${escapeHtml(t("currency.splitPrevMore", { n: segs.length - MAX }))}</span>` : "");
+    const myPaid = payerRows.filter(p => p.member_id === myId).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+    const mine = list.find(s => s.id === myId);
+    const myNet = myPaid - (mine ? mine.amt : 0);
+    let note = "";
+    if(myPaid > 0 || mine){
+      note = myNet > 0.5 ? t("currency.splitPrevFront", { amt: SYM + formatAmt(myNet) })
+        : myNet < -0.5 ? t("currency.splitPrevOwe", { amt: SYM + formatAmt(-myNet) })
+        : t("currency.splitPrevEven");
+    }
+    const aria = list.map(s => `${name(s.id)} ${SYM}${formatAmt(s.amt)}`).join("、");
+    el.classList.remove("hidden");
+    el.innerHTML = `<div class="split-prev-head"><span>${escapeHtml(t("currency.splitPrevTitle"))}</span><span>${escapeHtml(t("currency.splitPrevCount", { n: list.length }))}</span></div>
+      <div class="split-prev-bar" role="img" aria-label="${escapeHtml(aria)}">${bar}</div>
+      <div class="split-prev-leg">${leg}</div>
+      ${note ? `<p class="split-prev-note${myNet > 0.5 ? " pos" : myNet < -0.5 ? " neg" : ""}">${escapeHtml(note)}</p>` : ""}`;
+  }
+  {
+    const panel = document.getElementById("panelExpense");
+    if(panel){
+      panel.addEventListener("input", queueSplitPreview);
+      panel.addEventListener("change", queueSplitPreview);
+      panel.addEventListener("click", queueSplitPreview);
+    }
+  }
+
   // ---------- 支出類別下拉選單 (Category Select) ----------
   let selectedExpCategory = "general";
   let userManuallyPickedCategory = false;
@@ -2056,7 +2152,7 @@
           Object.keys(addonItems).forEach(id => { addonAmounts[id] = addonItems[id].finalAmt; });
           const formShared = await import("./" + sbAsset("expense-form-shared.js"));
           shares = formShared.computeEqualSplitShares({
-            subtotal, taxAmount, taxSplitMode: manualTaxSplitMode,
+            subtotal, taxAmount, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(),
             participantIds: participants,
             payerIds: payers.map(p => p.member_id),
             addonAmounts
@@ -2069,7 +2165,7 @@
         // module），跟「快速記帳」共用同一套演算法，不用再各自維護一份。
         {
           const formShared = await import("./" + sbAsset("expense-form-shared.js"));
-          shares = formShared.computeCustomSplitShares({ subtotal, taxAmount, taxSplitMode: manualTaxSplitMode, rows: customRows });
+          shares = formShared.computeCustomSplitShares({ subtotal, taxAmount, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(), rows: customRows });
         }
       } else {
         const ratioRows = readRatioRows("expSharesRatio");
@@ -2080,7 +2176,7 @@
         }
         const formShared = await import("./" + sbAsset("expense-form-shared.js"));
         shares = formShared.computeRatioSplitShares({
-          subtotal, taxAmount, taxSplitMode: manualTaxSplitMode,
+          subtotal, taxAmount, taxSplitMode: manualTaxSplitMode, taxLabel: manualTaxLabel(),
           rows: ratioRows,
           payerIds: payers.map(p => p.member_id)
         });
@@ -2184,6 +2280,7 @@
       document.querySelectorAll("#expPayers .amt-row-input, #expSharesCustom .amt-row-input, #expSharesRatio .amt-row-input, #expAddonsList .exp-addon-input").forEach(i=>{ i.value=""; clearRowCalc(i); });
       document.getElementById("payerSumCheck").innerHTML = "";
       document.getElementById("shareSumCheck").innerHTML = "";
+      queueSplitPreview();
       sharedAddonItems = [];
       setAddonMode("custom");
       const addonsPreview = document.getElementById("expAddonsPreview");
@@ -2425,7 +2522,7 @@
   // 而不是把總金額攤平成看不出組成的自訂金額。
   function parseShareCalc(calc, rawAmount){
     const s = calc || "";
-    const taxMatch = s.match(/稅額(\d+(?:\.\d+)?)/);
+    const taxMatch = s.match(/(?:稅額|稅金|服務費)(\d+(?:\.\d+)?)/);
     const addonMatch = s.match(/自付(\d+(?:\.\d+)?)/);
     const customMatch = s.match(/^自訂(\d+(?:\.\d+)?)/);
     const equalBaseMatch = s.match(/^平分(\d+(?:\.\d+)?)/);
@@ -2578,6 +2675,9 @@
       if(expTaxBody) expTaxBody.classList.remove("hidden");
       if(expTaxHasYesBtn) expTaxHasYesBtn.classList.add("active");
       if(expTaxHasNoBtn) expTaxHasNoBtn.classList.remove("active");
+      // 從算式裡的名稱還原「服務費／稅／都有」（舊帳只有「稅額」＝不確定，就不選）
+      const calcs = (e.shares || []).map(x => x.calc || "").join(" ");
+      setManualTaxKind(calcs.includes("服務費") ? "service" : calcs.includes("稅金") ? "tax" : "");
     } else {
       collapseTaxBody();
     }
@@ -2684,6 +2784,7 @@
       document.querySelectorAll("#expPayers .amt-row-input, #expSharesCustom .amt-row-input, #expSharesRatio .amt-row-input, #expAddonsList .exp-addon-input").forEach(i=>{ i.value=""; clearRowCalc(i); });
       document.getElementById("payerSumCheck").innerHTML = "";
       document.getElementById("shareSumCheck").innerHTML = "";
+      queueSplitPreview();
       const addonsPreview = document.getElementById("expAddonsPreview");
       if(addonsPreview) addonsPreview.classList.add("hidden");
       const expTaxPreview = document.getElementById("expTaxPreview");
@@ -2739,7 +2840,7 @@
         });
       }
       if(wasEditing) exitEditRepaymentMode();
-      document.getElementById("repayAmount").value = "";
+      document.getElementById("repayAmount").value = ""; queueRepayPreview();
       document.getElementById("repayNote").value = "";
 
       // 編輯時如果把幣別改掉了，這筆紀錄現在屬於別的幣別頁，問一下要不要
@@ -2760,6 +2861,69 @@
 
   // ---------- edit repayment ----------
   let editingRepaymentId = null;
+
+  // ---------- 還款預覽：填好誰還誰、多少，下面畫出兩個人「整體」欠款／該收的變化 ----------
+  // 用整體淨額（付的 − 分攤的 ＋ 還出去的 − 收到的），跟「建議還款方式」同一個基準；
+  // 兩兩之間的帳可能已經被系統簡化過，只看兩人之間反而會誤判「多還了」
+  var repayPreviewQueued = false;
+  function queueRepayPreview(){
+    if(repayPreviewQueued) return;
+    repayPreviewQueued = true;
+    requestAnimationFrame(() => { repayPreviewQueued = false; updateRepayPreview(); });
+  }
+  function memberNetAll(skipRepayId){
+    const net = {};
+    const add = (id, v) => { if(id) net[id] = (net[id] || 0) + v; };
+    (chartExpensesCache || []).forEach(e => {
+      (e.payers || []).forEach(p => add(p.member_id, Number(p.amount) || 0));
+      (e.shares || []).forEach(s => add(s.member_id, -(Number(s.amount) || 0)));
+    });
+    (chartRepaymentsCache || []).forEach(r => {
+      if(skipRepayId && r.id === skipRepayId) return;
+      const a = Number(r.amount) || 0;
+      add(r.from_member, a); add(r.to_member, -a);
+    });
+    return net;
+  }
+  function updateRepayPreview(){
+    const el = document.getElementById("repayPreview");
+    if(!el) return;
+    const hide = () => { el.innerHTML = ""; el.classList.add("hidden"); };
+    const from = (document.getElementById("repayFrom") || {}).value, to = (document.getElementById("repayTo") || {}).value;
+    const amt = Number((document.getElementById("repayAmount") || {}).value) || 0;
+    if(!from || !to || from === to || !(amt > 0)) return hide();
+    const net = memberNetAll(editingRepaymentId);
+    const r2 = v => Math.round(v * 100) / 100;
+    const fb = r2(net[from] || 0), tb = r2(net[to] || 0);          // 負＝欠人、正＝該收
+    const fa = r2(fb + amt), ta = r2(tb - amt);
+    const tiny = 0.5;
+    const nm = id => (myMember && id === myMember.id) ? t("dash.me") : (memberById[id] || "?");
+    const state = v => v < -tiny ? t("currency.rpOwes", { amt: SYM + formatAmt(-v) }) : v > tiny ? t("currency.rpOwed", { amt: SYM + formatAmt(v) }) : t("currency.rpEven");
+    const scale = Math.max(Math.abs(fb), Math.abs(tb), Math.abs(fa), Math.abs(ta), 1);
+    const row = (id, b, a) => {
+      const cls = v => v < -tiny ? "neg" : v > tiny ? "pos" : "zero";
+      const w = v => (Math.abs(v) / scale * 100).toFixed(1);
+      return `<div class="rp-row">
+        <span class="rp-name">${escapeHtml(nm(id))}</span>
+        <span class="rp-track" aria-hidden="true"><i class="rp-before ${cls(b)}" style="width:${w(b)}%"></i><i class="rp-after ${cls(a)}" style="width:${w(a)}%"></i></span>
+        <span class="rp-txt"><s>${escapeHtml(state(b))}</s> → <b class="${cls(a)}">${escapeHtml(state(a))}</b></span>
+      </div>`;
+    };
+    let warn = "";
+    if(fa > tiny) warn = t("currency.rpOverFrom", { name: nm(from), amt: SYM + formatAmt(fa) });
+    else if(ta < -tiny) warn = t("currency.rpOverTo", { name: nm(to), amt: SYM + formatAmt(-ta) });
+    const done = !warn && Math.abs(fa) <= tiny ? t("currency.rpClears", { name: nm(from) }) : "";
+    el.classList.remove("hidden");
+    el.innerHTML = `<div class="rp-head">${escapeHtml(t("currency.rpTitle"))}</div>${row(from, fb, fa)}${row(to, tb, ta)}
+      ${warn ? `<p class="rp-note warn">${escapeHtml(warn)}</p>` : done ? `<p class="rp-note ok">${escapeHtml(done)}</p>` : ""}`;
+  }
+  {
+    const panel = document.getElementById("panelRepay");
+    if(panel){
+      panel.addEventListener("input", queueRepayPreview);
+      panel.addEventListener("change", queueRepayPreview);
+    }
+  }
 
   function startEditRepayment(r){
     clearTempEditOptions();
@@ -2790,7 +2954,7 @@
     document.getElementById("repayTo").value = r.to_member;
     enhanceSelect(document.getElementById("repayFrom"));
     enhanceSelect(document.getElementById("repayTo"));
-    document.getElementById("repayAmount").value = r.amount;
+    document.getElementById("repayAmount").value = r.amount; queueRepayPreview();
     document.getElementById("repayNote").value = r.note || "";
     document.getElementById("repayDate").value = r.payment_date;
 
@@ -2812,7 +2976,7 @@
     cancelRepayEditBtn.addEventListener("click", ()=>{
       exitEditRepaymentMode();
       document.getElementById("addRepaymentBtn").textContent = t("currency.recordRepayment");
-      document.getElementById("repayAmount").value = "";
+      document.getElementById("repayAmount").value = ""; queueRepayPreview();
       document.getElementById("repayNote").value = "";
     });
   }
@@ -4049,6 +4213,84 @@
   let expenseById = {};
   let lastFilteredExpenses = [];
 
+  // ---------- 紀錄頁上方的每日長條：跟著搜尋／篩選結果變，一條＝一天（範圍太長就一週或一個月一條）。
+  // 支出、還款兩個分頁共用：rows＝[{ date, g, me }]，g＝那一筆的金額、me＝跟你有關的部分；
+  // 淺色＝全部、深色＝跟你有關；點一條跳到那天所在的頁面並閃一下 ----------
+  function histStripKeyer(gran){
+    return d => {
+      if(gran === "day") return d;
+      if(gran === "month") return d.slice(0, 7);
+      const x = new Date(Date.parse(d + "T00:00:00")); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return toDateStr(x);
+    };
+  }
+  function histStripHTML(rows, cfg){
+    rows = (rows || []).filter(r => r.date);
+    if(rows.length < 2) return "";
+    const dates = rows.map(r => r.date).sort();
+    const dayMs = 86400000, P = d => Date.parse(d + "T00:00:00");
+    const first = dates[0], last = dates[dates.length - 1];
+    const span = Math.round((P(last) - P(first)) / dayMs) + 1;
+    const MAXB = 42;
+    const gran = span <= MAXB ? "day" : span <= MAXB * 7 ? "week" : "month";
+    const keyOf = histStripKeyer(gran);
+    // 從最新那格往回排，最多 MAXB 格（比較舊的就不畫，但列表還是有）
+    const keys = [];
+    const lastD = new Date(P(keyOf(last).length === 7 ? keyOf(last) + "-01" : keyOf(last)));
+    for(let i = 0; i < MAXB; i++){
+      const d = new Date(lastD);
+      if(gran === "day") d.setDate(d.getDate() - i);
+      else if(gran === "week") d.setDate(d.getDate() - i * 7);
+      else d.setMonth(d.getMonth() - i);
+      const k = gran === "month" ? toDateStr(d).slice(0, 7) : toDateStr(d);
+      if(k < keyOf(first)) break;
+      keys.unshift(k);
+    }
+    const sum = {};
+    rows.forEach(r => {
+      const k = keyOf(r.date);
+      const b = sum[k] || (sum[k] = { g: 0, me: 0, n: 0 });
+      b.g += r.g; b.me += r.me; b.n++;
+    });
+    const max = Math.max(1, ...keys.map(k => (sum[k] ? sum[k].g : 0)));
+    const lang = typeof getLang === "function" ? getLang() : "zh-Hant";
+    const loc = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
+    const lbl = k => gran === "month" ? new Date(P(k + "-01")).toLocaleDateString(loc, { year: "2-digit", month: "short" })
+      : new Date(P(k)).toLocaleDateString(loc, { month: "numeric", day: "numeric" });
+    const onPage = new Set([...(cfg.pageDates || [])].filter(Boolean).map(keyOf));
+    const bars = keys.map(k => {
+      const b = sum[k];
+      if(!b) return `<span class="hs-col is-empty" aria-hidden="true"></span>`;
+      const aria = t("currency.stripBarAria", { d: lbl(k) + (gran === "week" ? t("currency.stripWeekSuffix") : ""), amt: SYM + formatAmt(b.g), n: b.n });
+      return `<button type="button" class="hs-col${onPage.has(k) ? " is-onpage" : ""}" data-k="${k}" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}">
+        <i class="g" style="height:${Math.max(6, b.g / max * 100).toFixed(1)}%"></i>${b.me > 0 ? `<i class="me" style="height:${Math.max(3, b.me / max * 100).toFixed(1)}%"></i>` : ""}</button>`;
+    }).join("");
+    return `<div class="hist-strip" data-gran="${gran}">
+      <div class="hs-bars">${bars}</div>
+      <div class="hs-axis"><span>${escapeHtml(lbl(keys[0]))}</span><span>${escapeHtml(lbl(keys[keys.length - 1]))}</span></div>
+      <div class="hs-foot"><span>${escapeHtml(t("currency.stripHint_" + gran))}</span><span class="hs-leg"><span class="g">${escapeHtml(cfg.legG)}</span><span class="me">${escapeHtml(cfg.legMe)}</span>${cfg.ring ? `<span class="pay">${escapeHtml(t("currency.payerRingKey"))}</span>` : ""}</span></div>
+    </div>`;
+  }
+  // dates：依列表順序排好的日期（新到舊）；jump(第幾筆) 負責翻頁＋重畫
+  function wireHistStrip(el, dates, jump){
+    const strip = el.querySelector(".hist-strip");
+    if(!strip) return;
+    const keyOf = histStripKeyer(strip.dataset.gran);
+    strip.querySelectorAll(".hs-col[data-k]").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.k;
+      const idx = dates.findIndex(d => d && keyOf(d) === k);
+      if(idx < 0) return;
+      const date = dates[idx];
+      jump(idx);
+      const g = el.querySelector(`.exp-date-group[data-date="${CSS.escape(date)}"]`);
+      if(g){
+        g.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+        g.classList.remove("is-flash"); void g.offsetWidth; g.classList.add("is-flash");
+      }
+      const nb = el.querySelector(`.hs-col[data-k="${CSS.escape(k)}"]`);
+      if(nb) nb.focus({ preventScroll: true });
+    }));
+  }
+
   function renderHistory(expenses){
     const el = document.getElementById("expenseHistory");
     if(!el) return;
@@ -4083,7 +4325,9 @@
     const searchKw = liveSearchKeyword || (document.getElementById("filterKeyword") ? document.getElementById("filterKeyword").value.trim().toLowerCase() : "");
     const myId = myMember && myMember.id;
 
-    el.innerHTML = groups.map(g => {
+    const stripRows = expenses.map(e => ({ date: e.expense_date, g: Number(e.amount) || 0,
+      me: (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0) }));
+    el.innerHTML = histStripHTML(stripRows, { pageDates: pageItems.map(e => e.expense_date), legG: t("dash.groupSpend"), legMe: t("dash.myShare"), ring: true }) + groups.map(g => {
       const dateTitle = formatDateGroupTitle(g.date);
       const itemsHtml = g.items.map(e => {
         const { title, note } = splitExpenseTitleAndNote(e.description, e.note);
@@ -4094,11 +4338,26 @@
         const isAiSplit = Boolean((e.description && (e.description.includes("<!--AI_RECEIPT_DATA:") || e.description.includes("(AI自動拆單)") || e.description.includes("📋 品項明細"))) || (e.note && e.note.includes("<!--AI_RECEIPT_DATA:")));
         const catMeta = (window.getCategoryMeta && window.getCategoryMeta(title || e.description, e.note, e.category)) || { icon: sbIcon("receipt"), type: "general", name: t("currency.categoryGeneralFallback") };
         const icon = catMeta.icon;
-        const payerNames = (e.payers || []).map(p => highlightSearchMatch(memberById[p.member_id] || "?", searchKw)).join("、");
-        const shareNames = (e.shares || []).map(s => highlightSearchMatch(memberById[s.member_id] || "?", searchKw)).join("、");
-        const shareAvatars = (e.shares || []).slice(0, 4).map(s => renderAvatarHTML({ id: s.member_id, name: memberById[s.member_id] }, "avatar-xs")).join("");
-        const shareMore = (e.shares || []).length > 4 ? `<span class="avatar-stack-more">+${(e.shares || []).length - 4}</span>` : "";
         const firstLineNote = note ? note.split("\n")[0].trim() : "";
+        // 頭像列：付錢的人有外框，名字跟搜尋字相符的會標出來；完整名單留給讀螢幕的人和滑鼠提示
+        const payIds = new Set((e.payers || []).map(p => p.member_id));
+        const shareIds = new Set((e.shares || []).map(x => x.member_id));
+        const whoIds = [...payIds].concat([...shareIds].filter(id => !payIds.has(id)));
+        const plainWho = t("currency.paymentPrefix") + ((e.payers || []).map(p => memberById[p.member_id] || "?").join("、") || "—") + "；" + t("currency.owePrefix") + ((e.shares || []).map(x => memberById[x.member_id] || "?").join("、") || "—");
+        const hitName = id => searchKw && String(memberById[id] || "").toLowerCase().includes(searchKw);
+        const WMAX = 7;
+        const whoAv = whoIds.slice(0, WMAX).map(id => `<span class="exp-av${payIds.has(id) ? " is-payer" : ""}${shareIds.has(id) ? "" : " no-share"}${hitName(id) ? " is-hit" : ""}">${renderAvatarHTML({ id, name: memberById[id] }, "avatar-xs")}</span>`).join("")
+          + (whoIds.length > WMAX ? `<span class="exp-av-more">+${whoIds.length - WMAX}</span>` : "");
+        const tm = formatTime(e.created_at, e.expense_date);
+        const whoHtml = `<span class="exp-who" title="${escapeHtml(plainWho)}"><span class="exp-avs" aria-hidden="true">${whoAv}</span><span class="exp-who-by">${t("currency.recordedBy", { name: highlightSearchMatch(memberById[e.created_by] || "?", searchKw) })}${tm ? " " + tm : ""}</span><span class="exp-sr">${escapeHtml(plainWho)}</span></span>`;
+        // C：這筆對你的影響（你付的 − 你的份）
+        const myPaidE = (e.payers || []).filter(p => p.member_id === myId).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+        const myShareE = (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+        const myNetE = myPaidE - myShareE;
+        const mineHtml = !payIds.has(myId) && !shareIds.has(myId) ? `<div class="exp-mine none">${t("currency.rowNone")}</div>`
+          : myNetE > 0.004 ? `<div class="exp-mine pos">${t("currency.rowFront", { amt: SYM + formatAmt(myNetE) })}</div>`
+          : myNetE < -0.004 ? `<div class="exp-mine neg">${t("currency.rowOwe", { amt: SYM + formatAmt(-myNetE) })}</div>`
+          : `<div class="exp-mine">${t("currency.rowEven")}</div>`;
         const highlightedTitle = highlightSearchMatch(title, searchKw);
         const highlightedNote = highlightSearchMatch(firstLineNote.length > 40 ? firstLineNote.slice(0, 38) + "…" : firstLineNote, searchKw);
         const highlightedAmt = highlightSearchMatch(formatAmt(e.amount), searchKw);
@@ -4108,21 +4367,20 @@
             <div class="exp-desc">${highlightedTitle}${isAiSplit ? `<span class="ai-split-badge" style="font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;background:color-mix(in srgb, var(--btn-primary) 14%, var(--paper));color:var(--btn-primary);margin-left:5px;">${t("currency.aiSplitBadge")}</span>` : ""}${isXcur ? `<span class="xcur-badge">${t("currency.xcurBadge")}</span>` : ""}${isRecurringGenerated ? `<span class="recurring-badge">${t("currency.recurringBadge")}</span>` : ""}${cmtBadgeHTML(e.id)}</div>
             <div class="exp-meta">
               ${firstLineNote ? `<span class="exp-meta-line" style="color:var(--ink);font-weight:600;opacity:0.9;">${t("currency.notePrefix")}${highlightedNote}</span>` : ""}
-              <span class="exp-meta-line">${t("currency.timePrefix")}${e.expense_date}${formatTime(e.created_at, e.expense_date) ? " " + formatTime(e.created_at, e.expense_date) : ""}（${highlightSearchMatch(memberById[e.created_by] || "?", searchKw)}）</span>
-              <span class="exp-meta-line">${t("currency.paymentPrefix")}${payerNames || "—"}</span>
-              <span class="exp-meta-line">${t("currency.owePrefix")}${shareNames || "—"}</span>
+              ${whoHtml}
               ${commentHitHTML(e.id, searchKw)}
             </div>
           </div>
           <div class="exp-right">
             <div class="exp-amt">${SYM}${highlightedAmt}${conversionHint(e.amount)}</div>
+            ${mineHtml}
             ${canEdit ? `<div class="exp-actions">${isXcur ? `${xcurId ? `<button class="exp-xcur-editrate" data-xcur="${xcurId}" title="${t("currency.editRateTitle")}" aria-label="${t("currency.editRateTitle")}">✎</button>` : ""}<button class="exp-del exp-xcur-restore" data-id="${e.id}" title="${t("currency.restoreThisTransferTitle")}" aria-label="${t("currency.restoreAria")}">↺</button>` : `<button class="exp-edit" data-id="${e.id}" title="${t("common.edit")}">✎</button><button class="exp-del" data-id="${e.id}" title="${t("settings.delete")}">✕</button>`}</div>` : ""}
           </div>
         </div>`;
       }).join("");
 
       return `
-        <div class="exp-date-group">
+        <div class="exp-date-group" data-date="${escapeHtml(g.date)}">
           <div class="exp-date-group-header">
             <div class="exp-date-group-title"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span> ${dateTitle}</div>
             <div class="exp-date-group-badge">
@@ -4135,6 +4393,7 @@
         </div>
       `;
     }).join("") + paginationHTML(expensePage, totalPages);
+    wireHistStrip(el, expenses.map(e => e.expense_date), idx => { expensePage = Math.floor(idx / historyPageSize); renderHistory(expenses); });
 
     el.querySelectorAll(".exp-item").forEach(itemEl => {
       itemEl.addEventListener("click", (evt) => {
@@ -4239,7 +4498,9 @@
       curGroup.total += Number(u.items[0].amount) || 0;
     });
 
-    el.innerHTML = groups.map(g => {
+    const unitDate = u => (u.items && u.items[0] && u.items[0].payment_date) || "";
+    const repStripRows = units.map(u => { const x = u.items[0]; const mine = u.items.some(y => y.from_member === myId || y.to_member === myId); return { date: unitDate(u), g: Number(x.amount) || 0, me: mine ? Number(x.amount) || 0 : 0 }; });
+    el.innerHTML = histStripHTML(repStripRows, { pageDates: pageUnits.map(unitDate), legG: t("currency.stripRepayAll"), legMe: t("currency.stripRepayMine") }) + groups.map(g => {
       const dateTitle = formatDateGroupTitle(g.date);
       const unitsHtml = g.units.map(u => {
         if(u.type === "offset"){
@@ -4265,6 +4526,10 @@
         const xcurId = isXcur ? (r.offset_group || extractXcurId(r.note)) : null;
         const cleanNote = cleanXcurText(r.note);
         const rc = repayConfirmBits(r);
+        const amtR = Number(r.amount) || 0;
+        const mineHtml = r.from_member === myId ? `<div class="exp-mine neg">${t("currency.rowPaidOut", { amt: SYM + formatAmt(amtR) })}</div>`
+          : r.to_member === myId ? `<div class="exp-mine pos">${t("currency.rowGotBack", { amt: SYM + formatAmt(amtR) })}</div>`
+          : `<div class="exp-mine none">${t("currency.rowNone")}</div>`;
         return `<div class="exp-item" data-rid="${r.id}">
           <div class="exp-cat-badge" style="background:color-mix(in srgb, #40C057 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></div>
           <div class="exp-main">
@@ -4274,13 +4539,14 @@
           </div>
           <div class="exp-right">
             <div class="exp-amt">${SYM}${highlightSearchMatch(formatAmt(r.amount), searchKw)}${conversionHint(r.amount)}</div>
+            ${mineHtml}
             ${canEdit ? `<div class="exp-actions">${isXcur ? `${xcurId ? `<button class="exp-xcur-editrate" data-xcur="${xcurId}" title="${t("currency.editRateTitle")}" aria-label="${t("currency.editRateTitle")}">✎</button>` : ""}<button class="exp-del exp-xcur-restore" data-id="${r.id}" title="${t("currency.restoreThisTransferTitle")}" aria-label="${t("currency.restoreAria")}">↺</button>` : `<button class="exp-edit" data-id="${r.id}" title="${t("common.edit")}">✎</button><button class="exp-del" data-id="${r.id}" title="${t("settings.delete")}">✕</button>`}</div>` : ""}
           </div>
         </div>`;
       }).join("");
 
       return `
-        <div class="exp-date-group">
+        <div class="exp-date-group" data-date="${escapeHtml(g.date)}">
           <div class="exp-date-group-header">
             <div class="exp-date-group-title"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span> ${dateTitle}</div>
             <div class="exp-date-group-badge">
@@ -4293,6 +4559,7 @@
         </div>
       `;
     }).join("") + paginationHTML(repaymentPage, totalPages);
+    wireHistStrip(el, units.map(unitDate), idx => { repaymentPage = Math.floor(idx / historyPageSize); renderRepaymentHistory(repayments); });
 
     el.querySelectorAll(".exp-del-group").forEach(btn=>{
       btn.addEventListener("click", async (e)=>{
@@ -4363,7 +4630,7 @@
   }
 
   function fireConfetti(){
-    const colors = ["#D0283F","#636AB1","#07843B","#E4E4EA"];
+    const colors = ["#D0283F", getComputedStyle(document.documentElement).getPropertyValue("--btn-primary").trim() || "#636AB1", "#07843B", "#E4E4EA"];
     const container = document.createElement("div");
     container.className = "sb-confetti";
     for(let i=0;i<26;i++){
@@ -4380,9 +4647,8 @@
   }
   let lastBalanceCls = null;
 
-  // ---------- 跟我有關的欠款/還款趨勢：可切換週／月／年為一組（一次看 4 格），
-  // 往上是我這組要分攤的支出金額（我欠更多了），往下是別人這組還給我的錢
-  // （to_member 是我）。
+  // ---------- 跟我有關的債務趨勢：可切換週／月／年為一組（一次看 4 格），
+  // 畫我的淨額走勢（別人欠我 − 我欠別人），見 renderFlowChart。
   let chartGranularity = "week"; // week | month | year
   let chartOffset = 0; // 以「4 格」為單位，0=目前這組，負數=往回翻
   let chartExpensesCache = [];
@@ -4432,70 +4698,82 @@
     return `${start.getFullYear()}`;
   }
 
-  function bucketedPersonalFlow(expenses, repayments, granularity, bucketStarts){
+  // 我的淨額走勢：每天結束時「別人欠我的 − 我欠別人的」連成一條線（往上＝別人欠你、往下＝你欠別人）。
+  // 每個人的淨額＝付的 − 分攤的 ＋ 還出去的 − 收到的；兩兩沖銷不會改變總和，所以跟債務關係表加起來一致。
+  // 範圍跟原本一樣是目前選的 4 格（週／月／年），今天之後不畫
+  function myNetSeries(expenses, repayments, from, to){
     const myId = myMember && myMember.id;
-    return bucketStarts.map(start=>{
-      const end = bucketEnd(granularity, start);
-      const from = toDateStr(start), to = toDateStr(end);
-      const owe = expenses.reduce((sum, e)=>{
-        const k = e.expense_date || "";
-        if(k < from || k > to) return sum;
-        // 呼叫全站統一的 computeExpenseDebts(e)，取得這筆支出實際產生的所有債務配對
-        // 算出登入者自己身為債務人（debtor）所欠各債權人的「實際淨欠款」總和，
-        // 與債務關係表和債務明細 100% 同步（例如自己先付了 784、分攤 1446，實際欠款即為 662，而非 1446）。
-        const debts = computeExpenseDebts(e);
-        let myDebt = 0;
-        Object.keys(debts).forEach(creditorId=>{
-          if(debts[creditorId] && debts[creditorId][myId]){
-            myDebt += debts[creditorId][myId];
-          }
-        });
-        return sum + myDebt;
-      }, 0);
-      const received = repayments.reduce((sum, r)=>{
-        const k = r.payment_date || "";
-        if(k < from || k > to || r.to_member !== myId) return sum;
-        return sum + (Number(r.amount) || 0);
-      }, 0);
-      return { label: bucketLabel(granularity, start), owe, received };
+    const delta = {};
+    let before = 0;
+    const add = (d, v) => { if(!d || !v) return; if(d < from) before += v; else if(d <= to) delta[d] = (delta[d] || 0) + v; };
+    (expenses || []).forEach(e => {
+      let v = 0;
+      (e.payers || []).forEach(p => { if(p.member_id === myId) v += Number(p.amount) || 0; });
+      (e.shares || []).forEach(s => { if(s.member_id === myId) v -= Number(s.amount) || 0; });
+      add(e.expense_date || "", v);
     });
+    (repayments || []).forEach(r => {
+      const amt = Number(r.amount) || 0;
+      if(r.from_member === myId) add(r.payment_date || "", amt);
+      else if(r.to_member === myId) add(r.payment_date || "", -amt);
+    });
+    const pts = [];
+    let cur = before;
+    const start = new Date(from + "T00:00:00"), end = new Date(to + "T00:00:00");
+    for(let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)){
+      const k = toDateStr(d);
+      cur += delta[k] || 0;
+      pts.push({ date: k, v: Math.round(cur * 100) / 100 });
+    }
+    return { before: Math.round(before * 100) / 100, pts };
   }
 
-  // 金額直接印在長條正上方（欠款）或正下方（還款），不用再點一下才看得到。
-  function renderFlowChart(data){
+  function renderFlowChart(bucketStarts){
     const wrap = document.getElementById("spendChartWrap");
     if(!wrap) return;
-    if(!data.some(d => d.owe > 0 || d.received > 0)){
+    const todayStr = toDateStr(new Date());
+    const from = toDateStr(bucketStarts[0]);
+    let to = toDateStr(bucketEnd(chartGranularity, bucketStarts[bucketStarts.length - 1]));
+    if(to > todayStr) to = todayStr;
+    if(from > to){ wrap.innerHTML = `<p class="filter-hint">${t("currency.noFlowChartData")}</p>`; return; }
+    const { before, pts } = myNetSeries(chartExpensesCache, chartRepaymentsCache, from, to);
+    if(!pts.length || pts.every(p => Math.abs(p.v) < 0.005) && Math.abs(before) < 0.005){
       wrap.innerHTML = `<p class="filter-hint">${t("currency.noFlowChartData")}</p>`;
       return;
     }
-    const max = Math.max(1, ...data.map(d => Math.max(d.owe, d.received)));
-    const w = 320, padTop = 14, halfH = 34, downLabelGap = 14, dateLabelGap = 22, gap = 14;
-    const midY = padTop + halfH;
-    const h = midY + halfH + downLabelGap + dateLabelGap;
-    const barW = (w - gap * (data.length + 1)) / data.length;
-    const bars = data.map((d, i)=>{
-      const x = gap + i * (barW + gap);
-      const cx = x + barW / 2;
-      const upH = d.owe > 0 ? Math.max(3, Math.round((d.owe / max) * halfH)) : 0;
-      const downH = d.received > 0 ? Math.max(3, Math.round((d.received / max) * halfH)) : 0;
-      const upLabel = d.owe > 0
-        ? `<text x="${cx.toFixed(1)}" y="${(midY - upH - 5).toFixed(1)}" text-anchor="middle" class="flow-amt-label up">-${formatAmt(d.owe)}</text>`
-        : "";
-      const downLabel = d.received > 0
-        ? `<text x="${cx.toFixed(1)}" y="${(midY + downH + downLabelGap).toFixed(1)}" text-anchor="middle" class="flow-amt-label down">+${formatAmt(d.received)}</text>`
-        : "";
-      return `<rect x="${x.toFixed(1)}" y="${(midY - upH).toFixed(1)}" width="${barW.toFixed(1)}" height="${upH}" rx="3" class="flow-bar-up"></rect>
-        <rect x="${x.toFixed(1)}" y="${midY}" width="${barW.toFixed(1)}" height="${downH}" rx="3" class="flow-bar-down"></rect>
-        ${upLabel}
-        ${downLabel}
-        <text x="${cx.toFixed(1)}" y="${h - 4}" text-anchor="middle" class="spend-bar-label">${d.label}</text>`;
-    }).join("");
-    wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="spend-chart" role="img" aria-label="${t("currency.flowChartAriaLabel")}">
-      <line x1="0" y1="${midY}" x2="${w}" y2="${midY}" class="flow-zero-line"/>
-      ${bars}
+    const fullTo = toDateStr(bucketEnd(chartGranularity, bucketStarts[bucketStarts.length - 1]));
+    const dayMs = 86400000, t0 = Date.parse(from + "T00:00:00"), span = Math.max(1, Math.round((Date.parse(fullTo + "T00:00:00") - t0) / dayMs));
+    const vals = [before].concat(pts.map(p => p.v));
+    let hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
+    if(hi - lo < 1){ hi += 1; lo -= 1; }
+    const W = 320, H = 138, L = 6, R = 6, T = 22, B = 24;
+    const X = d => L + Math.round((Date.parse(d + "T00:00:00") - t0) / dayMs) / span * (W - L - R);
+    const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    const zero = Y(0);
+    let path = `M${L},${Y(before).toFixed(1)}`;
+    pts.forEach(p => { path += `H${X(p.date).toFixed(1)}V${Y(p.v).toFixed(1)}`; });
+    const lastX = X(pts[pts.length - 1].date) + (W - L - R) / span;
+    path += `H${Math.min(W - R, lastX).toFixed(1)}`;
+    const endX = Math.min(W - R, lastX);
+    const area = `${path}V${zero.toFixed(1)}H${L}Z`;
+    const end = pts[pts.length - 1].v;
+    const netTxt = v => Math.abs(v) < 0.5 ? t("currency.netEven") : v > 0 ? t("currency.netOwedYou", { amt: SYM + formatAmt(v) }) : t("currency.netYouOwe", { amt: SYM + formatAmt(-v) });
+    const endTxt = netTxt(end);
+    // 副標寫「期初是多少」，比「+/− 多少」好懂（正負號在這裡容易看反）
+    const diffTxt = Math.abs(end - before) < 0.5 ? "" : t("currency.netStart", { d: bucketLabel(chartGranularity, bucketStarts[0]), txt: netTxt(before) });
+    const ticks = bucketStarts.map(s => `<text x="${X(toDateStr(s)).toFixed(1)}" y="${H - 6}" class="spend-bar-label" text-anchor="start">${bucketLabel(chartGranularity, s)}</text><line x1="${X(toDateStr(s)).toFixed(1)}" y1="${T - 6}" x2="${X(toDateStr(s)).toFixed(1)}" y2="${H - B}" class="net-grid"/>`).join("");
+    const id = "netClip" + Math.random().toString(36).slice(2, 7);
+    wrap.innerHTML = `<div class="net-head"><b class="${end > 0.5 ? "pos" : end < -0.5 ? "neg" : ""}">${escapeHtml(endTxt)}</b>${diffTxt ? `<span>${escapeHtml(diffTxt)}</span>` : ""}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="spend-chart net-chart" role="img" aria-label="${escapeHtml(t("currency.flowChartAriaLabel") + "：" + endTxt + (diffTxt ? "，" + diffTxt : ""))}">
+      <defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${zero.toFixed(1)}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${zero.toFixed(1)}" width="${W}" height="${(H - zero).toFixed(1)}"/></clipPath></defs>
+      ${ticks}
+      <path d="${area}" class="net-area pos" clip-path="url(#${id}a)"/>
+      <path d="${area}" class="net-area neg" clip-path="url(#${id}b)"/>
+      <line x1="${L}" y1="${zero.toFixed(1)}" x2="${W - R}" y2="${zero.toFixed(1)}" class="flow-zero-line"/>
+      <path d="${path}" class="net-line"/>
+      <circle cx="${endX.toFixed(1)}" cy="${Y(end).toFixed(1)}" r="4.5" class="net-end"/>
     </svg>
-    <div class="flow-chart-legend"><span class="legend-up">${t("currency.legendOwe")}</span><span class="legend-down">${t("currency.legendReceived")}</span></div>`;
+    <div class="flow-chart-legend net-legend">${hi > 0.5 && vals.some(v => v > 0.5) ? `<span class="legend-down">${t("currency.netAbove")}</span>` : ""}${vals.some(v => v < -0.5) ? `<span class="legend-up">${t("currency.netBelow")}</span>` : ""}</div>`;
   }
 
   function updateChartRangeLabel(bucketStarts){
@@ -4514,7 +4792,7 @@
     if(!myMember) return;
     const bucketStarts = getBucketStarts(chartGranularity, chartOffset);
     updateChartRangeLabel(bucketStarts);
-    renderFlowChart(bucketedPersonalFlow(chartExpensesCache, chartRepaymentsCache, chartGranularity, bucketStarts));
+    renderFlowChart(bucketStarts);
   }
 
   const chartPrevBtn = document.getElementById("chartPrevBtn");
@@ -4842,101 +5120,77 @@
       return;
     }
 
-    // SVG 圓餅甜甜圈圖計算
-    const size = 180;
-    const cx = size / 2, cy = size / 2;
-    const r = 68;
-    const strokeWidth = 22;
-    const circumference = 2 * Math.PI * r;
-
-    let accumulatedPct = 0;
-    const paths = catList.map((cat, idx) => {
-      const pct = cat.amount / totalAmt;
-      const strokeDasharray = `${(pct * circumference).toFixed(2)} ${(circumference * (1 - pct)).toFixed(2)}`;
-      const strokeDashoffset = (-accumulatedPct * circumference).toFixed(2);
-      accumulatedPct += pct;
-
-      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cat.color}" stroke-width="${strokeWidth}" stroke-dasharray="${strokeDasharray}" stroke-dashoffset="${strokeDashoffset}" class="donut-slice" data-type="${cat.type}" data-name="${escapeHtml(cat.name)}" data-color="${cat.color}" data-amt="${formatAmt(cat.amount)}" data-pct="${(pct * 100).toFixed(1)}" data-count="${cat.count}" style="--slice-glow:${cat.color}; animation-delay:${idx * 0.05}s;"></circle>`;
-    }).join("");
-
-    const legendHtml = catList.map(cat => {
+    // 類別長條（跟首頁同一種圖）：長度＝金額；細線＝前一段同樣長度的期間，看得出比之前多還少
+    // 「全部」或沒有起日的自訂期間沒有「前一段」，就不畫細線
+    const prevCat = {};
+    let hasPrev = false;
+    if(from && to){
+      const dayMs = 86400000, f = Date.parse(from), tt = Date.parse(to);
+      if(!isNaN(f) && !isNaN(tt) && tt >= f){
+        const len = Math.round((tt - f) / dayMs) + 1;
+        const pFrom = sbIsoDay(new Date(f - len * dayMs)), pTo = sbIsoDay(new Date(f - dayMs));
+        (expenses || chartExpensesCache || []).filter(e => e.expense_date >= pFrom && e.expense_date <= pTo).forEach(e => {
+          let amt = 0;
+          if(donutScope === "my"){ const s = (e.shares || []).find(x => x.member_id === myId); amt = s ? (Number(s.amount) || 0) : 0; }
+          else amt = Number(e.amount) || 0;
+          if(amt <= 0.01) return;
+          const meta = (window.getCategoryMeta && window.getCategoryMeta(e.description, e.note, e.category)) || { type: "general" };
+          prevCat[meta.type] = (prevCat[meta.type] || 0) + amt;
+          hasPrev = true;
+        });
+      }
+    }
+    const barMax = Math.max(1, ...catList.map(c => Math.max(c.amount, prevCat[c.type] || 0)));
+    // 星期幾分布：同一段期間、同一個範圍（我的／全組），看是週末花還是平日花。用帳上的日期，不用記帳時間
+    const wd = [0, 0, 0, 0, 0, 0, 0], wdN = [0, 0, 0, 0, 0, 0, 0];
+    filteredExp.forEach(e => {
+      if(!e.expense_date) return;
+      let amt = 0;
+      if(donutScope === "my"){ const x = (e.shares || []).find(y => y.member_id === myId); amt = x ? (Number(x.amount) || 0) : 0; }
+      else amt = Number(e.amount) || 0;
+      if(amt <= 0.01) return;
+      const i = (new Date(e.expense_date + "T00:00:00").getDay() + 6) % 7;   // 0＝週一
+      wd[i] += amt; wdN[i]++;
+    });
+    let weekdayHtml = "";
+    if(wdN.reduce((a, b) => a + b, 0) >= 5 && wdN.filter(n => n > 0).length >= 2){
+      const wmax = Math.max(...wd, 1);
+      const top = wd.indexOf(Math.max(...wd));
+      const wkName = i => t("currency.wd" + i);
+      const end = wd[5] + wd[6], all = wd.reduce((a, b) => a + b, 0);
+      const cells = wd.map((v, i) => {
+        const aria = t("currency.wdAria", { d: wkName(i), amt: SYM + formatAmt(v), n: wdN[i] });
+        return `<div class="wd-cell${i === top ? " is-top" : ""}${i >= 5 ? " is-end" : ""}${v / wmax > 0.6 ? " is-dark" : ""}" role="img" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}" style="--a:${v > 0 ? (0.14 + v / wmax * 0.86).toFixed(2) : 0}">
+          <span class="wd-d">${escapeHtml(wkName(i))}</span><b>${v > 0 ? SYM + formatAmt(Math.round(v)) : "—"}</b></div>`;
+      }).join("");
+      weekdayHtml = `<div class="wd-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.wdTitle"))}</span></div>
+        <div class="wd-row">${cells}</div>
+        <p class="cat-bar-hint">${escapeHtml(t("currency.wdSummary", { d: wkName(top), p: Math.round(end / all * 100) + "%" }))}</p></div>`;
+    }
+    const rowsHtml = catList.map((cat, idx) => {
       const pct = ((cat.amount / totalAmt) * 100).toFixed(1);
-      return `
-        <div class="donut-legend-item" data-type="${cat.type}" data-name="${escapeHtml(cat.name)}" data-color="${cat.color}" data-amt="${formatAmt(cat.amount)}" data-pct="${pct}" data-count="${cat.count}">
-          <div class="donut-legend-left">
-            <span class="donut-legend-dot" style="background:${cat.color};"></span>
-            <span class="donut-legend-icon">${cat.icon}</span>
-            <span class="donut-legend-name">${escapeHtml(cat.name)}</span>
-          </div>
-          <div class="donut-legend-right">
-            <span class="donut-legend-amt">${SYM}${formatAmt(cat.amount)}</span>
-            <span class="donut-legend-pct">${pct}%</span>
-          </div>
-        </div>
-      `;
+      const prev = prevCat[cat.type] || 0;
+      const diff = prev > 0 ? Math.round((cat.amount - prev) / prev * 100) : null;
+      const aria = `${cat.name} ${SYM}${formatAmt(cat.amount)}，${pct}%` + (diff != null ? "，" + t("currency.catVsPrev", { p: (diff > 0 ? "+" : "") + diff + "%" }) : "");
+      return `<button type="button" class="cat-bar-row" data-type="${cat.type}" aria-label="${escapeHtml(aria)}" style="--d:${idx * 50}ms">
+          <span class="cat-bar-name"><span class="donut-legend-dot" style="background:${cat.color};"></span><span class="donut-legend-icon">${cat.icon}</span><span class="cat-bar-label">${escapeHtml(cat.name)}</span></span>
+          <span class="cat-bar-track" aria-hidden="true"><i style="width:${(cat.amount / barMax * 100).toFixed(1)}%;background:${cat.color}"></i>${prev > 0 ? `<b style="left:${(prev / barMax * 100).toFixed(1)}%"></b>` : ""}</span>
+          <span class="cat-bar-v"><b>${SYM}${formatAmt(cat.amount)}</b><span>${pct}%</span></span>
+        </button>`;
     }).join("");
 
     wrap.innerHTML = `
-      <div class="donut-main-row">
-        <div class="donut-svg-wrap">
-          <svg viewBox="0 0 ${size} ${size}" class="donut-svg">
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="${strokeWidth}"></circle>
-            ${paths}
-          </svg>
-          <div class="donut-center-info is-pop" id="donutCenterInfo">
-            <span class="donut-center-label">${donutScope === "my" ? t("currency.myExpenseLabel") : t("currency.groupTotalLabel")}</span>
-            <span class="donut-center-amt">${SYM}${formatAmt(totalAmt)}</span>
-            <span class="donut-center-sub">${t("currency.categoryCountUnit", {count: catList.length})}</span>
-          </div>
-        </div>
-        <div class="donut-legend-list">
-          ${legendHtml}
-        </div>
-      </div>
+      <div class="cat-bar-head"><span>${donutScope === "my" ? t("currency.myExpenseLabel") : t("currency.groupTotalLabel")}</span><b>${SYM}${formatAmt(totalAmt)}</b><span>${t("currency.categoryCountUnit", {count: catList.length})}</span></div>
+      ${hasPrev ? `<p class="cat-bar-hint">${escapeHtml(t("currency.catPrevHint"))}</p>` : ""}
+      <div class="cat-bars">${rowsHtml}</div>
+      ${weekdayHtml}
     `;
 
-    // 綁定互動事件：懸停或點擊切換中心資訊
-    wrap.querySelectorAll(".donut-slice, .donut-legend-item").forEach(item => {
-      const type = item.dataset.type;
-      const cat = catList.find(c => c.type === type);
+    // 點一類：打開這一類的支出明細
+    wrap.querySelectorAll(".cat-bar-row").forEach(item => {
+      const cat = catList.find(c => c.type === item.dataset.type);
       if(!cat) return;
-
-      const showCat = () => {
-        const centerInfo = document.getElementById("donutCenterInfo");
-        if(centerInfo){
-          const pct = ((cat.amount / totalAmt) * 100).toFixed(1);
-          centerInfo.innerHTML = `
-            <span class="donut-center-label">${cat.icon} ${escapeHtml(cat.name)}</span>
-            <span class="donut-center-amt" style="color:${cat.color}">${SYM}${formatAmt(cat.amount)}</span>
-            <span class="donut-center-sub">${t("currency.pctAndCount", {pct, count: cat.count})}</span>
-          `;
-          centerInfo.classList.remove("is-pop");
-          void centerInfo.offsetWidth;
-          centerInfo.classList.add("is-pop");
-        }
-        wrap.querySelectorAll(".donut-legend-item").forEach(el => el.classList.toggle("active", el.dataset.type === type));
-        wrap.querySelectorAll(".donut-slice").forEach(el => el.classList.toggle("active", el.dataset.type === type));
-      };
-
-      const resetCat = () => {
-        const centerInfo = document.getElementById("donutCenterInfo");
-        if(centerInfo){
-          centerInfo.innerHTML = `
-            <span class="donut-center-label">${donutScope === "my" ? t("currency.myExpenseLabel") : t("currency.groupTotalLabel")}</span>
-            <span class="donut-center-amt">${SYM}${formatAmt(totalAmt)}</span>
-            <span class="donut-center-sub">${t("currency.categoryCountUnit", {count: catList.length})}</span>
-          `;
-        }
-        wrap.querySelectorAll(".donut-legend-item").forEach(el => el.classList.remove("active"));
-        wrap.querySelectorAll(".donut-slice").forEach(el => el.classList.remove("active"));
-      };
-
-      item.addEventListener("mouseenter", showCat);
-      item.addEventListener("mouseleave", resetCat);
-      item.addEventListener("click", ()=>{
-        showCat();
-        showCategoryExpensesModal(cat.type, cat.name, cat.icon, cat.color);
-      });
+      item.addEventListener("click", () => showCategoryExpensesModal(cat.type, cat.name, cat.icon, cat.color));
     });
   }
 
@@ -5173,7 +5427,7 @@
       if(!opt || !opt.dataset.from) return;
       document.getElementById("repayFrom").value = opt.dataset.from;
       document.getElementById("repayTo").value = opt.dataset.to;
-      document.getElementById("repayAmount").value = opt.dataset.amt;
+      document.getElementById("repayAmount").value = opt.dataset.amt; queueRepayPreview();
       enhanceSelect(document.getElementById("repayFrom"));
       enhanceSelect(document.getElementById("repayTo"));
       document.getElementById("repayAmount").scrollIntoView({ behavior:"smooth", block:"center" });
@@ -5825,6 +6079,18 @@ function debtHeatParams(amount, maxDebtAmount, isDark){
 // --line、--ink、--ink-soft、--btn-primary、--tint、--positive-text、
 // --negative-text），淺色／深色各一組，跟使用者當下看到的畫面一致。
 function getSettlementImageColors(dark){
+  const base = getSettlementImageColorsBase(dark);
+  // 節日主題開著時，品牌色、底色跟著換（跟畫面一致）
+  if(document.documentElement.hasAttribute("data-holiday")){
+    const cs = getComputedStyle(document.documentElement);
+    const v = k => cs.getPropertyValue(k).trim();
+    if(v(dark ? "--gold" : "--btn-primary")) base.brand = v(dark ? "--gold" : "--btn-primary");
+    if(v("--tint")) base.tint = v("--tint");
+    if(v("--bg-canvas")) base.canvas = v("--bg-canvas");
+  }
+  return base;
+}
+function getSettlementImageColorsBase(dark){
   return dark ? {
     canvas: "#111115", card: "#1B1B21", border: "#2B2B34", line: "#2A2A32", tint: "#22222B",
     ink: "#F2F2F5", muted: "#A6A5B1", faint: "#55545F", brand: "#8F95D6",
@@ -6389,20 +6655,180 @@ async function copyToClipboard(text){
     return false;
   }
 }
-// 分攤金額的計算機算式（例如「平分400+自付250+稅額65」）給使用者看時，
-// 把內部的詞換成比較好懂的說法——「平分」→「共同支出」、「稅額」→「稅/服務費」，
-// 「自付」本來就夠白話不用改。純粹換字，算式還是同一條字串，不拆成好幾行。
-function relabelCalcText(calc){
-  return String(calc || "")
-    .replace(/全員平分/g, t("currency.calcEvenSplit"))
-    .replace(/比例(\d+(?:\.\d+)?)份/g, (m, n) => t("currency.calcRatioLabel", {n}))
-    .replace(/平分/g, t("currency.calcSharedLabel"))
-    .replace(/稅額/g, t("currency.calcTaxLabel"))
-    .replace(/服務費/g, t("currency.calcServiceLabel"))
-    .replace(/自付/g, t("currency.calcAddonLabel"))
-    .replace(/自訂/g, t("currency.calcCustomLabel"))
-    .replace(/([A-Za-z])(\d)/g, "$1 $2");
+// 支出明細上方的分攤比例條（跟「記一筆」的分攤預覽同一種圖）：你＝主色，其他人深淺不同的灰；圓圈圖例＝付錢的人
+function expShareBarHTML(e){
+  const me = (typeof myMember !== "undefined" && myMember) || window.myMember;
+  const myId = me && me.id;
+  const list = (e.shares || []).map(x => ({ id: x.member_id, amt: Number(x.amount) || 0 })).filter(x => x.amt > 0.004);
+  if(list.length < 2) return "";
+  list.sort((a, b) => ((b.id === myId) - (a.id === myId)) || (b.amt - a.amt));
+  const payIds = new Set((e.payers || []).filter(p => Number(p.amount) > 0.005).map(p => p.member_id));
+  const name = id => id === myId ? t("dash.me") : (memberById[id] || "?");
+  let k = 0;
+  const segs = list.map(x => ({ x, c: x.id === myId ? "me" : "s" + ((k++ % 4) + 1) }));
+  const MAX = 8;
+  const bar = segs.map(({ x, c }) => `<i class="${c}" style="flex-grow:${x.amt.toFixed(2)}"></i>`).join("");
+  const leg = segs.slice(0, MAX).map(({ x, c }) => `<span${payIds.has(x.id) ? ' class="is-payer"' : ""}><i class="${c}"></i>${escapeHtml(name(x.id))} <b>${SYM}${formatAmt(x.amt)}</b></span>`).join("")
+    + (segs.length > MAX ? `<span>${escapeHtml(t("currency.splitPrevMore", { n: segs.length - MAX }))}</span>` : "");
+  const aria = list.map(x => name(x.id) + " " + SYM + formatAmt(x.amt)).join("、");
+  return `<div class="split-prev exp-share-bar"><div class="split-prev-head"><span>${escapeHtml(t("currency.shareBarTitle"))}</span><span>${escapeHtml(t("currency.payerRingKey"))}</span></div>
+    <div class="split-prev-bar" role="img" aria-label="${escapeHtml(aria)}">${bar}</div><div class="split-prev-leg">${leg}</div></div>`;
 }
+
+// ---------- 支出明細（點開一筆）：新版排法 ----------
+// 上：金額、日期・誰記的・類別、這筆對你的影響、（有的話）服務費／稅／加點的組成
+// 中：誰付、誰分合成一張表——一人一列，付多少、份多少、淨額；有算式的直接寫在下面（翻成看得懂的話）
+// 下：誰要還誰（箭頭）；多人付款時矩陣收在「看矩陣」裡；AI 拆單的品項表；備註原文；留言
+
+// 把算式拆成一段一段：平分／自訂／比例 N 份／自己加點／服務費／稅／稅或服務費；
+// AI 拆單前面沒有標籤的那一串是品項（1280/2+450），小算盤打的整串也是沒有標籤的
+function parseCalcParts(calc){
+  const s = String(calc || "").replace(/\s+/g, "");
+  if(!s) return [];
+  const re = /(平分|自訂|比例(\d+(?:\.\d+)?)份|自付|稅額|稅金|服務費)(-?\d+(?:\.\d+)?)/g;
+  const parts = [];
+  let m, last = 0, firstIdx = -1;
+  while((m = re.exec(s))){
+    if(firstIdx < 0) firstIdx = m.index;
+    const kind = m[1].startsWith("比例") ? "ratio" : ({ "平分": "even", "自訂": "custom", "自付": "addon", "稅額": "fee", "稅金": "tax", "服務費": "svc" })[m[1]];
+    parts.push({ kind, amt: Number(m[3]) || 0, n: m[2] || "" });
+    last = re.lastIndex;
+  }
+  const head = firstIdx < 0 ? s : s.slice(0, firstIdx).replace(/\+$/, "");
+  if(head) parts.unshift({ kind: firstIdx < 0 ? "expr" : "items", expr: head });
+  return parts;
+}
+function calcPartLabel(p){
+  switch(p.kind){
+    case "even": return t("currency.partEven");
+    case "custom": return t("currency.calcCustomLabel");
+    case "ratio": return t("currency.calcRatioLabel", { n: p.n });
+    case "addon": return t("currency.partAddon");
+    case "svc": return t("currency.calcServiceLabel");
+    case "tax": return t("currency.calcTaxOnlyLabel");
+    case "fee": return t("currency.calcTaxLabel");
+    default: return "";
+  }
+}
+const prettyExpr = x => String(x).replace(/\*/g, "×").replace(/\//g, "÷").replace(/([+\-×÷])/g, " $1 ").replace(/\s+/g, " ").trim();
+function calcPartsHTML(calc, isPayer){
+  const parts = parseCalcParts(calc);
+  if(!parts.length) return "";
+  if(parts.length === 1 && parts[0].kind === "expr"){
+    // 小算盤打的整串：付 1,500（1,200 ＋ 300）
+    return `<div class="xd-calc is-pay"><span class="xd-calc-k">${escapeHtml(t("currency.colPaid"))}</span><span class="xd-expr">${escapeHtml(prettyExpr(parts[0].expr))}</span></div>`;
+  }
+  const bits = parts.map(p => {
+    if(p.kind === "items") return `<span class="xd-part items">${escapeHtml(t("currency.partItems"))} ${escapeHtml(prettyExpr(p.expr))}</span>`;
+    if(p.kind === "expr") return `<span class="xd-part">${escapeHtml(prettyExpr(p.expr))}</span>`;
+    return `<span class="xd-part ${p.kind}">${escapeHtml(calcPartLabel(p))} ${formatAmt(p.amt)}</span>`;
+  });
+  return `<div class="xd-calc${isPayer ? " is-pay" : ""}"><span class="xd-calc-k">${escapeHtml(t(isPayer ? "currency.colPaid" : "currency.colShare"))}</span>${bits.join('<i aria-hidden="true">+</i>')}</div>`;
+}
+
+function expDetailBodyHTML(e, ctx){
+  const me = (typeof myMember !== "undefined" && myMember) || window.myMember;
+  const myId = me && me.id;
+  const name = id => id === myId ? t("dash.me") : (memberById[id] || "?");
+  const av = id => renderAvatarHTML({ id, name: memberById[id] }, "avatar-xs");
+  const meta = (window.getCategoryMeta && window.getCategoryMeta(e.description, e.note, e.category)) || null;
+  const tm = formatTime(e.created_at, e.expense_date);
+
+  // 一人一列：付、份、淨額
+  const rows = {};
+  const row = id => rows[id] || (rows[id] = { id, paid: 0, share: 0, payCalc: "", shareCalc: "" });
+  (e.payers || []).forEach(p => { const r = row(p.member_id); r.paid += Number(p.amount) || 0; if(p.calc) r.payCalc = p.calc; });
+  (e.shares || []).forEach(s => { const r = row(s.member_id); r.share += Number(s.amount) || 0; if(s.calc) r.shareCalc = s.calc; });
+  const list = Object.values(rows).filter(r => r.paid > 0.004 || r.share > 0.004)
+    .sort((a, b) => ((b.id === myId) - (a.id === myId)) || (b.paid - a.paid) || (b.share - a.share));
+
+  // 這筆對你
+  const mine = rows[myId];
+  const myNet = mine ? mine.paid - mine.share : 0;
+  const mineHtml = !mine ? `<div class="xd-mine none">${t("currency.rowNone")}</div>`
+    : myNet > 0.004 ? `<div class="xd-mine pos">${t("currency.rowFront", { amt: SYM + formatAmt(myNet) })}</div>`
+    : myNet < -0.004 ? `<div class="xd-mine neg">${t("currency.rowOwe", { amt: SYM + formatAmt(-myNet) })}</div>`
+    : `<div class="xd-mine">${t("currency.rowEven")}</div>`;
+
+  // AI 拆單的資料（下面品項表用）
+  const ai = ctx.aiData && Array.isArray(ctx.aiData.items) ? ctx.aiData : null;
+
+  const head = `<div class="xd-head">
+      <div class="xd-total">${SYM}${formatAmt(e.amount)}${conversionHint(e.amount)}</div>
+      <div class="xd-meta"><span>${escapeHtml(e.expense_date || "")}${tm ? " " + tm : ""}</span><span>${escapeHtml(t("currency.recordedBy", { name: memberById[e.created_by] || "?" }).replace(/<[^>]*>/g, ""))}</span>${meta ? `<span class="xd-cat"${meta.color ? ` style="--cat:${meta.color}"` : ""}>${escapeHtml(meta.name || "")}</span>` : ""}</div>
+      ${mineHtml}
+    </div>`;
+
+  const tableRows = list.map(r => {
+    const net = r.paid - r.share;
+    const netCls = net > 0.004 ? "pos" : net < -0.004 ? "neg" : "zero";
+    return `<div class="xd-row${r.id === myId ? " is-me" : ""}">
+        <div class="xd-row-main">
+          <span class="xd-who">${av(r.id)}<span>${escapeHtml(name(r.id))}</span></span>
+          <span class="xd-num pay">${r.paid > 0.004 ? `<small>${escapeHtml(t("currency.colPaid"))}</small>${formatAmt(r.paid)}` : ""}</span>
+          <span class="xd-num share">${r.share > 0.004 ? `<small>${escapeHtml(t("currency.colShare"))}</small>${formatAmt(r.share)}` : ""}</span>
+          <span class="xd-num net ${netCls}">${netCls === "zero" ? "±0" : (net > 0 ? "+" : "−") + formatAmt(Math.abs(net))}</span>
+        </div>
+        ${r.payCalc ? calcPartsHTML(r.payCalc, true) : ""}
+        ${r.shareCalc ? calcPartsHTML(r.shareCalc, false) : ""}
+      </div>`;
+  }).join("");
+  const whoSec = `<section class="xd-sec">
+      <h3 class="xd-h">${escapeHtml(t("currency.xdWhoTitle"))}</h3>
+      ${expShareBarHTML(e)}
+      <div class="xd-table" role="table" aria-label="${escapeHtml(t("currency.xdWhoTitle"))}">
+        <div class="xd-thead" aria-hidden="true"><span></span><span>${escapeHtml(t("currency.colPaid"))}</span><span>${escapeHtml(t("currency.colShare"))}</span><span>${escapeHtml(t("currency.colNet"))}</span></div>
+        ${tableRows}
+      </div>
+    </section>`;
+
+  // 誰要還誰
+  const flows = (ctx.flowItems || []).slice().sort((a, b) => ((b.debtorId === myId || b.creditorId === myId) - (a.debtorId === myId || a.creditorId === myId)) || (b.amount - a.amount));
+  const flowHtml = flows.length ? flows.map(f => {
+    const meIn = f.debtorId === myId || f.creditorId === myId;
+    return `<div class="xd-flow${meIn ? " is-me" : ""}">
+        <span class="xd-who">${av(f.debtorId)}<span>${escapeHtml(name(f.debtorId))}</span></span>
+        <span class="xd-arrow" aria-label="${escapeHtml(t("currency.owesTooltip", { debtor: name(f.debtorId), creditor: name(f.creditorId), amount: SYM + formatAmt(f.amount) }))}"><b>${SYM}${formatAmt(f.amount)}</b></span>
+        <span class="xd-who">${av(f.creditorId)}<span>${escapeHtml(name(f.creditorId))}</span></span>
+      </div>`;
+  }).join("") : `<p class="xd-empty">${t("currency.noDebtRelation")}</p>`;
+  const flowSec = `<section class="xd-sec">
+      <h3 class="xd-h">${escapeHtml(t("currency.xdFlowTitle"))}</h3>
+      <div class="xd-flows">${flowHtml}</div>
+      ${ctx.matrixHtml ? `<details class="xd-more"><summary>${escapeHtml(t("currency.xdShowMatrix"))}</summary><div class="exp-debt-table-wrap">${ctx.matrixHtml}</div></details>` : ""}
+    </section>`;
+
+  // AI 拆單的品項
+  let itemsSec = "";
+  if(ai && ai.items.length){
+    const rowsI = ai.items.map(it => {
+      const qty = Number(it.qty) || 1, price = Number(it.price) || 0;
+      let who = "";
+      if(it.qtyMode){
+        who = Object.keys(it.memberQty || {}).filter(id => Number(it.memberQty[id]) > 0).map(id => name(id) + " ×" + it.memberQty[id]).join("、");
+      } else {
+        who = (it.claimedMemberIds || []).map(name).join("、");
+      }
+      return `<div class="xd-item"><span class="xd-item-n">${escapeHtml(it.name || "—")}${qty > 1 ? ` <small>×${qty}</small>` : ""}</span><span class="xd-item-p">${formatAmt(price * qty)}</span><span class="xd-item-w${who ? "" : " none"}">${escapeHtml(who || t("currency.xdUnclaimed"))}</span></div>`;
+    }).join("");
+    itemsSec = `<section class="xd-sec"><h3 class="xd-h">${escapeHtml(t("currency.xdItemsTitle"))}</h3><div class="xd-items">${rowsI}</div></section>`;
+  }
+
+  // 備註：AI 拆單的備註是系統產生的分攤說明，收起來；手動寫的備註直接顯示
+  let noteSec = "";
+  if(ctx.cleanBodyText){
+    const copyBtns = `<div class="ai-copy-btn-group">
+        <button type="button" class="ai-btn-copy-compact" id="expDebtCopyCompactBtn" title="${t("currency.copyCompactTitleFull")}">${t("currency.aiCopyCompact")}</button>
+        <button type="button" class="ai-btn-copy-full" id="expDebtCopyFullBtn" title="${t("currency.aiCopyFullTitle")}">${t("currency.aiCopyFull")}</button>
+      </div>`;
+    noteSec = ai
+      ? `<section class="xd-sec"><details class="xd-more"><summary>${escapeHtml(t("currency.xdNoteRaw"))}</summary><div class="exp-debt-breakdown-content">${escapeHtml(ctx.cleanBodyText)}</div></details>${copyBtns}</section>`
+      : `<section class="xd-sec"><div class="xd-h-row"><h3 class="xd-h">${escapeHtml(t("currency.noteBreakdownTitle"))}</h3>${copyBtns}</div><div class="exp-debt-breakdown-content">${escapeHtml(ctx.cleanBodyText)}</div></section>`;
+  }
+
+  return head + whoSec + flowSec + itemsSec + noteSec;
+}
+
 function showExpenseDebtDetail(e){
   const modal = document.getElementById("expenseDebtModal");
   const titleName = document.getElementById("expDebtModalName");
@@ -6446,58 +6872,6 @@ function showExpenseDebtDetail(e){
     });
   }
 
-  // 建立付款金額字典
-  const paidMap = {};
-  (e.payers || []).forEach(p => {
-    paidMap[p.member_id] = (paidMap[p.member_id] || 0) + (Number(p.amount) || 0);
-  });
-
-  // 付款人列表（若有計算機算式則預設收合，金額左側提供 ▾ 展開按鈕，展開後於下一行靠右完整呈現）
-  const payerDetails = (e.payers || []).map(p => {
-    const name = escapeHtml(memberById[p.member_id] || "?");
-    const amt = `${SYM}${formatAmt(p.amount)}`;
-    const toggleBtn = p.calc
-      ? `<button type="button" class="exp-debt-calc-toggle" onclick="this.closest('.exp-debt-row-item-wrap').classList.toggle('is-expanded')" title="${t("currency.toggleCalcTitle")}"><span class="exp-calc-toggle-icon">▾</span></button>`
-      : "";
-    const expandRow = p.calc
-      ? `<div class="exp-debt-calc-expand-row"><div class="exp-debt-calc-badge-expanded" title="${escapeHtml(t("currency.calcFormulaTitle", {calc: p.calc}))}">${escapeHtml(p.calc)}</div></div>`
-      : "";
-
-    return `<div class="exp-debt-row-item-wrap">
-      <div class="exp-debt-row-item">
-        <span class="exp-debt-row-name">${renderAvatarHTML({ id: p.member_id, name: memberById[p.member_id] }, "avatar-xs")} ${name}</span>
-        <div class="exp-debt-row-right">
-          ${toggleBtn}
-          <b>${amt}</b>
-        </div>
-      </div>
-      ${expandRow}
-    </div>`;
-  }).join("");
-
-  // 個人分攤額列表（忠實呈現每個人該筆項目的原始分攤金額，若有算式則預設收合，金額左側提供 ▾ 展開按鈕，展開後於下一行靠右完整呈現）
-  const shareDetails = (e.shares || []).map(s => {
-    const name = escapeHtml(memberById[s.member_id] || "?");
-    const amt = `${SYM}${formatAmt(s.amount)}`;
-    const toggleBtn = s.calc
-      ? `<button type="button" class="exp-debt-calc-toggle" onclick="this.closest('.exp-debt-row-item-wrap').classList.toggle('is-expanded')" title="${t("currency.toggleCalcTitle")}"><span class="exp-calc-toggle-icon">▾</span></button>`
-      : "";
-    const expandRow = s.calc
-      ? `<div class="exp-debt-calc-expand-row"><div class="exp-debt-calc-badge-expanded" title="${escapeHtml(t("currency.calcFormulaTitle", {calc: relabelCalcText(s.calc)}))}">${escapeHtml(relabelCalcText(s.calc))}</div></div>`
-      : "";
-
-    return `<div class="exp-debt-row-item-wrap">
-      <div class="exp-debt-row-item">
-        <span class="exp-debt-row-name">${renderAvatarHTML({ id: s.member_id, name: memberById[s.member_id] }, "avatar-xs")} ${name}</span>
-        <div class="exp-debt-row-right">
-          ${toggleBtn}
-          <b>${amt}</b>
-        </div>
-      </div>
-      ${expandRow}
-    </div>`;
-  }).join("");
-
   // 構建債務流向列表（單付款人使用）
   const flowItems = [];
   Object.keys(debts).forEach(cId => {
@@ -6508,24 +6882,6 @@ function showExpenseDebtDetail(e){
       }
     });
   });
-
-  let flowsHtml = "";
-  if(flowItems.length > 0){
-    flowsHtml = flowItems.map(f => `
-      <div class="exp-debt-flow-card">
-        <div style="display:inline-flex;align-items:center;gap:6px;">
-          ${renderAvatarHTML({ id: f.debtorId, name: memberById[f.debtorId] }, "avatar-xs")}
-          <b>${escapeHtml(memberById[f.debtorId] || "?")}</b>
-          <span style="color:var(--ink-soft);font-size:12px;">${t("currency.owesInline")}</span>
-          ${renderAvatarHTML({ id: f.creditorId, name: memberById[f.creditorId] }, "avatar-xs")}
-          <b>${escapeHtml(memberById[f.creditorId] || "?")}</b>
-        </div>
-        <div class="exp-debt-flow-amount">${SYM}${formatAmt(f.amount)}</div>
-      </div>
-    `).join("");
-  } else {
-    flowsHtml = `<div style="text-align:center;padding:12px;color:var(--ink-soft);font-size:12px;">${t("currency.noDebtRelation")}</div>`;
-  }
 
   // 找出有實質債權的成員（列：應收款 > 0）與有實質債務的成員（欄：應付款 > 0）
   // 消除空白列與空白欄
@@ -6614,68 +6970,12 @@ function showExpenseDebtDetail(e){
     </tfoot>
   `;
 
-  let dynamicDebtSection = "";
-  if(isMultiPayer && creditorIds.length > 0 && debtorIds.length > 0){
-    // 多個付款人：顯示「債務關係表」（不用債務清單）
-    dynamicDebtSection = `
-      <div class="exp-debt-matrix-section">
-        <div class="exp-debt-matrix-title">${t("currency.itemDebtMatrixTitle")}</div>
-        <div class="exp-debt-table-wrap">
-          <table class="debt-matrix">
-            ${theadHtml}
-            ${tbodyHtml}
-            ${tfootHtml}
-          </table>
-        </div>
-      </div>
-    `;
-  } else {
-    // 1 個付款人：顯示「債務清單」（不用債務關係表）
-    dynamicDebtSection = `
-      <div class="exp-debt-matrix-section">
-        <div class="exp-debt-matrix-title">${t("currency.debtListTitle")}</div>
-        <div class="exp-debt-flows">
-          ${flowsHtml}
-        </div>
-      </div>
-    `;
-  }
-
-  // 備註沒有內容的話，整張「備註與分攤明細」卡片（含複製精簡版/完整版按鈕）
-  // 就不出現——沒有備註可看時，只留一個空標題反而顯得突兀。
-  let breakdownCardHtml = cleanBodyText ? `
-    <div class="exp-debt-breakdown-card">
-      <div class="exp-debt-breakdown-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span>${t("currency.noteBreakdownTitle")}</span>
-        <div class="ai-copy-btn-group">
-          <button type="button" class="ai-btn-copy-compact" id="expDebtCopyCompactBtn" title="${t("currency.copyCompactTitleFull")}">${t("currency.aiCopyCompact")}</button>
-          <button type="button" class="ai-btn-copy-full" id="expDebtCopyFullBtn" title="${t("currency.aiCopyFullTitle")}">${t("currency.aiCopyFull")}</button>
-        </div>
-      </div>
-      <div class="exp-debt-breakdown-content">${escapeHtml(cleanBodyText)}</div>
-    </div>
-  ` : '';
-
-  body.innerHTML = `
-    <div class="exp-debt-info-card">
-      <div class="exp-debt-info-top">
-        <span class="exp-debt-info-date"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span> ${escapeHtml(e.expense_date || "")}${formatTime(e.created_at, e.expense_date) ? " " + formatTime(e.created_at, e.expense_date) : ""}（${escapeHtml(memberById[e.created_by] || "?")}）</span>
-        <span class="exp-debt-info-total">${SYM}${formatAmt(e.amount)}</span>
-      </div>
-      <div class="exp-debt-info-list">
-        <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-top:2px;">${t("currency.payerListTitle")}</div>
-        ${payerDetails}
-        <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-top:8px;">${t("currency.personalShareListTitle")}</div>
-        ${shareDetails}
-      </div>
-    </div>
-
-    ${breakdownCardHtml}
-
-    ${dynamicDebtSection}
-
-    <section class="exp-cmt" id="expCmtSection" aria-label="${escapeHtml(t("cmt.title"))}"></section>
-  `;
+  // 多人付款才有的這筆矩陣：收在「看矩陣」裡，主要看上面的箭頭
+  const matrixHtml = (isMultiPayer && creditorIds.length > 0 && debtorIds.length > 0) ? `<table class="debt-matrix">${theadHtml}${tbodyHtml}${tfootHtml}</table>` : "";
+  let aiDataForDetail = null;
+  try{ aiDataForDetail = extractAiReceiptData(e, memberRows || MEMBERS || []); }catch(err){ aiDataForDetail = null; }
+  body.innerHTML = expDetailBodyHTML(e, { flowItems, matrixHtml, cleanBodyText, aiData: aiDataForDetail })
+    + `<section class="exp-cmt" id="expCmtSection" aria-label="${escapeHtml(t("cmt.title"))}"></section>`;
   renderExpenseComments(e, body.querySelector("#expCmtSection"), !!window.__sbCmtFocus);
   window.__sbCmtFocus = false;
 
@@ -8418,6 +8718,38 @@ function pairStmtData(){
   const dates = evs.map(ev => ev.date).filter(Boolean).sort();
   return { A, B, rows, openA, openB, endA, endB, net: r2(endA - endB), from: dates[0] || "", to: dates[dates.length - 1] || "" };
 }
+// 對帳單上方的累計欠款走勢：每一筆之後「誰欠誰多少」連成階梯線。
+// 零線以上＝A 欠 B、以下＝B 欠 A；線掉回零線就是結清了（打一個點）。橫軸按筆數排，不按日期，擠在同一天的帳也看得清楚
+function pairStmtChart(d){
+  const pts = [Math.round((d.openA - d.openB) * 100) / 100].concat(d.rows.map(r => Math.round((r.balA - r.balB) * 100) / 100));
+  if(pts.length < 3) return "";
+  const hi = Math.max(0, ...pts), lo = Math.min(0, ...pts);
+  if(hi - lo < 0.005) return "";
+  const W = 320, H = 104, L = 4, R = 4, T = 16, B = 20;
+  const X = i => L + i / (pts.length - 1) * (W - L - R);
+  const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let path = `M${X(0).toFixed(1)},${Y(pts[0]).toFixed(1)}`;
+  for(let i = 1; i < pts.length; i++) path += `H${X(i).toFixed(1)}V${Y(pts[i]).toFixed(1)}`;
+  const zero = Y(0);
+  const clears = pts.map((v, i) => i > 0 && Math.abs(v) < 0.005 && Math.abs(pts[i - 1]) >= 0.005 ? i : -1).filter(i => i > 0);
+  const end = pts[pts.length - 1];
+  const endTxt = Math.abs(end) < 0.005 ? t("stmt.chartClear") : (end > 0 ? t("stmt.chartOwes", { a: d.A, b: d.B }) : t("stmt.chartOwes", { a: d.B, b: d.A })) + " " + SYM + formatAmt(Math.abs(end));
+  const lastRow = d.rows[d.rows.length - 1] || {};
+  const firstDate = d.from ? pairStmtDate(d.from, false) : "", lastDate = lastRow.date ? pairStmtDate(lastRow.date, false) : "";
+  const aria = t("stmt.chartAria", { n: clears.length }) + "；" + endTxt;
+  return `<div class="pair-stmt-chart">
+    <div class="pair-stmt-chart-lb">${hi > 0.005 ? `<span>↑ ${escapeHtml(t("stmt.chartOwes", { a: d.A, b: d.B }))}</span>` : "<span></span>"}<b>${escapeHtml(endTxt)}</b></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(aria)}">
+      <line class="pair-stmt-chart-zero" x1="${L}" y1="${zero.toFixed(1)}" x2="${W - R}" y2="${zero.toFixed(1)}"/>
+      <path class="pair-stmt-chart-line" d="${path}"/>
+      ${clears.map(i => `<circle class="pair-stmt-chart-clear" cx="${X(i).toFixed(1)}" cy="${zero.toFixed(1)}" r="4"/>`).join("")}
+      <circle class="pair-stmt-chart-end" cx="${X(pts.length - 1).toFixed(1)}" cy="${Y(end).toFixed(1)}" r="4.5"/>
+      <text class="pair-stmt-chart-tx" x="${L}" y="${H - 4}">${escapeHtml(firstDate)}</text>
+      <text class="pair-stmt-chart-tx" x="${W - R}" y="${H - 4}" text-anchor="end">${escapeHtml(lastDate)}</text>
+    </svg>
+    <div class="pair-stmt-chart-lb is-bottom">${lo < -0.005 ? `<span>↓ ${escapeHtml(t("stmt.chartOwes", { a: d.B, b: d.A }))}</span>` : "<span></span>"}${clears.length ? `<span class="pair-stmt-chart-key">${escapeHtml(t("stmt.chartClearKey"))}</span>` : ""}</div>
+  </div>`;
+}
 function pairStmtDate(d, withYear){
   if(!d) return "";
   const [y, m, day] = d.split("-");
@@ -8472,6 +8804,7 @@ function renderPairStatement(){
         <b>${escapeHtml(t("stmt.heading", { a: d.A, b: d.B }))}</b><span>${escapeHtml(CURRENCY)}</span>
       </div>
       <div class="pair-stmt-period">${escapeHtml(pairStmtDate(d.from, true))} – ${escapeHtml(pairStmtDate(d.to, true))} · ${escapeHtml(rangeLabel)} · ${escapeHtml(t("stmt.count", { n: d.rows.length }))}</div>
+      ${pairStmtChart(d)}
       <div class="pair-stmt-cumnote">${escapeHtml(t("stmt.cumNote") + t("stmt.colorNote"))}</div>
       <table class="pair-stmt-table">
         <colgroup><col class="c-item"><col class="c-amt"><col class="c-amt"></colgroup>

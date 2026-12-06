@@ -22,7 +22,9 @@
 //   participantIds  分攤名單（member id 陣列）
 //   payerIds      代墊付款人 id 陣列（用來決定餘數優先分給誰）
 //   addonAmounts  { memberId: 金額 } 個人加點/共同品項，已經是算好的最終金額
-export function computeEqualSplitShares({ subtotal, taxAmount, taxSplitMode, participantIds, payerIds, addonAmounts }){
+export function computeEqualSplitShares({ subtotal, taxAmount, taxSplitMode, participantIds, payerIds, addonAmounts, taxLabel }){
+  // taxLabel：算式裡稅費那一段叫什麼——「服務費」「稅金」或不確定時的「稅額」（顯示成「稅／服務費」）
+  const TL = taxLabel || "稅額";
   const addons = addonAmounts || {};
   const n = participantIds.length;
   let totalAddon = 0;
@@ -80,9 +82,9 @@ export function computeEqualSplitShares({ subtotal, taxAmount, taxSplitMode, par
     const finalVal = baseVal + taxVal;
     const add = Number(addons[id]) || 0;
     let calc = "";
-    if(add > 0 && taxVal > 0) calc = `平分${baseVal - add}+自付${add}+稅額${taxVal}`;
+    if(add > 0 && taxVal > 0) calc = `平分${baseVal - add}+自付${add}+${TL}${taxVal}`;
     else if(add > 0) calc = `平分${baseVal - add}+自付${add}`;
-    else if(taxVal > 0) calc = `平分${baseVal}+稅額${taxVal}`;
+    else if(taxVal > 0) calc = `平分${baseVal}+${TL}${taxVal}`;
     const obj = { member_id: id, amount: finalVal };
     if(calc) obj.calc = calc;
     return obj;
@@ -108,7 +110,9 @@ export function computeEqualSplitShares({ subtotal, taxAmount, taxSplitMode, par
 //   taxAmount     服務費/稅額（0 表示沒有）
 //   taxSplitMode  "ratio" 或 "equal"
 //   rows          [{ member_id, amount, calc? }]，amount 是使用者填的自訂金額（已排除 0/空白列）
-export function computeCustomSplitShares({ subtotal, taxAmount, taxSplitMode, rows }){
+export function computeCustomSplitShares({ subtotal, taxAmount, taxSplitMode, rows, taxLabel }){
+  // taxLabel：算式裡稅費那一段叫什麼——「服務費」「稅金」或不確定時的「稅額」（顯示成「稅／服務費」）
+  const TL = taxLabel || "稅額";
   if(!(taxAmount > 0)){
     return rows.map(r => {
       const obj = { member_id: r.member_id, amount: r.amount };
@@ -136,7 +140,7 @@ export function computeCustomSplitShares({ subtotal, taxAmount, taxSplitMode, ro
 
   return rows.map(r => {
     const taxVal = memberTax[r.member_id] || 0;
-    const calc = taxVal > 0 ? `自訂${r.amount}+稅額${taxVal}` : (r.calc || "");
+    const calc = taxVal > 0 ? `自訂${r.amount}+${TL}${taxVal}` : (r.calc || "");
     const obj = { member_id: r.member_id, amount: r.amount + taxVal };
     if(calc) obj.calc = calc;
     return obj;
@@ -156,7 +160,9 @@ export function computeCustomSplitShares({ subtotal, taxAmount, taxSplitMode, ro
 //   rows          [{ member_id, weight }]，weight 是使用者填的正數份數
 //   payerIds      代墊付款人 id 陣列（用來決定餘數優先分給誰）
 //   addonAmounts  { memberId: 金額 } 個人加點/共同品項，已經是算好的最終金額
-export function computeRatioSplitShares({ subtotal, taxAmount, taxSplitMode, rows, payerIds, addonAmounts }){
+export function computeRatioSplitShares({ subtotal, taxAmount, taxSplitMode, rows, payerIds, addonAmounts, taxLabel }){
+  // taxLabel：算式裡稅費那一段叫什麼——「服務費」「稅金」或不確定時的「稅額」（顯示成「稅／服務費」）
+  const TL = taxLabel || "稅額";
   const addons = addonAmounts || {};
   const participantIds = rows.map(r => r.member_id);
   const weights = {};
@@ -230,9 +236,9 @@ export function computeRatioSplitShares({ subtotal, taxAmount, taxSplitMode, row
     const add = Number(addons[id]) || 0;
     const baseLabel = useEqualFallback ? `平分${baseVal - add}` : `比例${weights[id]}份${baseVal - add}`;
     let calc = "";
-    if(add > 0 && taxVal > 0) calc = `${baseLabel}+自付${add}+稅額${taxVal}`;
+    if(add > 0 && taxVal > 0) calc = `${baseLabel}+自付${add}+${TL}${taxVal}`;
     else if(add > 0) calc = `${baseLabel}+自付${add}`;
-    else if(taxVal > 0) calc = `${baseLabel}+稅額${taxVal}`;
+    else if(taxVal > 0) calc = `${baseLabel}+${TL}${taxVal}`;
     const obj = { member_id: id, amount: finalVal };
     if(calc) obj.calc = calc;
     return obj;

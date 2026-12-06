@@ -56,7 +56,7 @@
 .pwa-splash-logo{
   width:68px;
   height:68px;
-  filter:drop-shadow(0 8px 24px rgba(99, 106, 177,.35));
+  filter:drop-shadow(0 8px 24px color-mix(in srgb, var(--btn-primary) 35%, transparent));
 }
 .pwa-splash-logo .s1,
 .pwa-splash-logo .s2,
@@ -90,7 +90,7 @@
 /* ---------- 1. 全域跨平台微透細緻滾動條 ---------- */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(99, 106, 177, 0.28) transparent;
+  scrollbar-color: color-mix(in srgb, var(--btn-primary) 28%, transparent) transparent;
 }
 :root[data-theme="dark"] * {
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
@@ -113,8 +113,6 @@ button,
 .matrix-cell,
 .calc-display,
 input[type="number"],
-.donut-legend-pct,
-.donut-legend-amt,
 .ledger-row-balance,
 .badge-count,
 .badge {
@@ -157,7 +155,7 @@ input[type="password"]:focus, input[type="date"]:focus, select:focus,
 textarea:focus, .amt-row-input:focus, .search-inp:focus {
   outline: none !important;
   border-color: var(--btn-primary) !important;
-  box-shadow: 0 0 0 3px rgba(99, 106, 177, 0.22) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--btn-primary) 22%, transparent) !important;
 }
 :root[data-theme="dark"] input[type="text"]:focus,
 :root[data-theme="dark"] input[type="number"]:focus,
@@ -168,7 +166,7 @@ textarea:focus, .amt-row-input:focus, .search-inp:focus {
 :root[data-theme="dark"] textarea:focus,
 :root[data-theme="dark"] .amt-row-input:focus,
 :root[data-theme="dark"] .search-inp:focus {
-  box-shadow: 0 0 0 3px rgba(198, 183, 254, 0.25) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--btn-primary) 25%, transparent) !important;
 }
 
 /* ---------- 5. 防止手機彈窗與下拉選單滾動穿透 (Overscroll Contain) ---------- */
@@ -349,7 +347,7 @@ body::after{
   color:var(--btn-primary-fg) !important;
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary)) !important;
   border-color:var(--btn-primary) !important;
-  box-shadow:0 3px 10px rgba(99, 106, 177,.3) !important;
+  box-shadow:0 3px 10px color-mix(in srgb, var(--btn-primary) 30%, transparent) !important;
 }
 :root[data-theme="dark"] .app-header .nav-links a.current,
 :root[data-theme="dark"] .nav-dropdown-btn.current{
@@ -409,13 +407,13 @@ body::after{
   box-shadow:none !important;
 }
 .nav-dropdown-item.active{
-  background:rgba(99, 106, 177,.15) !important;
-  color:#8C7FB0 !important;
+  background:color-mix(in srgb, var(--btn-primary) 15%, transparent) !important;
+  color:color-mix(in srgb, var(--btn-primary) 70%, #fff) !important;
   font-weight:700 !important;
 }
 :root[data-theme="dark"] .nav-dropdown-item.active{
-  background:rgba(179,166,214,.18) !important;
-  color:#B3A6D6 !important;
+  background:color-mix(in srgb, var(--btn-primary) 18%, transparent) !important;
+  color:color-mix(in srgb, var(--btn-primary) 45%, #fff) !important;
 }
 .nav-dropdown-code{
   font-family:"Noto Sans TC",monospace;
@@ -448,7 +446,7 @@ body::after{
   transition:box-shadow .25s ease, transform .2s ease, border-color .2s ease;
 }
 .card:hover{
-  box-shadow:0 22px 50px rgba(60, 64, 110,.18);
+  box-shadow:0 22px 50px color-mix(in srgb, var(--btn-primary) 18%, transparent);
   border-color:color-mix(in srgb, var(--btn-primary) 35%, var(--card-border));
 }
 :root[data-theme="dark"] .card:hover{
@@ -548,13 +546,13 @@ textarea{ resize:vertical; min-height:70px; }
    確保跟未選取的灰底放在一起還是一眼就看得出差異），不顯示原生 checkbox 方框 */
 .check-pill input[type="checkbox"]{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .check-pill.checked{
-  border-color:#636AB1;
+  border-color:var(--btn-primary);
   background:#EDEAF5;
   color:var(--ink);
   font-weight:700;
-  box-shadow:0 2px 8px rgba(99, 106, 177,.18);
+  box-shadow:0 2px 8px color-mix(in srgb, var(--btn-primary) 18%, transparent);
 }
-:root[data-theme="dark"] .check-pill.checked{ background:color-mix(in srgb, #636AB1 22%, var(--line)); }
+:root[data-theme="dark"] .check-pill.checked{ background:color-mix(in srgb, var(--btn-primary) 22%, var(--line)); }
 
 .amt-grid{
   display:grid;
@@ -615,7 +613,7 @@ textarea{ resize:vertical; min-height:70px; }
   outline:none;
   border-color:var(--btn-primary);
   background:var(--paper);
-  box-shadow:0 0 0 2px rgba(99, 106, 177,0.15);
+  box-shadow:0 0 0 2px color-mix(in srgb, var(--btn-primary) 15%, transparent);
 }
 .amt-row-calc-btn{
   flex:0 0 28px;
@@ -750,17 +748,17 @@ textarea{ resize:vertical; min-height:70px; }
   transition:transform .1s ease, background .15s ease;
 }
 .calc-key:active{ transform:scale(.92); background:var(--line); }
-.calc-key-op{ color:#636AB1; font-weight:700; }
-.calc-key-op:active{ background:#636AB11F; }
+.calc-key-op{ color:var(--btn-primary); font-weight:700; }
+.calc-key-op:active{ background:color-mix(in srgb, var(--btn-primary) 12%, transparent); }
 .calc-key-paren{ color:var(--ink-soft); }
 .calc-key-eq{
   grid-column:span 4;
-  background:#636AB1;
-  border-color:#636AB1;
+  background:var(--btn-primary);
+  border-color:var(--btn-primary);
   color:#FFFFFF;
   font-weight:700;
 }
-.calc-key-eq:active{ background:#6B5D8C; }
+.calc-key-eq:active{ background:color-mix(in srgb, var(--btn-primary) 82%, #000); }
 .calc-key-zero{ grid-column:span 2; }
 
 /* ---------- 設定彈窗（跟小計算機共用 .calc-modal 遮罩樣式）---------- */
@@ -1108,7 +1106,7 @@ button.dd-btn {
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary)) !important;
   color:#FFFFFF !important;
   border-color:transparent !important;
-  box-shadow:0 3px 10px rgba(99, 106, 177,.35) !important;
+  box-shadow:0 3px 10px color-mix(in srgb, var(--btn-primary) 35%, transparent) !important;
   font-weight:700 !important;
 }
 .split-mode-btn.active *{
@@ -1264,8 +1262,8 @@ button.dd-btn {
 }
 .icon-btn:active{ transform:scale(.92); background:var(--line); }
 .icon-btn:not(.active):not(:disabled):hover{ border-color:var(--accent-text); }
-.icon-btn.active{ background:#636AB1; border-color:#636AB1; }
-.icon-btn.active:active{ background:#6B5D8C; }
+.icon-btn.active{ background:var(--btn-primary); border-color:var(--btn-primary); }
+.icon-btn.active:active{ background:color-mix(in srgb, var(--btn-primary) 82%, #000); }
 .icon-btn:disabled{ opacity:.5; cursor:default; }
 @keyframes notifyShake{
   0%, 100%{ transform:rotate(0); }
@@ -1371,7 +1369,7 @@ button.dd-btn {
   box-shadow:0 1px 3px rgba(0,0,0,.04);
   transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
 }
-.exp-edit:hover{ background:#636AB1; color:#FFFFFF; border-color:#636AB1; transform:scale(1.06); }
+.exp-edit:hover{ background:var(--btn-primary); color:#FFFFFF; border-color:var(--btn-primary); transform:scale(1.06); }
 .exp-edit:active{ transform:scale(.92); }
 .exp-del:hover{ background:var(--negative-text); color:#FFFFFF; border-color:var(--negative-text); transform:scale(1.06); }
 .exp-del:active{ transform:scale(.92); }
@@ -1399,7 +1397,7 @@ button.dd-btn {
 .login-mode-switch-btn.active{
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary));
   color:var(--btn-primary-fg);
-  box-shadow:0 2px 8px rgba(99, 106, 177,.3);
+  box-shadow:0 2px 8px color-mix(in srgb, var(--btn-primary) 30%, transparent);
 }
 :root[data-theme="dark"] .login-mode-switch-btn.active{
   color:#1C142B;
@@ -1414,7 +1412,7 @@ button.dd-btn {
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary));
   color:var(--btn-primary-fg);
   font-weight:700;
-  box-shadow:0 2px 8px rgba(99, 106, 177,.3);
+  box-shadow:0 2px 8px color-mix(in srgb, var(--btn-primary) 30%, transparent);
 }
 :root[data-theme="dark"] .login-card .filter-type-toggle .split-mode-btn.active{
   color:#1C142B;
@@ -1447,7 +1445,7 @@ button.dd-btn {
 .login-card .dd-btn:focus{
   outline:none;
   border-color:var(--btn-primary);
-  box-shadow:0 0 0 3px rgba(99, 106, 177,.2);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--btn-primary) 20%, transparent);
 }
 .login-card input::placeholder{ color:var(--ink-soft); opacity:.6; }
 
@@ -1459,7 +1457,7 @@ button.dd-btn {
   font-size:14.5px;
   font-weight:700;
   margin-top:16px;
-  box-shadow:0 4px 16px rgba(99, 106, 177,.3);
+  box-shadow:0 4px 16px color-mix(in srgb, var(--btn-primary) 30%, transparent);
   border:none;
   width:100%;
   cursor:pointer;
@@ -1547,7 +1545,7 @@ button.dd-btn {
   left:0;
   border-radius:999px;
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary));
-  box-shadow:0 2px 8px rgba(99, 106, 177,.35);
+  box-shadow:0 2px 8px color-mix(in srgb, var(--btn-primary) 35%, transparent);
   transition:transform .28s cubic-bezier(.16,1,.3,1), width .28s cubic-bezier(.16,1,.3,1);
   z-index:0;
   pointer-events:none;
@@ -1584,7 +1582,7 @@ button.dd-btn {
 }
 :root[data-theme="dark"] .tab-indicator{
   background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary)) !important;
-  box-shadow:0 2px 10px rgba(99, 106, 177, 0.45) !important;
+  box-shadow:0 2px 10px color-mix(in srgb, var(--btn-primary) 45%, transparent) !important;
 }
 :root[data-theme="dark"] .app-tab:not(.active){
   color:var(--ink-soft);
@@ -1658,7 +1656,7 @@ button.dd-btn {
   cursor:pointer;
   transition:color .12s ease, background-color .12s ease, border-color .12s ease, box-shadow .12s ease, opacity .12s ease, transform .12s ease, filter .12s ease;
 }
-.chart-gran-option:hover{ background:rgba(99, 106, 177,.12); color:var(--btn-primary); }
+.chart-gran-option:hover{ background:color-mix(in srgb, var(--btn-primary) 12%, transparent); color:var(--btn-primary); }
 .chart-gran-option.active{ background:var(--btn-primary); color:#FFFFFF; font-weight:700; }
 
 /* ---------- 🔔 站內通知夾 ---------- */
@@ -1770,7 +1768,7 @@ button.dd-btn {
 .notif-item-del:hover{ opacity:1; background:color-mix(in srgb, var(--negative-text) 12%, transparent); color:var(--negative-text); }
 :root[data-theme="dark"] .chart-gran-option{ color:#F5F4F8; }
 :root[data-theme="dark"] .chart-gran-option:hover{ background:rgba(255,255,255,.08); color:#FFFFFF; }
-:root[data-theme="dark"] .chart-gran-option.active{ background:#52417C !important; color:#FFFFFF !important; font-weight:700 !important; }
+:root[data-theme="dark"] .chart-gran-option.active{ background:color-mix(in srgb, var(--btn-primary) 75%, #000) !important; color:#FFFFFF !important; font-weight:700 !important; }
 
 /* 全站通用的自訂下拉選單，外觀跟上面債務趨勢圖的日/週/月/年選單同一套語言
    （藥丸形按鈕＋浮動卡片選單），但做成滿版的表單控制項、選項文字靠左對齊——
@@ -1847,7 +1845,7 @@ button.dd-btn {
   text-overflow:ellipsis;
   transition:color .12s ease, background-color .12s ease, border-color .12s ease, box-shadow .12s ease, opacity .12s ease, transform .12s ease, filter .12s ease;
 }
-.dd-option:hover{ background:rgba(99, 106, 177,.12); color:var(--btn-primary); }
+.dd-option:hover{ background:color-mix(in srgb, var(--btn-primary) 12%, transparent); color:var(--btn-primary); }
 .dd-option.active{ background:var(--btn-primary); color:#FFFFFF; font-weight:700; }
 .dd-option:disabled{ color:var(--ink-soft); cursor:default; opacity:.6; }
 
@@ -1859,7 +1857,7 @@ button.dd-btn {
   color:#FFFFFF;
 }
 :root[data-theme="dark"] .dd-option.active{
-  background:#52417C !important;
+  background:color-mix(in srgb, var(--btn-primary) 75%, #000) !important;
   color:#FFFFFF !important;
   font-weight:700 !important;
 }
@@ -1930,7 +1928,7 @@ button.dd-btn {
 }
 :root[data-theme="dark"] .debt-matrix tr.matrix-row-hover td.matrix-cell:not(.has-debt),
 :root[data-theme="dark"] .debt-matrix td.matrix-col-hover:not(.has-debt) {
-  background: rgba(99, 106, 177, 0.22) !important;
+  background: color-mix(in srgb, var(--btn-primary) 22%, transparent) !important;
 }
 
 /* small text/spacing helpers shared across pages */
@@ -2169,7 +2167,7 @@ button.dd-btn {
 }
 .btn-repay-direct:hover{
   background:var(--btn-primary);
-  box-shadow:0 6px 20px rgba(99, 106, 177,.45);
+  box-shadow:0 6px 20px color-mix(in srgb, var(--btn-primary) 45%, transparent);
   transform:translateY(-1px);
 }
 .btn-repay-direct:active{
@@ -2186,7 +2184,7 @@ button.dd-btn {
   background:color-mix(in srgb, var(--btn-primary) 20%, var(--card));
   border-color:var(--btn-primary);
   transform:translateY(-1px);
-  box-shadow:0 4px 12px rgba(99, 106, 177,.18);
+  box-shadow:0 4px 12px color-mix(in srgb, var(--btn-primary) 18%, transparent);
 }
 .btn-twd-settle:active{
   transform:scale(.98);
@@ -2562,8 +2560,8 @@ button.dd-btn {
 /* 確保彈窗完全實色遮蔽，不透出底層遮罩色，保持純淨質感 */
 .calc-modal .calc-card{
   background:#FFFFFF !important;
-  border:1px solid rgba(99, 106, 177, 0.16) !important;
-  box-shadow:0 24px 60px rgba(70, 55, 105, 0.22), 0 4px 16px rgba(0,0,0,0.06) !important;
+  border:1px solid color-mix(in srgb, var(--btn-primary) 16%, transparent) !important;
+  box-shadow:0 24px 60px color-mix(in srgb, var(--btn-primary) 22%, transparent), 0 4px 16px rgba(0,0,0,0.06) !important;
 }
 :root[data-theme="dark"] .calc-modal .calc-card{
   background:#242428 !important;
@@ -2681,7 +2679,7 @@ button.dd-btn {
    的群組切換），維持 eyebrow 原本置中、等寬字體、小寫間距的觀感，只是
    從純文字換成可以點的膠囊。*/
 .whoami-avatar{
-  box-shadow:0 2px 6px rgba(99, 106, 177,.3);
+  box-shadow:0 2px 6px color-mix(in srgb, var(--btn-primary) 30%, transparent);
   border-color:var(--btn-primary);
 }
 
@@ -2766,8 +2764,8 @@ button.dd-btn {
   padding:22px 20px;
   border-radius:26px;
   background:#FFFFFF !important;
-  border:1px solid rgba(99, 106, 177, 0.16) !important;
-  box-shadow:0 24px 60px rgba(70, 55, 105, 0.22), 0 4px 16px rgba(0,0,0,0.06) !important;
+  border:1px solid color-mix(in srgb, var(--btn-primary) 16%, transparent) !important;
+  box-shadow:0 24px 60px color-mix(in srgb, var(--btn-primary) 22%, transparent), 0 4px 16px rgba(0,0,0,0.06) !important;
 }
 @keyframes expandCalcIn{
   from{ opacity: 0; transform: translateY(-4px); }
@@ -3042,13 +3040,13 @@ button.dd-btn {
   display:inline-flex;
   align-items:center;
   gap:6px;
-  box-shadow:0 3px 10px rgba(99, 106, 177,.28);
+  box-shadow:0 3px 10px color-mix(in srgb, var(--btn-primary) 28%, transparent);
   transition:color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .18s ease, transform .18s ease, filter .18s ease;
   white-space:nowrap;
 }
 .btn-ai-receipt:hover{
   transform:translateY(-1px);
-  box-shadow:0 5px 14px rgba(99, 106, 177,.38);
+  box-shadow:0 5px 14px color-mix(in srgb, var(--btn-primary) 38%, transparent);
 }
 .btn-ai-receipt:active{
   transform:scale(.96);
@@ -3104,7 +3102,7 @@ button.dd-btn {
   background: var(--btn-primary);
   color: #FFFFFF;
   border-color: var(--btn-primary);
-  box-shadow: 0 1.5px 4px rgba(108,92,231,0.25);
+  box-shadow: 0 1.5px 4px color-mix(in srgb, var(--btn-primary) 25%, transparent);
 }
 
 .ai-tax-split-toggle{
@@ -3129,7 +3127,7 @@ button.dd-btn {
   color: #FFFFFF;
   border-color: var(--btn-primary);
   font-weight: 700;
-  box-shadow: 0 2px 5px rgba(108,92,231,0.2);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--btn-primary) 20%, transparent);
 }
 .ai-receipt-item-price::-webkit-inner-spin-button,
 .ai-receipt-item-price::-webkit-outer-spin-button{
@@ -3165,7 +3163,7 @@ button.dd-btn {
 .ai-avatar-bubble.active{
   background: linear-gradient(135deg, var(--logo-grad-a, #636AB1), var(--btn-primary, #4F569A));
   border-color: transparent;
-  box-shadow: 0 2.5px 8px rgba(99, 106, 177, 0.32);
+  box-shadow: 0 2.5px 8px color-mix(in srgb, var(--btn-primary) 32%, transparent);
 }
 .ai-receipt-member-badge b,
 .ai-receipt-member-amt{
@@ -3181,7 +3179,7 @@ button.dd-btn {
   color:#FFFFFF;
   border-color:var(--btn-primary);
   font-weight:700;
-  box-shadow:0 2px 5px rgba(108,92,231,0.2);
+  box-shadow:0 2px 5px color-mix(in srgb, var(--btn-primary) 20%, transparent);
 }
 
 /* ============================================================
@@ -3220,13 +3218,13 @@ button.dd-btn {
 
 /* Floating interactive button elevation */
 .btn:hover, .btn-wide:hover, .app-header .nav-links a:hover {
-  box-shadow: 0 6px 18px rgba(99, 106, 177, 0.22);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--btn-primary) 22%, transparent);
 }
 
 /* Input focus soothing aura */
 input:focus, select:focus, textarea:focus {
   border-color: var(--btn-primary) !important;
-  box-shadow: 0 0 0 3.5px rgba(99, 106, 177, 0.16) !important;
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--btn-primary) 16%, transparent) !important;
 }
 
 /* ============================================================
@@ -3318,7 +3316,7 @@ input:focus, select:focus, textarea:focus {
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1.5px solid color-mix(in srgb, var(--btn-primary) 35%, var(--card-border));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(99, 106, 177, 0.18);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), 0 2px 8px color-mix(in srgb, var(--btn-primary) 18%, transparent);
   font-size: 13.5px;
   color: var(--ink);
   animation: sbToastSlideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -3402,7 +3400,7 @@ input:focus, select:focus, textarea:focus {
   color: var(--btn-primary) !important;
   border-color: var(--btn-primary);
   font-weight: 700;
-  box-shadow: 0 1px 4px rgba(99, 106, 177, 0.2);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--btn-primary) 20%, transparent);
 }
 @keyframes sbToastSlideDown {
   from {
@@ -3500,16 +3498,6 @@ input:focus, select:focus, textarea:focus {
   color:#fff;
   box-shadow:0 1px 4px rgba(0,0,0,0.15);
 }
-.donut-svg-wrap{
-  position:relative;
-  width:180px;
-  height:180px;
-  flex-shrink:0;
-}
-.donut-slice{
-  cursor:pointer;
-  animation:donutSliceSpringIn 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
 @keyframes donutSliceSpringIn{
   0%{
     opacity:0;
@@ -3524,44 +3512,10 @@ input:focus, select:focus, textarea:focus {
     transform:scale(1) rotate(0deg);
   }
 }
-.donut-slice:hover,
-.donut-slice.active{
-  stroke-width:28px !important;
-  opacity:1 !important;
-  filter:drop-shadow(0 0 10px var(--slice-glow, rgba(99, 106, 177, 0.75)));
-}
-.donut-center-info{
-  position:absolute;
-  inset:0;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
-  pointer-events:none;
-  transition:transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
 @keyframes donutCenterPop{
   0%{ transform:scale(0.85); opacity:0.7; }
   50%{ transform:scale(1.12); opacity:1; }
   100%{ transform:scale(1); opacity:1; }
-}
-.donut-legend-item{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:5px 8px;
-  border-radius:8px;
-  background:color-mix(in srgb, var(--paper) 40%, var(--card));
-  border:1px solid transparent;
-  cursor:pointer;
-  transition:color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
-}
-.donut-legend-item:hover,
-.donut-legend-item.active{
-  background:color-mix(in srgb, var(--btn-primary) 12%, var(--card));
-  border-color:color-mix(in srgb, var(--btn-primary) 28%, var(--line));
-  transform:translateX(2px);
 }
 
 /* ============================================================
@@ -3765,14 +3719,6 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Donut Slice Smooth Focus */
-.donut-slice {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, filter 0.2s ease;
-  transform-origin: center;
-}
-.donut-slice:hover {
-  filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.18));
-  opacity: 0.95;
-}
 
 /* Smooth Progress & Comparison Bar Fills */
 
@@ -3797,10 +3743,10 @@ input:focus, select:focus, textarea:focus {
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(91, 77, 128, 0.38), 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--btn-primary) 38%, transparent), 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 .quick-exp-fab:hover {
-  box-shadow: 0 12px 30px rgba(91, 77, 128, 0.48), 0 4px 10px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--btn-primary) 48%, transparent), 0 4px 10px rgba(0, 0, 0, 0.16);
 }
 .quick-exp-fab:active {
   transform: scale(0.95);
@@ -3820,11 +3766,11 @@ input:focus, select:focus, textarea:focus {
 }
 @keyframes sbLedgerRipple {
   0% {
-    box-shadow: 0 0 0 0 rgba(99, 106, 177, 0.7);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--btn-primary) 70%, transparent);
     transform: scale(0.97);
   }
   50% {
-    box-shadow: 0 0 22px 8px rgba(99, 106, 177, 0.38);
+    box-shadow: 0 0 22px 8px color-mix(in srgb, var(--btn-primary) 38%, transparent);
     transform: scale(1.025);
   }
   100% {
@@ -4868,7 +4814,7 @@ html body .sb-record-actions button:focus-visible{ outline:2px solid var(--btn-p
 @media (prefers-reduced-motion:reduce){ html body .sb-record-pop{ animation:none; } }
 
 /* 所有彈出視窗共用同一套背景和卡片：改這裡就全站一起變 */
-:root{ --sb-scrim:rgba(16,14,30,.5); --sb-scrim-blur:blur(3px); --sb-pop-bg:#FFFFFF; --sb-pop-border:rgba(99,106,177,.16); --sb-pop-shadow:0 24px 60px rgba(16,14,30,.24); }
+:root{ --sb-scrim:rgba(16,14,30,.5); --sb-scrim-blur:blur(3px); --sb-pop-bg:#FFFFFF; --sb-pop-border:color-mix(in srgb, var(--btn-primary) 16%, transparent); --sb-pop-shadow:0 24px 60px rgba(16,14,30,.24); }
 :root[data-theme="dark"]{ --sb-scrim-blur:blur(10px); --sb-pop-bg:#242428; --sb-pop-border:rgba(255,255,255,.12); --sb-pop-shadow:0 28px 70px rgba(0,0,0,.7); }
 html body .calc-modal, html body .sb-record-overlay, html body .sb-moment, html body .sb-sheet-backdrop.open{ background:var(--sb-scrim); -webkit-backdrop-filter:var(--sb-scrim-blur); backdrop-filter:var(--sb-scrim-blur); }
 html body .calc-modal .calc-card, html body .sb-record-pop, html body .sb-sheet{ background:var(--sb-pop-bg) !important; border:1px solid var(--sb-pop-border) !important; box-shadow:var(--sb-pop-shadow) !important; }

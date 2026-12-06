@@ -2396,12 +2396,15 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
 
         // 2. 分攤人與份額校驗
         const activeMembers = (deps.getState().MEMBERS || []).filter(m => deps.showLeftMembers || !m.left_at);
+        // 算式裡稅費那一段的名稱：收據上只有服務費／只有稅就寫那個，兩種都有寫「稅額」（顯示成「稅／服務費」）
+        const svcAmt = Number(currentReceiptData && currentReceiptData.serviceCharge) || 0, taxAmt0 = Number(currentReceiptData && currentReceiptData.tax) || 0;
+        const feeLabel = svcAmt > 0 && taxAmt0 > 0 ? "稅額" : taxAmt0 > 0 ? "稅金" : "服務費";
         let shares = activeMembers.filter(m => (memberCalcMap[m.id]?.total || 0) > 0).map(m => {
           const d = memberCalcMap[m.id];
           return {
             member_id: m.id,
             amount: d.total,
-            calc: d.formulas.join("+") + (d.taxShare ? `+服務費${roundAmt(d.taxShare)}` : "")
+            calc: d.formulas.join("+") + (d.taxShare ? `+${feeLabel}${roundAmt(d.taxShare)}` : "")
           };
         });
 

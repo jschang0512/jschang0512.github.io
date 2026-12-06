@@ -30,16 +30,16 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=f02b57bf3b">
-<link rel="stylesheet" href="currency.css?v=ad4dd1efd1">
+<link rel="stylesheet" href="shared.css?v=8f4fd2a7b0">
+<link rel="stylesheet" href="currency.css?v=8192193481">
 <script src="holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.js?v=c9fc2628a7"></script>
+<script src="i18n.js?v=f59f484ff3"></script>
 <script src="currencies.js?v=7c67460b0e"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=f7cf49d62e"></script>
+<script src="version.js?v=656269272b"></script>
 <script src="notif-text.js?v=aa30591492"></script>
-<script src="shared-ui.js?v=c42082beab"></script>
+<script src="shared-ui.js?v=d6af313822"></script>
 <script src="paipai.js?v=d376b3ab85"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
 <script src="app-banner.js" defer></script>
@@ -335,6 +335,13 @@ if("serviceWorker" in navigator){
             <div class="exp-addons-body hidden" id="expTaxBody">
               <div class="exp-addons-hint" data-i18n="currency.taxHint">若有餐廳服務費、消費稅或附加稅額，在此填入金額並選擇分配方式。系統會自動計算各成員最終應付金額。</div>
 
+              <label class="exp-addon-label" id="expTaxKindLabel" data-i18n="currency.taxKindLabel">加的是？</label>
+              <div class="filter-type-toggle tax-kind" id="expTaxKind" role="group" aria-labelledby="expTaxKindLabel">
+                <button type="button" class="split-mode-btn" data-tax-kind="service" aria-pressed="false" data-i18n="currency.taxKindService">服務費</button>
+                <button type="button" class="split-mode-btn" data-tax-kind="tax" aria-pressed="false" data-i18n="currency.taxKindTax">稅</button>
+                <button type="button" class="split-mode-btn" data-tax-kind="both" aria-pressed="false" data-i18n="currency.taxKindBoth">都有</button>
+              </div>
+              <p class="exp-addons-hint tax-kind-hint" data-i18n="currency.taxKindHint">選了明細才會寫對；不選就顯示「稅／服務費」</p>
               <label class="exp-addon-label" data-i18n="currency.taxAmountLabel">服務費 / 稅額金額</label>
               <div class="input-calc-wrap exp-addon-calc-wrap">
                 <input type="number" id="expTaxAmount" data-i18n-placeholder="currency.taxAmountPlaceholder" placeholder="例如 85" min="0" step="1">
@@ -417,6 +424,7 @@ if("serviceWorker" in navigator){
           <div class="exp-addons-tax-warn hidden" id="expSharesTaxWarn" data-i18n="currency.addonsTaxWarn">下面請填「未稅」金額——服務費/稅會由系統依你選的方式自動計算。</div>
           <div class="amt-grid hidden" id="expSharesCustom"></div>
           <div class="sum-check" id="shareSumCheck"></div>
+          <div class="split-prev hidden" id="expSplitPreview" aria-live="polite"></div>
         </div>
 
         <div class="exp-form-section sec-note hidden">
@@ -463,6 +471,7 @@ if("serviceWorker" in navigator){
         <select id="repayTo"></select>
         <label id="repayAmountLabel"></label>
         <input type="number" id="repayAmount" data-i18n-placeholder="currency.repayAmountPlaceholder" placeholder="例如 500" min="1" step="1">
+        <div class="repay-prev hidden" id="repayPreview" aria-live="polite"></div>
         <label data-i18n="common.note">備註（選填）</label>
         <input type="text" id="repayNote" data-i18n-placeholder="currency.repayNotePlaceholder" placeholder="例如 現金當面給、轉帳">
         <label data-i18n="common.date">日期</label>
@@ -1213,6 +1222,6 @@ window.renderNavLinks = function(){
 };
 window.renderNavLinks();
 </script>
-<script src="app.js?v=cbe4374dac"></script>
+<script src="app.js?v=14a2eeeb97"></script>
 </body>
 </html>

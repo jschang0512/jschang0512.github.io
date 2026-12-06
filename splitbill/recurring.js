@@ -85,13 +85,18 @@
       const row = byCurrency[tmpl.currency] || (byCurrency[tmpl.currency] = { total:0, mine:0 });
       row.total += Number(tmpl.amount) * perMonth(tmpl);
       const share = (tmpl.shares || []).find(s => s.member_id === myId);
-      if(share) row.mine += Number(share.amount) * perMonth(tmpl);
+      if(share){
+        const v = Number(share.amount) * perMonth(tmpl);
+        row.mine += v;
+        if(v > 0) (row.items || (row.items = [])).push({ name: tmpl.description || "", v });
+      }
     });
     const next = active.slice().sort((a, b) => a.next_due_date.localeCompare(b.next_due_date))[0];
     box.innerHTML = Object.keys(byCurrency).map(code => `<div class="fx-sum-main">
         <span>${escapeHtml(t("recurring.perMonthMine"))}</span>
         <strong>${escapeHtml(money(code, byCurrency[code].mine))}</strong>
         <small>${escapeHtml(t("recurring.perMonthGroup", { amount: money(code, byCurrency[code].total) }))}</small>
+        ${mixHTML(byCurrency[code])}
       </div>`).join("") + `<div class="fx-sum-next">
         <span class="sb-ico" style="--ico:var(--ico-clock)" aria-hidden="true"></span>
         <span>${escapeHtml(t("recurring.next", { name: next.description || "" }))}・${escapeHtml(nextText(next, next.next_due_date))}</span>
@@ -175,6 +180,19 @@
   });
 
   // 不同幣別不能直接相加，金額一律「每個幣別各一個數字」用 + 串起來
+  // 你每月固定負擔由哪些項目組成：一條橫條，前 4 項各一段，其餘併成「其他」；只有一項就不畫
+  function mixHTML(row){
+    const items = (row.items || []).slice().sort((a, b) => b.v - a.v);
+    if(items.length < 2 || !(row.mine > 0)) return "";
+    let parts = items.slice(0, 4);
+    if(items.length > 4) parts.push({ name: t("recurring.mixOther"), v: items.slice(4).reduce((s, x) => s + x.v, 0) });
+    const pct = v => { const p = Math.round(v / row.mine * 100); return p < 1 ? "<1" : p; };
+    return `<div class="fx-mix" role="img" aria-label="${escapeHtml(parts.map(p => p.name + " " + pct(p.v) + "%").join("、"))}">
+        <div class="fx-mix-bar">${parts.map((p, i) => `<i class="s${i}" style="flex:${p.v.toFixed(2)}"></i>`).join("")}</div>
+        <div class="fx-mix-leg" aria-hidden="true">${parts.map((p, i) => `<span><i class="s${i}"></i>${escapeHtml(p.name)} ${pct(p.v)}%</span>`).join("")}</div>
+      </div>`;
+  }
+
   function sumByCurrency(rows){
     const by = {};
     rows.forEach(r => { by[r.currency] = (by[r.currency] || 0) + r.amount; });
@@ -235,10 +253,25 @@
       <b>${escapeHtml(sumByCurrency(rows.map(r => ({ currency: r.tmpl.currency, amount: r.amount }))))}</b>
       <small>${escapeHtml(t("recurring.upcomingMine", { amount: sumByCurrency(mineRows) }))}</small>
     </div>`;
-    return head + `<ol class="fx-timeline">` + Object.keys(byDate).map(date => {
+    // 30 天時間軸：點的位置＝哪天，大小＝那天要記的金額（外幣約略換成臺幣比大小），點一下跳到那天
+    const dayIdx = iso => Math.round((Date.parse(iso) - Date.parse(today)) / 86400000);
+    const dayAmt = {};
+    rows.forEach(r => { const v = typeof convertToTWD === "function" ? Number(convertToTWD(r.amount, r.tmpl.currency)) || 0 : r.amount; dayAmt[r.date] = (dayAmt[r.date] || 0) + v; });
+    const maxAmt = Math.max(1, ...Object.values(dayAmt));
+    const strip = `<div class="fx-strip" role="group" aria-label="${escapeHtml(t("recurring.stripLabel"))}">
+      <div class="fx-strip-line">${Object.keys(byDate).map(date => {
+        const i = Math.max(0, Math.min(30, dayIdx(date))), sz = Math.round(10 + 16 * Math.sqrt(dayAmt[date] / maxAmt));
+        const [, mm, dd] = date.split("-").map(Number);
+        const first = byDate[date][0], meta = getCategoryMeta(first.tmpl.description, null, first.tmpl.category);
+        const label = mm + "/" + dd + " " + byDate[date].map(r => r.tmpl.description || "").join("、");
+        return `<button type="button" class="fx-strip-dot${date < today ? " is-late" : ""}" data-date="${date}" style="left:${(i / 30 * 100).toFixed(2)}%;--sz:${sz}px;--c:${meta.color}" aria-label="${escapeHtml(label)}"></button>`;
+      }).join("")}</div>
+      <div class="fx-strip-ax" aria-hidden="true"><span>${escapeHtml(t("recurring.stripToday"))}</span><span>${escapeHtml(t("recurring.stripIn", { n: 15 }))}</span><span>${escapeHtml(t("recurring.stripIn", { n: 30 }))}</span></div>
+    </div>`;
+    return head + strip + `<ol class="fx-timeline">` + Object.keys(byDate).map(date => {
       const [yy, mm, dd] = date.split("-").map(Number);
       const late = date < today;
-      return `<li class="fx-up-day${late ? " is-late" : ""}">
+      return `<li class="fx-up-day${late ? " is-late" : ""}" data-date="${date}">
         <div class="fx-up-date"><b>${mm}/${dd}</b><span>${escapeHtml(weekdayOf(date))}</span></div>
         <div class="fx-up-items">
           <p class="fx-up-when">${escapeHtml(whenText(date))}</p>
@@ -287,6 +320,12 @@
       : (view === "category" ? categoryHTML(active) : active.map(itemHTML).join("")) + pausedHTML;
 
     listEl.querySelectorAll(".fx-up-row").forEach(row => row.addEventListener("click", () => openDetail(row.dataset.id)));
+    listEl.querySelectorAll(".fx-strip-dot").forEach(dot => dot.addEventListener("click", () => {
+      const li = listEl.querySelector(`.fx-up-day[data-date="${dot.dataset.date}"]`);
+      if(!li) return;
+      li.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+      li.classList.remove("is-flash"); void li.offsetWidth; li.classList.add("is-flash");
+    }));
     listEl.querySelectorAll(".fx-item").forEach(card => {
       const open = e => {
         if(e.target.closest("button, label, input, a")) return;
