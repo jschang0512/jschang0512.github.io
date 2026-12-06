@@ -1,10 +1,10 @@
-// Runs the Research Toolkit smoke test, the drug lookup tests and the PhD tracker's feed tests on this
+// Runs the Research Toolkit smoke test, the drug lookup tests, the PhD tracker's feed tests and the Splitbill ledger tests on this
 // computer with one command:
 //   node .github/scripts/test-local.mjs
 // Playwright (the same version as CI) is installed once into a folder outside the repository (~/.cache/rt-tests),
 // the two test scripts are run from there against this checkout, and a local server on port 8765 is started if none
 // is running. The browser is Microsoft Edge by default; CHANNEL=chrome uses Chrome, CHANNEL=chromium downloads
-// Playwright's own Chromium. ONLY=smoke, ONLY=drugs or ONLY=phd runs one of them.
+// Playwright's own Chromium. ONLY=smoke, ONLY=drugs, ONLY=phd or ONLY=splitbill runs one of them.
 import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -38,7 +38,7 @@ function stop() {
 }
 
 const env = { ...process.env, BASE, ROOT: join(repo, 'Research-toolkit'), FIX: join(repo, '.github', 'fixtures', 'tw-drugs'), ...(channel === 'chromium' ? { CHANNEL: '' } : { CHANNEL: channel }) };
-const runs = [['smoke', 'toolkit-smoke.mjs', 'Toolkit smoke test'], ['drugs', 'drugs-test.mjs', 'Drug lookup tests'], ['phd', 'phd-test.mjs', 'PhD feed tests', here]].filter(([k]) => !only || k === only);
+const runs = [['smoke', 'toolkit-smoke.mjs', 'Toolkit smoke test'], ['drugs', 'drugs-test.mjs', 'Drug lookup tests'], ['phd', 'phd-test.mjs', 'PhD feed tests', here], ['splitbill', 'ledger-test.mjs', 'Splitbill ledger tests', join(repo, 'splitbill', 'tests')]].filter(([k]) => !only || k === only);
 let failed = [];
 for (const [, file, name, dir = cache] of runs) {
   console.log(`\n=== ${name} ===`);

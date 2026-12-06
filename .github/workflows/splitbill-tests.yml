@@ -1,0 +1,33 @@
+# Splitbill ledger tests: split, per-expense debts, who-owes-whom timeline, per-currency pair balance.
+# Pure calculation, no browser or network. Same command locally: node splitbill/tests/ledger-test.mjs
+name: Splitbill tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "splitbill/currencies.js"
+      - "splitbill/expense-form-shared.js"
+      - "splitbill/tests/**"
+      - ".github/workflows/splitbill-tests.yml"
+  pull_request:
+    paths:
+      - "splitbill/currencies.js"
+      - "splitbill/expense-form-shared.js"
+      - "splitbill/tests/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Ledger tests
+        run: node splitbill/tests/ledger-test.mjs
