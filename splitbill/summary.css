@@ -481,3 +481,15 @@ html body .sb-settled-pie{ display:inline-block; width:30px; height:30px; margin
 @media (prefers-reduced-motion: reduce){
   .hd-who, .hd-who-half i, .hd-tr-bars i, .hd-cat-bar{ transition:opacity .15s linear !important; }
 }
+
+/* 首頁：收起來的區塊（全組淨額、這個月的日曆／類別／誰先墊錢） */
+html body .hd-fold{ margin-top:14px; border-top:1px solid var(--line); padding-top:4px; }
+html body .hd-fold-sum{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; cursor:pointer; list-style:none; font-size:13px; font-weight:700; color:var(--ink); }
+html body .hd-fold-sum::-webkit-details-marker{ display:none; }
+html body .hd-fold-sum::after{ content:""; flex:none; width:8px; height:8px; border-right:2px solid var(--ink-soft); border-bottom:2px solid var(--ink-soft); transform:rotate(45deg); margin:-4px 4px 0 0; }
+html body details[open] > .hd-fold-sum::after{ transform:rotate(-135deg); margin-top:4px; }
+html body .hd-fold-sum:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:6px; }
+html body .hd-fold-card > .hd-fold-sum{ font-size:16px; padding:2px 0; }
+html body .hd-fold-card[open] > .hd-fold-sum{ margin-bottom:8px; }
+html body .hd-fold-hint{ font-size:12px; color:var(--ink-soft); }
+html body .hd-fold .hd-month-grid{ margin-top:6px; }

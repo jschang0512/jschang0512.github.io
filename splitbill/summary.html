@@ -30,18 +30,18 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=6d420e57f3">
-<link rel="stylesheet" href="summary.css?v=0c3d271b26">
+<link rel="stylesheet" href="shared.css?v=f776995c18">
+<link rel="stylesheet" href="summary.css?v=04c0d34fd0">
 <script src="holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.js?v=017cfa0d3d"></script>
+<script src="i18n.js?v=56c7e44a07"></script>
 <script src="currencies.js?v=7c67460b0e"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=0562c5ed16"></script>
+<script src="version.js?v=4c557655a5"></script>
 <script src="notif-text.js?v=aa30591492"></script>
 <script src="shared-ui.js?v=d6af313822"></script>
 <script src="paipai.js?v=d376b3ab85"></script>
-<script src="home-dash.js?v=291c8a284a"></script>
+<script src="home-dash.js?v=6b1bf2fc44"></script>
 <script src="claim.js?v=6fed58526b"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
 <script src="app-banner.js?v=c400decf5d" defer></script>
@@ -143,23 +143,7 @@ if("serviceWorker" in navigator){
       <button type="button" class="link-btn" id="emailReminderBtn" data-i18n="currency.goToSettings">去設定</button>
     </div>
 
-    <a class="recap-entry hidden" id="recapEntry" href="recap.html">
-      <svg class="recap-entry-mark" viewBox="60 90 392 392" aria-hidden="true">
-        <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
-        <path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/>
-        <path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>
-      </svg>
-      <span class="recap-entry-text">
-        <span class="recap-entry-title" id="recapEntryTitle"></span>
-        <span class="recap-entry-hint" data-i18n="summary.recapCardHint">花最多的類別、最貴的一筆，一張一張看</span>
-      </span>
-      <span class="recap-entry-go" aria-hidden="true">›</span>
-    </a>
 
-    <nav class="home-tools" data-i18n-title="summary.toolsLabel">
-      <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定收支</span></a>
-      <a href="events.html" class="hidden" id="homeEventsLink"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span><span data-i18n="events.title">活動</span><span class="home-tools-badge hidden" id="homeEventsBadge"></span></a>
-    </nav>
 
     <div class="onboard-card card hidden" id="onboardCard">
       <button type="button" class="onboard-close" id="onboardClose" data-i18n-title="common.close" title="關閉" aria-label="關閉">✕</button>
@@ -222,10 +206,29 @@ if("serviceWorker" in navigator){
 
     </div><!-- /sb-home-main -->
     <div class="sb-home-side">
-      <!-- 2. 淨餘額比較：長條圖，取代原本的文字總表 (在群組留言之上) -->
-      <div class="card">
+<!-- 年度回顧入口、固定收支／活動：放在帳務之後，不擋最重要的帳務狀態 -->
+    <a class="recap-entry hidden" id="recapEntry" href="recap.html">
+      <svg class="recap-entry-mark" viewBox="60 90 392 392" aria-hidden="true">
+        <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
+        <path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/>
+        <path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>
+      </svg>
+      <span class="recap-entry-text">
+        <span class="recap-entry-title" id="recapEntryTitle"></span>
+        <span class="recap-entry-hint" data-i18n="summary.recapCardHint">花最多的類別、最貴的一筆，一張一張看</span>
+      </span>
+      <span class="recap-entry-go" aria-hidden="true">›</span>
+    </a>
+    <nav class="home-tools" data-i18n-title="summary.toolsLabel">
+      <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定收支</span></a>
+      <a href="events.html" class="hidden" id="homeEventsLink"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span><span data-i18n="events.title">活動</span><span class="home-tools-badge hidden" id="homeEventsBadge"></span></a>
+    </nav>
+
+      <!-- 全組每個人的淨額（帳務狀態只看跟你有關的）：預設收起來，手機上不佔版面 -->
+      <details class="card hd-fold-card" id="balanceFold">
+        <summary class="hd-fold-sum"><span data-i18n="summary.balanceCompareTitle">全組每個人的淨額</span></summary>
         <div class="chart-title-row">
-          <h2 data-i18n="summary.balanceCompareTitle">淨餘額比較</h2>
+          <span class="hd-fold-hint" data-i18n="summary.balanceCompareHint">每個人在這個群組裡，整體是多付還是少付</span>
           <div class="chart-gran-select" id="balanceCurrencySelect">
             <button type="button" class="chart-gran-btn" id="balanceCurrencyBtn">
               <span id="balanceCurrencyText"></span>
@@ -237,7 +240,7 @@ if("serviceWorker" in navigator){
         <div id="balanceChartWrap">
           <div class="sb-skel-bars" role="status" data-i18n-title="common.loading" title="載入中…"><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:90%"></i><i style="height:60%"></i></div>
         </div>
-      </div>
+      </details>
 
     <!-- 🔁 本月週期性支出總覽：純粹用 recurring_expenses 現有資料算出來，不用等
          自動記錄跑過才看得到，一打開總覽就知道每個月固定要繳多少、最近哪幾筆快到期 -->
@@ -975,6 +978,14 @@ renderNavLinks();
 
   // ---------- 淨餘額比較：頭貼＋名字＋長條，取代原本的文字總表。不同幣別數字
   // 不能混在一起比，所以用下拉選單一次只看一種。
+  (function(){
+    const fold = document.getElementById("balanceFold");
+    if(!fold) return;
+    let saved = null;
+    try{ saved = localStorage.getItem("sb_fold_balance"); }catch(e){}
+    fold.open = saved === null ? window.matchMedia("(min-width: 1100px)").matches : saved === "1";
+    fold.addEventListener("toggle", () => { try{ localStorage.setItem("sb_fold_balance", fold.open ? "1" : "0"); }catch(e){} });
+  })();
   let balanceChartCode = null;
   let balanceChartData = null; // 存最新一次的 balances，切換幣別時不用重算
 
@@ -1805,6 +1816,15 @@ renderNavLinks();
     let calcTargetInput = null;
     let calcExpr = "";
 
+    // 欄位被手動改掉時，之前計算機的算式就不算數了
+    function quickClearCalc(inp){
+      if(!inp) return;
+      delete inp.dataset.calc;
+      const btn = inp.closest(".amt-row") ? inp.closest(".amt-row").querySelector(".amt-row-calc-btn") : (inp.parentElement ? inp.parentElement.querySelector(".input-calc-btn") : null);
+      if(btn) btn.classList.remove("has-calc");
+    }
+    if(addonsList) addonsList.addEventListener("input", ev => { if(ev.isTrusted && ev.target.classList.contains("quick-addon-inp")) quickClearCalc(ev.target); });
+    if(taxAmtInput) taxAmtInput.addEventListener("input", ev => { if(ev.isTrusted) quickClearCalc(taxAmtInput); });
     function openCalc(inp, name){
       calcTargetInput = inp;
       calcExpr = inp.dataset.calc || "";
@@ -2152,7 +2172,8 @@ renderNavLinks();
     });
 
     if(amtInput){
-      amtInput.addEventListener("input", ()=>{
+      amtInput.addEventListener("input", (ev)=>{
+        if(ev.isTrusted) quickClearCalc(amtInput);
         updateQuickPayerSumCheck();
         updateQuickShareSumCheck();
       });
@@ -2206,7 +2227,7 @@ renderNavLinks();
           `<div class="amt-row">${renderAvatarHTML(m, "avatar-xs")}<span class="amt-row-name">${escapeHtml(m.name||t("common.memberFallback"))}</span><input type="number" class="amt-row-input" data-member="${m.id}" placeholder="0" min="0" step="1"><button type="button" class="amt-row-calc-btn" title="${t("common.calculator")}"><span class="sb-ico" style="--ico:var(--ico-calc)" aria-hidden="true"></span></button></div>`
         ).join("");
         payersGrid.querySelectorAll(".amt-row-input").forEach(inp => {
-          inp.addEventListener("input", ()=>{ delete inp.dataset.calc; updateQuickPayerSumCheck(); });
+          inp.addEventListener("input", (ev)=>{ if(ev.isTrusted) quickClearCalc(inp); updateQuickPayerSumCheck(); });
         });
         payersGrid.querySelectorAll(".amt-row-calc-btn").forEach(btn => {
           btn.addEventListener("click", ()=>{
@@ -2233,7 +2254,7 @@ renderNavLinks();
           `<div class="amt-row">${renderAvatarHTML(m, "avatar-xs")}<span class="amt-row-name">${escapeHtml(m.name||t("common.memberFallback"))}</span><input type="number" class="amt-row-input quick-share-inp" data-member="${m.id}" placeholder="0" min="0" step="1"><button type="button" class="amt-row-calc-btn" title="${t("common.calculator")}"><span class="sb-ico" style="--ico:var(--ico-calc)" aria-hidden="true"></span></button></div>`
         ).join("");
         quickSharesCustom.querySelectorAll(".quick-share-inp").forEach(inp => {
-          inp.addEventListener("input", ()=>{ delete inp.dataset.calc; updateQuickShareSumCheck(); });
+          inp.addEventListener("input", (ev)=>{ if(ev.isTrusted) quickClearCalc(inp); updateQuickShareSumCheck(); });
         });
         quickSharesCustom.querySelectorAll(".amt-row-calc-btn").forEach(btn => {
           btn.addEventListener("click", ()=>{
@@ -2404,16 +2425,16 @@ renderNavLinks();
         });
         return { totalAddon, items };
       }
-      const items = {};
+      const items = {}, calcs = {};
       let totalAddon = 0;
       if(addonsList){
         addonsList.querySelectorAll(".quick-addon-inp").forEach(inp => {
           const mId = inp.dataset.member;
           const amt = Number(inp.value) || 0;
-          if(amt > 0){ items[mId] = amt; totalAddon += amt; }
+          if(amt > 0){ items[mId] = amt; totalAddon += amt; if(inp.dataset.calc) calcs[mId] = inp.dataset.calc; }
         });
       }
-      return { totalAddon, items };
+      return { totalAddon, items, calcs };
     }
 
     function setQuickAddonMode(mode){
@@ -2541,7 +2562,7 @@ renderNavLinks();
         if(quickSharesCustom){
           quickSharesCustom.querySelectorAll(".quick-share-inp").forEach(inp => {
             const v = Number(inp.value);
-            if(v > 0) customRows.push({ member_id: inp.dataset.member, amount: v });
+            if(v > 0) customRows.push(inp.dataset.calc ? { member_id: inp.dataset.member, amount: v, calc: inp.dataset.calc } : { member_id: inp.dataset.member, amount: v });
           });
         }
         if(!customRows.length) return { ok:false, message:t("summary.atLeastOneCustomShareRequired") };
@@ -2634,10 +2655,10 @@ renderNavLinks();
     function openModal(){
       populateCurrencies();
       populateMembers();
-      amtInput.value = "";
+      amtInput.value = ""; quickClearCalc(amtInput);
       descInput.value = "";
       if(noteInput) noteInput.value = "";
-      if(taxAmtInput) taxAmtInput.value = "";
+      if(taxAmtInput){ taxAmtInput.value = ""; quickClearCalc(taxAmtInput); }
       userManuallyPickedCat = false;
       if(catSelect){ catSelect.value = "food"; enhanceSelect(catSelect); }
       setTaxMode("inclusive");
@@ -2711,11 +2732,14 @@ renderNavLinks();
       // 代付人
       let payers = [];
       if(quickPayerMode === "single"){
-        payers = [{ member_id: paidBySelect.value, amount: totalAmount }];
+        // 金額欄用計算機打的算式一起存（跟幣別頁一樣）；明細會顯示「預付 = …」
+        const p = { member_id: paidBySelect.value, amount: totalAmount };
+        if(amtInput.dataset.calc) p.calc = amtInput.dataset.calc;
+        payers = [p];
       } else {
         const payersGrid = document.getElementById("quickExpPayers");
         const rows = payersGrid ? payersGrid.querySelectorAll(".amt-row-input") : [];
-        rows.forEach(inp => { const v = Number(inp.value); if(v > 0) payers.push({ member_id: inp.dataset.member, amount: v }); });
+        rows.forEach(inp => { const v = Number(inp.value); if(v > 0){ const p = { member_id: inp.dataset.member, amount: v }; if(inp.dataset.calc) p.calc = inp.dataset.calc; payers.push(p); } });
       }
 
       // 分攤人
@@ -2724,7 +2748,7 @@ renderNavLinks();
         const checked = Array.from(participantsWrap.querySelectorAll("input:checked")).map(i => i.value);
 
         // 扣除個人自付／共同品項後，剩餘款項才由全員平分（跟完整記帳表單同一套邏輯）
-        const { items: addonItems } = getQuickAddonsData();
+        const { items: addonItems, calcs: addonCalcs } = getQuickAddonsData();
         // 均分/自訂分攤的計算已經抽成共用的 expense-form-shared.js（ES
         // module），跟「新增支出」完整表單共用同一套演算法，不用再各自維護一份。
         const formShared = await import("./" + sbAsset("expense-form-shared.js"));
@@ -2732,7 +2756,7 @@ renderNavLinks();
           subtotal, taxAmount: taxAmt, taxSplitMode: quickTaxSplitMode, taxLabel: quickTaxLabel(),
           participantIds: checked,
           payerIds: payers.map(p => p.member_id),
-          addonAmounts: addonItems
+          addonAmounts: addonItems, addonCalcs: addonCalcs || {}
         });
       } else if(quickSplitMode === "custom"){
         const customRows = [];

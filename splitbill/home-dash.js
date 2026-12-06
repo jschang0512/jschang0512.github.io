@@ -165,6 +165,11 @@
     ${note ? `<p class="hd-pace-note">${esc(note)}</p>` : ""}`;
     html += pace;
 
+    // 日曆、類別、誰先墊錢：手機上預設收起來（這張卡原本有好幾個螢幕高），電腦版預設展開；記住使用者的選擇
+    let foldOpen = null;
+    try{ foldOpen = localStorage.getItem("sb_fold_month"); }catch(err){}
+    const isOpen = foldOpen === null ? window.matchMedia("(min-width: 1100px)").matches : foldOpen === "1";
+    html += `<details class="hd-fold"${isOpen ? " open" : ""}><summary class="hd-fold-sum">${esc(T("dash.foldMore"))}</summary>`;
     // 日曆＋類別長條
     html += `<div class="hd-month-grid"><div class="hd-cal-col">${calendarHtml(cur, y, m, dim, today, null, Number(el.dataset.mark))}</div><div class="hd-cat-col">${catHtml(cur, last.filter(e => dayOf(e) <= today), v, isCur)}</div></div>`;
 
@@ -183,8 +188,11 @@
         <span class="hd-fr-amt">${x.v > 0 ? "+" : "−"}${esc(money(x.v))}</span></div>`).join("");
       html += `<div class="hd-sub-head">${esc(T("dash.who"))}</div><p class="hd-hint">${esc(T("dash.whoHint"))}</p><div class="hd-fr">${rows}</div>`;
     }
+    html += `</details>`;
     if(foreign) html += `<p class="hd-hint">${esc(T("dash.approx"))}</p>`;
     el.innerHTML = html;
+    const fold = el.querySelector(".hd-fold");
+    if(fold) fold.addEventListener("toggle", () => { try{ localStorage.setItem("sb_fold_month", fold.open ? "1" : "0"); }catch(err){} });
     wireCalendar(el, cur, y, m, dim, today, o);
     wireCats(el, cur, y, m, dim, today, o);
     wireTrend(el, o);

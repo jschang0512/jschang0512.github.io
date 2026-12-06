@@ -8,6 +8,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1005",
+    date: "2026-12-06",
+    "zh-Hant": [
+      "帳單明細的「複製精簡版／完整版」：沒有備註也能用；完整版會寫出每人怎麼算的、最後再列誰要還誰多少，貼到群組大家一看就懂",
+      "首頁快速記帳用計算機打的金額，算式現在也會存下來，明細裡看得到",
+      "電腦版在支出、還款、紀錄分頁時，「我的款項」會跟下面的表單對齊置中",
+      "首頁重新排過：帳務狀態排到最前面；年度回顧、固定收支、活動移到後面；這個月的日曆和類別、全組每個人的淨額在手機上預設收起來，點一下展開（會記住你的選擇）",
+      "手機的幣別頁總表先顯示債務關係表，趨勢圖放在後面；下載 App 的提示不會再蓋住頁面最下面的內容"
+    ],
+    "ja": [
+      "支出詳細の「簡易版／詳細版をコピー」：メモがなくても使えます。詳細版には各自の内訳と、誰が誰にいくら返すかが入ります",
+      "ホームのクイック入力で電卓を使った金額も、式が保存され詳細に表示されます",
+      "PC 版の支出・返済・履歴タブで、「自分の残高」が下のフォームと揃って中央に表示されます",
+      "ホームを並べ替え：収支の状況を一番上に。年間まとめ・固定費・イベントは後ろへ。今月のカレンダーとカテゴリ、グループ全員の収支はスマホでは折りたたみ、タップで開きます（選択は記憶されます）",
+      "スマホの通貨ページでは貸し借り表を先に、推移グラフを後に表示。アプリのダウンロード案内がページ下部を隠さなくなりました"
+    ],
+    "en": [
+      "Copy short / full text in expense details now works without a note, and the full text shows how each share adds up plus who pays back whom",
+      "Calculator formulas entered in quick add on the home screen are now saved and shown in the details",
+      "On desktop, your balance card lines up with the form on the Expense, Repay and History tabs",
+      "The home screen is reordered: your balances come first, while the year recap, fixed costs and events move further down. On phones, this month's calendar and categories and everyone's net in the group start folded; tap to open (your choice is remembered)",
+      "On phones, the currency page summary shows the debt table first and the trend chart after it, and the app download banner no longer covers the bottom of the page"
+    ]
+  },
+  {
     version: "1004",
     date: "2026-12-06",
     "zh-Hant": [

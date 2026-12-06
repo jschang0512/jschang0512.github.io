@@ -3930,6 +3930,11 @@ html body .cur-top-side .unread-notif-alert{ width:100%; margin:0; }
   html body .cur-top .my-balance{ min-height:72px; box-sizing:border-box; }
   html body .cur-top-side .recurring-auto-banner-item{ margin:0; }
 }
+  /* 總表以外的分頁：下面的表單是置中的窄欄，餘額也跟著置中、同寬，不要卡在左半邊 */
+@media (min-width: 768px){
+  html body[data-cur-tab="expense"] .cur-top, html body[data-cur-tab="repay"] .cur-top{ display:block; max-width:680px; margin-inline:auto; }
+  html body[data-cur-tab="history"] .cur-top{ display:block; max-width:880px; margin-inline:auto; }
+}
 
 /* 往來紀錄：顯示更早的紀錄 */
 html body .ledger-more-btn{
@@ -4228,3 +4233,10 @@ html body .xd-item-w{ grid-column:1 / -1; font-size:11.5px; color:var(--ink-soft
 html body .xd-item-w.none{ font-style:normal; opacity:.75; }
 html body .xd-item small{ color:var(--ink-soft); }
 html body .xd-sec .ai-copy-btn-group{ margin-top:8px; }
+html body .xd-copy-only .ai-copy-btn-group{ margin-top:0; justify-content:flex-end; }
+
+/* 手機：總表先放債務關係表（大家進來多半是要看該還誰、該收誰），趨勢圖放後面；電腦版維持左右兩欄 */
+@media (max-width: 1099px){
+  html body #panelSummary.app-panel.active{ display:flex; flex-direction:column; }
+  html body #panelSummary > .card-wide{ order:-1; }
+}

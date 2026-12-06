@@ -5908,3 +5908,9 @@ html body .sb-claim-add input{ min-width:0; flex:1; }
 /* 服務費／稅／都有（幣別頁記帳、首頁快速記帳共用） */
 html body .tax-kind{ margin-bottom:4px; }
 html body .tax-kind-hint{ margin:2px 0 10px; }
+
+/* App 下載橫幅出現時，頁面底部多留它的高度，最後一張卡不會被蓋住 */
+html body.has-app-banner{ padding-bottom:calc(var(--app-banner-h, 0px) + 12px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 1099px){
+  html body.has-app-banner.has-bottom-nav{ padding-bottom:calc(78px + var(--app-banner-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+}

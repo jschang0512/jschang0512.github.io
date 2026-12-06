@@ -6719,6 +6719,21 @@ function calcPartLabel(p){
   }
 }
 const prettyExpr = x => String(x).replace(/\*/g, "×").replace(/\//g, "÷").replace(/([+\-×÷])/g, " $1 ").replace(/\s+/g, " ").trim();
+// 算式翻成看得懂的一串（複製文字用）：共同項目 1,200 + 個人項目 180（120 + 60）+ 服務費 140
+function readableCalc(calc){
+  return parseCalcParts(calc).map(p => {
+    if(p.kind === "expr") return prettyExpr(p.expr);
+    if(p.kind === "items") return t("currency.partItems") + " " + prettyExpr(p.expr);
+    if(p.kind === "ratio") return calcPartLabel(p) + " " + formatAmt(p.amt);
+    return calcPartLabel(p) + " " + formatAmt(p.amt) + (p.expr ? "（" + prettyExpr(p.expr) + "）" : "");
+  }).join(" + ");
+}
+// 只有數字和運算子的算式才算（計算機存的那種），算不出來回傳 null
+function evalCalcExpr(expr){
+  const x = String(expr || "").replace(/\s+/g, "");
+  if(!x || !/^[\d.+\-*/()]+$/.test(x)) return null;
+  try{ const v = Function('"use strict";return (' + x + ")")(); return Number.isFinite(v) ? v : null; }catch(err){ return null; }
+}
 // 一行算式：「預付 = 2000 + 1000」「份額 = 280 + 130」
 const xdFormula = (label, expr) => `<div class="xd-f"><span class="xd-f-k">${escapeHtml(label)}</span>= ${escapeHtml(prettyExpr(expr))}</div>`;
 
@@ -6787,6 +6802,7 @@ function expDetailBodyHTML(e, ctx){
   } else if(allSame && !all.some(ps => ps.length)){
     baseHtml = t("currency.xdBaseEqual", { n: shareList.length, each: formatAmt(shareAmts[0]) });
   }
+  ctx.baseText = baseHtml.replace(/<span class="xd-base-sub">/g, "；").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
   const showBars = shareList.length > 1 && !allSame;
   const shareSum = shareAmts.reduce((a, b) => a + b, 0) || 1;
 
@@ -6797,7 +6813,11 @@ function expDetailBodyHTML(e, ctx){
     const lines = [];
     // 預付的計算機算式
     const payParts = parseCalcParts(r.payCalc);
-    if(payParts.length === 1 && payParts[0].kind === "expr") lines.push(xdFormula(t("currency.colPaid"), payParts[0].expr));
+    if(payParts.length === 1 && payParts[0].kind === "expr"){
+      const v = evalCalcExpr(payParts[0].expr);
+      // 有另外加服務費／稅時，計算機算的是加之前的小計，不能寫成「預付 =」
+      lines.push(xdFormula(v !== null && Math.abs(v - r.paid) > 0.5 ? t("currency.xdSubLabel") : t("currency.colPaid"), payParts[0].expr));
+    }
     // 份額：自訂金額的算式、AI 品項算式
     ps.forEach(p => {
       if(p.kind === "expr") lines.push(xdFormula(t("currency.colShare"), p.expr));
@@ -6867,11 +6887,13 @@ function expDetailBodyHTML(e, ctx){
 
   // 備註：AI 拆單的備註是系統產生的分攤說明，收起來；手動寫的備註直接顯示
   let noteSec = "";
-  if(ctx.cleanBodyText){
-    const copyBtns = `<div class="ai-copy-btn-group">
+  const copyBtns = `<div class="ai-copy-btn-group">
         <button type="button" class="ai-btn-copy-compact" id="expDebtCopyCompactBtn" title="${t("currency.copyCompactTitleFull")}">${t("currency.aiCopyCompact")}</button>
         <button type="button" class="ai-btn-copy-full" id="expDebtCopyFullBtn" title="${t("currency.aiCopyFullTitle")}">${t("currency.aiCopyFull")}</button>
       </div>`;
+  // 沒有備註也能複製這筆的分攤給大家
+  if(!ctx.cleanBodyText) noteSec = `<section class="xd-sec xd-copy-only">${copyBtns}</section>`;
+  if(ctx.cleanBodyText){
     noteSec = ai
       ? `<section class="xd-sec"><details class="xd-more"><summary>${escapeHtml(t("currency.xdNoteRaw"))}</summary><div class="exp-debt-breakdown-content">${escapeHtml(ctx.cleanBodyText)}</div></details>${copyBtns}</section>`
       : `<section class="xd-sec"><div class="xd-h-row"><h3 class="xd-h">${escapeHtml(t("currency.noteBreakdownTitle"))}</h3>${copyBtns}</div><div class="exp-debt-breakdown-content">${escapeHtml(ctx.cleanBodyText)}</div></section>`;
@@ -7025,11 +7047,18 @@ function showExpenseDebtDetail(e){
   const matrixHtml = (isMultiPayer && creditorIds.length > 0 && debtorIds.length > 0) ? `<table class="debt-matrix">${theadHtml}${tbodyHtml}${tfootHtml}</table>` : "";
   let aiDataForDetail = null;
   try{ aiDataForDetail = extractAiReceiptData(e, memberRows || MEMBERS || []); }catch(err){ aiDataForDetail = null; }
-  body.innerHTML = expDetailBodyHTML(e, { flowItems, matrixHtml, cleanBodyText, aiData: aiDataForDetail })
+  const xdCtx = { flowItems, matrixHtml, cleanBodyText, aiData: aiDataForDetail };
+  body.innerHTML = expDetailBodyHTML(e, xdCtx)
     + `<section class="exp-cmt" id="expCmtSection" aria-label="${escapeHtml(t("cmt.title"))}"></section>`;
   renderExpenseComments(e, body.querySelector("#expCmtSection"), !!window.__sbCmtFocus);
   window.__sbCmtFocus = false;
 
+  // 複製文字最後加上「誰要還誰」，貼到群組大家直接知道要轉給誰
+  const copyFlowLines = (arr, sym) => {
+    if(!flowItems || !flowItems.length) return;
+    arr.push("", t("currency.copyFlowHeader"));
+    flowItems.forEach(f => arr.push(t("currency.copyFlowLine", { from: memberById[f.debtorId] || "?", to: memberById[f.creditorId] || "?", amount: sym + formatAmt(f.amount) })));
+  };
   // 綁定明細複製按鈕事件
   const expDebtCopyCompactBtn = body.querySelector("#expDebtCopyCompactBtn");
   const expDebtCopyFullBtn = body.querySelector("#expDebtCopyFullBtn");
@@ -7062,6 +7091,7 @@ function showExpenseDebtDetail(e){
       } else {
         lines.push(t("currency.equalSplitNote"));
       }
+      copyFlowLines(lines, curSym);
 
       await copyToClipboard(lines.join("\n"));
       expDebtCopyCompactBtn.textContent = t("currency.copiedCompact");
@@ -7087,14 +7117,16 @@ function showExpenseDebtDetail(e){
         fullLines.push(t("currency.storeItemLine", {store}));
         fullLines.push(t("currency.totalLine", {amount: curSym+formatAmt(totalAmt)}));
         fullLines.push(t("currency.dateLine", {date: e.expense_date || ""}));
-        const payerNames = (e.payers || []).map(p => `${memberById[p.member_id] || "?"} (${curSym}${formatAmt(p.amount)})`).join("、");
+        const payerNames = (e.payers || []).map(p => `${memberById[p.member_id] || "?"} (${curSym}${formatAmt(p.amount)}${p.calc && evalCalcExpr(p.calc) !== null ? " = " + prettyExpr(p.calc) : ""})`).join("、");
         if(payerNames) fullLines.push(t("currency.payerLine", {names: payerNames}));
         fullLines.push(t("currency.shareBreakdownHeader"));
+        if(xdCtx.baseText) fullLines.push("  " + xdCtx.baseText);
         (e.shares || []).forEach(s => {
           const name = memberById[s.member_id] || "?";
-          const calc = s.calc ? ` (${s.calc})` : "";
+          const calc = s.calc ? `（${readableCalc(s.calc)}）` : "";
           fullLines.push(t("currency.memberAmountLine", {name, amount: curSym+formatAmt(s.amount)+calc}));
         });
+        copyFlowLines(fullLines, curSym);
         if(cleanBodyText) fullLines.push(t("currency.noteLine", {note: cleanBodyText}));
         fullText = fullLines.join("\n");
       }
