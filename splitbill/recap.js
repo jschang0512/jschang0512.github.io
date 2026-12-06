@@ -15,6 +15,16 @@
   const TRAVEL_TYPES = ["transit", "car", "flight", "hotel", "ticket"];
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // 載入中：派派在轉、下面三顆點跳，資料多的群組等比較久也知道還在跑
+  (function loadingScreen(){
+    const status = document.getElementById("rcStatus");
+    if(!status) return;
+    const usePai = typeof sbPieMascotSVG === "function" && !(window.sbNagMode && sbNagMode() === "off");
+    const art = usePai ? sbPieMascotSVG(0, "smile", true) : `<svg viewBox="60 90 392 392">${LOGO_PATHS}</svg>`;
+    status.insertAdjacentHTML("afterbegin", `<div class="rc-load-pai" aria-hidden="true">${art}</div>`);
+    status.insertAdjacentHTML("beforeend", '<p class="rc-load-dots" aria-hidden="true"><i></i><i></i><i></i></p>');
+  })();
+
   function showStatus(title, text, withBack){
     track.innerHTML = `<section class="rc-slide rc-status is-on">
       <h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>
@@ -130,23 +140,11 @@
     const [y, m, d] = iso.split("-").map(Number);
     return new Date(y, m - 1, d).getDay();
   }
-  function isoDayNumber(iso){
-    return Math.round(Date.parse(iso + "T00:00:00Z") / 86400000);
-  }
   // 今年還沒過完，平均只算到今天
   function daysInYearSoFar(year){
     const now = new Date();
     const end = year === now.getFullYear() ? now : new Date(year, 11, 31);
     return Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(year, 0, 1)) / 86400000) + 1;
-  }
-  function longestStreak(days){
-    const sorted = Array.from(days).sort();
-    let best = { len:0 }, start = 0;
-    sorted.forEach((iso, i) => {
-      if(i > 0 && isoDayNumber(iso) - isoDayNumber(sorted[i - 1]) !== 1) start = i;
-      if(i - start + 1 > best.len) best = { len: i - start + 1, from: sorted[start], to: iso };
-    });
-    return best;
   }
 
   function computeStats(rows, repayments, feedback, year, myId, memberById, conv){
@@ -218,7 +216,7 @@
 
       const people = shares.filter(s => Number(s.amount) > 0).length;
       if(!stats.lively || people > stats.lively.people || (people === stats.lively.people && myShare > stats.lively.myShare)){
-        stats.lively = { title, people, myShare, date: r.expense_date };
+        stats.lively = { title, people, myShare, date: r.expense_date, ids: shares.filter(s => Number(s.amount) > 0).map(s => s.member_id) };
       }
 
       const paid = (Array.isArray(r.payers) ? r.payers : []).find(p => p.member_id === myId);
@@ -247,7 +245,6 @@
     stats.catList = Object.values(stats.cats).sort((a, b) => b.amount - a.amount);
     stats.topDay = Object.keys(stats.byDay).sort((a, b) => stats.byDay[b].amount - stats.byDay[a].amount)[0];
     stats.topTitle = Object.values(stats.titles).sort((a, b) => b.count - a.count || b.amount - a.amount)[0];
-    stats.streak = longestStreak(stats.days);
     return stats;
   }
 
@@ -283,6 +280,11 @@
     return `<svg class="rc-disk" viewBox="60 90 392 392" style="--turn:${turn}deg;${extra || ""}" aria-hidden="true">${LOGO_PATHS}</svg>`;
   }
 
+  // 大字一個字一個字跳出來；螢幕閱讀器讀的是整段，不是一個一個字
+  function letters(text){
+    return `<span class="rc-sr">${escapeHtml(text)}</span><span aria-hidden="true">${Array.from(text).map((ch, i) => `<span class="rc-ch" style="--c:${i}">${escapeHtml(ch)}</span>`).join("")}</span>`;
+  }
+
   function faceHTML(ctx, id, cls){
     const name = ctx.memberById[id];
     const m = ctx.member(id);
@@ -290,260 +292,433 @@
       ? `<span class="${cls}" style="background-image:url('${escapeHtml(m.avatar_url)}')"></span>`
       : `<span class="${cls}" style="background:${getAvatarColor(name)}">${escapeHtml(name.slice(0, 1))}</span>`;
   }
-
-  // 派派旁白：每張卡片底下一句（派派提醒關掉時不顯示）
-  function pai(key, vars, mood){
-    if(typeof sbPieMascotSVG !== "function" || (window.sbNagMode && sbNagMode() === "off")) return "";
-    const k = t(key) === key ? null : key;
-    if(!k) return "";
-    return `<p class="rc-pai rc-rise" style="--i:6">${sbPieMascotSVG(0, mood || "smile")}<span>${escapeHtml(t(k, vars || {}))}</span></p>`;
+  // 人物卡的大頭貼
+  function faceRing(ctx, id){
+    return `<div class="rc-face rc-rise">${faceHTML(ctx, id, "rc-avatar")}</div>`;
   }
 
-  function slideHTML(cls, turn, body, attrs){
-    return `<section class="rc-slide ${cls}" ${attrs || ""}>${disk(turn)}<div class="rc-body">${body}</div></section>`;
+  // 派派旁白：固定在每張卡片底部（派派提醒關掉時不顯示）
+  function pai(key, vars, mood){
+    if(typeof sbPieMascotSVG !== "function" || (window.sbNagMode && sbNagMode() === "off")) return "";
+    if(t(key) === key) return "";
+    return `<p class="rc-pai">${sbPieMascotSVG(0, mood || "smile")}<span>${escapeHtml(t(key, vars || {}))}</span></p>`;
+  }
+
+  // layout：money（金額壓在底部）、person、chart、poster（帳名排成海報）、center
+  // 帳名越短字越大，像海報標題
+  function poster(text){
+    const n = Array.from(text).length;
+    return `<p class="rc-poster" style="--n:${Math.min(n, 7)}">${letters("「" + text + "」")}</p>`;
+  }
+
+  // 背景樣式輪流換：半透明的漸層一層疊在底色上，慢慢流動。
+  // 只有 mesh、sunrise 疊 logo 大圓：條紋、圓環、點陣、斜切本身就有形狀，再疊會太雜。
+  // 封面是 mesh，所以從 stripes 開始輪
+  const BG_STYLES = ["mesh", "stripes", "split", "aurora", "rings", "sunrise", "dots"];
+  const BG_WITH_DISK = ["mesh", "sunrise"];
+  const BUSY_BG = ["stripes", "rings", "dots"];
+  const CALM_BG = { chart: "sunrise", person: "mesh" };
+  let bgTurn = 0;
+  function card(o){
+    let bg = o.bg || BG_STYLES[bgTurn++ % BG_STYLES.length];
+    // 圖表和大頭貼本身就是圖形：圖表卡一律用柔和的光暈，人物卡避開線條、圓環、點陣；兩種都不疊大圓
+    if(!o.bg && CALM_BG[o.layout] && (o.layout === "chart" || BUSY_BG.includes(bg))) bg = CALM_BG[o.layout];
+    const withDisk = o.disk !== false && !CALM_BG[o.layout] && (o.disk === true || BG_WITH_DISK.includes(bg));
+    return `<section class="rc-slide ${o.tone || ""} l-${o.layout || "money"} bg-${bg}${withDisk ? " has-disk" : ""}" ${o.attrs || ""}>${withDisk ? disk(o.turn || 0) : ""}<div class="rc-body">${o.body}</div>${o.foot || ""}</section>`;
+  }
+
+  // 封面主圖：自己這一年的類別圓餅，跟分享圖的圓餅同一套
+  // 封面：年度收據從印表機口一格一格吐出來，最後撕下來歪一點
+  function receipt(ctx){
+    const { stats, year, myName } = ctx;
+    const cats = stats.catList.slice(0, 3);
+    const lines = cats.map((c, i) => `<li style="--l:${i}"><i style="background:${c.meta.color || SHARE_PIE[i]}"></i><span>${escapeHtml(c.meta.name)}</span><b>${Math.round(c.amount / stats.total * 100)}%</b></li>`).join("");
+    return `<div class="rc-receipt" aria-hidden="true">
+      <div class="rc-printer"></div>
+      <div class="rc-paper-clip"><div class="rc-paper">
+        <p class="rc-paper-head">SPLITBILL</p>
+        <p class="rc-paper-sub">${escapeHtml(String(year))} · ${escapeHtml(myName || "")}</p>
+        <ol class="rc-paper-lines">${lines}</ol>
+        <p class="rc-paper-total" style="--l:${cats.length}"><span>${escapeHtml(t("recap.receiptCount"))}</span><b>${stats.count}</b></p>
+      </div></div>
+    </div>`;
+  }
+
+  // 每一天花多少分成 0–4 級（0 是沒花錢，其他照有花錢的日子四等分），日曆卡和分享圖共用
+  function dayLevels(stats, year){
+    const amounts = Object.values(stats.byDay).map(d => d.amount).filter(v => v > 0).sort((a, b) => a - b);
+    const q = p => amounts.length ? amounts[Math.min(amounts.length - 1, Math.floor(p * amounts.length))] : 0;
+    const cuts = [q(.25), q(.5), q(.75)];
+    return Array.from({ length: 12 }, (_, m) => Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => {
+      const key = `${year}-${String(m + 1).padStart(2, "0")}-${String(d + 1).padStart(2, "0")}`;
+      const v = stats.byDay[key] ? stats.byDay[key].amount : 0;
+      return v <= 0 ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4;
+    }));
+  }
+
+  // 一整年的日曆格子：一天一格，花越多顏色越深；照日子先後一格一格亮起來
+  function yearGrid(ctx, peak){
+    let n = 0;
+    const rows = dayLevels(ctx.stats, ctx.year).map((days, m) =>
+      `<div class="rc-cal-row${m === peak ? " is-peak" : ""}"><span>${m + 1}</span><div>${days.map(lv => `<i class="lv${lv}" style="--n:${n++}"></i>`).join("")}</div></div>`).join("");
+    return `<div class="rc-cal rc-rise" style="--i:3" aria-hidden="true">${rows}</div>`;
+  }
+
+  // 24 小時的鐘：周圍 24 根光條照記帳次數長出來，指針轉一圈停在最常記帳的時段
+  function clock(hours, peak){
+    const max = Math.max(...hours) || 1, C = 110, r0 = 54, len = 48;
+    const bars = hours.map((v, h) => {
+      const l = 4 + v / max * len;
+      const w = h === peak ? 10 : 6;
+      return `<g transform="rotate(${h * 15} ${C} ${C})"><rect x="${C - w / 2}" y="${(C - r0 - l).toFixed(1)}" width="${w}" height="${l.toFixed(1)}" rx="${w / 2}"${h === peak ? ' class="is-peak"' : ""} style="--i:${h}"/></g>`;
+    }).join("");
+    const nums = [0, 6, 12, 18].map(h => {
+      const a = h / 24 * Math.PI * 2 - Math.PI / 2;
+      return `<text x="${(C + Math.cos(a) * 36).toFixed(1)}" y="${(C + Math.sin(a) * 36 + 4).toFixed(1)}">${h}</text>`;
+    }).join("");
+    return `<svg class="rc-clock" viewBox="0 0 220 220" aria-hidden="true" style="--peak-a:${peak * 15}deg">
+      <circle class="rc-clock-face" cx="${C}" cy="${C}" r="${r0 - 6}"/>${nums}${bars}
+      <g class="rc-clock-hand"><line x1="${C}" y1="${C}" x2="${C}" y2="${C - r0 + 20}"/><circle cx="${C}" cy="${C}" r="5"/><circle class="rc-clock-tip" cx="${C}" cy="${C - r0 + 20}" r="4"/></g>
+    </svg>`;
+  }
+
+  // 你和最常一起的人：兩個頭像繞圈轉開，停下來後中間連一條線，線上是一起的次數
+  function orbit(ctx, id, count){
+    if(!ctx.myId) return faceRing(ctx, id);
+    return `<div class="rc-orbit" aria-hidden="true">
+      <div class="rc-orbit-spin">
+        <span class="rc-orbit-a">${faceHTML(ctx, ctx.myId, "rc-orbit-face")}</span>
+        <span class="rc-orbit-b">${faceHTML(ctx, id, "rc-orbit-face")}</span>
+      </div>
+      <i class="rc-orbit-line"></i>
+      <b class="rc-orbit-count">${count}</b>
+    </div>`;
+  }
+
+  // 猜金額的三個選項：都取三位有效數字，才不會一眼看出哪個是真的
+  function guessOptions(total){
+    const round3 = v => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 2)); return Math.round(v / p) * p; };
+    const opts = [{ v: round3(total), right: true }, { v: round3(total * 0.58), right: false }, { v: round3(total * 1.65), right: false }];
+    const shift = Math.round(total) % 3;
+    return opts.slice(shift).concat(opts.slice(0, shift));
+  }
+
+  // 先猜再揭曉：問題在上、選項在下，點了標出對錯，停一下換成答案。
+  // 只有一個選項的是「點一下揭曉」，點了直接翻開。選項位置用 seed 轉一轉，正解不會總在同一格
+  function quiz(question, options, reveal, seed){
+    const shift = options.length ? Math.abs(Math.round(seed || 0)) % options.length : 0;
+    const opts = options.slice(shift).concat(options.slice(0, shift));
+    return `<p class="rc-label rc-rise">${escapeHtml(question)}</p>
+      <div class="rc-guess rc-rise" style="--i:1" role="group" aria-label="${escapeHtml(question)}">
+        ${opts.map(o => `<button type="button" class="rc-guess-btn${options.length === 1 ? " rc-tap" : ""}" ${o.right ? "data-right" : ""}>${o.html}</button>`).join("")}
+      </div>
+      <p class="rc-guess-msg" role="status"></p>
+      <div class="rc-reveal">${reveal}</div>`;
+  }
+
+  function bars(values, peak, cls, labelOf){
+    const max = values[peak] || 1;
+    return `<div class="rc-months ${cls || ""} rc-rise" style="--i:3" aria-hidden="true">${values.map((v, i) => `<div class="rc-month${i === peak ? " is-peak" : ""}" style="--i:${i}"><i style="--h:${(v / max).toFixed(3)};--i:${i}"></i><span>${escapeHtml(labelOf(i))}</span></div>`).join("")}</div>`;
+  }
+
+  // 紙花：派派頒獎時噴一次，形狀是 logo 的切片
+  // 滑過一次就不再出現手勢提示
+  function swipedBefore(){
+    try { return localStorage.getItem("sb-recap-swiped") === "1"; } catch(e){ return true; }
+  }
+  // 答對：按鈕上炸開一圈小光點
+  function spark(){
+    let out = "";
+    for(let i = 0; i < 10; i++) out += `<i style="--a:${i * 36 + (i % 2) * 12}deg;--l:${38 + (i % 3) * 14}px"></i>`;
+    return `<span class="rc-spark" aria-hidden="true">${out}</span>`;
+  }
+  function buzz(pattern){
+    try { if(navigator.vibrate) navigator.vibrate(pattern); } catch(e){}
+  }
+
+  function confetti(){
+    const colors = ["#F6EEDF", "#F0B8C8", "#9298D2", "#FFD27A", "#BFE3CF"];
+    let out = "";
+    for(let i = 0; i < 22; i++){
+      const ang = (i / 22) * Math.PI * 2 + (i % 3) * 0.3;
+      const dist = 120 + (i * 37 % 90);
+      out += `<i style="--x:${(Math.cos(ang) * dist).toFixed(0)}px;--y:${(Math.sin(ang) * dist - 40).toFixed(0)}px;--r:${(i * 67) % 360}deg;--d:${(i % 5) * 40}ms;--c:${colors[i % colors.length]}"></i>`;
+    }
+    return `<div class="rc-confetti" aria-hidden="true">${out}</div>`;
   }
 
   function buildSlides(ctx){
     const { stats, year, groupName, myName, base, conv, memberById } = ctx;
     const out = [];
+    bgTurn = 1;
     const noteHTML = stats.foreign || conv.skipped
-      ? `<p class="rc-note rc-rise" style="--i:3">${escapeHtml(t(conv.skipped ? "recap.noteSkipped" : "recap.noteConverted"))}</p>` : "";
+      ? `<p class="rc-note">${escapeHtml(t(conv.skipped ? "recap.noteSkipped" : "recap.noteConverted"))}</p>` : "";
+    const money = v => escapeHtml(moneyText(base, v));
 
-    out.push(slideHTML("", 18, `
-      <p class="rc-cover-group rc-rise">${escapeHtml(groupName)}</p>
-      <p class="rc-cover-year rc-rise" style="--i:1">${year}</p>
-      <h1 class="rc-cover-title rc-rise" style="--i:2">${escapeHtml(t("recap.coverTitle", { name: myName }))}</h1>
-    `) .replace("</section>", `<p class="rc-hint rc-rise" style="--i:4">${escapeHtml(t("recap.coverHint"))}</p></section>`));
+    // ---------- 封面 ----------
+    out.push(card({ tone:"is-cover", layout:"cover", disk:false, bg:"mesh", body:`
+      ${receipt(ctx)}
+      <p class="rc-cover-group rc-rise" style="--i:3">${escapeHtml(groupName)}</p>
+      <p class="rc-cover-year">${letters(String(year))}</p>
+      <h1 class="rc-cover-title rc-rise" style="--i:6">${escapeHtml(t("recap.coverTitle", { name: myName }))}</h1>
+    `, foot:`<p class="rc-hint rc-rise" style="--i:8">${escapeHtml(t("recap.coverHint"))}${swipedBefore() ? "" : '<span class="rc-swipe" aria-hidden="true"><i></i></span>'}</p>` }));
 
-    out.push(slideHTML("is-brand", 96, `
-      <p class="rc-label rc-rise">${escapeHtml(t("recap.totalLabel"))}</p>
-      <p class="rc-big rc-rise" style="--i:1" data-count="${Math.round(stats.total)}" data-code="${base}">${escapeHtml(moneyText(base, stats.total))}</p>
-      <p class="rc-detail rc-rise" style="--i:2">${t("recap.totalDetail", { count:`<b>${stats.count}</b>`, days:`<b>${stats.days.size}</b>` })}</p>
-      ${noteHTML}
-      ${pai(stats.count >= 200 ? "recap.paiTotalMany" : "recap.paiTotal", { count: stats.count }, "sweet")}
-    `));
+    // ---------- 第一章：錢都去哪了 ----------
+
+    // 先猜再揭曉
+    const equivBase = stats.topTitle && stats.topTitle.count >= 3 ? stats.topTitle : null;
+    const equivN = equivBase ? Math.round(stats.total / (equivBase.amount / equivBase.count)) : 0;
+    out.push(card({ tone:"is-brand", layout:"money", turn:96, attrs:'data-quiz="total"', body: quiz(t("recap.guessLabel"),
+      guessOptions(stats.total).map(o => ({ html: money(o.v), right: o.right })), `
+        <p class="rc-label">${escapeHtml(t("recap.totalLabel"))}</p>
+        <p class="rc-big" data-count-later="${Math.round(stats.total)}" data-code="${base}">${money(stats.total)}</p>
+        <p class="rc-detail">${t("recap.totalDetail", { count:`<b>${stats.count}</b>`, days:`<b>${stats.days.size}</b>` })}</p>
+        <p class="rc-hint-line">${escapeHtml(t("recap.totalHint"))}</p>
+        ${equivN >= 2 ? `<p class="rc-equiv">${escapeHtml(t("recap.equiv", { n: equivN, title: equivBase.title }))}</p>` : ""}
+        ${noteHTML}
+    `, 0), foot: pai(stats.count >= 200 ? "recap.paiTotalMany" : "recap.paiTotal", { count: stats.count }, "sweet") }));
 
     const perDay = stats.total / daysInYearSoFar(year);
-    out.push(slideHTML("is-ocean", 150, `
+    out.push(card({ tone:"is-ocean", layout:"money", turn:150, body:`
       <p class="rc-label rc-rise">${escapeHtml(t("recap.avgLabel"))}</p>
-      <p class="rc-big rc-rise" style="--i:1">${escapeHtml(moneyText(base, perDay))}</p>
-      <p class="rc-detail rc-rise" style="--i:2">${t("recap.avgDetail", { amount:`<b>${escapeHtml(moneyText(base, stats.total / stats.count))}</b>` })}</p>
-      ${pai("recap.paiAvg", {}, "smirk")}
-    `));
+      <div class="rc-bottom">
+        <p class="rc-big rc-slam" data-count="${Math.round(perDay)}" data-code="${base}">${money(perDay)}</p>
+        <p class="rc-detail rc-rise" style="--i:4">${t("recap.avgDetail", { amount:`<b>${money(stats.total / stats.count)}</b>` })}</p>
+      </div>
+    `, foot: pai("recap.paiAvg", {}, "smirk") }));
 
     const top = stats.catList[0];
     const topThree = stats.catList.slice(0, 3);
-    out.push(slideHTML("is-cat", 210, `
-      <span class="rc-cat-icon rc-rise">${top.meta.icon}</span>
+    out.push(card({ tone:"is-cat", layout:"chart", turn:210, attrs:`style="--cat:${top.meta.color}"`, body:`
+      <span class="rc-cat-icon rc-pop">${top.meta.icon}</span>
       <p class="rc-label rc-rise" style="--i:1">${escapeHtml(t("recap.catLabel"))}</p>
-      <p class="rc-big is-name rc-rise" style="--i:2">${escapeHtml(top.meta.name)}</p>
-      <p class="rc-detail rc-rise" style="--i:3">${t("recap.catDetail", { pct:`<b>${Math.round(top.amount / stats.total * 100)}</b>`, count:`<b>${top.count}</b>` })}</p>
-      ${topThree.length > 1 ? `<ol class="rc-rank rc-rise" style="--i:4">${topThree.map(c => `<li>
-        <span class="rc-rank-name">${escapeHtml(c.meta.name)}</span><span class="rc-rank-amt">${escapeHtml(moneyText(base, c.amount))}</span>
+      <p class="rc-big is-name">${letters(top.meta.name)}</p>
+      <p class="rc-detail rc-rise" style="--i:4">${t("recap.catDetail", { pct:`<b>${Math.round(top.amount / stats.total * 100)}</b>`, count:`<b>${top.count}</b>` })}</p>
+      ${topThree.length > 1 ? `<ol class="rc-rank rc-rise" style="--i:5">${topThree.map((c, i) => `<li style="--i:${i}">
+        <span class="rc-rank-name">${escapeHtml(c.meta.name)}</span><span class="rc-rank-amt">${money(c.amount)}</span>
         <span class="rc-rank-bar"><i style="--w:${(c.amount / top.amount).toFixed(3)}"></i></span>
       </li>`).join("")}</ol>` : ""}
-      ${pai("recap.paiCat", { cat: top.meta.name }, "sideeye")}
-    `, `style="--cat:${top.meta.color}"`));
+    `, foot: pai("recap.paiCat", { cat: top.meta.name }, "sideeye") }));
 
     if(stats.topTitle.count >= 3){
-      out.push(slideHTML("is-cream", 70, `
+      const storeBody = `
         <p class="rc-label rc-rise">${escapeHtml(t("recap.storeLabel"))}</p>
-        <p class="rc-big is-name is-long rc-rise" style="--i:1">${escapeHtml(stats.topTitle.title)}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${t("recap.storeDetail", { count:`<b>${stats.topTitle.count}</b>`, amount:`<b>${escapeHtml(moneyText(base, stats.topTitle.amount))}</b>` })}</p>
-      `));
+        ${poster(stats.topTitle.title)}
+        <p class="rc-detail rc-rise" style="--i:6">${t("recap.storeDetail", { count:`<b>${stats.topTitle.count}</b>`, amount:`<b>${money(stats.topTitle.amount)}</b>` })}</p>`;
+      // 第二常出現、而且次數比較少的那筆，拿來當二選一的對手
+      const rival = Object.values(stats.titles)
+        .filter(x => x.title !== stats.topTitle.title && x.count >= 2 && x.count < stats.topTitle.count)
+        .sort((a, b) => b.count - a.count)[0];
+      out.push(card({ tone:"is-cream", layout:"poster", turn:70, attrs: rival ? "data-quiz" : "",
+        body: rival
+          ? quiz(t("recap.quizStore"), [{ html: "「" + escapeHtml(stats.topTitle.title) + "」", right: true }, { html: "「" + escapeHtml(rival.title) + "」" }], storeBody, stats.topTitle.count + rival.count)
+          : storeBody,
+        foot: pai("recap.paiStore", { title: stats.topTitle.title }, "sideeye") }));
     }
 
-    // 一起吃飯的次數太少就不具代表性，改講一起分帳的次數
-    const foodTop = topOf(stats.food);
-    const partner = foodTop && foodTop.count >= 3 ? { ...foodTop, meal:true } : topOf(stats.all);
-    if(partner){
-      const name = memberById[partner.id];
-      out.push(slideHTML("is-plum", 300, `
-        ${faceHTML(ctx, partner.id, "rc-avatar rc-rise")}
-        <p class="rc-label rc-rise" style="--i:1">${escapeHtml(t(partner.meal ? "recap.partnerFoodLabel" : "recap.partnerAllLabel"))}</p>
-        <p class="rc-big is-name rc-rise" style="--i:2">${escapeHtml(name)}</p>
-        <p class="rc-detail rc-rise" style="--i:3">${t(partner.meal ? "recap.partnerFoodDetail" : "recap.partnerAllDetail", { count:`<b>${partner.count}</b>` })}</p>
-        <p class="rc-detail rc-rise" style="--i:4">${t("recap.partnerPeople", { n:`<b>${Object.keys(stats.all).length}</b>` })}</p>
-        ${pai("recap.paiPartner", { name }, "sweet")}
-    `));
-      ctx.partnerName = name;
-    }
-
-    const spender = topOf(stats.withAmt);
-    if(spender && partner && spender.id !== partner.id){
-      out.push(slideHTML("is-wine", 80, `
-        ${faceHTML(ctx, spender.id, "rc-avatar rc-rise")}
-        <p class="rc-label rc-rise" style="--i:1">${escapeHtml(t("recap.spendWithLabel"))}</p>
-        <p class="rc-big is-name rc-rise" style="--i:2">${escapeHtml(memberById[spender.id])}</p>
-        <p class="rc-detail rc-rise" style="--i:3">${t("recap.spendWithDetail", { amount:`<b>${escapeHtml(moneyText(base, stats.withAmt[spender.id]))}</b>` })}</p>
-        ${pai("recap.paiSpendWith", { name: memberById[spender.id] }, "smirk")}
-      `));
-    }
-
-    const crew = Object.keys(stats.all).sort((a, b) => stats.all[b] - stats.all[a]).slice(0, 3);
-    if(crew.length >= 2){
-      out.push(slideHTML("is-mist", 200, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.crewLabel"))}</p>
-        <ol class="rc-crew">${crew.map((id, i) => `<li class="rc-rise" style="--i:${i + 1}">
-          ${faceHTML(ctx, id, "rc-crew-face")}
-          <span class="rc-crew-name">${escapeHtml(memberById[id])}</span>
-          <span class="rc-crew-count">${escapeHtml(t("recap.crewCount", { count: stats.all[id] }))}</span>
-        </li>`).join("")}</ol>
-      `));
-    }
-
-    const buddy = topOf(stats.travel);
-    if(buddy && buddy.count >= 3){
-      out.push(slideHTML("is-ocean", 120, `
-        ${faceHTML(ctx, buddy.id, "rc-avatar rc-rise")}
-        <p class="rc-label rc-rise" style="--i:1">${escapeHtml(t("recap.buddyLabel"))}</p>
-        <p class="rc-big is-name rc-rise" style="--i:2">${escapeHtml(memberById[buddy.id])}</p>
-        <p class="rc-detail rc-rise" style="--i:3">${t("recap.buddyDetail", { count:`<b>${buddy.count}</b>` })}</p>
-      `));
-    }
-
-    const helperId = Object.keys(stats.helpers).sort((a, b) => stats.helpers[b].amount - stats.helpers[a].amount)[0];
-    if(helperId){
-      const helper = stats.helpers[helperId];
-      out.push(slideHTML("is-pine", 40, `
-        ${faceHTML(ctx, helperId, "rc-avatar rc-rise")}
-        <p class="rc-label rc-rise" style="--i:1">${escapeHtml(t("recap.helperLabel"))}</p>
-        <p class="rc-big is-name rc-rise" style="--i:2">${escapeHtml(memberById[helperId])}</p>
-        <p class="rc-detail rc-rise" style="--i:3">${t("recap.helperDetail", { count:`<b>${helper.count}</b>`, amount:`<b>${escapeHtml(moneyText(base, helper.amount))}</b>` })}</p>
-      `));
-    }
-
-    if(stats.paidCount > 0 && stats.paidForOthers > 0){
-      const frontedId = Object.keys(stats.fronted).sort((a, b) => stats.fronted[b] - stats.fronted[a])[0];
-      out.push(slideHTML("is-brand", 250, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.paidLabel"))}</p>
-        <p class="rc-big rc-rise" style="--i:1">${escapeHtml(moneyText(base, stats.paidForOthers))}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${t("recap.paidDetail", { count:`<b>${stats.paidCount}</b>` })}</p>
-        ${frontedId ? `<p class="rc-detail rc-rise" style="--i:3">${t("recap.frontedDetail", { name:`<b>${escapeHtml(memberById[frontedId])}</b>`, amount:`<b>${escapeHtml(moneyText(base, stats.fronted[frontedId]))}</b>` })}</p>` : ""}
-      `));
-    }
-
-    if(stats.lively.people >= 3){
-      out.push(slideHTML("is-cream", 310, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.livelyLabel"))}</p>
-        <p class="rc-big is-name is-long rc-rise" style="--i:1">${escapeHtml(stats.lively.title)}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${t("recap.livelyDetail", { date: escapeHtml(formatDate(stats.lively.date)), n:`<b>${stats.lively.people}</b>` })}</p>
-      `));
-    }
-
-    if(stats.messages > 0){
-      const talker = topOf(stats.talkers);
-      out.push(slideHTML("is-plum", 170, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.messagesLabel"))}</p>
-        <p class="rc-big rc-rise" style="--i:1">${escapeHtml(t("recap.messagesValue", { n: stats.messages }))}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${t("recap.messagesMine", { n:`<b>${stats.myMessages}</b>` })}</p>
-        ${talker ? `<p class="rc-detail rc-rise" style="--i:3">${t("recap.messagesTop", { name:`<b>${escapeHtml(memberById[talker.id])}</b>` })}</p>` : ""}
-      `));
-    }
-
-    const p = stats.priciest;
-    out.push(slideHTML("is-wine", 40, `
-      <p class="rc-label rc-rise">${escapeHtml(t("recap.priciestLabel"))}</p>
-      <p class="rc-big rc-rise" style="--i:1">${escapeHtml(moneyText(base, p.myShare))}</p>
-      <p class="rc-detail rc-rise" style="--i:2"><b>${escapeHtml(p.title)}</b></p>
-      <p class="rc-detail rc-rise" style="--i:3">${escapeHtml(formatDate(p.date))}</p>
-      ${pai("recap.paiPriciest", {}, "shock")}
-    `));
-
-    // 那天只有最貴的那一筆的話，跟上一張講的是同一件事，不用重複
-    const topDay = stats.byDay[stats.topDay];
-    if(topDay.count > 1) out.push(slideHTML("is-ocean", 270, `
-      <p class="rc-label rc-rise">${escapeHtml(t("recap.dayLabel"))}</p>
-      <p class="rc-big is-name rc-rise" style="--i:1">${escapeHtml(formatDate(stats.topDay))}</p>
-      <p class="rc-detail rc-rise" style="--i:2">${t("recap.dayDetail", { amount:`<b>${escapeHtml(moneyText(base, topDay.amount))}</b>`, count:`<b>${topDay.count}</b>` })}</p>
-    `));
-
-    const peak = stats.months.indexOf(Math.max(...stats.months));
-    const peakAmt = stats.months[peak];
-    out.push(slideHTML("is-mist", 150, `
-      <p class="rc-label rc-rise">${escapeHtml(t("recap.monthLabel"))}</p>
-      <p class="rc-big is-name rc-rise" style="--i:1">${escapeHtml(monthName(peak))}</p>
-      <p class="rc-detail rc-rise" style="--i:2">${t("recap.monthDetail", { amount:`<b>${escapeHtml(moneyText(base, peakAmt))}</b>` })}</p>
-      <div class="rc-months rc-rise" style="--i:3" aria-hidden="true">${stats.months.map((v, i) => `<div class="rc-month${i === peak ? " is-peak" : ""}" style="--i:${i}"><i style="--h:${(v / peakAmt).toFixed(3)};--i:${i}"></i><span>${i + 1}</span></div>`).join("")}</div>
-      ${pai("recap.paiMonth", { month: monthName(peak) }, "stare")}
-    `));
-
-    const peakDay = stats.weekdays.indexOf(Math.max(...stats.weekdays));
-    const peakDayAmt = stats.weekdays[peakDay];
-    out.push(slideHTML("is-cream", 20, `
-      <p class="rc-label rc-rise">${escapeHtml(t("recap.weekdayLabel"))}</p>
-      <p class="rc-big is-name rc-rise" style="--i:1">${escapeHtml(weekdayName(peakDay, "long"))}</p>
-      <p class="rc-detail rc-rise" style="--i:2">${t("recap.weekdayDetail", { amount:`<b>${escapeHtml(moneyText(base, peakDayAmt))}</b>` })}</p>
-      <div class="rc-months is-week rc-rise" style="--i:3" aria-hidden="true">${stats.weekdays.map((v, i) => `<div class="rc-month${i === peakDay ? " is-peak" : ""}" style="--i:${i}"><i style="--h:${(v / peakDayAmt).toFixed(3)};--i:${i}"></i><span>${escapeHtml(weekdayName(i, "narrow"))}</span></div>`).join("")}</div>
-    `));
-
-    if(stats.logged >= 10){
-      const peakHour = stats.hours.indexOf(Math.max(...stats.hours));
-      const peakHourN = stats.hours[peakHour];
-      const lateish = peakHour >= 22 || peakHour < 4;
-      out.push(slideHTML("is-ocean", 230, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.hourLabel"))}</p>
-        <p class="rc-big is-name rc-rise" style="--i:1">${escapeHtml(hourName(peakHour))}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${t("recap.hourDetail", { n:`<b>${stats.logged}</b>`, count:`<b>${peakHourN}</b>` })}</p>
-        <div class="rc-months is-hours rc-rise" style="--i:3" aria-hidden="true">${stats.hours.map((v, i) => `<div class="rc-month${i === peakHour ? " is-peak" : ""}" style="--i:${i}"><i style="--h:${(v / peakHourN).toFixed(3)};--i:${i}"></i><span>${i % 6 === 0 ? i : ""}</span></div>`).join("")}</div>
-        ${pai(lateish ? "recap.paiHourLate" : "recap.paiHour", {}, lateish ? "sleep" : "smile")}
-      `));
-    }
-
-    if(stats.streak.len >= 3){
-      out.push(slideHTML("is-pine", 110, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.streakLabel"))}</p>
-        <p class="rc-big rc-rise" style="--i:1">${escapeHtml(t("recap.streakValue", { n: stats.streak.len }))}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${escapeHtml(t("recap.streakDetail", { from: formatDate(stats.streak.from), to: formatDate(stats.streak.to) }))}</p>
-      `));
-    }
-
-    out.push(slideHTML("is-brand", 200, `
+    out.push(card({ tone:"is-mist", layout:"poster", turn:200, body:`
       <p class="rc-label rc-rise">${escapeHtml(t("recap.firstLabel"))}</p>
-      <p class="rc-big is-name is-long rc-rise" style="--i:1">${escapeHtml(stats.first.title)}</p>
-      <p class="rc-detail rc-rise" style="--i:2">${escapeHtml(t("recap.firstDetail", { date: formatDate(stats.first.date), amount: moneyText(base, stats.first.myShare) }))}</p>
-    `));
+      ${poster(stats.first.title)}
+      <p class="rc-detail rc-rise" style="--i:6">${escapeHtml(t("recap.firstDetail", { date: formatDate(stats.first.date), amount: moneyText(base, stats.first.myShare) }))}</p>
+    `, foot: pai("recap.paiFirst", {}, "smile") }));
 
     if(stats.currencies.size >= 2){
       const names = Array.from(stats.currencies).map(code => {
         const c = CURRENCIES.find(x => x.code === code);
         return c ? c.label : code;
       });
-      out.push(slideHTML("is-plum", 350, `
+      out.push(card({ tone:"is-plum", layout:"money", turn:350, body:`
         <p class="rc-label rc-rise">${escapeHtml(t("recap.currencyLabel"))}</p>
-        <p class="rc-big rc-rise" style="--i:1">${escapeHtml(t("recap.currencyValue", { n: names.length }))}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${escapeHtml(names.join("、"))}</p>
-      `));
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam">${escapeHtml(t("recap.currencyValue", { n: names.length }))}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${escapeHtml(names.join("、"))}</p>
+        </div>
+      `, foot: pai("recap.paiCurrency", {}, "joy") }));
     }
 
-    if(stats.repayCount > 0){
-      out.push(slideHTML("is-brand", 60, `
-        <p class="rc-label rc-rise">${escapeHtml(t("recap.repayLabel"))}</p>
-        <p class="rc-big rc-rise" style="--i:1">${escapeHtml(t("recap.repayValue", { n: stats.repayCount }))}</p>
-        <p class="rc-detail rc-rise" style="--i:2">${t("recap.repayDetail", { sent:`<b>${escapeHtml(moneyText(base, stats.repaySent))}</b>`, received:`<b>${escapeHtml(moneyText(base, stats.repayReceived))}</b>` })}</p>
-        ${topOf(stats.repayWith) ? `<p class="rc-detail rc-rise" style="--i:3">${t("recap.repayWith", { name:`<b>${escapeHtml(memberById[topOf(stats.repayWith).id])}</b>` })}</p>` : ""}
-        ${pai("recap.paiRepay", {}, "joy")}
-    `));
+    // ---------- 第二章：跟誰一起 ----------
+
+    // 一起吃飯的次數太少就不具代表性，改講一起分帳的次數
+    const foodTop = topOf(stats.food);
+    const partner = foodTop && foodTop.count >= 3 ? { ...foodTop, meal:true } : topOf(stats.all);
+    if(partner){
+      const name = memberById[partner.id];
+      const partnerBody = `
+        ${orbit(ctx, partner.id, partner.count)}
+        <p class="rc-label rc-rise" style="--i:2">${escapeHtml(t(partner.meal ? "recap.partnerFoodLabel" : "recap.partnerAllLabel"))}</p>
+        <p class="rc-big is-name">${letters(name)}</p>
+        <p class="rc-detail rc-rise" style="--i:5">${t(partner.meal ? "recap.partnerFoodDetail" : "recap.partnerAllDetail", { count:`<b>${partner.count}</b>` })}</p>
+        <p class="rc-detail rc-rise" style="--i:6">${t("recap.partnerPeople", { n:`<b>${Object.keys(stats.all).length}</b>` })}</p>`;
+      // 干擾選項：一起分過帳的其他人，最多兩個；沒有別人就不用猜
+      const others = Object.keys(stats.all).filter(id => id !== partner.id).sort((a, b) => stats.all[b] - stats.all[a]).slice(0, 2);
+      out.push(card({ tone:"is-plum", layout:"person", turn:300, attrs: others.length ? "data-quiz" : "",
+        body: others.length
+          ? quiz(t(partner.meal ? "recap.quizPartnerFood" : "recap.quizPartnerAll"),
+              [{ html: escapeHtml(name), right: true }].concat(others.map(id => ({ html: escapeHtml(memberById[id]) }))), partnerBody, partner.count)
+          : partnerBody,
+        foot: pai("recap.paiPartner", { name }, "sweet") }));
+      ctx.partnerName = name;
     }
+
+    const spender = topOf(stats.withAmt);
+    if(spender && partner && spender.id !== partner.id){
+      out.push(card({ tone:"is-wine", layout:"person", turn:80, body:`
+        ${faceRing(ctx, spender.id)}
+        <p class="rc-label rc-rise" style="--i:2">${escapeHtml(t("recap.spendWithLabel"))}</p>
+        <p class="rc-big is-name">${letters(memberById[spender.id])}</p>
+        <p class="rc-detail rc-rise" style="--i:5">${t("recap.spendWithDetail", { amount:`<b>${money(stats.withAmt[spender.id])}</b>` })}</p>
+      `, foot: pai("recap.paiSpendWith", { name: memberById[spender.id] }, "smirk") }));
+    }
+
+    const crew = Object.keys(stats.all).sort((a, b) => stats.all[b] - stats.all[a]).slice(0, 3);
+    if(crew.length >= 2){
+      out.push(card({ tone:"is-mist", layout:"chart", turn:200, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.crewLabel"))}</p>
+        <ol class="rc-crew">${crew.map((id, i) => `<li class="rc-crew-row" style="--i:${i + 1}">
+          ${faceHTML(ctx, id, "rc-crew-face")}
+          <span class="rc-crew-name">${escapeHtml(memberById[id])}</span>
+          <span class="rc-crew-count">${escapeHtml(t("recap.crewCount", { count: stats.all[id] }))}</span>
+        </li>`).join("")}</ol>
+      `, foot: pai("recap.paiCrew", {}, "sweet") }));
+    }
+
+    const buddy = topOf(stats.travel);
+    if(buddy && buddy.count >= 3){
+      out.push(card({ tone:"is-ocean", layout:"person", turn:120, body:`
+        ${faceRing(ctx, buddy.id)}
+        <p class="rc-label rc-rise" style="--i:2">${escapeHtml(t("recap.buddyLabel"))}</p>
+        <p class="rc-big is-name">${letters(memberById[buddy.id])}</p>
+        <p class="rc-detail rc-rise" style="--i:5">${t("recap.buddyDetail", { count:`<b>${buddy.count}</b>` })}</p>
+      `, foot: pai("recap.paiBuddy", { name: memberById[buddy.id] }, "joy") }));
+    }
+
+    const helperId = Object.keys(stats.helpers).sort((a, b) => stats.helpers[b].amount - stats.helpers[a].amount)[0];
+    if(helperId){
+      const helper = stats.helpers[helperId];
+      out.push(card({ tone:"is-pine", layout:"person", turn:40, body:`
+        ${faceRing(ctx, helperId)}
+        <p class="rc-label rc-rise" style="--i:2">${escapeHtml(t("recap.helperLabel"))}</p>
+        <p class="rc-big is-name">${letters(memberById[helperId])}</p>
+        <p class="rc-detail rc-rise" style="--i:5">${t("recap.helperDetail", { count:`<b>${helper.count}</b>`, amount:`<b>${money(helper.amount)}</b>` })}</p>
+      `, foot: pai("recap.paiHelper", { name: memberById[helperId] }, "sweet") }));
+    }
+
+    if(stats.paidCount > 0 && stats.paidForOthers > 0){
+      const frontedId = Object.keys(stats.fronted).sort((a, b) => stats.fronted[b] - stats.fronted[a])[0];
+      out.push(card({ tone:"is-brand", layout:"money", turn:250, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.paidLabel"))}</p>
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam" data-count="${Math.round(stats.paidForOthers)}" data-code="${base}">${money(stats.paidForOthers)}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${t("recap.paidDetail", { count:`<b>${stats.paidCount}</b>` })}</p>
+          ${frontedId ? `<p class="rc-detail rc-rise" style="--i:5">${t("recap.frontedDetail", { name:`<b>${escapeHtml(memberById[frontedId])}</b>`, amount:`<b>${money(stats.fronted[frontedId])}</b>` })}</p>` : ""}
+        </div>
+      `, foot: pai("recap.paiPaid", {}, "smirk") }));
+    }
+
+    if(stats.lively.people >= 3){
+      // 點一下，那天一起的人一個一個跳出來（最多 8 個，其他的用「還有 N 人」）
+      const crowd = stats.lively.ids.filter(id => memberById[id]);
+      const shown = crowd.slice(0, 8);
+      out.push(card({ tone:"is-cream", layout:"poster", turn:310, attrs:"data-quiz", body: quiz(t("recap.livelyLabel"), [{ html: escapeHtml(t("recap.livelyTap")), right: true }], `
+        <p class="rc-label">${escapeHtml(t("recap.livelyLabel"))}</p>
+        ${poster(stats.lively.title)}
+        <div class="rc-people">${shown.map((id, i) => `<span class="rc-person" style="--i:${i}">${faceHTML(ctx, id, "rc-person-face")}<small>${escapeHtml(memberById[id])}</small></span>`).join("")}${stats.lively.people > shown.length ? `<span class="rc-person rc-person-more" style="--i:${shown.length}">${escapeHtml(t("recap.livelyMore", { n: stats.lively.people - shown.length }))}</span>` : ""}</div>
+        <p class="rc-detail">${t("recap.livelyDetail", { date: escapeHtml(formatDate(stats.lively.date)), n:`<b>${stats.lively.people}</b>` })}</p>
+      `, 0), foot: pai("recap.paiLively", {}, "joy") }));
+    }
+
+    if(stats.messages > 0){
+      const talker = topOf(stats.talkers);
+      out.push(card({ tone:"is-plum", layout:"money", turn:170, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.messagesLabel"))}</p>
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam">${escapeHtml(t("recap.messagesValue", { n: stats.messages }))}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${t("recap.messagesMine", { n:`<b>${stats.myMessages}</b>` })}</p>
+          ${talker ? `<p class="rc-detail rc-rise" style="--i:5">${t("recap.messagesTop", { name:`<b>${escapeHtml(memberById[talker.id])}</b>` })}</p>` : ""}
+        </div>
+      `, foot: pai("recap.paiMessages", {}, "smile") }));
+    }
+
+    // ---------- 第三章：你的節奏 ----------
+
+    const peak = stats.months.indexOf(Math.max(...stats.months));
+    const peakAmt = stats.months[peak];
+    const monthBody = `
+      <p class="rc-label rc-rise">${escapeHtml(t("recap.monthLabel"))}</p>
+      <p class="rc-big is-name">${letters(monthName(peak))}</p>
+      <p class="rc-detail rc-rise" style="--i:3">${t("recap.monthDetail", { amount:`<b>${money(peakAmt)}</b>` })}</p>
+      ${yearGrid(ctx, peak)}`;
+    // 選項：最高的、第二高的（比較難猜）、最低的有花錢的月份，照月份先後排，才不會從順序看出答案
+    const ranked = stats.months.map((v, i) => ({ v, i })).filter(m => m.v > 0).sort((a, b) => b.v - a.v);
+    const monthOpts = ranked.length >= 2 ? [ranked[0], ranked[1]].concat(ranked.length >= 3 ? [ranked[ranked.length - 1]] : []) : [];
+    out.push(card({ tone:"is-mist", layout:"chart", turn:150, attrs: monthOpts.length ? "data-quiz" : "",
+      body: monthOpts.length
+        ? quiz(t("recap.quizMonth"), monthOpts.map((m, n) => ({ i: m.i, html: escapeHtml(monthName(m.i)), right: n === 0 })).sort((x, y) => x.i - y.i), monthBody, 0)
+        : monthBody, foot: pai("recap.paiMonth", { month: monthName(peak) }, "stare") }));
+
+    const peakDay = stats.weekdays.indexOf(Math.max(...stats.weekdays));
+    out.push(card({ tone:"is-cream", layout:"chart", turn:20, body:`
+      <p class="rc-label rc-rise">${escapeHtml(t("recap.weekdayLabel"))}</p>
+      <p class="rc-big is-name">${letters(weekdayName(peakDay, "long"))}</p>
+      <p class="rc-detail rc-rise" style="--i:3">${t("recap.weekdayDetail", { amount:`<b>${money(stats.weekdays[peakDay])}</b>` })}</p>
+      ${bars(stats.weekdays, peakDay, "is-week", i => weekdayName(i, "narrow"))}
+    `, foot: pai("recap.paiWeekday", { day: weekdayName(peakDay, "long") }, "smirk") }));
+
+    if(stats.logged >= 10){
+      const peakHour = stats.hours.indexOf(Math.max(...stats.hours));
+      const lateish = peakHour >= 22 || peakHour < 4;
+      out.push(card({ tone:"is-ocean", layout:"chart", turn:230, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.hourLabel"))}</p>
+        <p class="rc-big is-name">${letters(hourName(peakHour))}</p>
+        <p class="rc-detail rc-rise" style="--i:3">${t("recap.hourDetail", { n:`<b>${stats.logged}</b>`, count:`<b>${stats.hours[peakHour]}</b>` })}</p>
+        ${clock(stats.hours, peakHour)}
+      `, foot: pai(lateish ? "recap.paiHourLate" : "recap.paiHour", {}, lateish ? "sleep" : "smile") }));
+    }
+
+
+    // 那天只有最貴的那一筆的話，跟壓軸那張講的是同一件事，不用重複
+    const topDay = stats.byDay[stats.topDay];
+    if(topDay.count > 1) out.push(card({ tone:"is-brand", layout:"money", turn:270, body:`
+      <p class="rc-label rc-rise">${escapeHtml(t("recap.dayLabel"))}</p>
+      <div class="rc-bottom">
+        <p class="rc-big is-name">${letters(formatDate(stats.topDay))}</p>
+        <p class="rc-detail rc-rise" style="--i:6">${t("recap.dayDetail", { amount:`<b>${money(topDay.amount)}</b>`, count:`<b>${topDay.count}</b>` })}</p>
+      </div>
+    `, foot: pai("recap.paiDay", {}, "shock") }));
+
+    // ---------- 第四章：壓軸 ----------
+
+    if(stats.repayCount > 0){
+      out.push(card({ tone:"is-pine", layout:"money", turn:60, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.repayLabel"))}</p>
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam">${escapeHtml(t("recap.repayValue", { n: stats.repayCount }))}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${t("recap.repayDetail", { sent:`<b>${money(stats.repaySent)}</b>`, received:`<b>${money(stats.repayReceived)}</b>` })}</p>
+          ${topOf(stats.repayWith) ? `<p class="rc-detail rc-rise" style="--i:5">${t("recap.repayWith", { name:`<b>${escapeHtml(memberById[topOf(stats.repayWith).id])}</b>` })}</p>` : ""}
+        </div>
+      `, foot: pai("recap.paiRepay", {}, "joy") }));
+    }
+
+    // 最貴的一筆：自己點開
+    const p = stats.priciest;
+    out.push(card({ tone:"is-wine", layout:"money", turn:40, attrs:"data-quiz", body: quiz(t("recap.priciestLabel"), [{ html: escapeHtml(t("recap.tapReveal")), right: true }], `
+        <p class="rc-label">${escapeHtml(t("recap.priciestLabel"))}</p>
+        <p class="rc-big" data-count-later="${Math.round(p.myShare)}" data-code="${base}">${money(p.myShare)}</p>
+        <p class="rc-detail"><b>${escapeHtml(p.title)}</b>・${escapeHtml(formatDate(p.date))}</p>
+    `, 0), foot: pai("recap.paiPriciest", {}, "shock") }));
 
     const award = pickAward(stats);
     ctx.award = t("recap.award." + award.id);
-    out.push(slideHTML("is-plum", 20, `
+    out.push(card({ tone:"is-award", layout:"center", turn:20, disk:false, bg:"sunrise", body:`
       <p class="rc-label rc-rise">${escapeHtml(t("recap.awardLabel"))}</p>
-      <p class="rc-award rc-rise" style="--i:1"><span class="rc-award-pie">${typeof sbPieMascotSVG === "function" ? sbPieMascotSVG(0, "joy", true, { outfit: "crown" }) : ""}</span></p>
-      <p class="rc-big is-name rc-rise" style="--i:2">${escapeHtml(ctx.award)}</p>
-      <p class="rc-detail rc-rise" style="--i:3">${escapeHtml(t("recap.awardWhy." + award.id, award.vars))}</p>
-    `));
+      <div class="rc-award">
+        ${confetti()}
+        <span class="rc-award-pie">${typeof sbPieMascotSVG === "function" ? sbPieMascotSVG(0, "joy", true, { outfit: "crown" }) : ""}</span>
+      </div>
+      <p class="rc-stamp"><span>${escapeHtml(ctx.award)}</span></p>
+      <p class="rc-detail rc-rise" style="--i:9">${escapeHtml(t("recap.awardWhy." + award.id, award.vars))}</p>
+    ` }));
 
-    const finalRows = [
-      [t("recap.awardShort"), ctx.award],
-      [t("recap.finalTotal"), moneyText(base, stats.total)],
-      [t("recap.catLabel"), top.meta.name],
-      ctx.partnerName ? [t(partner.meal ? "recap.partnerFoodLabel" : "recap.partnerAllLabel"), ctx.partnerName] : null,
-      [t("recap.priciestLabel"), `${p.title}・${moneyText(base, p.myShare)}`],
-      [t("recap.monthLabel"), monthName(peak)]
-    ].filter(Boolean);
-    ctx.finalRows = finalRows;
     ctx.tiles = [
       { ...SHARE_TONES.cream, label:t("recap.finalTotal"), value:moneyText(base, stats.total), sub:t("recap.totalDetail", { count:stats.count, days:stats.days.size }) },
       { ...SHARE_TONES.indigo, label:t("recap.priciestLabel"), value:moneyText(base, p.myShare), sub:p.title },
@@ -555,18 +730,94 @@
     const canShare = !!(navigator.canShare && navigator.share);
     const finalKey = stats.repayCount > 0 ? "recap.paiFinalGood" : stats.count >= 100 ? "recap.paiFinalBusy" : "recap.paiFinal";
     ctx.paiLine = typeof sbPieMascotSVG === "function" && !(window.sbNagMode && sbNagMode() === "off") ? t(finalKey, { name: myName }) : "";
-    out.push(slideHTML("is-final", 330, `
+    out.push(card({ tone:"is-final", layout:"final", turn:330, disk:false, bg:"mesh", body:`
       <h2 class="rc-final-title rc-rise">${escapeHtml(t("recap.finalTitle", { name: myName, year }))}</h2>
-      ${pai(finalKey, { name: myName }, "joy").replace("--i:6", "--i:1")}
-      <dl class="rc-final-list rc-rise" style="--i:1">${finalRows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>
-      <div class="rc-actions rc-rise" style="--i:2">
+      <p class="rc-final-award rc-rise" style="--i:1">${escapeHtml(ctx.award)}</p>
+      ${finalCharts(ctx)}
+      <div class="rc-tiles">${ctx.tiles.map((tile, i) => `<div class="rc-tile" style="--i:${i};--tbg:${tile.bg};--tfg:${tile.fg};--tsoft:${tile.soft}">
+        <span class="rc-tile-label">${escapeHtml(tile.label)}</span>
+        <b class="rc-tile-value">${escapeHtml(tile.value)}</b>
+        <span class="rc-tile-sub">${escapeHtml(tile.sub)}</span>
+      </div>`).join("")}</div>
+      <p class="rc-tiles-cap rc-rise" style="--i:6">${escapeHtml(t("recap.finalTiles"))}</p>
+      <div class="rc-actions rc-rise" style="--i:7">
         ${canShare ? `<button type="button" class="rc-btn" id="rcShareBtn">${sbIcon("upload")}${escapeHtml(t("recap.share"))}</button>` : ""}
         <button type="button" class="rc-btn${canShare ? " is-ghost" : ""}" id="rcSaveBtn">${sbIcon("download")}${escapeHtml(t("recap.save"))}</button>
         <button type="button" class="rc-btn is-ghost" id="rcReplayBtn" ${canShare ? 'style="grid-column:1 / -1"' : ""}>${sbIcon("rotate")}${escapeHtml(t("recap.replay"))}</button>
       </div>
       <p class="rc-share-msg" id="rcShareMsg" role="status"></p>
-    `));
+    `, foot: pai(finalKey, { name: myName }, "joy") }));
     return out;
+  }
+
+  // 分享圖用的類別切片：前三名加「其他」，顏色跟分享圖的圓餅一樣
+  function catSlices(stats){
+    const cats = stats.catList;
+    const shown = cats.slice(0, 3).map((s, i) => ({ name: s.meta.name, amount: s.amount, color: SHARE_PIE[i] }));
+    const rest = cats.slice(3).reduce((sum, s) => sum + s.amount, 0);
+    if(rest > 0) shown.push({ name: t("recap.otherCat"), amount: rest, color: SHARE_PIE[3] });
+    return shown;
+  }
+  // 最後一頁的兩張小圖：錢花在哪（比例條）、每個月花多少（長條）
+  function finalCharts(ctx){
+    const { stats } = ctx;
+    const slices = catSlices(stats);
+    const max = Math.max(...stats.months) || 1;
+    const peak = stats.months.indexOf(max);
+    return `<div class="rc-mini rc-rise" style="--i:2">
+      <p class="rc-mini-label">${escapeHtml(t("recap.finalCats"))}</p>
+      <div class="rc-catbar" aria-hidden="true">${slices.map((sl, i) => `<i style="--w:${(sl.amount / stats.total).toFixed(4)};--c:${sl.color};--i:${i}"></i>`).join("")}</div>
+      <ul class="rc-catkey">${slices.map(sl => `<li><i style="--c:${sl.color}"></i>${escapeHtml(sl.name)} <b>${Math.round(sl.amount / stats.total * 100)}%</b></li>`).join("")}</ul>
+      <p class="rc-mini-label">${escapeHtml(t("recap.finalMonths"))}</p>
+      <div class="rc-minibars" aria-hidden="true">${stats.months.map((v, i) => `<span class="${i === peak ? "is-peak" : ""}" style="--i:${i}"><i style="--h:${(v / max).toFixed(3)}"></i><small>${i + 1}</small></span>`).join("")}</div>
+    </div>`;
+  }
+
+  // 所有「先猜再揭曉」的卡片：點了就標出對錯，停一下再換成答案
+  function wireQuizzes(){
+    track.querySelectorAll("[data-quiz]").forEach(slide => {
+      const btns = slide.querySelectorAll(".rc-guess-btn");
+      const msg = slide.querySelector(".rc-guess-msg");
+      const keys = slide.dataset.quiz === "total" ? ["recap.guessRight", "recap.guessWrong"] : ["recap.quizRight", "recap.quizWrong"];
+      slide.querySelector(".rc-guess").addEventListener("click", e => {
+        const btn = e.target.closest(".rc-guess-btn");
+        if(!btn || slide.classList.contains("is-guessed")) return;
+        slide.classList.add("is-guessed");
+        msg.textContent = "";
+        // 只有一個按鈕的是「點一下揭曉」，直接翻開
+        if(btns.length === 1){ revealQuiz(slide); return; }
+        const right = btn.hasAttribute("data-right");
+        btns.forEach(b => {
+          b.disabled = true;
+          if(b.hasAttribute("data-right")) b.classList.add("is-right");
+        });
+        if(!right) btn.classList.add("is-wrong");
+        // 答對震一下、按鈕炸光點；答錯震兩下、正確答案閃兩次
+        if(right){ btn.insertAdjacentHTML("beforeend", spark()); buzz(25); }
+        else { slide.querySelector(".rc-guess").classList.add("is-missed"); buzz([40, 60, 40]); }
+        msg.textContent = t(right ? keys[0] : keys[1]);
+        setTimeout(() => revealQuiz(slide), reducedMotion ? 0 : 1100);
+      });
+    });
+  }
+  function revealQuiz(slide){
+    slide.classList.add("is-revealed");
+    slide.scrollTop = 0;
+    fitBigText();
+    slide.querySelectorAll("[data-count-later]").forEach(el => {
+      el.dataset.count = el.dataset.countLater;
+      countUp(el);
+    });
+  }
+  function resetQuizzes(){
+    track.querySelectorAll("[data-quiz]").forEach(slide => {
+      slide.classList.remove("is-guessed", "is-revealed");
+      slide.querySelector(".rc-guess-msg").textContent = "";
+      slide.querySelectorAll(".rc-guess-btn").forEach(b => { b.disabled = false; b.classList.remove("is-right", "is-wrong"); });
+      slide.querySelectorAll(".rc-spark").forEach(el => el.remove());
+      slide.querySelector(".rc-guess").classList.remove("is-missed", "is-nudge");
+      slide.querySelectorAll("[data-count-later]").forEach(el => { delete el.dataset.count; });
+    });
   }
 
   // ---------- 分享圖：1080×1920（手機直式），直接畫，不靠截圖 ----------
@@ -671,11 +922,8 @@
     c.fillText(title, PAD, yearBase + 104);
 
     // 花費圓餅和圖例
-    const pieTop = yearBase + 176, radius = 176;
-    const cats = ctx.stats.catList;
-    const shown = cats.slice(0, 3).map((s, i) => ({ name: s.meta.name, amount: s.amount, color: SHARE_PIE[i] }));
-    const rest = cats.slice(3).reduce((sum, s) => sum + s.amount, 0);
-    if(rest > 0) shown.push({ name: t("recap.otherCat"), amount: rest, color: SHARE_PIE[3] });
+    const pieTop = yearBase + 160, radius = 140;
+    const shown = catSlices(ctx.stats);
     const pieX = PAD + radius + 10, pieY = pieTop + radius + 10;
     drawYearPie(c, pieX, pieY, radius, shown);
 
@@ -699,13 +947,34 @@
       ly += rowH;
     });
 
+    // 圓餅下面：每個月花多少的長條，最高的那個月用米白
+    const barsTop = pieTop + radius * 2 + 110, barsH = 120, mGap = 12;
+    c.fillStyle = SOFT;
+    c.font = `600 28px ${FONT}`;
+    c.fillText(t("recap.finalMonths"), PAD, barsTop - 26);
+    const months = ctx.stats.months, mMax = Math.max(...months) || 1, mPeak = months.indexOf(mMax);
+    const barW = (INNER - mGap * 11) / 12;
+    months.forEach((v, i) => {
+      const h = Math.max(6, v / mMax * barsH);
+      const x = PAD + i * (barW + mGap);
+      c.fillStyle = i === mPeak ? "#F6EEDF" : "rgba(146,152,210,.55)";
+      roundRectPath(c, x, barsTop + barsH - h, barW, h, 8);
+      c.fill();
+      c.fillStyle = i === mPeak ? INK : SOFT;
+      c.font = `${i === mPeak ? 700 : 600} 22px ${FONT}`;
+      c.textAlign = "center";
+      c.fillText(String(i + 1), x + barW / 2, barsTop + barsH + 34);
+      c.textAlign = "left";
+    });
+
     // 下方四格：跟回顧卡片同一套底色
     const gap = 24, tileW = (INNER - gap) / 2;
-    // 圓餅下面一條：派派和她的年度總評（派派提醒關掉時不畫）
+    // 長條下面一條：派派和她的年度總評（派派提醒關掉時不畫）
     const paiImg = ctx.paiLine ? await loadPaiImage() : null;
-    const tilesTop = pieTop + radius * 2 + (paiImg ? 196 : 104);
+    const afterBars = barsTop + barsH + 60;
+    const tilesTop = afterBars + (paiImg ? 120 : 24);
     if(paiImg){
-      const sy = pieTop + radius * 2 + 64, size = 96;
+      const sy = afterBars + 10, size = 84;
       // 深藍底上派派會糊掉：墊一個奶油色圓底
       c.fillStyle = "#F6EEDF";
       c.beginPath();
@@ -772,7 +1041,8 @@
     });
     document.getElementById("rcReplayBtn").addEventListener("click", () => {
       slides.forEach(s => s.classList.remove("is-on"));
-      track.querySelectorAll("[data-done]").forEach(el => { delete el.dataset.done; });
+      track.querySelectorAll("[data-done]").forEach(el => { delete el.dataset.done; el.classList.remove("is-landed"); });
+      resetQuizzes();
       goTo(0);
     });
   }
@@ -787,10 +1057,60 @@
     if(!rail) return;
     rail.style.transition = animate && !reducedMotion ? "transform .38s cubic-bezier(.16,1,.3,1)" : "none";
     rail.style.transform = `translate3d(calc(${-index * 100}% + ${dragPx}px),0,0)`;
+    // 拖的時候卡片跟著手指微微轉向、往後退一點，放開再彈回來
+    const s = slides[index];
+    slides.forEach(x => { if(x !== s && x.style.transform){ x.style.transition = "transform .45s cubic-bezier(.16,1,.3,1)"; x.style.transform = ""; } });
+    if(s && !reducedMotion){
+      s.style.transition = animate ? "transform .45s cubic-bezier(.34,1.4,.5,1)" : "none";
+      s.style.transform = dragPx ? `perspective(1000px) rotateY(${(dragPx * -.045).toFixed(2)}deg) scale(${(1 - Math.min(.07, Math.abs(dragPx) / 2600)).toFixed(3)})` : "";
+    }
   }
-  function goTo(i){
+  // 換卡時舊卡的內容往滑走的方向淡出、帶一點模糊，新卡的內容接著浮上來，兩張中間不會有空白的斷點
+  let outTimer = null;
+  // 題目還沒作答（或答案還沒翻開）不能往下一張：選項抖一下、提示先選答案，卡片彈回原位
+  const quizLocked = slide => slide && slide.hasAttribute("data-quiz") && !slide.classList.contains("is-revealed");
+  function nudgeQuiz(slide){
+    const group = slide.querySelector(".rc-guess");
+    if(!slide.classList.contains("is-guessed")){
+      slide.querySelector(".rc-guess-msg").textContent = t("recap.quizFirst");
+      group.classList.remove("is-nudge");
+      void group.offsetWidth;
+      group.classList.add("is-nudge");
+    }
+  }
+  // origin：點的位置（從那裡擴散成下一張）；false 表示是拖曳換卡，維持左右滑
+  function goTo(i, origin){
     if(!slides.length) return;
-    setActive(Math.max(0, Math.min(slides.length - 1, i)));
+    const target = Math.max(0, Math.min(slides.length - 1, i));
+    if(target > index && quizLocked(slides[index])){
+      nudgeQuiz(slides[index]);
+      placeRail(0, true);
+      return;
+    }
+    if(target > index){
+      try { localStorage.setItem("sb-recap-swiped", "1"); } catch(e){}
+    }
+    if(origin !== false && target !== index && !reducedMotion && document.startViewTransition){
+      const r = stage.getBoundingClientRect(), fwd = target > index;
+      const o = origin || { x: fwd ? r.right - 40 : r.left + 40, y: r.top + r.height / 2 };
+      const root = document.documentElement;
+      root.style.setProperty("--rc-vx", Math.round(o.x - r.left) + "px");
+      root.style.setProperty("--rc-vy", Math.round(o.y - r.top) + "px");
+      root.classList.add("rc-vt");
+      try {
+        const vt = document.startViewTransition(() => { setActive(target); placeRail(0, false); });
+        vt.finished.finally(() => root.classList.remove("rc-vt"));
+        return;
+      } catch(e){ root.classList.remove("rc-vt"); }
+    }
+    if(target !== index && !reducedMotion){
+      const old = slides[index];
+      clearTimeout(outTimer);
+      slides.forEach(s => s.classList.remove("is-out", "is-out-back"));
+      old.classList.add(target > index ? "is-out" : "is-out-back");
+      outTimer = setTimeout(() => old.classList.remove("is-out", "is-out-back"), 600);
+    }
+    setActive(target);
     placeRail(0, true);
   }
 
@@ -817,10 +1137,16 @@
     if(e.pointerId !== drag.id) return;
     const { active, dx, t:startT } = drag;
     drag.id = null;
-    if(!active) return;
+    // 沒拖動就是點一下：點右邊三分之二下一張、左邊上一張（最後一張要按按鈕，不跳）
+    if(!active){
+      if(cancelled || slides[index].classList.contains("is-final")) return;
+      const r = track.getBoundingClientRect();
+      goTo(index + (e.clientX - r.left > r.width / 3 ? 1 : -1), { x: e.clientX, y: e.clientY });
+      return;
+    }
     const fast = Math.abs(dx) > 24 && Math.abs(dx) / Math.max(1, e.timeStamp - startT) > .35;
     const far = Math.abs(dx) > track.clientWidth * .2;
-    goTo(!cancelled && (fast || far) ? index + (dx < 0 ? 1 : -1) : index);
+    goTo(!cancelled && (fast || far) ? index + (dx < 0 ? 1 : -1) : index, false);
   }
   track.addEventListener("pointerup", e => endDrag(e, false));
   track.addEventListener("pointercancel", e => endDrag(e, true));
@@ -830,12 +1156,17 @@
     if(reducedMotion || el.dataset.done) return;
     el.dataset.done = "1";
     const end = Number(el.dataset.count), code = el.dataset.code;
-    const start = performance.now(), dur = 900;
-    (function frame(now){
-      const p = Math.min(1, (now - start) / dur);
-      el.textContent = moneyText(code, end * (1 - Math.pow(1 - p, 3)));
-      if(p < 1) requestAnimationFrame(frame);
-    })(start);
+    const delay = Number(el.dataset.delay || 0), dur = 900;
+    if(delay) el.textContent = moneyText(code, 0);
+    setTimeout(() => {
+      const start = performance.now();
+      (function frame(now){
+        const p = Math.min(1, Math.max(0, (now - start) / dur));
+        el.textContent = moneyText(code, end * (1 - Math.pow(1 - p, 3)));
+        if(p < 1) requestAnimationFrame(frame);
+        else el.classList.add("is-landed");
+      })(start);
+    }, delay);
   }
 
   function setActive(i){
@@ -853,6 +1184,15 @@
   }
 
   function fitBigText(){
+    // 最後一張的小方塊：金額寧可縮小也不要被截成「NT$159,…」
+    track.querySelectorAll(".rc-tile-value").forEach(el => {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while(size > 13 && el.scrollWidth > el.clientWidth){
+        size -= 1;
+        el.style.fontSize = size + "px";
+      }
+    });
     track.querySelectorAll(".rc-big:not(.is-name)").forEach(el => {
       el.style.fontSize = "";
       const maxW = el.parentElement.clientWidth;
@@ -862,16 +1202,54 @@
         el.style.fontSize = size + "px";
       }
     });
+    placeSplits();
+  }
+
+  // 斜切背景的斜線：右端貼著內文最下面、左端往下斜，但不碰到派派那一條；
+  // 中間的空白不夠斜就改成水平線，再不夠就不畫線（只留淡淡的光）
+  function placeSplits(){
+    track.querySelectorAll(".rc-slide.bg-split").forEach(slide => {
+      const body = slide.querySelector(".rc-body");
+      let bottom = 0;
+      Array.from(body.children).forEach(el => {
+        if(el.offsetParent === null || !el.offsetHeight) return;
+        bottom = Math.max(bottom, body.offsetTop + el.offsetTop + el.offsetHeight);
+      });
+      const pai = slide.querySelector(".rc-pai");
+      const limit = (pai && pai.offsetHeight ? pai.offsetTop : slide.clientHeight) - 22;
+      const top = bottom + 26;
+      const room = limit - top;
+      slide.classList.toggle("is-split-off", room < 24);
+      slide.style.setProperty("--split-r", top + "px");
+      slide.style.setProperty("--split-l", (top + Math.min(room, slide.clientWidth * .45)) + "px");
+    });
+  }
+
+  // 整疊卡片上面飄著一層細小的光點，換卡時不跟著卡片走，看起來像同一個空間一路往下看
+  function addMotes(){
+    if(reducedMotion || stage.querySelector(".rc-motes")) return;
+    const layer = document.createElement("div");
+    layer.className = "rc-motes";
+    layer.setAttribute("aria-hidden", "true");
+    let html = "";
+    for(let n = 0; n < 10; n++){
+      const x = (n * 61 + 7) % 100, size = 3 + (n * 7) % 6, dur = 14 + (n * 5) % 12, delay = -((n * 3.7) % dur);
+      html += `<i style="--x:${x}%;--s:${size}px;--t:${dur}s;--d:${delay}s;--o:${(.18 + (n % 4) * .06).toFixed(2)}"></i>`;
+    }
+    layer.innerHTML = html;
+    stage.insertBefore(layer, stage.querySelector(".rc-arrow"));
   }
 
   function mount(ctx){
     track.innerHTML = `<div class="rc-rail">${buildSlides(ctx).join("")}</div>`;
     rail = track.firstElementChild;
     slides = Array.from(rail.children);
+    addMotes();
     progress.innerHTML = slides.map(() => "<i></i>").join("");
     prevBtn.hidden = nextBtn.hidden = false;
     fitBigText();
     wireShare(ctx);
+    wireQuizzes();
     setActive(0);
     placeRail(0, false);
     track.focus({ preventScroll:true });
@@ -925,7 +1303,7 @@
       }
 
       function show(year){
-        mount({ stats: statsByYear[year], year, groupName, myName: myMember.name, base: conv.base, conv, member, memberById });
+        mount({ stats: statsByYear[year], year, groupName, myName: myMember.name, myId: myMember.id, base: conv.base, conv, member, memberById });
         yearsEl.querySelectorAll(".rc-year").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.year) === year)));
       }
       if(years.length > 1){
