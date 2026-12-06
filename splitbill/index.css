@@ -1,0 +1,296 @@
+/* ============================================================
+ * 登入頁（index.html）專用樣式
+ * 從 shared.css 搬出來的、只有這一頁會用到的規則（2026-12），其他頁面不用再下載。
+ * 這支檔案在 shared.css 之後載入，規則之間的先後順序跟原本在 shared.css 裡一樣。
+ * 新增樣式時：只有這頁會用到的寫在這裡，兩頁以上共用的寫在 shared.css。
+ * ============================================================ */
+.turnstile-wrap{ display:flex; justify-content:center; margin-top:14px; }
+.turnstile-wrap:empty{ margin-top:0; }
+
+.oauth-icon-row{ justify-content:center; }
+/* ============================================================
+   Modern Frosted Glass Login & Onboarding Screens (Adaptive Light & Dark)
+   ============================================================ */
+#loginScreen, #groupChoiceScreen, #oauthConfirmScreen{
+  display:flex;
+  flex-direction:column;
+  position:fixed;
+  inset:0;
+  z-index:200;
+  padding:0;
+  box-sizing:border-box;
+  background:var(--bg-canvas);
+  overflow-y:auto;
+  animation:sbBackdropIn .25s ease;
+}
+
+/* ============================================================
+   Modern Frosted Glass Login & Onboarding Screens
+   ============================================================ */
+
+#loginScreen::before, #groupChoiceScreen::before, #oauthConfirmScreen::before,
+#loginScreen::after, #groupChoiceScreen::after, #oauthConfirmScreen::after{
+  content:"";
+  position:fixed;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:0;
+}
+#loginScreen::before, #groupChoiceScreen::before, #oauthConfirmScreen::before{
+  top:-8%;
+  right:-12%;
+  width:480px;
+  height:480px;
+  background:radial-gradient(circle, var(--glow-a) 0%, transparent 65%);
+  filter:blur(50px);
+}
+#loginScreen::after, #groupChoiceScreen::after, #oauthConfirmScreen::after{
+  bottom:-8%;
+  left:-12%;
+  width:520px;
+  height:520px;
+  background:radial-gradient(circle, var(--glow-b) 0%, transparent 65%);
+  filter:blur(55px);
+}
+
+.login-form-panel{
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:24px 16px 40px;
+  /* 用 margin:auto 讓內容在空間夠的時候垂直置中，跟 flex 的
+     justify-content:center 效果一樣；但內容比畫面高、需要捲動時
+     （例如手機上註冊表單展開 + Turnstile 驗證框），auto margin 會自然
+     退回貼齊頂端，讓 #loginScreen 的 overflow-y:auto 捲得到最上面，
+     不會像 justify-content:center 那樣把往上溢出的部分卡在捲不到的
+     負向空間、整個看不見也滑不到。 */
+  margin:auto 0;
+  width:100%;
+  box-sizing:border-box;
+}
+.login-form-panel .app-header{
+  text-align:center;
+  margin-bottom:20px;
+  padding:0;
+}
+.login-form-panel .app-header .eyebrow{
+  color:var(--ink-soft);
+  font-family:"Noto Sans TC",monospace;
+  font-size:12px;
+  letter-spacing:.3em;
+  margin-bottom:6px;
+}
+.login-form-panel .app-header .app-logo{
+  width:38px;
+  height:38px;
+}
+.login-form-panel .app-header .app-logo .s1,
+.login-form-panel .app-header .app-logo .s2,
+.login-form-panel .app-header .app-logo .s3{ fill:url(#logoGrad); }
+
+.login-mode-switcher{
+  display:flex;
+  gap:6px;
+  width:100%;
+  max-width:390px;
+  margin:0 0 16px;
+  padding:4px;
+  background:var(--card);
+  border:1px solid var(--card-border);
+  border-radius:14px;
+  box-shadow:var(--glass-shadow);
+  box-sizing:border-box;
+}
+.login-mode-switch-btn{
+  flex:1;
+  border:none;
+  background:none;
+  padding:9px 0;
+  font-size:13px;
+  font-weight:700;
+  font-family:"Noto Sans TC",sans-serif;
+  color:var(--ink-soft);
+  border-radius:10px;
+  cursor:pointer;
+  transition:color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .18s ease, transform .18s ease, filter .18s ease;
+}
+
+.login-card{
+  width:100%;
+  max-width:390px;
+  background:var(--card);
+  backdrop-filter:blur(36px) saturate(210%);
+  -webkit-backdrop-filter:blur(36px) saturate(210%);
+  border:1px solid var(--card-border);
+  padding:30px 26px 32px;
+  box-shadow:var(--glass-shadow);
+  box-sizing:border-box;
+  animation:sbLoginCardIn .32s cubic-bezier(.34,1.4,.64,1);
+}
+.login-card-title{
+  font-size:18px;
+  font-weight:700;
+  color:var(--ink);
+  text-align:center;
+  margin-bottom:18px;
+  letter-spacing:.02em;
+}
+
+.login-card .filter-type-toggle{
+  background:rgba(0,0,0,.05);
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:3px;
+  display:flex;
+  gap:3px;
+  margin-bottom:16px;
+}
+:root[data-theme="dark"] .login-card .filter-type-toggle{
+  background:rgba(0,0,0,.35);
+  border-color:rgba(255,255,255,.08);
+}
+.login-card .filter-type-toggle .split-mode-btn{
+  flex:1;
+  padding:7px 10px;
+  font-size:12.5px;
+  border-radius:999px;
+  border:none;
+  background:transparent;
+  color:var(--ink-soft);
+  font-weight:600;
+  transition:color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .18s ease, transform .18s ease, filter .18s ease;
+}
+:root[data-theme="dark"] .login-card .btn{
+  color:#FFFFFF;
+}
+.login-card .btn:hover{
+  box-shadow:0 6px 20px rgba(99, 106, 177,.45);
+  transform:translateY(-1px);
+}
+.login-card .btn:active{ transform:scale(.98); }
+
+.login-card .link-btn{
+  color:var(--ink-soft);
+  font-size:12px;
+  text-decoration:underline;
+  background:none;
+  border:none;
+  cursor:pointer;
+}
+.login-card .link-btn:hover{ color:var(--ink); }
+
+.login-divider{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:18px 0 14px;
+  color:var(--ink-soft);
+  font-size:12px;
+}
+
+.oauth-icon-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin-top:4px;
+}
+.oauth-btn{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:10px 12px;
+  color:var(--ink);
+  font-family:"Noto Sans TC",sans-serif;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.oauth-btn:hover{
+  background:var(--card);
+  border-color:var(--btn-primary);
+  transform:translateY(-1px);
+  box-shadow:0 4px 12px rgba(99, 106, 177,.12);
+}
+.oauth-btn:active{ transform:scale(.97); }
+.oauth-svg{ width:18px; height:18px; flex-shrink:0; }
+
+.login-page-footer{
+  flex:0 0 auto;
+  text-align:center;
+  margin-top:16px;
+  padding:0 24px calc(12px + env(safe-area-inset-bottom, 0px));
+  font-size:12px;
+  color:var(--ink-soft);
+}
+.login-card .link-btn{ display:block; width:100%; text-align:center; margin-top:8px; }
+#oauthConfirmScreen .pw-input-wrap + .pw-input-wrap{ margin-top:8px; }
+
+.login-card .dd-menu{
+  background:var(--menu-bg);
+  backdrop-filter:blur(32px);
+  -webkit-backdrop-filter:blur(32px);
+  border:1px solid var(--menu-border);
+  border-radius:16px;
+  box-shadow:var(--menu-shadow);
+}
+.login-card .dd-option{
+  color:var(--ink);
+}
+.login-card .dd-option:hover{
+  background:rgba(99, 106, 177,.12);
+  color:var(--btn-primary);
+}
+.login-card .dd-option.active{
+  background:var(--btn-primary);
+  color:#FFFFFF;
+  font-weight:700;
+}
+:root[data-theme="dark"] .login-card .dd-option{
+  color:#F5F4F8;
+}
+:root[data-theme="dark"] .login-card .dd-option:hover{
+  background:rgba(255,255,255,.08);
+  color:#FFFFFF;
+}
+:root[data-theme="dark"] .login-card .dd-option.active{
+  background:#52417C !important;
+  color:#FFFFFF !important;
+  font-weight:700 !important;
+}
+
+.login-apk-download-link{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:7px 16px;
+  border-radius:20px;
+  background:color-mix(in srgb, var(--btn-primary) 12%, transparent);
+  border:1px solid color-mix(in srgb, var(--btn-primary) 28%, transparent);
+  color:var(--ink);
+  font-size:12.5px;
+  font-weight:600;
+  text-decoration:none;
+  transition:color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease, transform .2s ease, filter .2s ease;
+}
+.login-apk-download-link:hover{
+  background:color-mix(in srgb, var(--btn-primary) 22%, transparent);
+  border-color:var(--btn-primary);
+  transform:translateY(-1px);
+}
+.login-apk-wrap { margin-bottom: 12px; }
+
+/* login card shares the app's panel radius */
+html body .login-card{ border-radius:16px; }
+
+/* 登入頁：記住我 */
+html body .login-card .login-remember{ display:flex; align-items:center; gap:10px; margin:14px 0 0; padding:4px 0; font-size:14px; font-weight:500; text-transform:none; letter-spacing:0; color:var(--ink); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+html body .login-card .login-remember input{ flex:none; width:20px; height:20px; margin:0; accent-color:var(--btn-primary); cursor:pointer; }
+html body .login-card .login-remember + .btn{ margin-top:12px; }

@@ -1,0 +1,107 @@
+/* ============================================================
+ * 固定支出頁（recurring.html）專用樣式
+ * 從 shared.css 搬出來的、只有這一頁會用到的規則（2026-12），其他頁面不用再下載。
+ * 這支檔案在 shared.css 之後載入，規則之間的先後順序跟原本在 shared.css 裡一樣。
+ * 新增樣式時：只有這頁會用到的寫在這裡，兩頁以上共用的寫在 shared.css。
+ * ============================================================ */
+/* ---------- Settings：週期性支出範本管理 ---------- */
+
+
+.recurring-tmpl-readonly-badge{
+  flex-shrink:0;
+  font-size:12px;
+  color:var(--ink-soft);
+  background:var(--line);
+  padding:3px 9px;
+  border-radius:999px;
+  white-space:nowrap;
+}
+html body .sbf-group-title{ margin:22px 2px 8px; font-size:14px; font-weight:600; color:var(--ink-soft); }
+html body .sbf-seg{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; margin-bottom:10px; padding:4px; border-radius:12px; background:var(--tint); }
+html body .sbf-seg input:focus-visible + span{ outline:2px solid var(--btn-primary); }
+
+/* 固定收支頁 */
+html body .fx-summary{ margin-bottom:14px; padding:16px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
+html body .fx-sum-main + .fx-sum-main{ margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+html body .fx-sum-next{ display:flex; align-items:center; gap:7px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:13.5px; }
+html body .fx-sum-next .sb-ico{ flex:none; color:var(--btn-primary); }
+html body .fx-item{ margin-bottom:10px; padding:14px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
+html body .fx-item.is-paused .fx-top, html body .fx-item.is-paused .fx-people{ opacity:.55; }
+html body .fx-top{ display:flex; align-items:center; gap:12px; }
+html body .fx-icon{ display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:12px; background:color-mix(in srgb, var(--c) 15%, var(--card)); color:var(--c); font-size:20px; }
+html body .fx-name{ flex:1; min-width:0; }
+html body .fx-amount{ flex:none; text-align:right; }
+html body .fx-bottom{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+html body .fx-people{ display:flex; flex-wrap:wrap; align-items:center; gap:3px; min-width:0; font-size:12.5px; color:var(--ink-soft); }
+html body .fx-people > span:last-child{ margin-left:6px; }
+html body .fx-actions{ display:flex; align-items:center; gap:4px; flex:none; }
+html body .fx-icon-btn{ display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:10px; background:none; color:var(--ink-soft); cursor:pointer; }
+
+/* 固定支出表單的小元件 */
+html body .sbf-label-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; }
+html body .sbf-days{ grid-template-columns:repeat(7, minmax(0, 1fr)); margin-bottom:0; }
+html body .sbf-days span{ padding:8px 0; }
+html body #recurTmplPayer .check-pill input{ position:absolute; opacity:0; pointer-events:none; }
+html body .sbf-sec .sbf-seg label.is-disabled span{ opacity:.4; cursor:not-allowed; }
+html body .sbf-sec label.sbf-switch-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; margin:12px 0 0; padding:11px 12px; border-radius:12px; background:var(--tint); color:var(--ink); cursor:pointer; }
+html body .sbf-switch-row > span:first-child{ min-width:0; }
+html body .sbf-switch-row .switch-toggle{ flex:none; }
+html body #recurTmplFromWrap .sbf-note, html body #recurTmplCountWrap .sbf-note{ margin:6px 0 0; font-size:12.5px; }
+html body .sbf-split-rows{ display:grid; gap:6px; margin-top:4px; }
+html body .sbf-split-row{ display:flex; align-items:center; gap:8px; min-height:48px; padding:4px 6px 4px 10px; border:1px solid var(--line); border-radius:12px; }
+html body .sbf-split-name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600; }
+html body .sbf-split-calc{ flex:none; font-size:12.5px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+html body .sbf-split-input{ display:flex; align-items:center; gap:4px; flex:none; }
+html body #recurTmplSplitNote{ margin:8px 2px 0; font-size:13px; }
+html body #recurTmplSplitNote.is-bad{ color:var(--negative-text); font-weight:600; }
+html body .sbf-ghost{ display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font:inherit; font-size:14.5px; font-weight:600; cursor:pointer; }
+
+html body .fx-item{ cursor:pointer; }
+html body .fx-tags{ display:flex; flex-wrap:wrap; gap:5px; margin:10px 0 0 54px; }
+html body .fx-item.needs-fill{ border-color:color-mix(in srgb, var(--btn-primary) 45%, var(--card-border)); }
+html body .fx-fill{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding:10px 10px 10px 12px; border-radius:12px; background:color-mix(in srgb, var(--btn-primary) 10%, var(--card)); font-size:13.5px; font-weight:600; }
+
+html body .fx-detail .fx-facts{ margin:4px 0 0; }
+html body .fx-facts dt{ flex:none; color:var(--ink-soft); }
+html body .fx-sub{ margin:18px 0 6px; font-size:14px; font-weight:700; }
+html body .fx-shares, html body .fx-history{ margin:0; padding:0; list-style:none; }
+html body .fx-detail-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+html body .fx-history a > span{ flex:1; }
+html body .fx-history-empty{ padding:10px 0; color:var(--ink-soft); font-size:13.5px; }
+/* 明細的頭像不能被 flex:1 撐開 */
+html body .fx-shares li > .sb-avatar{ flex:none; }
+html body .fx-fill-btn{ min-height:40px; }
+
+/* ---------- v957 固定支出：檢視方式、依類別、接下來 30 天 ---------- */
+html body .fx-views{ display:flex; gap:4px; margin:0 0 12px; padding:4px; border-radius:12px; background:var(--line); }
+
+html body .fx-group{ margin-bottom:18px; }
+html body .fx-group-head{ display:flex; align-items:center; gap:10px; margin:0 2px 8px; font-size:15px; font-weight:700; }
+html body .fx-group-head .fx-icon{ width:30px; height:30px; border-radius:9px; font-size:15px; }
+
+html body .fx-up-total{ display:grid; grid-template-columns:1fr auto; align-items:baseline; gap:2px 10px; margin-bottom:14px; padding:14px 16px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
+html body .fx-timeline{ list-style:none; margin:0; padding:0; }
+html body .fx-up-day{ display:grid; grid-template-columns:48px minmax(0, 1fr); gap:10px; padding-bottom:14px; position:relative; }
+html body .fx-up-date{ display:grid; place-items:center; align-content:center; width:48px; height:44px; border-radius:12px; background:var(--card); border:1px solid var(--card-border); line-height:1.15; }
+html body .fx-up-day.is-late .fx-up-date{ border-color:var(--negative-text); color:var(--negative-text); }
+html body .fx-up-when{ margin:2px 2px 6px; font-size:13px; color:var(--ink-soft); }
+html body .fx-up-row{ display:flex; align-items:center; gap:10px; width:100%; min-height:56px; margin-bottom:6px; padding:8px 12px; border:1px solid var(--card-border); border-radius:14px; background:var(--card); color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+html body .fx-up-row .fx-icon{ width:34px; height:34px; border-radius:10px; font-size:16px; }
+html body .fx-up-name{ flex:1; min-width:0; font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+html body .fx-up-amt{ flex:none; text-align:right; }
+html body .fx-up-empty{ padding:28px 12px; text-align:center; color:var(--ink-soft); }
+@media (min-width: 768px){
+  html body .fx-up-total, html body .fx-timeline{ max-width:760px; }
+
+  /* ---------- 5. 平板以上：固定支出、活動卡片排成兩欄格子 ---------- */
+  html body #recurringTemplatesList{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; align-items:start; }
+  html body #recurringTemplatesList > .fx-item, html body .fx-group > .fx-item{ margin:0; }
+  html body .fx-group{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; align-items:start; }
+  html body .fx-group > .fx-group-head{ grid-column:1 / -1; margin-bottom:0; }
+}
+@media (min-width: 1100px){
+  html body #recurringTemplatesList{ align-items:stretch; }
+  html body #recurringTemplatesList > *{ margin-bottom:0; }
+  html body #recurringTemplatesList > .fx-item{ display:flex; flex-direction:column; }
+  html body #recurringTemplatesList > .fx-item > .fx-bottom{ margin-top:auto; }
+}

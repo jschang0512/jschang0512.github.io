@@ -1,0 +1,60 @@
+/* ============================================================
+ * 活動頁（events.html）專用樣式
+ * 從 shared.css 搬出來的、只有這一頁會用到的規則（2026-12），其他頁面不用再下載。
+ * 這支檔案在 shared.css 之後載入，規則之間的先後順序跟原本在 shared.css 裡一樣。
+ * 新增樣式時：只有這頁會用到的寫在這裡，兩頁以上共用的寫在 shared.css。
+ * ============================================================ */
+html body .sbf-choices{ display:grid; gap:8px; }
+html body .sbf-sec .sbf-choice{ margin:0; cursor:pointer; }
+html body .sbf-choice input:checked + span{ border-color:var(--btn-primary); background:var(--tint); }
+html body .sbf-choice input:focus-visible + span{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+
+/* 活動頁 */
+html body .ev-card{ margin-bottom:12px; padding:16px; border:1px solid var(--card-border); border-radius:18px; background:var(--card); }
+html body .ev-card.is-over{ opacity:.78; }
+html body .ev-head{ display:flex; align-items:flex-start; gap:13px; }
+html body .ev-date{ display:grid; justify-items:center; flex:none; width:56px; padding:7px 0; border-radius:13px; background:var(--tint); color:var(--ink-soft); font-size:12px; line-height:1.25; }
+html body .ev-title{ flex:1; min-width:0; }
+html body .ev-line{ display:flex; align-items:center; gap:5px; margin:1px 0 0; color:var(--ink-soft); font-size:13px; line-height:1.45; text-decoration:none; }
+html body .ev-line span:last-child{ min-width:0; overflow-wrap:anywhere; }
+html body a.ev-line span:last-child{ text-decoration:underline; text-underline-offset:2px; }
+html body .ev-state{ flex:none; padding:3px 9px; border-radius:999px; background:var(--tint); color:var(--ink-soft); font-size:12px; font-weight:600; white-space:nowrap; }
+html body .ev-state.is-in{ background:color-mix(in srgb, var(--positive-text) 14%, var(--card)); color:var(--positive-text); }
+html body .ev-fee{ display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-top:13px; }
+html body .ev-note{ margin:8px 0 0; padding:9px 11px; border-radius:10px; background:var(--tint); font-size:13.5px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+html body .ev-people{ margin-top:13px; padding-top:12px; border-top:1px solid var(--line); }
+html body .ev-people-head{ display:flex; justify-content:space-between; gap:10px; font-size:13px; font-weight:600; }
+html body .ev-people-head span + span{ font-weight:400; color:var(--ink-soft); }
+html body .ev-bar{ height:6px; margin-top:7px; border-radius:3px; background:var(--tint); overflow:hidden; }
+html body .ev-faces{ display:flex; flex-wrap:wrap; gap:4px; margin-top:9px; }
+html body .ev-nobody{ margin:6px 0 0; font-size:13px; color:var(--ink-soft); }
+html body .ev-actions{ margin-top:13px; }
+html body .ev-btn{ width:100%; min-height:46px; border:1px solid var(--card-border); border-radius:12px; background:transparent; color:var(--ink); font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+html body .ev-btn.is-primary{ border-color:transparent; background:var(--btn-primary); color:var(--btn-primary-fg); }
+html body .ev-btn:disabled{ opacity:.55; cursor:not-allowed; }
+html body .ev-admin{ display:flex; flex-wrap:wrap; justify-content:center; gap:2px 6px; margin-top:6px; }
+html body .ev-link-btn{ min-height:40px; padding:0 10px; border:0; border-radius:8px; background:none; color:var(--btn-primary); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+html body .ev-link-btn.is-quiet{ color:var(--ink-soft); }
+html body .ev-view{ display:inline-block; margin-top:12px; color:var(--btn-primary); font-size:14px; font-weight:600; text-decoration:none; }
+html body .ev-past{ margin-top:18px; }
+html body .ev-past[open] summary{ margin-bottom:6px; }
+html body #evDeadlineChips{ margin:0 0 8px; }
+html body .sbf-hint{ margin:7px 2px 0; font-size:12.5px; line-height:1.45; color:var(--ink-soft); }
+html body .sbf-hint.is-bad{ color:var(--negative-text); font-weight:600; }
+html body .sbf-stepper{ display:flex; align-items:center; gap:8px; }
+html body .sbf-stepper > button:disabled{ opacity:.4; cursor:not-allowed; }
+html body .ev-preview .ev-card{ margin:0; pointer-events:none; }
+
+/* ---------- v957 活動：加入行事曆／再辦一次 ---------- */
+html body .ev-extra{ display:flex; flex-wrap:wrap; gap:4px; margin:6px -10px 0; }
+html body .ev-extra:empty{ display:none; }
+html body .ev-link-btn{ display:inline-flex; align-items:center; gap:6px; }
+html body #evCardPreview .ev-extra{ display:none; }
+
+/* ---------- v964 活動：報名後人數條滑到新長度、新頭像淡入 ---------- */
+html body .ev-bar i{ transition:width .5s cubic-bezier(.16,1,.3,1); }
+html body .ev-faces .is-new{ animation:sbFaceIn .35s cubic-bezier(.16,1,.3,1) both; }
+@media (prefers-reduced-motion: reduce){
+  html body .ev-bar i{ transition:none; }
+  html body .ev-faces .is-new{ animation:none; }
+}

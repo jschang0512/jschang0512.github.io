@@ -1,0 +1,4106 @@
+/* ============================================================
+ * 幣別頁（currency.html，含 AI 收據拆單）專用樣式
+ * 從 shared.css 搬出來的、只有這一頁會用到的規則（2026-12），其他頁面不用再下載。
+ * 這支檔案在 shared.css 之後載入，規則之間的先後順序跟原本在 shared.css 裡一樣。
+ * 新增樣式時：只有這頁會用到的寫在這裡，兩頁以上共用的寫在 shared.css。
+ * ============================================================ */
+.app-header h1.page-title-clickable{
+  cursor:pointer;
+}
+.app-header h1.page-title-clickable:hover{
+  text-decoration:underline dotted;
+  text-underline-offset:4px;
+}
+
+.exchange-rate-hint{
+  display:block;
+  width:100%;
+  text-align:center;
+  margin-top:10px;
+  font-size:12px;
+  font-family:"Noto Sans TC",monospace;
+  color:var(--ink-soft);
+  background:none;
+  border:none;
+  padding:2px 4px;
+  cursor:pointer;
+  border-radius:6px;
+  transition:color .15s ease, background .15s ease;
+}
+.exchange-rate-hint:hover{ color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 8%, transparent); }
+.card.card-wide{ padding:18px 12px; }
+.check-pill.sb-bounce{ animation:sbCheckBounce .35s ease; }
+
+.recurring-auto-banner{ display:flex; flex-direction:column; gap:8px; }
+.recurring-auto-banner:empty{ display:none; }
+.recurring-auto-banner-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  background:rgba(52,168,83,.1);
+  border:1px solid rgba(52,168,83,.3);
+  padding:var(--sp-3) var(--sp-4);
+}
+.recurring-auto-banner-text{ font-size:12.5px; color:var(--ink); flex:1; min-width:0; }
+.recurring-auto-banner-actions{ display:flex; gap:6px; flex-shrink:0; align-items:center; }
+.recurring-auto-banner-actions .link-btn{ white-space:nowrap; }
+.recurring-auto-banner-close{
+  width:24px; height:24px; min-width:24px; padding:0; border-radius:50%;
+  border:1px solid transparent; background:var(--line); color:var(--ink-soft);
+  font-size:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
+}
+
+/* ---------- 週期性支出：編輯範圍選擇小視窗 ---------- */
+.recurring-edit-scope-card{ max-width:380px; }
+.recurring-edit-scope-body{ font-size:13.5px; color:var(--ink-soft); line-height:1.6; margin:4px 0 18px; }
+.recurring-edit-scope-actions{ display:flex; flex-direction:column; gap:8px; }
+
+/* ---------- 📈 即時匯率走勢彈窗 ---------- */
+.exchange-rate-trend-card{ max-width:380px; }
+.rate-trend-range-tabs{ margin-bottom:12px; }
+.rate-trend-summary{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.rate-trend-current{ font-size:16px; font-weight:700; color:var(--ink); font-family:"Noto Sans TC",monospace; }
+.rate-trend-range{ font-size:12px; color:var(--ink-soft); font-family:"Noto Sans TC",monospace; }
+.rate-trend-chart-wrap{ position:relative; }
+.rate-trend-chart{ width:100%; height:auto; display:block; overflow:visible; }
+.rate-trend-line{ stroke:var(--btn-primary); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.rate-trend-dot{ fill:var(--btn-primary); }
+.rate-trend-date-label{ font-size:9px; fill:var(--ink-soft); font-family:"Noto Sans TC",monospace; }
+.rate-trend-note{ font-size:12px; color:var(--ink-soft); text-align:center; margin-top:8px; }
+#rateTrendHoverArea{ cursor:crosshair; touch-action:pan-y; }
+.rate-trend-hover-line{ stroke:var(--ink-soft); stroke-width:1; stroke-dasharray:3 2; pointer-events:none; }
+.rate-trend-hover-dot{ fill:var(--card); stroke:var(--btn-primary); stroke-width:2; pointer-events:none; }
+.rate-trend-tooltip{
+  position:absolute;
+  transform:translate(-50%, calc(-100% - 10px));
+  background:var(--ink);
+  color:var(--card);
+  font-size:12px;
+  font-weight:700;
+  font-family:"Noto Sans TC",monospace;
+  padding:4px 8px;
+  border-radius:6px;
+  white-space:nowrap;
+  pointer-events:none;
+  z-index:1;
+}
+
+/* ---------- 花費分析加強（花費類別分佈圖旁邊） ---------- */
+.spending-insights{ margin-top:12px; padding-top:12px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
+.spending-insight-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; }
+.spending-insight-label{ color:var(--ink-soft); flex-shrink:0; }
+.spending-insight-row-top{ align-items:flex-start; }
+.spending-insight-top-list{ display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; }
+.spending-insight-top-chip{
+  font-size:12px;
+  padding:2px 8px;
+  border-radius:999px;
+  background:var(--paper);
+  border:1px solid var(--line);
+  color:var(--ink);
+  white-space:nowrap;
+}
+
+/* History Panel Header & Mode Toggle */
+.history-header-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:14px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--line);
+}
+  /* 「支出/還款紀錄」切換跟「每頁幾筆」兩邊都設了 flex-shrink:0（誰都
+     不讓），窄螢幕（例如 Galaxy Fold 5 折疊起來的封面螢幕）擠不下會直接
+     溢出、把選單擠到看不到。改成允許換行，擠不下就自動分成兩行。 */
+@media (max-width:600px){
+  .history-header-bar{
+    flex-wrap:wrap;
+    row-gap:8px;
+  }
+}
+.history-type-toggle{
+  display:flex;
+  align-items:center;
+  gap:3px;
+  padding:3px;
+  border-radius:999px;
+  background:rgba(0, 0, 0, 0.06);
+  border:1px solid var(--line);
+  width:100%;
+}
+:root[data-theme="dark"] .history-type-toggle{
+  background:rgba(0, 0, 0, 0.35);
+  border:1px solid rgba(255, 255, 255, 0.1);
+}
+.history-type-toggle .history-type-btn:active{ transform:scale(.96); }
+.history-type-toggle .history-type-btn.active{
+  background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary)) !important;
+  color:#FFFFFF !important;
+  box-shadow:0 3px 10px rgba(99, 106, 177,.35) !important;
+}
+
+.history-pagesize-wrap{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  flex-shrink:0;
+}
+.history-pagesize-label{
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--ink-soft);
+  white-space:nowrap;
+}
+:root[data-theme="dark"] .history-pagesize-wrap .dd-btn{
+  background:#2D2D32;
+  border:1px solid rgba(255, 255, 255, 0.14);
+  color:#FFFFFF;
+}
+
+.btn.btn-success{
+  background:#2F8F4E !important;
+  color:#FFFFFF !important;
+  animation:sbBtnSuccess .4s ease;
+}
+.icon-btn.notify-shake{ animation:notifyShake .5s ease; }
+.exp-meta-line{ display:block; }
+.exp-xcur-editrate{
+  width:30px;
+  height:30px;
+  border-radius:8px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background:var(--card);
+  border:1px solid var(--line);
+  color:var(--ink-soft);
+  font-size:13.5px;
+  line-height:1;
+  padding:0;
+  cursor:pointer;
+  box-shadow:0 1px 3px rgba(0,0,0,.04);
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.exp-xcur-editrate:hover{ background:var(--btn-primary); color:#FFFFFF; border-color:var(--btn-primary); transform:scale(1.06); }
+.exp-xcur-editrate:active{ transform:scale(.92); }
+
+.balance-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:9px 0;
+  border-top:1px solid var(--line);
+  font-size:13.5px;
+}
+.balance-row:first-child{ border-top:none; }
+.balance-row .amt{ text-align:right; }
+
+.my-balance{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  border-radius:18px;
+  padding:16px 20px;
+  margin-bottom:16px;
+  position:relative;
+  overflow:hidden;
+  transition:color .25s ease, background-color .25s ease, border-color .25s ease, box-shadow .25s ease, opacity .25s ease, transform .25s ease, filter .25s ease;
+  /* 資料還沒載入完、還沒判斷出正負餘額之前（.pos/.neg/.zero 都還沒被加上去）
+     的預設底色，跟 .zero 同一組深紫灰——沒有這個的話這裡是透明的，裡面
+     skeleton-light 那種白色系的骨架屏動畫會直接跟頁面底色融在一起看不見。
+     等資料回來、.pos/.neg/.zero 其中一個 class 加上去就會蓋掉這裡。 */
+  background:linear-gradient(135deg, #5C576E 0%, #433F52 100%);
+}
+/* flex:1 + min-width:0 讓這段文字（例如「自分の収支（マレーシアリンギット）」
+   這種帶較長幣別名稱的日文標籤）在空間不夠時自己換行縮小，而不是跟旁邊
+   固定寬度的金額（.my-balance-amt）擠在一起互相蓋到。 */
+.my-balance-label{ font-size:12.5px; font-weight:600; letter-spacing:.02em; color:rgba(255,255,255,.9); flex:1; min-width:0; padding-right:10px; }
+
+:root[data-theme="dark"] .my-balance.pos{
+  background:linear-gradient(135deg, #27AE60 0%, #1E8449 100%);
+  border-color:rgba(255,255,255,.1);
+  box-shadow:0 3px 12px rgba(0,0,0,.35), 0 1px 4px rgba(0,0,0,.2);
+}
+.sb-confetti{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:300;
+  overflow:hidden;
+}
+.my-balance-amt .twd-hint{ color:rgba(255,255,255,.8); }
+.my-balance.pulse{ animation:balancePulse .4s ease; }
+
+/* 總表、支出、還款、記錄四大功能導覽列：全平台統一頂部置中膠囊 */
+.main-app-tabs{
+  max-width:480px;
+  margin:0 auto 18px auto;
+}
+.twd-hint{
+  display:block;
+  font-size:10px;
+  font-weight:400;
+  color:var(--ink-soft);
+  font-family:"Noto Sans TC",sans-serif;
+  margin-top:1px;
+}
+.filter-date-row{ display:flex; align-items:center; gap:8px; margin-top:4px; }
+.filter-date-sep{ flex:0 0 auto; color:var(--ink-soft); font-size:12px; }
+/* 「債務趨勢」跟「花費類別分佈」合併後不再各自有 h2，這排只剩控制項，
+   改成靠右對齊，維持跟原本（h2 靠左、控制項靠右）一樣的視覺位置。 */
+.chart-title-row-end{ justify-content:flex-end; }
+.donut-controls-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.donut-custom-range{
+  margin:-6px 0 var(--sp-4);
+  justify-content:flex-end;
+}
+
+.chart-range-nav{ display:flex; align-items:center; justify-content:center; gap:14px; margin:0 0 12px; }
+.chart-nav-btn{
+  flex:0 0 auto;
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  font-size:15px;
+  line-height:1;
+  background:var(--card);
+  border:1px solid var(--line);
+  color:var(--ink);
+  cursor:pointer;
+}
+.chart-nav-btn:active{ transform:scale(.92); background:var(--line); }
+.chart-nav-btn:disabled{ opacity:.35; cursor:default; }
+.spend-chart{ width:100%; height:auto; display:block; overflow:visible; }
+.spend-bar-label{ font-size:10px; font-family:"Noto Sans TC",monospace; fill:var(--ink-soft); }
+.flow-zero-line{ stroke:var(--line); stroke-width:1; }
+.flow-bar-up{ fill:var(--negative-text); transition:opacity .15s ease; }
+.flow-bar-up:hover{ opacity:.8; }
+.flow-bar-down{ fill:var(--positive-text); transition:opacity .15s ease; }
+.flow-bar-down:hover{ opacity:.8; }
+.flow-chart-legend{ display:flex; justify-content:center; gap:16px; margin:8px 0 0; font-size:12px; color:var(--ink-soft); }
+.flow-chart-legend .legend-up{ color:var(--negative-text); }
+.flow-chart-legend .legend-down{ color:var(--positive-text); }
+.flow-amt-label{ font-size:10px; font-family:"Noto Sans TC",monospace; font-weight:700; }
+.flow-amt-label.up{ fill:var(--negative-text); }
+.flow-amt-label.down{ fill:var(--positive-text); }
+/* 「進階篩選」原本是卡片內展開的區塊，改成彈出視窗——欄位本身沒動，
+   只是換了個容器，內容比較多，卡片本身固定高度、內容區自己捲動，
+   標題列跟關閉鈕才不會被捲走。 */
+#historyFilterModal .calc-card{
+  max-width:380px;
+  max-height:85vh;
+  display:flex;
+  flex-direction:column;
+}
+#historyFilterModal .calc-header{
+  flex-shrink:0;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+.filter-body-modal{
+  overflow-y:auto;
+  padding-top:14px;
+}
+.edit-banner{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#F5EEF0;
+  border-radius:10px;
+  padding:8px 12px;
+  margin-bottom:14px;
+  font-size:12.5px;
+  color:#636AB1;
+  font-weight:700;
+}
+:root[data-theme="dark"] .edit-banner{ background:#2A2A2A; }
+
+/* 編輯支出時才會出現的「改幣別」區塊——記錯幣別是很常見的手滑，之前
+   只能整筆刪掉重記，這裡讓使用者編輯模式下直接改，存檔時如果換了幣別
+   會提示要不要直接跳去該幣別的頁面看。標籤獨立一行、下拉選單自己一行
+   撐滿寬度，不跟文字擠在同一排。 */
+.exp-edit-currency-row{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  background:#F5EEF0;
+  border-radius:10px;
+  padding:10px 12px;
+  margin-bottom:14px;
+  font-size:12px;
+  color:#636AB1;
+  font-weight:600;
+}
+:root[data-theme="dark"] .exp-edit-currency-row{ background:#2A2A2A; }
+/* debt matrix table (明亮模式 - 乾淨典雅灰白資訊標頭) */
+.debt-matrix{
+  border-collapse:separate;
+  border-spacing:0;
+  font-size:12px;
+  white-space:nowrap;
+  width:100%;
+  table-layout:auto;
+  background: var(--card);
+}
+.debt-matrix .matrix-corner{ background:#F4F4F6; border:none; }
+.debt-matrix .matrix-side-label{
+  font-weight:700;
+  color:#48484A;
+  background:#F4F4F6;
+  font-size:12px;
+  text-align:center;
+  vertical-align:middle;
+}
+.debt-matrix .matrix-left-label{
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing:2px;
+}
+.debt-matrix .matrix-row-name{
+  font-weight:700;
+  color:var(--ink);
+  text-align:center;
+  background:#F4F4F6;
+}
+/* 姓名格子寬度依字數自動落在 3~5 個字之間 */
+.debt-matrix .matrix-col-name,
+.debt-matrix .matrix-row-name{
+  min-width:3.2em;
+  max-width:5.2em;
+}
+.debt-matrix .matrix-self{ color:var(--line); background:#FAF9FA; }
+.debt-matrix .matrix-cell{
+  font-family:"Noto Sans TC",monospace;
+  color:var(--ink-soft);
+  background:var(--card);
+}
+/* 整張表是用 innerHTML 整個重新產生（不是改單一儲存格），所以套用
+   transition 不會有效果——換成 animation，每次重繪時整批儲存格都會
+   重新播放一次進場動畫，數值/熱力圖顏色改變時才不會整格瞬間硬切換。 */
+#debtMatrix td, #debtMatrix th{
+  animation: matrixCellIn .3s cubic-bezier(.34,1.2,.4,1);
+}
+.debt-matrix .matrix-cell.has-debt{
+  color:#C2445F;
+  font-weight:700;
+  cursor:pointer;
+  background:#FDF0F3; /* 亮模式下顯眼柔和玫瑰紅底色 */
+  transition:background .15s ease, transform .1s ease, box-shadow .15s ease;
+}
+.debt-matrix .matrix-cell.has-debt:hover{ background:#F7D5DC; box-shadow:inset 0 0 0 1px #C2445F; }
+.debt-matrix .matrix-cell.has-debt:active{ transform:scale(.95); }
+/* 熱圖格子的底色/文字色是 JS 依金額比例算好直接寫 inline style，換算的
+   小字（twd-hint）本來是寫死的粉紅色，跟黃→紅漸層對不起來——改成直接
+   跟著格子本身的文字顏色走，永遠讀得清楚。 */
+.debt-matrix .matrix-cell.has-debt .twd-hint{ color:inherit; opacity:0.85; }
+.debt-matrix .matrix-cell.matrix-cell-settled{
+  cursor:pointer;
+  transition:background .15s ease, transform .1s ease;
+}
+.debt-matrix .matrix-cell.matrix-cell-settled:hover{ background:var(--line); }
+.debt-matrix .matrix-cell.matrix-cell-settled:active{ transform:scale(.95); }
+
+/* 十字高亮 (Crosshair Focus) */
+.debt-matrix tr.matrix-row-hover th.matrix-row-name{
+  background:#EDEAF5 !important;
+  color:#4F569A !important;
+}
+.debt-matrix th.matrix-col-hover{
+  background:#EDEAF5 !important;
+  color:#4F569A !important;
+}
+
+.debt-matrix .matrix-total{
+  font-family:"Noto Sans TC",monospace;
+  font-weight:700;
+  color:var(--ink);
+  background:#F4F4F6;
+}
+.debt-matrix thead .matrix-corner,
+.debt-matrix tbody .matrix-side-label,
+.debt-matrix tfoot .matrix-foot-label{
+  position:sticky;
+  left:0;
+  z-index:3;
+}
+.debt-matrix .matrix-row-name{
+  position:sticky;
+  left:var(--matrix-col1-width);
+  z-index:2;
+  box-shadow:2px 0 4px rgba(0,0,0,.08);
+}
+
+/* 暗黑模式 (Dark Mode) 融入紫色毛玻璃一體化設計 */
+:root[data-theme="dark"] .debt-matrix {
+  background: rgba(34, 34, 38, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .debt-matrix th,
+:root[data-theme="dark"] .debt-matrix td {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .debt-matrix .matrix-cell {
+  color: #A8A8B0;
+  background: rgba(38, 38, 42, 0.6);
+}
+:root[data-theme="dark"] .debt-matrix .matrix-self {
+  background: rgba(26, 26, 28, 0.7);
+  color: rgba(255, 255, 255, 0.2);
+}
+:root[data-theme="dark"] .debt-matrix .matrix-cell.has-debt {
+  background: rgba(232, 90, 126, 0.18); /* 晶透桃紅玫瑰底 */
+  color: #FF85A0; /* 亮麗高辨識桃粉色 */
+}
+:root[data-theme="dark"] .debt-matrix .matrix-cell.has-debt:hover {
+  background: rgba(232, 90, 126, 0.32);
+  color: #FFAEC0;
+  box-shadow: inset 0 0 0 1px rgba(255, 133, 160, 0.65);
+}
+:root[data-theme="dark"] .debt-matrix tr.matrix-row-hover th.matrix-row-name,
+:root[data-theme="dark"] .debt-matrix th.matrix-col-hover {
+  background: #503E73 !important;
+  color: #FFFFFF !important;
+}
+#matrixDetail{ display:none; }
+#matrixDetail.open{ display:block; }
+.summary-hint{ margin-bottom:10px; }
+.export-hint{ text-align:center; margin-top:8px; }
+.repay-hint{ font-size:12px; color:var(--ink-soft); margin:10px 0 0; }
+#filterClearBtn{ margin-top:12px; }
+.skeleton-light{
+  background:linear-gradient(90deg, rgba(255,255,255,.22) 25%, rgba(255,255,255,.42) 50%, rgba(255,255,255,.22) 75%);
+  background-size:200% 100%;
+}
+
+/* ============================================================
+   Debt composition detail panel (matrix cell click-through)
+   ============================================================ */
+.debt-detail-panel{
+  margin-top:var(--sp-5);
+  padding:22px;
+  border-radius:22px;
+  background:var(--card);
+  border:1.5px solid var(--card-border);
+  box-shadow:0 12px 36px rgba(0,0,0,.22);
+  animation:debtDetailIn .22s ease-out;
+  position:relative;
+  z-index:10;
+}
+:root[data-theme="dark"] .debt-detail-panel{
+  background:#26262B;
+  border-color:rgba(255,255,255,.14);
+  box-shadow:0 16px 40px rgba(0,0,0,.55);
+}
+
+.debt-detail-top-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:12px;
+  width:100%;
+}
+.debt-detail-title-main{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:18px;
+  font-weight:700;
+  color:var(--ink);
+  letter-spacing:0.01em;
+}
+.debt-detail-title-icon{
+  font-size:20px;
+  line-height:1;
+}
+.debt-detail-header{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  margin-bottom:var(--sp-4);
+}
+.debt-detail-close{
+  width:32px;
+  height:32px;
+  border:0;
+  border-radius:50%;
+  background:var(--paper);
+  border:1px solid var(--line);
+  color:var(--ink);
+  font-size:18px;
+  line-height:1;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:.15s ease;
+  flex-shrink:0;
+}
+.debt-detail-close:hover{ transform:scale(1.08); background:var(--line); }
+.debt-detail-close:active{ transform:scale(.92); }
+
+.debt-detail-section{ margin-top:var(--sp-5); }
+.debt-section-title{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:12px;
+  font-size:13.5px;
+  font-weight:700;
+  color:var(--ink);
+}
+.debt-section-icon{ font-size:15px; }
+.debt-section-count{ margin-left:auto; font-size:12px; font-weight:400; color:var(--ink-soft); }
+
+.ledger-sort-toggle-btn{
+  padding:3px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:700;
+  background:var(--paper);
+  border:1px solid var(--line);
+  color:var(--btn-primary);
+  white-space:nowrap;
+  cursor:pointer;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.ledger-sort-toggle-btn:hover{
+  border-color:var(--btn-primary);
+  background:color-mix(in srgb, var(--btn-primary) 8%, var(--paper));
+}
+.ledger-sort-toggle-btn:active{
+  transform:scale(.95);
+}
+
+/* 往來紀錄分頁切換器（進行中 vs 歷史結清存檔） */
+.debt-cycle-tabs{
+  display:flex;
+  gap:6px;
+  margin-bottom:12px;
+  background:var(--input-bg);
+  padding:3px;
+  border-radius:12px;
+  border:1px solid var(--line);
+}
+.debt-cycle-tab{
+  flex:1;
+  border:none;
+  background:transparent;
+  color:var(--ink-soft);
+  font-size:12.5px;
+  font-weight:700;
+  padding:7px 6px;
+  border-radius:9px;
+  cursor:pointer;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  font-family:inherit;
+  white-space:nowrap;
+  text-align:center;
+}
+.debt-cycle-tab:hover{
+  color:var(--ink);
+}
+
+/* 歷史存檔翻頁步進卡片 */
+.debt-archive-stepper-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:8px 12px;
+  border-radius:12px;
+  background:color-mix(in srgb, var(--btn-primary) 8%, var(--paper));
+  border:1px dashed color-mix(in srgb, var(--btn-primary) 25%, transparent);
+  margin-bottom:12px;
+  gap:8px;
+}
+.archive-step-btn{
+  border:1px solid var(--line);
+  background:var(--paper);
+  color:var(--ink);
+  font-size:12px;
+  font-weight:700;
+  padding:5px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.archive-step-btn:disabled{
+  opacity:0.35;
+  cursor:not-allowed;
+}
+.archive-step-info{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  text-align:center;
+  flex:1;
+  min-width:0;
+  flex-wrap:nowrap;
+}
+.archive-step-title{
+  font-size:12px;
+  font-weight:800;
+  color:var(--ink);
+  white-space:nowrap;
+}
+.archive-step-sub{
+  font-size:12px;
+  font-weight:700;
+  color:var(--positive-text);
+  white-space:nowrap;
+}
+@media (max-width: 380px){
+  .debt-archive-stepper-card{
+    padding:6px 8px;
+    gap:4px;
+  }
+  .archive-step-btn{
+    padding:4px 6px;
+    font-size:10px;
+  }
+  .archive-step-title{
+    font-size:12px;
+  }
+}
+
+/* 歷史存檔底部卡片 */
+.debt-archive-footer-card{
+  margin-top:12px;
+  padding:10px 14px;
+  text-align:center;
+  border-radius:12px;
+  background:var(--paper);
+  border:1.5px solid var(--card-nested-border);
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.archive-settled-text{
+  font-size:12px;
+  font-weight:700;
+  color:var(--positive-text);
+  white-space:nowrap;
+}
+
+/* 往來紀錄時間軸容器與連續垂直軌道 */
+.debt-expense-list{
+  position:relative;
+  padding-left:30px;
+}
+.ledger-row-wrap.is-neutral-row{
+  opacity:0.55;
+}
+.ledger-row-wrap.is-neutral-row:hover,
+.ledger-row-wrap.is-neutral-row.is-expanded{
+  opacity:1;
+}
+
+/* 軌道上的時間軸節點標記 */
+.ledger-timeline-node{
+  position:absolute;
+  left:-30px;
+  top:12px;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:var(--card);
+  border:2px solid var(--btn-primary);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:12px;
+  box-shadow:0 2px 6px rgba(0,0,0,.15);
+  z-index:2;
+  transition:transform .15s ease;
+}
+.ledger-row-wrap:hover .ledger-timeline-node{
+  transform:scale(1.2);
+}
+.ledger-timeline-node.is-repay{
+  border-color:var(--positive-text);
+  background:color-mix(in srgb, var(--positive-bg) 80%, var(--card));
+}
+.ledger-timeline-node.is-expense{
+  border-color:var(--btn-primary);
+  background:color-mix(in srgb, var(--paper) 90%, var(--btn-primary));
+}
+
+.ledger-row{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:10px 12px;
+  cursor:pointer;
+  width:100%;
+}
+.ledger-row-header{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  width:100%;
+}
+.ledger-row-name{
+  font-size:13.5px;
+  font-weight:700;
+  color:var(--ink);
+  line-height:1.35;
+  word-break:break-word;
+  flex:1 1 auto;
+  min-width:0;
+}
+.ledger-row-amount{
+  font-family:"Noto Sans TC",monospace;
+  font-size:14px;
+  font-weight:800;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+  flex-shrink:0;
+  text-align:right;
+  line-height:1.35;
+}
+.ledger-row-amount.is-debit{ color:var(--negative-text); }
+.ledger-row-amount.is-credit{ color:var(--ink-soft); }
+.ledger-row-amount.is-repay{ color:var(--positive-text); }
+
+.ledger-row-sub{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  width:100%;
+  margin-top:1px;
+}
+.ledger-row-date{
+  font-size:12px;
+  color:var(--ink-soft);
+  white-space:nowrap;
+}
+.ledger-row-quick-actions{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  margin-left:auto;
+}
+.ledger-row-quick-actions .exp-edit:hover,
+.ledger-row-quick-actions .exp-xcur-editrate:hover{
+  border-color:var(--accent-text);
+  color:var(--accent-text);
+}
+.ledger-row-quick-actions .exp-del:hover{
+  border-color:var(--negative-text);
+  color:var(--negative-text);
+}
+
+/* 雙方欠款水位於底部滿版排開，字體與數字絕不被遮擋 */
+.ledger-row-balance{
+  margin-top:6px;
+  padding-top:7px;
+  border-top:1px dashed color-mix(in srgb, var(--line) 80%, transparent);
+  width:100%;
+  display:flex;
+  flex-direction:row;
+  flex-wrap:wrap;
+  gap:6px;
+  align-items:stretch;
+}
+.balance-chip{
+  flex:1 1 calc(50% - 6px);
+  min-width:130px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  padding:4px 9px;
+  border-radius:8px;
+  font-size:12px;
+  font-weight:600;
+  box-sizing:border-box;
+}
+.balance-chip .chip-names{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  min-width:0;
+  flex:1 1 auto;
+  opacity:0.95;
+}
+.balance-chip .chip-amt{
+  font-family:"Noto Sans TC",monospace;
+  font-weight:800;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+  flex-shrink:0;
+  margin-left:auto;
+  padding-left:4px;
+}
+.balance-chip.is-owe{
+  background:color-mix(in srgb, var(--negative-text) 12%, var(--paper));
+  color:var(--negative-text);
+  border:1px solid color-mix(in srgb, var(--negative-text) 24%, transparent);
+}
+.balance-chip.is-repay{
+  background:color-mix(in srgb, var(--positive-text) 12%, var(--paper));
+  color:var(--positive-text);
+  border:1px solid color-mix(in srgb, var(--positive-text) 24%, transparent);
+}
+.balance-chip.is-owed{
+  background:color-mix(in srgb, var(--input-bg) 60%, var(--paper));
+  color:var(--ink-soft);
+  border:1px solid var(--line);
+}
+.balance-chip.is-clear{
+  flex:1 1 100%;
+  justify-content:center;
+  background:color-mix(in srgb, var(--positive-text) 12%, var(--paper));
+  color:var(--positive-text);
+  border:1px solid color-mix(in srgb, var(--positive-text) 24%, transparent);
+  font-weight:700;
+  padding:5px 12px;
+}
+@media (max-width: 440px){
+  .balance-chip{
+    flex:1 1 100%;
+    min-width:0;
+  }
+}
+
+/* 手機直式排版極限適配 (< 440px)：欠款水位線每筆佔滿整行，字體與數字擁有最高寬度空間 */
+.ledger-row-detail{
+  display:none;
+  padding:2px 8px 14px;
+}
+.ledger-row-wrap.is-expanded .ledger-row-detail{
+  display:block;
+}
+
+.debt-info-row{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:3px 0;
+  font-size:12.5px;
+  line-height:1.65;
+  min-width:0;
+}
+.debt-info-label{
+  flex:0 0 auto;
+  min-width:44px;
+  white-space:nowrap;
+  color:var(--ink-soft);
+  font-weight:600;
+  padding-top:1px;
+}
+.debt-info-value{
+  flex:1;
+  min-width:0;
+  color:var(--ink);
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+
+.debt-empty-state{ text-align:center; padding:25px 15px; border-radius:13px; background:var(--paper); }
+.debt-empty-icon{
+  align-items:center;
+  justify-content:center;
+  font-weight:700;
+}
+.debt-empty-title{ font-size:14px; font-weight:700; color:var(--ink); }
+.debt-empty-text{ margin-top:3px; font-size:12px; color:var(--ink-soft); }
+
+/* 債務明細：折疊展開歷史已結清紀錄與溢付找零 */
+.debt-cleared{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-top:var(--sp-5);
+  padding:11px;
+  border-radius:11px;
+  background:color-mix(in srgb, #2F8F4E 10%, var(--card));
+  color:var(--positive-text);
+  font-size:13px;
+  font-weight:700;
+}
+.debt-cleared-icon{
+  width:21px;
+  height:21px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:50%;
+  background:#2F8F4E;
+  color:white;
+  font-size:12px;
+}
+
+/* 頂部 Header */
+.debt-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* 🧮 逐筆債務表專屬操作工具列 */
+.debt-matrix-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.btn-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+  touch-action: manipulation;
+}
+
+.btn-tool-pill:hover {
+  background: color-mix(in srgb, var(--btn-primary) 12%, var(--card));
+  color: var(--btn-primary);
+  border-color: color-mix(in srgb, var(--btn-primary) 30%, var(--line));
+}
+
+.debt-offset-card{
+  margin-top:var(--sp-5);
+  padding:14px;
+  border-radius:11px;
+  background:color-mix(in srgb, #636AB1 8%, var(--card));
+  border:1px solid color-mix(in srgb, #636AB1 20%, var(--line));
+  text-align:center;
+}
+.debt-offset-text{
+  font-size:12.5px;
+  color:var(--ink-soft);
+  line-height:1.6;
+  margin-bottom:10px;
+}
+
+.debt-repay-action-wrap{
+  margin-top:var(--sp-5);
+  padding-top:14px;
+  border-top:1px solid var(--line);
+}
+.btn-repay-direct,
+.btn-twd-settle,
+.btn-remind-direct{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  width:100%;
+  padding:12px 18px;
+  font-size:13.5px;
+  font-weight:700;
+  border-radius:14px;
+  margin-top:0;
+  cursor:pointer;
+  transition:color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .18s ease, transform .18s ease, filter .18s ease;
+}
+
+.btn-repay-direct{
+  background:var(--btn-primary);
+  color:#FFFFFF !important;
+  border:none;
+  box-shadow:0 4px 14px rgba(99, 106, 177,.3);
+}
+
+.btn-remind-direct{
+  background:color-mix(in srgb, #D97706 12%, var(--card));
+  color:#D97706 !important;
+  border:1px solid color-mix(in srgb, #D97706 30%, transparent);
+}
+.btn-remind-direct:hover{
+  background:color-mix(in srgb, #D97706 20%, var(--card));
+  transform:translateY(-1px);
+}
+.btn-remind-direct:active{
+  transform:scale(.98);
+}
+
+@media(max-width:600px){
+  .debt-detail-panel{ padding:15px; border-radius:15px; }
+  .btn-repay-direct, .btn-twd-settle, .btn-remind-direct{ font-size:13px; padding:11px 14px; }
+}
+
+/* ============================================================
+   TWD Settlement Modal & Buttons
+   ============================================================ */
+.btn-twd-settle{
+  background:color-mix(in srgb, var(--btn-primary) 12%, var(--card));
+  border:1.5px solid color-mix(in srgb, var(--btn-primary) 32%, var(--line));
+  color:var(--ink);
+}
+.twd-settle-summary{
+  background:color-mix(in srgb, var(--btn-primary) 8%, var(--paper));
+  border:1px solid color-mix(in srgb, var(--btn-primary) 20%, var(--card-border));
+  border-radius:14px;
+  padding:12px 14px;
+  margin-bottom:14px;
+}
+.twd-settle-route{
+  font-size:13.5px;
+  font-weight:700;
+  color:var(--ink);
+}
+.twd-settle-orig-amt{
+  font-family:"Noto Sans TC",monospace;
+  font-size:18px;
+  font-weight:700;
+  color:var(--accent-text);
+  margin-top:2px;
+}
+
+.twd-settle-rate-box{
+  background:var(--paper);
+  border:1px solid var(--card-border);
+  border-radius:14px;
+  padding:14px;
+  margin-bottom:14px;
+}
+.twd-settle-result-card{
+  background:color-mix(in srgb, var(--btn-primary) 12%, var(--card));
+  border:1px solid color-mix(in srgb, var(--btn-primary) 30%, var(--line));
+  border-radius:12px;
+  padding:12px 14px;
+  text-align:center;
+  margin-top:8px;
+}
+.twd-settle-result-label{
+  font-size:12px;
+  font-weight:700;
+  color:var(--ink-soft);
+  text-transform:uppercase;
+  letter-spacing:.5px;
+}
+.twd-settle-result-amt{
+  font-family:"Noto Sans TC",monospace;
+  font-size:22px;
+  font-weight:800;
+  color:var(--btn-primary);
+  margin:4px 0;
+}
+.twd-settle-result-formula{
+  font-family:"Noto Sans TC",monospace;
+  font-size:12px;
+  color:var(--ink-soft);
+}
+
+.twd-settle-footnote{
+  margin-top:16px;
+  padding-top:12px;
+  border-top:1px dashed var(--line);
+  font-size:12px;
+  line-height:1.6;
+  color:var(--ink-soft);
+}
+.twd-settle-footnote .footnote-title{
+  font-weight:700;
+  color:var(--ink);
+  margin-bottom:4px;
+  font-size:12px;
+}
+
+.xcur-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:2px 7px;
+  border-radius:6px;
+  font-size:12px;
+  font-weight:700;
+  background:color-mix(in srgb, #636AB1 18%, var(--card));
+  color:var(--btn-primary);
+  border:1px solid color-mix(in srgb, #636AB1 32%, var(--line));
+  vertical-align:middle;
+  margin-left:4px;
+}
+.recurring-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:2px 7px;
+  border-radius:6px;
+  font-size:12px;
+  font-weight:700;
+  background:color-mix(in srgb, #2F8F4E 16%, var(--card));
+  color:#2F8F4E;
+  border:1px solid color-mix(in srgb, #2F8F4E 32%, var(--line));
+  vertical-align:middle;
+  margin-left:4px;
+}
+:root[data-theme="dark"] .recurring-badge{ color:#5BC97F; }
+
+.exp-xcur-restore{
+  color:var(--btn-primary) !important;
+  font-weight:800 !important;
+  font-size:13.5px !important;
+  background:color-mix(in srgb, var(--btn-primary) 14%, var(--card)) !important;
+  border:1px solid color-mix(in srgb, var(--btn-primary) 28%, var(--line)) !important;
+  border-radius:8px !important;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease !important;
+}
+.exp-xcur-restore:hover{
+  background:var(--btn-primary) !important;
+  color:#FFFFFF !important;
+  transform:scale(1.08) !important;
+}
+.exp-xcur-restore:active{
+  transform:scale(.94) !important;
+}
+
+/* ---------- 結算圖片預覽彈窗 ---------- */
+.settlement-img-modal-card{ max-width:440px; }
+.settlement-img-preview-wrap{
+  border-radius:14px;
+  overflow:hidden;
+  max-height:55vh;
+  overflow-y:auto;
+  background:rgba(0,0,0,.15);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.settlement-img-preview{
+  display:block;
+  width:100%;
+  height:auto;
+  user-select: auto !important;
+  -webkit-user-select: auto !important;
+  -webkit-touch-callout: default !important;
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+.settlement-img-tip-box{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:color-mix(in srgb, var(--btn-primary) 10%, var(--card));
+  border:1px solid color-mix(in srgb, var(--btn-primary) 22%, var(--line));
+  padding:8px 12px;
+  border-radius:10px;
+  font-size:12px;
+  color:var(--ink);
+  margin:10px 0;
+  line-height:1.4;
+}
+.settlement-img-tip-icon{ font-size:14px; flex-shrink:0; }
+
+/* ---------- 📷 收據總覽牆 ---------- */
+.receipt-gallery-modal-card{ max-width:520px; }
+.receipt-gallery-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(90px, 1fr));
+  gap:8px;
+  max-height:60vh;
+  overflow-y:auto;
+  padding:2px;
+}
+/* 沒有收據時，emptyStateHTML() 塞進來的 .debt-empty-state 只是這個 grid 底下
+   唯一一個子元素，不加這行的話會被 auto-fill 的欄位邏輯夾成一欄窄窄的（跟
+   縮圖同寬），文字擠成好幾行、版面很怪——讓它跨滿整排才會正常置中顯示。 */
+.receipt-gallery-grid .debt-empty-state{ grid-column:1 / -1; }
+.receipt-gallery-thumb{
+  position:relative;
+  aspect-ratio:1;
+  border-radius:10px;
+  overflow:hidden;
+  background:var(--paper);
+  border:1px solid var(--card-border);
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transition:transform .12s ease;
+}
+.receipt-gallery-thumb:hover{ transform:scale(1.03); }
+.receipt-gallery-thumb .receipt-gallery-thumb-loading{
+  font-size:20px;
+  opacity:.4;
+  animation:sbSpin 1.2s linear infinite;
+}
+.receipt-gallery-thumb-amt{
+  position:absolute;
+  left:0; right:0; bottom:0;
+  background:linear-gradient(to top, rgba(0,0,0,.72), transparent);
+  color:#fff;
+  font-size:10px;
+  font-weight:700;
+  padding:3px 5px 4px;
+  text-align:right;
+  font-family:"Noto Sans TC",monospace;
+}
+
+/* ---------- 收據燈箱（點縮圖放大） ---------- */
+.receipt-lightbox-card{
+  max-width:420px;
+  position:relative;
+  padding-top:44px;
+}
+.receipt-lightbox-close{
+  position:absolute;
+  top:10px;
+  right:10px;
+  z-index:1;
+}
+.receipt-lightbox-img{
+  display:block;
+  width:100%;
+  max-height:55vh;
+  object-fit:contain;
+  border-radius:12px;
+  background:rgba(0,0,0,.15);
+}
+.receipt-lightbox-info{ margin:12px 0; }
+.receipt-lightbox-desc{ font-size:14px; font-weight:700; color:var(--ink); }
+.receipt-lightbox-meta{ font-size:12px; color:var(--ink-soft); margin-top:3px; }
+.receipt-lightbox-card .btn{ width:100%; }
+.settlement-img-actions{
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap:8px;
+}
+.settlement-img-actions .btn,
+.settlement-img-actions .btn.secondary{
+  width:100%;
+  margin-top:0;
+  padding:8px 4px;
+  font-size:12px;
+  justify-content:center;
+  white-space:nowrap;
+}
+.exp-date-group{
+  margin-bottom:16px;
+}
+.exp-date-group-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:8px 6px 10px;
+  margin-bottom:8px;
+  border-bottom:1.5px dashed color-mix(in srgb, var(--line) 85%, var(--btn-primary));
+}
+.exp-date-group-title{
+  font-size:13px;
+  font-weight:700;
+  color:var(--ink);
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.exp-date-group-badge{
+  font-size:12px;
+  font-weight:700;
+  padding:2px 8px;
+  border-radius:999px;
+  background:color-mix(in srgb, var(--btn-primary) 12%, var(--paper));
+  color:var(--btn-primary);
+  border:1px solid color-mix(in srgb, var(--btn-primary) 22%, transparent);
+}
+:root[data-theme="dark"] .exp-debt-modal-card{
+  background:#242428 !important;
+  border:1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow:0 28px 70px rgba(0,0,0,0.7) !important;
+}
+.exp-debt-modal-title{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-weight:700;
+  font-size:16px;
+  color:var(--ink);
+  min-width:0;
+  flex:1;
+}
+.exp-debt-modal-title span:last-child{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.exp-debt-edit-btn{
+  background:var(--input-bg);
+  border:1px solid var(--line);
+  color:var(--btn-primary);
+  font-weight:700;
+  font-size:12px;
+  padding:5px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  flex-shrink:0;
+}
+.exp-debt-edit-btn:hover{
+  background:var(--btn-primary);
+  color:#FFFFFF;
+  border-color:var(--btn-primary);
+}
+.exp-debt-modal-icon{
+  width:32px;
+  height:32px;
+  border-radius:10px;
+  background:color-mix(in srgb, var(--btn-primary) 12%, var(--card));
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:17px;
+  flex-shrink:0;
+}
+.exp-debt-breakdown-card{
+  background:#F8F7FB;
+  border:1px solid rgba(99, 106, 177, 0.15);
+  border-radius:16px;
+  padding:14px;
+  margin-bottom:14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+:root[data-theme="dark"] .exp-debt-breakdown-card{
+  background:#1C1C1F;
+  border:1px solid rgba(255, 255, 255, 0.08);
+}
+.exp-debt-breakdown-title{
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--ink);
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.exp-debt-breakdown-content{
+  white-space:pre-wrap;
+  word-break:break-word;
+  font-size:12.5px;
+  line-height:1.68;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 12px;
+  font-family:inherit;
+}
+.exp-debt-info-card{
+  background:#F8F7FB;
+  border:1px solid rgba(99, 106, 177, 0.15);
+  border-radius:16px;
+  padding:14px;
+  margin-bottom:14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+:root[data-theme="dark"] .exp-debt-info-card{
+  background:#1C1C1F;
+  border:1px solid rgba(255, 255, 255, 0.08);
+}
+.exp-debt-info-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.exp-debt-info-date{
+  font-size:12px;
+  color:var(--ink-soft);
+}
+.exp-debt-info-total{
+  font-size:16px;
+  font-weight:700;
+  color:var(--btn-primary);
+  font-family:"Noto Sans TC",monospace;
+}
+.exp-debt-info-list{
+  font-size:12.5px;
+  color:var(--ink);
+  line-height:1.5;
+  border-top:1px dashed var(--line);
+  padding-top:8px;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.exp-debt-row-item-wrap{
+  border-bottom: 1px dashed var(--line);
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+}
+.exp-debt-row-item-wrap:last-child{
+  border-bottom: none;
+}
+.exp-debt-row-item{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.exp-debt-row-name{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-width: 65px;
+}
+.exp-debt-row-right{
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+/* 倒三角算式展開按鈕 */
+.exp-debt-calc-toggle{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: color-mix(in srgb, var(--btn-primary) 12%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--btn-primary) 24%, transparent);
+  border-radius: 6px;
+  color: var(--btn-primary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .18s ease, transform .18s ease, filter .18s ease;
+  user-select: none;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.exp-debt-calc-toggle:hover{
+  background: var(--btn-primary);
+  color: #FFFFFF;
+  border-color: var(--btn-primary);
+  transform: scale(1.06);
+}
+.exp-calc-toggle-icon{
+  line-height: 1;
+}
+.exp-debt-row-item-wrap.is-expanded .exp-calc-toggle-icon{
+  transform: rotate(180deg);
+}
+
+/* 展開後的算式列（下一行，靠右對齊） */
+.exp-debt-calc-expand-row{
+  display: none;
+  justify-content: flex-end;
+  padding: 3px 0 5px 0;
+  animation: expandCalcIn .18s ease-out;
+}
+.exp-debt-row-item-wrap.is-expanded .exp-debt-calc-expand-row{
+  display: flex;
+}
+.exp-debt-calc-badge-expanded{
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-family: "Noto Sans TC", monospace;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--btn-primary) 10%, var(--paper));
+  color: var(--btn-primary);
+  border: 1px solid color-mix(in srgb, var(--btn-primary) 22%, transparent);
+  word-break: break-all;
+  white-space: normal;
+  max-width: 100%;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+.exp-debt-matrix-section{
+  margin-bottom:14px;
+}
+.exp-debt-matrix-title{
+  font-size:13px;
+  font-weight:700;
+  color:var(--ink);
+  margin-bottom:8px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.exp-debt-table-wrap{
+  width:100%;
+  overflow-x:auto;
+  border-radius:14px;
+  border:1px solid rgba(99, 106, 177, 0.16);
+  background:#FFFFFF;
+  margin-bottom:12px;
+}
+:root[data-theme="dark"] .exp-debt-table-wrap{
+  border:1px solid rgba(255, 255, 255, 0.12);
+  background:#1C1C1F;
+}
+.exp-debt-table-wrap .debt-matrix{
+  border-collapse:collapse !important;
+  border-spacing:0 !important;
+  width:100% !important;
+  table-layout:auto !important;
+}
+.exp-debt-table-wrap .debt-matrix thead .matrix-corner,
+.exp-debt-table-wrap .debt-matrix tbody .matrix-side-label,
+.exp-debt-table-wrap .debt-matrix tfoot .matrix-foot-label,
+.exp-debt-table-wrap .debt-matrix .matrix-row-name{
+  position:static !important;
+  box-shadow:none !important;
+  left:auto !important;
+}
+.exp-debt-table-wrap .debt-matrix th,
+.exp-debt-table-wrap .debt-matrix td{
+  border:1px solid rgba(99, 106, 177, 0.12) !important;
+}
+:root[data-theme="dark"] .exp-debt-table-wrap .debt-matrix th,
+:root[data-theme="dark"] .exp-debt-table-wrap .debt-matrix td{
+  border:1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.exp-debt-flows{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.exp-debt-flow-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:10px 14px;
+  border-radius:14px;
+  background:#F8F7FB;
+  border:1px solid rgba(99, 106, 177, 0.15);
+  font-size:12.5px;
+}
+:root[data-theme="dark"] .exp-debt-flow-card{
+  background:#1C1C1F;
+  border:1px solid rgba(255, 255, 255, 0.08);
+}
+.exp-debt-flow-amount{
+  font-weight:700;
+  font-family:"Noto Sans TC",monospace;
+  color:var(--btn-primary);
+}
+@media (max-width: 600px) {
+  .card.card-wide {
+    padding: 14px 10px !important;
+  }
+  .exp-item .exp-amt {
+    font-size: 15px !important;
+  }
+  .exp-date-group-header {
+    padding: 6px 4px 8px !important;
+  }
+  .exp-date-group-title {
+    font-size: 12.5px !important;
+  }
+  .exp-date-group-badge {
+    font-size: 12px !important;
+    padding: 2px 7px !important;
+  }
+
+  /* 7. 債務關係表與彈窗明細 */
+  .debt-matrix th,
+  .debt-matrix td {
+    padding: 6px 3px !important;
+    font-size: 12px !important;
+  }
+
+  /* 11. 臺幣結算與外幣折換卡片微調 */
+  .twd-settle-summary {
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    margin-bottom: 10px !important;
+  }
+  .twd-settle-orig-amt {
+    font-size: 17px !important;
+  }
+  .twd-settle-rate-box {
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    margin-bottom: 10px !important;
+  }
+  .twd-settle-result-card {
+    padding: 10px 12px !important;
+    border-radius: 10px !important;
+  }
+  .twd-settle-result-amt {
+    font-size: 20px !important;
+  }
+  .twd-settle-actions {
+    gap: 8px !important;
+  }
+  .twd-settle-actions button {
+    width: 100% !important;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+  }
+
+  /* 12. 服務費/稅額與個人自付折疊卡片在手機上的排版（寬度滿版、按鈕不換行） */
+  #expAddonsContainer,
+  #expTaxContainer {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin: 12px 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+}
+
+/* ==========================================================================
+   AI Receipt OCR & Auto-Claiming Styles
+   ========================================================================== */
+.exp-header-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:12px;
+}
+.ai-receipt-store-wrap .ai-receipt-store-input {
+  flex: 1;
+  min-width: 0;
+}
+.ai-receipt-modal-card{
+  max-width:620px;
+  max-height:88vh;
+  display:flex;
+  flex-direction:column;
+  padding:16px 20px;
+}
+.ai-receipt-modal-title{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:16px;
+  font-weight:700;
+  color:var(--ink);
+}
+.ai-receipt-modal-icon{
+  font-size:18px;
+}
+
+/* Upload Dropzone */
+.ai-receipt-dropzone{
+  border:2px dashed var(--line);
+  border-radius:16px;
+  padding:32px 20px;
+  text-align:center;
+  background:rgba(0,0,0,.02);
+  cursor:pointer;
+  transition:color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease, transform .2s ease, filter .2s ease;
+  margin-top:10px;
+}
+:root[data-theme="dark"] .ai-receipt-dropzone{
+  background:rgba(255,255,255,.03);
+  border-color:rgba(255,255,255,.15);
+}
+.ai-receipt-dropzone:hover, .ai-receipt-dropzone.dragover{
+  border-color:var(--btn-primary);
+  background:rgba(99, 106, 177,.08);
+}
+.ai-receipt-drop-icon{
+  font-size:42px;
+  margin-bottom:8px;
+}
+.ai-receipt-drop-text{
+  font-size:15px;
+  font-weight:700;
+  color:var(--ink);
+  margin-bottom:4px;
+}
+.ai-receipt-drop-subtext{
+  font-size:12px;
+  color:var(--ink-soft);
+}
+
+/* Crop Screen */
+.ai-crop-instructions{
+  font-size:13px;
+  font-weight:600;
+  color:var(--ink);
+  margin-bottom:8px;
+}
+.ai-crop-viewport{
+  width:100%;
+  max-height:360px;
+  background:#111;
+  border-radius:12px;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  touch-action:none;
+  user-select:none;
+  position:relative;
+}
+.ai-crop-toolbar{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  justify-content:space-between;
+}
+
+/* Loading Box */
+.ai-receipt-loading-box{
+  padding:40px 20px;
+  text-align:center;
+}
+.ai-source-buttons-row{
+  display:flex;
+  gap:10px;
+  margin:16px auto 0 auto;
+  width:100%;
+  max-width:320px;
+  justify-content:center;
+}
+
+.ai-receipt-loading-logo-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0 auto 16px;
+}
+.ai-loading-splash-logo{
+  width:64px;
+  height:64px;
+  filter:drop-shadow(0 8px 24px rgba(99, 106, 177,.35));
+}
+.ai-loading-splash-logo .s1,
+.ai-loading-splash-logo .s2,
+.ai-loading-splash-logo .s3{
+  fill:url(#logoGrad);
+  transform-origin:center;
+  animation:pwaSplashSlice 1.1s ease-in-out infinite backwards;
+}
+.ai-loading-splash-logo .s1{ animation-delay:0s; }
+.ai-loading-splash-logo .s2{ animation-delay:.36s; }
+.ai-loading-splash-logo .s3{ animation-delay:.72s; }
+
+.ai-receipt-loading-title{
+  font-size:16px;
+  font-weight:700;
+  color:var(--ink);
+  margin-bottom:6px;
+}
+.ai-receipt-loading-desc{
+  font-size:13px;
+  color:var(--ink-soft);
+}
+
+/* AI 辨識百分比進度條與階段數值 */
+.ai-progress-container {
+  width: 100%;
+  max-width: 320px;
+  margin: 18px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-progress-bar-wrap {
+  width: 100%;
+  height: 9px;
+  background: color-mix(in srgb, var(--ink-soft) 18%, transparent);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+.ai-progress-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--btn-primary) 0%, #9298D2 50%, #60a5fa 100%);
+  background-size: 200% 100%;
+  animation: aiProgressGradient 2s linear infinite;
+  box-shadow: 0 0 10px rgba(99, 106, 177, 0.5);
+  transition: width 0.15s ease-out;
+}
+.ai-progress-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.ai-progress-phase {
+  color: var(--ink-soft);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-progress-percent {
+  font-family: "Noto Sans TC", monospace;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--btn-primary);
+  flex-shrink: 0;
+}
+:root[data-theme="dark"] .ai-progress-percent {
+  color: #c4b5fd;
+}
+
+/* Claim Screen */
+.ai-receipt-screen{
+  overflow-y:auto;
+  max-height:calc(88vh - 75px);
+  padding-right:2px;
+}
+.ai-receipt-screen.hidden{
+  display:none !important;
+}
+.ai-receipt-store-bar{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+
+/* 統一且醒目的 Step 3 區塊標題 */
+.ai-section-title{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  letter-spacing: -0.01em;
+}
+.ai-section-title-text{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ai-section-action-btn{
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--btn-primary);
+  background: color-mix(in srgb, var(--btn-primary) 10%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--btn-primary) 25%, transparent);
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 6px;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  line-height: 1.2;
+}
+.ai-section-action-btn:hover{
+  background: color-mix(in srgb, var(--btn-primary) 18%, var(--paper));
+  border-color: var(--btn-primary);
+}
+.ai-receipt-store-wrap{
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+.ai-receipt-store-input{
+  flex: 1;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  outline: none;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.ai-receipt-store-input:focus{
+  border-color: var(--btn-primary);
+  background: var(--paper);
+  box-shadow: 0 0 0 2px rgba(99, 106, 177,0.15);
+}
+.ai-receipt-header-total-row{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.ai-header-total-left{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ai-header-total-label{
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ai-receipt-currency-select-compact{
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--input-bg);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  height: 36px;
+  box-sizing: border-box;
+  margin: 0;
+}
+.ai-receipt-currency-select-compact:focus{
+  border-color: var(--btn-primary);
+  background: var(--paper);
+  box-shadow: 0 0 0 2px rgba(108, 92, 231, 0.15);
+}
+.ai-header-total-right{
+  display: flex !important;
+  align-items: center !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.ai-total-price-wrap{
+  width: 100% !important;
+  max-width: none !important;
+  height: 38px !important;
+  border: 1.5px solid var(--btn-primary) !important;
+  background: var(--input-bg) !important;
+  box-sizing: border-box !important;
+  border-radius: 8px !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+}
+.ai-total-price-input{
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: var(--btn-primary) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 0 !important;
+}
+
+.ai-receipt-bar-divider{
+  height: 1px;
+  background: color-mix(in srgb, var(--line) 80%, transparent);
+  margin: 4px 0 6px 0;
+}
+
+.ai-total-check-warning{
+  margin-top: 6px;
+  padding: 8px 12px;
+  background: rgba(235, 87, 87, 0.1);
+  border: 1px solid rgba(235, 87, 87, 0.32);
+  border-radius: 9px;
+  color: var(--negative-text, #E57373);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+.ai-total-check-warning.hidden{
+  display: none !important;
+}
+.ai-receipt-tax-summary{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ai-tax-edit-item{
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.ai-tax-label{
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ai-tax-price-wrap{
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 38px !important;
+  padding: 0 8px !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  background: var(--input-bg) !important;
+  border: 1px solid var(--line) !important;
+  overflow: hidden !important;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease !important;
+}
+.ai-tax-price-wrap:focus-within{
+  background: var(--paper) !important;
+  border-color: var(--btn-primary) !important;
+  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.18) !important;
+}
+.ai-tax-price-wrap .ai-receipt-cur-prefix{
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: var(--btn-primary) !important;
+  flex-shrink: 0 !important;
+}
+.ai-tax-price-wrap .ai-receipt-item-price{
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: right !important;
+  font-family: "Noto Sans TC", monospace !important;
+  color: var(--ink) !important;
+}
+.ai-tax-type-toggle{
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 6px;
+  box-sizing: border-box;
+}
+.ai-tax-type-btn{
+  flex: 1 1 0;
+  padding: 7px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--input-bg);
+  color: var(--ink-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ai-receipt-items-container{
+  margin-top: 14px;
+}
+
+/* 防漏單即時進度儀表板 */
+.ai-claim-progress-box{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.ai-claim-progress-info{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.ai-claim-progress-stats{
+  font-family: "Noto Sans TC", monospace;
+  color: var(--btn-primary);
+  font-weight: 800;
+  font-size: 12px;
+}
+.ai-claim-progress-bar-bg{
+  height: 6px;
+  background: var(--input-bg);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.ai-claim-progress-bar-fill{
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--logo-grad-a, #636AB1), #4EAE7B);
+  border-radius: 999px;
+}
+.ai-claim-progress-status{
+  font-size: 12px;
+  margin-top: 5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.ai-claim-progress-status.warning{
+  color: #EF6C00;
+}
+.ai-claim-progress-status.complete{
+  color: #2E7D32;
+  font-weight: 700;
+}
+
+/* 精緻收據品項卡片 (高度一致 + 平分按鈕置於金額下方) */
+.ai-receipt-items-list{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 6px;
+}
+.ai-receipt-item-card{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 12px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 1.5px 5px rgba(0,0,0,0.03);
+  transition: border-color .2s ease, box-shadow .2s ease;
+  position: relative;
+}
+.ai-receipt-item-card.is-claimed{
+  border-color: var(--btn-primary);
+  background: color-mix(in srgb, var(--btn-primary) 6%, var(--card));
+}
+.ai-receipt-item-card:hover,
+.ai-receipt-item-card:focus-within{
+  border-color: var(--btn-primary);
+  box-shadow: 0 3px 10px rgba(99, 106, 177, 0.12);
+}
+
+/* 第一列：序號 + 品名，獨立一整列、不跟金額/數量/刪除搶空間，品名才有
+   足夠寬度完整顯示（手機版尤其重要，塞在同一列常常只剩一小條看不清楚）。 */
+.ai-item-name-row{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+.ai-item-tag-num{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--btn-primary) 14%, var(--paper));
+  color: var(--btn-primary);
+  font-size: 12px;
+  font-weight: 800;
+  font-family: "Noto Sans TC", monospace;
+  flex-shrink: 0;
+}
+.ai-receipt-item-name{
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.ai-receipt-item-name:focus{
+  background: var(--paper);
+  border-color: var(--btn-primary);
+  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15);
+}
+/* 第二列：「單價」金額／×數量／「個」／＝總計，一整列完全置中且手機版絕不跳行 */
+.ai-item-price-col{
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  gap: 5px;
+  width: 100%;
+  margin: 4px auto 6px auto;
+  box-sizing: border-box;
+}
+.ai-price-label,
+.ai-qty-unit-label{
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
+  user-select: none;
+}
+.ai-item-price-col .ai-receipt-price-wrap{
+  width: 82px !important;
+  min-width: 70px !important;
+  max-width: 90px !important;
+  height: 34px !important;
+  flex-shrink: 0 !important;
+}
+.ai-receipt-price-wrap{
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.ai-receipt-price-wrap:focus-within{
+  background: var(--paper);
+  border-color: var(--btn-primary);
+  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15);
+}
+.ai-receipt-cur-prefix{
+  font-size: 12px;
+  color: var(--btn-primary);
+  font-weight: 700;
+  white-space: nowrap;
+  user-select: none;
+  flex-shrink: 0;
+}
+.ai-receipt-item-price,
+:root[data-theme="dark"] .ai-receipt-item-price,
+.ai-receipt-price-wrap input.ai-receipt-item-price,
+:root[data-theme="dark"] .ai-receipt-price-wrap input.ai-receipt-item-price,
+.ai-tax-price-wrap input.ai-receipt-item-price,
+:root[data-theme="dark"] .ai-tax-price-wrap input.ai-receipt-item-price,
+.ai-total-price-wrap input.ai-receipt-item-price,
+:root[data-theme="dark"] .ai-total-price-wrap input.ai-receipt-item-price{
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  text-align: right !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  font-family: "Noto Sans TC", monospace !important;
+  color: var(--ink) !important;
+  outline: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  -moz-appearance: textfield !important;
+}
+:root[data-theme="dark"] .ai-receipt-item-price{
+  color: #FFFFFF !important;
+}
+.ai-receipt-item-price:focus,
+:root[data-theme="dark"] .ai-receipt-item-price:focus{
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+/* 刪除鈕現在放在卡片右上角，跟狀態徽章放同一個小角落（見 .ai-card-top-right），
+   嚴格保持正圓形與獨立安全距離。 */
+.ai-receipt-item-del{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  aspect-ratio: 1 / 1 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: 0 1.5px 4px rgba(0,0,0,0.15);
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  box-sizing: border-box !important;
+}
+.ai-receipt-item-del:hover{
+  color: var(--negative-text);
+  border-color: var(--negative-text, #E57373);
+  background: rgba(235,87,87,.14);
+}
+
+/* 品項數量：「×」文字 + 輸入框 + 「個」 + 「＝」 + 「總價」 */
+.ai-qty-x-prefix{
+  font-size: 12px;
+  color: var(--btn-primary);
+  font-weight: 700;
+  flex-shrink: 0;
+  user-select: none;
+}
+.ai-receipt-item-qty{
+  width: 38px !important;
+  min-width: 34px !important;
+  max-width: 44px !important;
+  height: 34px !important;
+  flex-shrink: 0;
+  box-sizing: border-box !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px !important;
+  background: var(--input-bg) !important;
+  color: var(--ink) !important;
+  text-align: center !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  font-family: "Noto Sans TC", monospace !important;
+  outline: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 2px !important;
+  -moz-appearance: textfield;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+:root[data-theme="dark"] .ai-receipt-item-qty{
+  color: #FFFFFF !important;
+}
+.ai-receipt-item-qty:focus{
+  background: var(--paper) !important;
+  border-color: var(--btn-primary) !important;
+  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15) !important;
+}
+
+.ai-item-equal-sign{
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+  margin: 0 1px;
+  user-select: none;
+}
+.ai-item-total-wrap{
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: color-mix(in srgb, var(--btn-primary) 8%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--btn-primary) 22%, var(--line));
+  border-radius: 8px;
+  padding: 0 7px;
+  height: 34px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.ai-item-line-total{
+  font-family: "Noto Sans TC", monospace;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* 「平分 ↔ 依數量分配」切換按鈕，沿用平分按鈕的虛線藥丸樣式 */
+.ai-qty-mode-toggle{
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 0 10px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  line-height: 26px !important;
+  border-radius: 999px !important;
+  border: 1px dashed var(--line) !important;
+  background: var(--paper) !important;
+  color: var(--ink-soft) !important;
+  cursor: pointer !important;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease !important;
+  white-space: nowrap !important;
+  flex: 1 1 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+.ai-qty-mode-toggle:hover{
+  border-color: var(--btn-primary) !important;
+  color: var(--btn-primary) !important;
+  background: color-mix(in srgb, var(--btn-primary) 8%, var(--paper)) !important;
+}
+
+/* 依數量分配：每個人一列「頭像＋姓名 + 買了幾個」的輸入框 */
+.ai-qty-alloc-wrap{
+  flex: 1;
+  min-width: 0;
+}
+.ai-qty-member-rows{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 12px;
+}
+.ai-qty-member-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-qty-member-label{
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.ai-qty-member-label .ai-bubble-name{
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-receipt-member-qty{
+  width: 52px !important;
+  min-width: 52px;
+  flex: 0 0 52px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--ink);
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: "Noto Sans TC", monospace;
+  outline: none;
+  flex-shrink: 0;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+}
+.ai-receipt-member-qty:focus{
+  background: var(--paper);
+  border-color: var(--btn-primary);
+  box-shadow: 0 0 0 2px rgba(99, 106, 177, 0.15);
+}
+.ai-qty-allocated-hint{
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.ai-qty-allocated-hint.complete{
+  color: #4EAE7B;
+}
+.ai-qty-allocated-hint.over{
+  color: var(--negative-text, #E57373);
+}
+
+/* 下方列：左邊大頭貼氣泡流，右邊是所有人平分按鈕 (正位於金額下方) */
+.ai-receipt-claims-row-wrap{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding-left: 28px;
+  box-sizing: border-box;
+}
+.ai-avatar-bubbles-row{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ai-all-btn-col{
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+  box-sizing: border-box;
+}
+.ai-bubble-avatar-wrap{
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-bubble-avatar{
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(255,255,255,0.2);
+}
+.ai-avatar-bubble.active .ai-bubble-avatar{
+  border-color: #FFFFFF;
+}
+.ai-bubble-check-badge{
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4EAE7B;
+  color: #FFFFFF;
+  font-size: 6.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--paper);
+}
+.ai-avatar-bubble.active .ai-bubble-check-badge{
+  border-color: var(--btn-primary);
+}
+.ai-bubble-name{
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.ai-avatar-bubble.active .ai-bubble-name{
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.ai-bubble-all-btn{
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 0 12px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  line-height: 26px !important;
+  border-radius: 999px !important;
+  border: 1px dashed var(--line) !important;
+  background: var(--paper) !important;
+  color: var(--ink-soft) !important;
+  cursor: pointer !important;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+.ai-bubble-all-btn:hover{
+  border-color: var(--btn-primary) !important;
+  color: var(--btn-primary) !important;
+  background: color-mix(in srgb, var(--btn-primary) 8%, var(--paper)) !important;
+}
+.ai-bubble-all-btn.active{
+  border: 1px solid rgba(235, 87, 87, 0.4) !important;
+  background: rgba(235, 87, 87, 0.12) !important;
+  color: var(--negative-text, #E57373) !important;
+  font-weight: 700 !important;
+}
+
+/* 停用的儲存按鈕狀態 (未認領完成不可儲存) */
+.ai-receipt-save-btn.btn-disabled,
+.ai-receipt-save-btn[disabled]{
+  opacity: 0.55;
+  cursor: not-allowed !important;
+  pointer-events: none;
+  filter: grayscale(0.3);
+}
+@media (max-width: 480px) {
+  .ai-receipt-item-card {
+    padding: 13px 10px 8px 10px !important;
+    gap: 6px;
+  }
+  .ai-item-name-row {
+    gap: 5px;
+  }
+  .ai-receipt-item-name {
+    height: 36px;
+    padding: 0 7px;
+    font-size: 13px;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ai-item-price-col {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    gap: 4px !important;
+    margin: 4px auto 6px auto !important;
+  }
+  .ai-tax-price-wrap,
+  .ai-total-price-wrap {
+    width: auto !important;
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+  }
+  .ai-receipt-item-price {
+    font-size: 13.5px !important;
+    height: 100% !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+  .ai-receipt-claims-row-wrap {
+    padding-left: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .ai-all-btn-col {
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    margin-top: 4px !important;
+  }
+  .ai-bubble-all-btn,
+  .ai-qty-mode-toggle {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    margin: 0 !important;
+  }
+}
+
+/* Summary Preview */
+.ai-receipt-claim-summary{
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+
+/* 手機版適配 (< 480px) */
+.ai-receipt-members-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(138px, 1fr));
+  gap:8px;
+}
+.ai-receipt-member-badge{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  padding:8px 10px;
+  background:var(--input-bg);
+  border:1px solid var(--line);
+  border-radius:10px;
+  font-size:12.5px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ai-receipt-member-left{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  flex:1 1 auto;
+}
+.ai-receipt-member-left .sb-avatar,
+.ai-receipt-member-badge .sb-avatar{
+  flex-shrink:0 !important;
+  width:20px !important;
+  height:20px !important;
+  min-width:20px !important;
+  min-height:20px !important;
+  max-width:20px !important;
+  max-height:20px !important;
+  border-radius:50% !important;
+  aspect-ratio:1 / 1 !important;
+  overflow:hidden !important;
+}
+.ai-receipt-member-left .sb-avatar img,
+.ai-receipt-member-badge .sb-avatar img{
+  width:100% !important;
+  height:100% !important;
+  border-radius:50% !important;
+  object-fit:cover !important;
+  display:block !important;
+}
+.ai-receipt-member-name{
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
+  min-width:0 !important;
+  flex:1 1 auto !important;
+  font-size:12.5px !important;
+}
+
+/* 品項認領狀態樣式 (待認領 vs 已認領) */
+.ai-receipt-item-card.is-unclaimed {
+  border-color: rgba(253, 121, 168, 0.45);
+  background: color-mix(in srgb, #fd79a8 3%, var(--paper));
+}
+.ai-receipt-item-card.is-unclaimed .ai-item-tag-num {
+  background: rgba(253, 121, 168, 0.15);
+  color: #d63031;
+}
+
+/* 卡片右上角：狀態徽章（待認領／每人¥X／已分配X/Y）+ 刪除鈕放在同一個
+   角落，用 flex 排在一起、中間留適當間距，整組用 position:absolute
+   浮在卡片右上角（不推擠輸入框與按鈕排版）。徽章本身不再各自
+   position:absolute，改成這個外層容器裡的普通 flex 子項目。 */
+.ai-card-top-right {
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.ai-card-float-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 8px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1.5px 4px rgba(0,0,0,0.15);
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s ease, filter 0.2s ease;
+  box-sizing: border-box;
+}
+.ai-card-float-badge.unclaimed {
+  background: #ff7675;
+  color: #ffffff;
+  border: 1px solid rgba(255,255,255,0.4);
+}
+.ai-card-float-badge.per-person {
+  background: var(--btn-primary, #4F569A);
+  color: #ffffff;
+  border: 1px solid rgba(255,255,255,0.3);
+  font-family: "Noto Sans TC", monospace;
+}
+
+/* 明細複製按鈕群組 */
+.ai-breakdown-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ai-copy-btn-group {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.ai-btn-copy-compact,
+.ai-btn-copy-full {
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--input-bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+  white-space: nowrap;
+}
+.ai-btn-copy-compact:hover,
+.ai-btn-copy-full:hover {
+  background: var(--paper);
+  border-color: var(--btn-primary);
+  color: var(--btn-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+}
+.ai-btn-copy-compact:active,
+.ai-btn-copy-full:active {
+  transform: scale(0.96);
+}
+
+/* 直接記帳面板 */
+.ai-receipt-record-panel{
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.ai-payer-mode-toggle{
+  display:flex;
+  gap:8px;
+  margin-bottom:10px;
+}
+.ai-payer-mode-btn{
+  flex:1;
+  padding:7px 10px;
+  font-size:12px;
+  font-weight:600;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--input-bg);
+  color:var(--ink-soft);
+  cursor:pointer;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  text-align:center;
+}
+.ai-select-custom, .ai-input-custom{
+  width:100%;
+  padding:8px 10px;
+  border-radius:10px !important;
+  border:1px solid var(--line);
+  background:var(--input-bg);
+  font-size:13px;
+  color:var(--ink);
+  outline:none;
+  transition:color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  margin: 2px 0px;
+}
+.ai-select-custom:focus, .ai-input-custom:focus{
+  border-color:var(--btn-primary);
+  background:var(--paper);
+  box-shadow:0 0 0 2px rgba(108,92,231,0.15);
+}
+.ai-payer-multi-list{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin-top:6px;
+}
+.ai-payer-multi-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.ai-payer-sum-check{
+  font-size:12px;
+  margin-top:6px;
+  text-align:right;
+}
+
+/* 金額組成預覽卡 */
+.ai-breakdown-preview-card{
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--input-bg);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  font-size: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.ai-breakdown-content{
+  color:var(--ink);
+  line-height:1.5;
+  white-space:pre-wrap;
+  font-family:"Noto Sans TC",monospace;
+  font-size:12px;
+}
+
+/* ============================================================
+   Semantic Component Styles (currency.html & settings.html)
+   ============================================================ */
+.exp-form-title { margin: 0; }
+.twd-settle-rate-label { font-weight: 600; font-size: 13px; color: var(--ink); }
+.twd-settle-rate-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.twd-settle-rate-prefix { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.twd-settle-rate-input { flex: 1; font-family: "Noto Sans TC", monospace; font-weight: 700; font-size: 14px; }
+.twd-settle-rate-fetch-btn { white-space: nowrap; margin: 0; padding: 8px 12px; }
+.twd-settle-actions-wrap { margin-top: 6px; display: flex; flex-direction: column; gap: 8px; }
+.twd-settle-direct-clear-btn { background: var(--btn-primary) !important; }
+.ai-file-input-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; top: 0; left: 0; }
+.ai-source-btn { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.ai-crop-confirm-wrap { margin-top: 12px; }
+.ai-crop-confirm-btn { width: 100%; }
+.ai-payer-label { font-size: 12.5px; color: var(--ink-soft); font-weight: 600; }
+.ai-record-meta-row { display: flex; gap: 10px; margin-top: 10px; }
+.ai-meta-col { flex: 1; min-width: 0; }
+.ai-meta-label { font-size: 12px; color: var(--ink-soft); font-weight: 600; display: block; margin-bottom: 4px; }
+.ai-meta-input,
+input#aiExpenseDate,
+input#aiExpenseTime {
+  width: 100% !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  box-sizing: border-box !important;
+  padding: 0 12px !important;
+  font-size: 14px !important;
+  border-radius: 12px !important;
+  margin: 0 !important;
+}
+.ai-receipt-keep-image-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.ai-receipt-actions { display: flex; gap: 10px; margin-top: 16px; }
+.ai-receipt-retake-btn { padding: 11px 14px; font-size: 13.5px; width: auto; }
+.ai-receipt-save-btn { flex: 1; padding: 11px 16px; font-size: 14.5px; font-weight: 700; }
+.settings-item-label-wrap { display: flex; align-items: center; gap: 4px; }
+.filter-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  background: var(--btn-primary);
+  color: #FFFFFF;
+  font-family: "Noto Sans TC", sans-serif;
+  line-height: 1;
+}
+
+.filter-amt-range-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.filter-amt-inp {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
+  background: var(--input-bg);
+  color: var(--ink);
+  padding: 0 10px;
+  font-size: 13px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.filter-amt-sep {
+  color: var(--ink-soft);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.filter-amt-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.amt-preset-btn {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+  font-family: inherit;
+}
+
+/* ---------- 歷史紀錄即時搜尋與多維度 Chips ---------- */
+.history-quick-filter-bar {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.history-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.history-search-row .history-live-search-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.history-filter-btn {
+  flex: 0 0 auto;
+  height: 38px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.history-live-search-wrap {
+  position: relative;
+  width: 100%;
+}
+.history-live-search-wrap .search-inp {
+  width: 100%;
+  height: 38px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--input-bg);
+  color: var(--ink);
+  font-size: 13px;
+  /* 手機寬度那條通用 input padding 重置規則是 !important，會蓋掉這裡
+     的左右留白，導致放大鏡圖示疊到文字——這裡也要用 !important 才擋
+     得住，維持左邊留給圖示、右邊留給清除鈕的空間。 */
+  padding: 0 32px 0 34px !important;
+  outline: none;
+  font-family: inherit;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  box-sizing: border-box;
+}
+.history-live-search-wrap .search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.history-live-search-wrap .search-clear-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  padding: 4px;
+  cursor: pointer;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+/* 快捷 chip 跟「每頁幾筆」放同一排，chip 靠左（太多可以橫向捲動）、
+   每頁幾筆固定靠右，不會被擠著跑。 */
+.history-chips-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.history-multi-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.multi-chip {
+  flex: 0 0 auto;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+  font-family: inherit;
+  user-select: none;
+}
+.multi-chip:hover {
+  color: var(--ink);
+  border-color: var(--ink-soft);
+}
+
+/* 📊 篩選即時統計列 */
+.history-result-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: color-mix(in srgb, var(--btn-primary) 8%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--btn-primary) 20%, var(--line));
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  margin-top: 4px;
+  color: var(--ink);
+}
+.history-result-stats .stats-text {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.history-result-stats .stats-amt {
+  font-family: "Noto Sans TC", monospace;
+  font-weight: 700;
+  color: var(--btn-primary);
+}
+.history-result-stats .stats-reset-btn {
+  background: transparent;
+  border: none;
+  color: var(--btn-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-decoration: underline;
+}
+.history-result-stats .stats-reset-btn:hover {
+  opacity: 0.8;
+}
+
+/* 🔍 搜尋關鍵字螢光標記高亮 */
+.sb-search-match {
+  background: #FFF3BF;
+  color: #2D2638;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+/* ============================================================
+   視覺升級：分攤人頭像堆疊 (Avatar Stack in History)
+   ============================================================ */
+.avatar-stack-more{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:var(--paper-2);
+  border:1.5px solid var(--card);
+  color:var(--ink-soft);
+  font-size:9.5px;
+  font-weight:700;
+  margin-left:-5px;
+}
+
+/* ============================================================
+   視覺升級：動態金流傳送條 (Dynamic Flow Header in Pair Detail)
+   ============================================================ */
+.debt-flow-header-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  padding:12px 14px 14px;
+  background:var(--paper);
+  border:1.5px solid var(--card-nested-border);
+  border-radius:16px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.04);
+  position:relative;
+  box-sizing:border-box;
+}
+
+/* ============================================================
+   視覺升級：債務關係表熱力層次 (Matrix Heat Map Intensity)
+   改成 JS 依金額比例算出黃→紅連續漸層，用 inline style 直接蓋掉下面
+   .has-debt 的預設色，這裡不用再放固定檔位的顏色規則。
+   ============================================================ */
+:root[data-theme="dark"] .debt-flow-header-card{
+  background:color-mix(in srgb, var(--card) 85%, #000);
+  border-color:rgba(255,255,255,0.08);
+  box-shadow:0 4px 16px rgba(0,0,0,0.25);
+}
+.debt-flow-party{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:4px;
+  width:76px;
+  flex-shrink:0;
+}
+.debt-flow-avatar-wrap{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.debt-flow-role-badge{
+  position:absolute;
+  bottom:-4px;
+  right:-6px;
+  font-size:9.5px;
+  font-weight:800;
+  padding:1px 5px;
+  border-radius:999px;
+  white-space:nowrap;
+  line-height:1.2;
+  box-shadow:0 1px 4px rgba(0,0,0,0.15);
+}
+.debt-flow-role-badge.debtor{
+  background:#ef4444;
+  color:#fff;
+}
+.debt-flow-role-badge.creditor{
+  background:#10b981;
+  color:#fff;
+}
+.debt-flow-name{
+  font-size:12px;
+  font-weight:700;
+  color:var(--ink);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:76px;
+  margin-top:2px;
+  line-height:1.2;
+}
+.debt-flow-center{
+  flex:1 1 auto;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  padding:0 8px;
+  min-width:0;
+}
+.debt-flow-arrow-track{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  position:relative;
+}
+.debt-flow-arrow{
+  position:relative;
+  z-index:2;
+  background:var(--paper);
+  padding:0 6px;
+  color:var(--btn-primary);
+  font-size:12px;
+  font-weight:800;
+  animation:flowPulse 1.8s infinite ease-in-out;
+}
+:root[data-theme="dark"] .debt-flow-arrow{
+  background:color-mix(in srgb, var(--card) 85%, #000);
+}
+.debt-flow-amount-pill{
+  font-family:"Noto Sans TC", monospace;
+  font-size:12px;
+  font-weight:800;
+  background:color-mix(in srgb, var(--negative-text) 10%, var(--paper));
+  border:1px solid color-mix(in srgb, var(--negative-text) 25%, transparent);
+  color:var(--negative-text);
+  padding:3px 10px;
+  border-radius:999px;
+  white-space:nowrap;
+  box-shadow:0 1px 4px rgba(0,0,0,0.05);
+  font-variant-numeric:tabular-nums;
+  max-width:100%;
+  text-align:center;
+}
+
+@media (max-width: 360px){
+  .debt-flow-header-card{
+    padding:10px 8px 12px;
+  }
+  .debt-flow-party{
+    width:64px;
+  }
+  .debt-flow-name{
+    max-width:64px;
+    font-size:12px;
+  }
+  .debt-flow-amount-pill{
+    font-size:12px;
+    padding:2px 8px;
+  }
+}
+
+/* ============================================================
+   視覺升級：已結清質感印章 (Settled Stamp Effect)
+   ============================================================ */
+.debt-settled-stamp-wrap{
+  display:flex;
+  justify-content:center;
+  margin:20px 0 28px;
+}
+.debt-settled-stamp{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:8px 24px;
+  border:3px dashed #20c997;
+  border-radius:14px;
+  transform:rotate(-6deg);
+  animation:stampIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.debt-settled-stamp .stamp-inner{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  color:#0ca678;
+}
+.debt-settled-stamp .stamp-check{
+  font-size:24px;
+  font-weight:900;
+}
+.debt-settled-stamp .stamp-text{
+  font-family:"Noto Sans TC", monospace;
+  font-size:15px;
+  font-weight:900;
+  letter-spacing:2px;
+}
+.debt-settled-stamp .stamp-sub{
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:1px;
+  opacity:0.85;
+}
+:root[data-theme="dark"] .debt-settled-stamp{
+  border-color:#38d9a9;
+}
+:root[data-theme="dark"] .debt-settled-stamp .stamp-inner{
+  color:#38d9a9;
+}
+
+/* ============================================================
+   視覺升級：花費類別甜甜圈圖 (Category Donut Chart)
+   ============================================================ */
+.donut-scope-tabs{
+  display:inline-flex;
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:2px;
+  gap:2px;
+}
+.donut-scope-tab{
+  border:none;
+  background:transparent;
+  color:var(--ink-soft);
+  font-size:12px;
+  font-weight:600;
+  padding:3px 10px;
+  border-radius:16px;
+  cursor:pointer;
+  transition:color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+}
+
+/* 「債務趨勢」跟「花費類別分佈」合併成同一張卡片，靠這組膠囊分頁切換
+   顯示——沿用跟 .donut-scope-tab 一樣的樣式，但這組是切換整個卡片內容，
+   字會長一點，所以份量（padding/字級）比原本「全團支出/我的支出」那組
+   稍微大一點。 */
+.chart-toggle-tabs{
+  display:flex;
+  width:100%;
+  margin-bottom:14px;
+}
+.chart-toggle-tab{
+  flex:1;
+  text-align:center;
+  font-size:12.5px;
+  padding:6px 14px;
+}
+.chart-toggle-view{ display:none; }
+.chart-toggle-view.active{ display:block; animation:panelIn .25s ease; }
+
+.category-donut-wrap{
+  margin-top:12px;
+}
+.donut-main-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:20px;
+  flex-wrap:wrap;
+}
+.donut-svg{
+  width:100%;
+  height:100%;
+  display:block;
+  transform:rotate(-90deg);
+  transform-origin:center;
+}
+.donut-center-info.is-pop{
+  animation:donutCenterPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.donut-center-label{
+  font-size:12px;
+  color:var(--ink-soft);
+  font-weight:600;
+  margin-bottom:2px;
+}
+.donut-center-amt{
+  font-family:"Noto Sans TC", monospace;
+  font-size:15px;
+  font-weight:700;
+  color:var(--ink);
+  line-height:1.2;
+}
+.donut-center-sub{
+  font-size:10px;
+  color:var(--ink-soft);
+  opacity:0.8;
+  margin-top:2px;
+}
+.donut-legend-list{
+  flex:1;
+  min-width:180px;
+  max-width:320px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  max-height:190px;
+  overflow-y:auto;
+  padding-right:4px;
+}
+.donut-legend-left{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--ink);
+}
+.donut-legend-dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  flex-shrink:0;
+}
+.donut-legend-icon{ font-size:13px; }
+.donut-legend-name{ white-space:nowrap; }
+.donut-legend-right{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-family:"Noto Sans TC", monospace;
+  font-size:12px;
+}
+.donut-legend-amt{ font-weight:700; color:var(--ink); }
+.donut-legend-pct{ font-size:12px; color:var(--ink-soft); }
+/* 類別是套用「學過」的紀錄（不是內建字庫猜的）時，在標籤旁邊閃一個小
+   提示，讓這個功能被感知到，也方便使用者發現猜錯了要改回來。 */
+.category-learned-hint{
+  display:inline-block;
+  margin-left:6px;
+  padding:1px 7px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:700;
+  background:color-mix(in srgb, var(--btn-primary) 15%, transparent);
+  color:var(--btn-primary);
+  vertical-align:middle;
+}
+.ai-category-select-row{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  margin-bottom: 8px;
+}
+.ai-category-select-wrap{
+  flex: 1;
+  margin: 0;
+}
+
+/* ============================================================
+   類別支出紀錄彈窗 (Category Detail Modal)
+   ============================================================ */
+.category-modal-card{
+  max-width: 520px;
+  width: 95vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.category-modal-card .calc-header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.cat-modal-title-col{
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cat-modal-name{
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cat-modal-sub{
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.category-modal-list-scroll{
+  overflow-y: auto;
+  padding: 4px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cat-exp-card{
+  background: color-mix(in srgb, var(--paper) 60%, var(--card));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  animation: sbCatCardIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cat-exp-card:hover{
+  border-color: color-mix(in srgb, var(--btn-primary) 35%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+.cat-exp-card-top{
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cat-exp-info-col{
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cat-exp-date{
+  font-size: 12px;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cat-exp-title{
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+.cat-exp-amt-col{
+  text-align: right;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.cat-exp-total-amt{
+  font-family: "Noto Sans TC", monospace;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.cat-exp-my-share{
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2b8a3e;
+  background: color-mix(in srgb, #2b8a3e 12%, var(--card));
+  border: 1px solid color-mix(in srgb, #2b8a3e 25%, transparent);
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-top: 3px;
+  letter-spacing: 0.2px;
+}
+:root[data-theme="dark"] .cat-exp-my-share{
+  color: #51cf66;
+  background: color-mix(in srgb, #51cf66 14%, var(--card));
+  border-color: color-mix(in srgb, #51cf66 30%, transparent);
+}
+.cat-exp-card-bottom{
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cat-exp-avatar-row{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.cat-exp-row-label{
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: 12px;
+  min-width: 52px;
+  width: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cat-exp-avatar-stack{
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cat-exp-avatar-bubble.is-me .sb-avatar{
+  box-shadow: 0 0 0 2px var(--btn-primary);
+}
+
+/* ============================================================
+   多選型下拉式選單 (Multi-Select Dropdown Component)
+   ============================================================ */
+.sb-multi-select{
+  position: relative;
+  width: 100%;
+  margin-top: 4px;
+  margin-bottom: 12px;
+}
+.sb-multi-select.open{
+  z-index: 99999 !important;
+}
+.sb-ms-trigger{
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+  user-select: none;
+}
+.sb-ms-trigger:hover,
+.sb-multi-select.open .sb-ms-trigger{
+  border-color: var(--btn-primary);
+}
+.sb-ms-trigger.has-selection{
+  border-color: color-mix(in srgb, var(--btn-primary) 60%, var(--line));
+  background: color-mix(in srgb, var(--btn-primary) 6%, var(--card));
+}
+.sb-ms-trigger-text{
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-ms-trigger-right{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.sb-ms-count-badge{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--btn-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.sb-ms-caret{
+  font-size: 12px;
+  color: var(--ink-soft);
+  transition: transform 0.2s ease;
+}
+.sb-multi-select.open .sb-ms-caret{
+  transform: rotate(180deg);
+}
+.sb-ms-popover{
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: var(--menu-bg);
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
+  opacity: 1 !important;
+  border: 1px solid var(--menu-border);
+  border-radius: 14px;
+  box-shadow: var(--menu-shadow);
+  z-index: 999999 !important;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 280px;
+  animation: sbLoginCardIn .18s cubic-bezier(.16,1,.3,1);
+}
+.sb-ms-popover.show{
+  display: flex;
+}
+.sb-ms-header{
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f1f3f5 !important;
+  border-bottom: 1px solid var(--line);
+}
+:root[data-theme="dark"] .sb-ms-header{
+  background: #2c2c34 !important;
+}
+.sb-ms-action-btn{
+  border: none;
+  background: transparent;
+  color: var(--btn-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.sb-ms-action-btn:hover{
+  text-decoration: underline;
+}
+.sb-ms-header-sep{
+  color: var(--line);
+  font-size: 12px;
+}
+.sb-ms-list{
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-ms-item-content{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.sb-ms-item-label{
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+   UI Polish: Global Micro-Interactions, Floating Breathing & Smooth Transitions
+   ============================================================ */
+.debt-empty-icon {
+  display: inline-block;
+  animation: sbFloat 3.8s ease-in-out infinite;
+}
+
+/* Calculator Breakdown Toggle Arrow Smooth Rotation */
+.exp-calc-toggle-icon {
+  display: inline-block;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.is-expanded .exp-calc-toggle-icon {
+  transform: rotate(180deg);
+}
+
+/* balance callout: a hairline, not a 3px frame */
+html body .my-balance{ border-width:1px; }
+
+/* AI receipt items keep their claimed / unclaimed state as a full border + tint */
+.ai-receipt-item-card{ border-width:1px; }
+
+/* ---------- Currency tabs stay reachable on long pages ---------- */
+html body .main-app-tabs{ position:sticky; top:8px; z-index:30; background:var(--card); box-shadow:0 2px 10px rgba(24, 22, 36, .06); }
+:root[data-theme="dark"] body .main-app-tabs{ box-shadow:0 2px 12px rgba(0, 0, 0, .35); }
+
+/* AI 拆單：點菜單劃記的手寫記號（2026-11） */
+.ai-item-mark{ margin:2px 0 6px 30px; font-size:12px; color:var(--ink-soft); }
+.ai-item-mark.is-uncertain{ color:var(--accent-text); font-weight:600; }
+
+/* AI 拆單：資料來源提示（電子發票 QR，2026-11） */
+.ai-source-note{ margin:0 0 10px; padding:9px 12px; border-radius:10px; background:var(--tint); color:var(--ink); font-size:12.5px; line-height:1.5; }
+
+/* AI 拆單進度條：平滑前進，全部認領完變綠 */
+html body .ai-claim-progress-bar-fill{ transition:width .4s var(--ease-out), background-color .3s ease-out; }
+html body .ai-claim-progress-bar-fill.is-complete{ background:var(--positive-text); }
+html body .my-balance.zero .my-balance-amt{ display:inline-flex; align-items:center; gap:10px; }
+html body .ledger-timeline-node.is-expense[style*="--cat"]{
+  border-color:var(--cat);
+  color:color-mix(in srgb, var(--cat) 82%, #000);
+  background:color-mix(in srgb, var(--cat) 14%, var(--card));
+}
+:root[data-theme="dark"] body .ledger-timeline-node.is-expense[style*="--cat"]{ color:color-mix(in srgb, var(--cat) 60%, #fff); }
+
+/* 空白狀態：虛線卡片＋線條圖示的小插圖 */
+html body .debt-empty-icon{
+  position:relative; width:72px; height:72px; margin:4px auto 12px;
+  border-radius:20px; border:1.5px dashed color-mix(in srgb, var(--ink-soft) 40%, transparent);
+  background:color-mix(in srgb, var(--btn-primary) 7%, var(--card));
+  color:var(--btn-primary); font-size:0;
+}
+
+@media (prefers-reduced-motion: reduce){
+  html body .ai-claim-progress-bar-fill{ transition:none; }
+}
+html body .quick-exp-fab.is-hidden{ opacity:0; pointer-events:none; translate:0 calc(12px - var(--app-banner-h, 0px)); }
+
+@media (max-width: 767px){
+  html body .my-balance{ margin-bottom:12px; }
+  body.has-bottom-nav .main-app-tabs{ display:none !important; }
+  .sb-bottom-nav .sb-nav-currency{ color:var(--ink); }
+  .sb-bottom-nav .sb-nav-currency .currency-flag-img{ width:22px; height:auto; border-radius:3px; box-shadow:0 0 0 1px var(--line); }
+  .sb-bottom-nav .sb-nav-currency .sb-nav-ico{ background:color-mix(in srgb, var(--ink-soft) 10%, transparent); }
+}
+
+/* 債務關係表方向色（跟匯出圖片同一套）：底色由 JS 依金額寫 inline，
+   這裡只處理 hover 框線，以及別人之間「已結清」的空格也鋪淺灰 */
+html body .debt-matrix .matrix-cell.has-debt.is-owes-me:hover{ box-shadow:inset 0 0 0 1.5px var(--positive-text); }
+html body .debt-matrix .matrix-cell.has-debt.is-i-owe:hover{ box-shadow:inset 0 0 0 1.5px var(--negative-text); }
+html body .debt-matrix .matrix-cell.has-debt.is-other:hover{ box-shadow:inset 0 0 0 1.5px var(--ink-soft); }
+html body .debt-matrix .matrix-cell.matrix-cell-settled.is-other{ background:#F0F0F3; }
+:root[data-theme="dark"] body .debt-matrix .matrix-cell.matrix-cell-settled.is-other{ background:#202027; }
+
+/* 債務關係表圖例：色塊用淺→深漸層，順便說明「越深金額越大」 */
+html body .matrix-legend{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 14px; margin-top:10px; font-size:12px; color:var(--ink-soft); }
+html body .matrix-legend-item{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+html body .matrix-legend-swatch{ width:22px; height:12px; border-radius:3px; flex:none; }
+html body .matrix-legend-swatch.is-owes-me{ background:linear-gradient(90deg, color-mix(in srgb, #12924A 18%, var(--card)), #12924A); }
+html body .matrix-legend-swatch.is-i-owe{ background:linear-gradient(90deg, color-mix(in srgb, #D9324A 18%, var(--card)), #D9324A); }
+html body .matrix-legend-swatch.is-other{ background:#F0F0F3; box-shadow:inset 0 0 0 1px var(--card-border); }
+:root[data-theme="dark"] body .matrix-legend-swatch.is-owes-me{ background:linear-gradient(90deg, color-mix(in srgb, #2FA35A 18%, var(--card)), #2FA35A); }
+:root[data-theme="dark"] body .matrix-legend-swatch.is-i-owe{ background:linear-gradient(90deg, color-mix(in srgb, #D9465B 18%, var(--card)), #D9465B); }
+:root[data-theme="dark"] body .matrix-legend-swatch.is-other{ background:#202027; }
+
+
+/* 匯率小字：包成膠囊，放在節日場景上也看得清楚 */
+html body .exchange-rate-hint{ width:fit-content; max-width:100%; margin-left:auto; margin-right:auto; padding:3px 12px; border:1px solid var(--card-border); border-radius:999px; background:var(--card); color:var(--ink-soft); }
+html body .exchange-rate-hint:hover{ background:var(--card); color:var(--btn-primary); }
+
+html body .chart-nav-btn{ width:36px !important; height:36px !important; }
+
+/* 自動記錄的橫幅：一筆一張，多筆合成一張可展開 */
+html body .recurring-auto-banner-close{ width:32px; height:32px; display:inline-grid; place-items:center; }
+html body .recurring-auto-banner-item.is-group{ flex-wrap:wrap; }
+html body .recurring-auto-banner-list{ flex-basis:100%; list-style:none; margin:8px 0 0; padding:0; border-top:1px solid var(--line); }
+html body .recurring-auto-banner-list li:last-child button{ border-bottom:0; }
+
+/* ---------- 6. 手機：圖表的「‹ 日期 ›」和「週」放同一行，圖表卡矮一截 ---------- */
+html body #chartToggleViewTrend.active{
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px;
+}
+html body #chartToggleViewTrend.active > .chart-range-nav{ grid-column:1; grid-row:1; margin:0; justify-content:flex-start; }
+html body #chartToggleViewTrend.active > .chart-title-row{ grid-column:2; grid-row:1; margin:0; }
+html body #chartToggleViewTrend.active > #spendChartWrap{ grid-column:1 / -1; margin-top:8px; }
+@media (min-width: 768px){
+  html body #panelExpense > .card, html body #panelRepay > .card{ max-width:680px; margin-inline:auto; }
+  html body #panelHistory > .card{ max-width:880px; margin-inline:auto; }
+}
+  /* 幣別頁總表兩欄：左圖表、右債務關係表 */
+@media (min-width: 1100px){
+  html body #panelSummary.app-panel.active{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
+  html body #panelSummary.app-panel.active > .card{ margin:0; }
+}
+/* 幣別頁：餘額＋提醒一組。未讀通知、自動記錄只在「總表」分頁出現 */
+html body .cur-top{ margin-bottom:16px; }
+
+/* ===== v979 排版修正 ===== */
+html body .cur-top .my-balance{ margin-bottom:0; }
+html body .cur-top-side .sb-nag{ margin:0; }
+html body .cur-top-side .unread-notif-alert{ width:100%; margin:0; }
+  /* 電腦版：左邊餘額、右邊提醒，跟下面總表的兩欄對齊；沒有提醒時餘額只佔左半，不拉滿整排 */
+@media (min-width: 1100px){
+  html body .cur-top{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
+  html body .cur-top .my-balance{ min-height:72px; box-sizing:border-box; }
+  html body .cur-top-side .recurring-auto-banner-item{ margin:0; }
+}
+
+/* 往來紀錄：顯示更早的紀錄 */
+html body .ledger-more-btn{
+  display:block; width:100%; min-height:44px; margin:4px 0 10px; padding:0 14px; box-sizing:border-box;
+  border:1.5px dashed var(--card-border); border-radius:12px; background:none;
+  color:var(--btn-primary); font:inherit; font-size:14px; font-weight:600; cursor:pointer;
+  transition:background-color .15s ease, border-color .15s ease;
+}
+html body .ledger-more-btn:hover{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 6%, transparent); }
+html body .ledger-more-btn:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+
+/* ===== v988：單筆支出留言、收款確認、兩人對帳單 ===== */
+html body .cmt-badge{ display:inline-flex; align-items:center; gap:3px; margin-left:6px; padding:1px 7px; border-radius:999px; vertical-align:2px;
+  background:color-mix(in srgb, var(--btn-primary) 12%, transparent); color:var(--btn-primary); font-size:11.5px; font-weight:700; line-height:1.5; }
+html body .cmt-badge[hidden]{ display:none; }
+html body .exp-cmt{ margin-top:16px; padding-top:14px; border-top:1px solid var(--line, color-mix(in srgb, var(--ink) 10%, transparent)); }
+html body .exp-cmt-head{ display:flex; align-items:center; gap:6px; font-weight:700; font-size:15px; color:var(--ink); margin-bottom:10px; }
+html body .exp-cmt-count{ color:var(--ink-soft); font-weight:600; }
+html body .exp-cmt-list{ display:flex; flex-direction:column; gap:12px; margin-bottom:12px; }
+html body .exp-cmt-empty{ margin:0; color:var(--ink-soft); font-size:13.5px; }
+html body .exp-cmt-item{ display:flex; gap:10px; align-items:flex-start; }
+html body .exp-cmt-main{ min-width:0; flex:1; }
+html body .exp-cmt-meta{ display:flex; align-items:center; gap:8px; font-size:13px; }
+html body .exp-cmt-meta b{ color:var(--ink); font-weight:700; }
+html body .exp-cmt-meta time{ color:var(--ink-soft); font-size:12px; }
+html body .exp-cmt-del{ margin-left:auto; border:0; background:none; color:var(--ink-soft); font-size:13px; min-width:32px; min-height:32px; border-radius:8px; cursor:pointer; }
+html body .exp-cmt-del:hover{ background:color-mix(in srgb, var(--ink) 7%, transparent); color:var(--ink); }
+html body .exp-cmt-text{ font-size:14.5px; color:var(--ink); line-height:1.55; overflow-wrap:anywhere; white-space:pre-wrap; }
+html body .exp-cmt-tag{ display:inline-block; margin-right:6px; padding:0 7px; border-radius:999px; font-size:11.5px; font-weight:700; line-height:1.7; vertical-align:1px; }
+html body .exp-cmt-tag.is-ask{ background:color-mix(in srgb, #E8A317 20%, transparent); color:color-mix(in srgb, #8A5A00 85%, var(--ink)); }
+html body .exp-cmt-tag.is-ok{ background:color-mix(in srgb, var(--positive-text) 14%, transparent); color:var(--positive-text); }
+html body .exp-cmt-quick{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+html body .exp-cmt-chip{ min-height:34px; padding:4px 12px; border-radius:999px; border:1px solid color-mix(in srgb, var(--ink) 16%, transparent); background:var(--card); color:var(--ink-soft); font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
+html body .exp-cmt-chip:hover{ color:var(--ink); border-color:color-mix(in srgb, var(--ink) 30%, transparent); }
+html body .exp-cmt-form{ display:flex; gap:8px; }
+html body .exp-cmt-input{ flex:1; min-width:0; min-height:44px; }
+html body .exp-cmt-send{ flex:none; width:44px; min-height:44px; border-radius:12px; border:0; background:var(--btn-primary); color:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+html body .exp-cmt.is-sending .exp-cmt-send, html body .exp-cmt.is-sending .exp-cmt-chip{ opacity:.55; pointer-events:none; }
+
+html body .rc-pill{ display:inline-flex; align-items:center; gap:3px; margin-left:6px; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:700; line-height:1.6; vertical-align:1px; white-space:nowrap; }
+html body .rc-pill.is-pending{ background:color-mix(in srgb, #E8A317 20%, transparent); color:color-mix(in srgb, #8A5A00 85%, var(--ink)); }
+html body .rc-pill.is-disputed{ background:color-mix(in srgb, var(--negative-text, #D0283F) 13%, transparent); color:var(--negative-text, #D0283F); }
+html body .rc-pill.is-ok{ background:color-mix(in srgb, var(--positive-text) 13%, transparent); color:var(--positive-text); }
+html body .rc-acts{ display:flex; gap:8px; margin-top:8px; }
+
+html body .debt-detail-top-bar{ gap:8px; }
+html body .debt-detail-stmt-btn{ margin-left:auto; display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:4px 12px; border-radius:10px;
+  border:1px solid color-mix(in srgb, var(--ink) 14%, transparent); background:var(--card); color:var(--ink); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+html body .debt-detail-stmt-btn .sb-ico{ width:15px; height:15px; }
+html body .debt-detail-stmt-btn:hover{ border-color:color-mix(in srgb, var(--ink) 28%, transparent); }
+html body .debt-detail-stmt-btn:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .pair-stmt-card{ max-width:560px; width:100%; }
+html body .pair-stmt-range{ display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+html body .pair-stmt-chip{ min-height:34px; padding:4px 14px; border-radius:999px; border:1px solid color-mix(in srgb, var(--ink) 16%, transparent); background:var(--card); color:var(--ink-soft); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
+html body .pair-stmt-chip.is-on{ background:color-mix(in srgb, var(--btn-primary) 13%, transparent); border-color:color-mix(in srgb, var(--btn-primary) 45%, transparent); color:var(--btn-primary); }
+html body .pair-stmt-chip:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .pair-stmt-custom{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+html body .pair-stmt-custom[hidden]{ display:none; }
+html body .pair-stmt-sheet{ border:1px solid color-mix(in srgb, var(--ink) 11%, transparent); border-radius:14px; padding:14px; background:var(--card); }
+html body .pair-stmt-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+html body .pair-stmt-head b{ font-size:15.5px; color:var(--ink); overflow-wrap:anywhere; }
+html body .pair-stmt-head span{ font-size:12px; font-weight:700; color:var(--ink-soft); }
+html body .pair-stmt-period{ font-size:12.5px; color:var(--ink-soft); margin:2px 0 8px; }
+html body .pair-stmt-table{ width:100%; border-collapse:collapse; table-layout:fixed; font-size:13.5px; font-variant-numeric:tabular-nums; }
+html body .pair-stmt-table col.c-amt{ width:27%; }
+html body .pair-stmt-table th:first-child, html body .pair-stmt-table td:first-child{ text-align:left; }
+html body .pair-stmt-table td:first-child{ font-weight:500; }
+html body .pair-stmt-name{ display:block; overflow-wrap:anywhere; }
+html body .pair-stmt-table small{ display:block; font-size:11.5px; color:var(--ink-soft); font-weight:500; }
+html body .pair-stmt-flag{ font-style:normal; color:var(--negative-text, #D0283F); font-weight:700; }
+html body .pair-stmt-table td.is-zero{ color:color-mix(in srgb, var(--ink) 30%, transparent); font-weight:400; }
+html body .pair-stmt-table td.is-minus{ color:var(--positive-text); }
+html body .pair-stmt-table tr.is-open td{ color:var(--ink-soft); }
+html body .pair-stmt-table tfoot th, html body .pair-stmt-table tfoot td{ border-bottom:0; padding-top:9px; font-weight:800; color:var(--ink); font-size:14px; }
+html body .pair-stmt-table tfoot th{ text-align:left; }
+html body .pair-stmt-settle{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; padding:10px 12px; border-radius:10px;
+  background:color-mix(in srgb, var(--positive-text) 12%, transparent); color:var(--positive-text); font-size:14px; }
+html body .pair-stmt-settle b{ font-size:15px; text-align:right; }
+html body .pair-stmt-settle.is-clear{ background:color-mix(in srgb, var(--ink) 6%, transparent); color:var(--ink-soft); }
+html body .pair-stmt-empty{ margin:14px 0; color:var(--ink-soft); text-align:center; }
+html body .pair-stmt-actions{ display:flex; gap:8px; margin-top:12px; }
+html body .pair-stmt-actions .btn{ flex:1; }
+@media (max-width: 767px){
+  html body .debt-detail-stmt-btn span{ font-size:13px; }
+  html body .pair-stmt-table{ font-size:13px; }
+  html body .pair-stmt-sheet{ padding:12px 10px; }
+}
+
+/* ===== v989：留言搜尋、有疑問 ===== */
+html body .cmt-badge.is-ask{ background:color-mix(in srgb, #E8A317 22%, transparent); color:color-mix(in srgb, #8A5A00 85%, var(--ink)); }
+html body .exp-meta-line.exp-cmt-hit{ display:flex; align-items:flex-start; gap:5px; color:var(--ink); }
+html body .exp-cmt-hit .sb-ico{ flex:none; width:13px; height:13px; margin-top:3px; color:var(--btn-primary); }
+html body .exp-cmt-hit > span{ min-width:0; overflow-wrap:anywhere; }
+html body .debt-empty-icon{ display:flex; align-items:center; justify-content:center; }
+/* 對帳單：彈窗限高，表格區自己捲動（電腦版太長也滑得到），表頭黏在上面 */
+html body #pairStatementModal .pair-stmt-card{ display:flex !important; flex-direction:column; max-height:calc(100dvh - 40px) !important; overflow:hidden !important; }
+html body #pairStatementModal .pair-stmt-body{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+html body #pairStatementModal .pair-stmt-table thead th{ position:sticky; top:0; z-index:1; background:var(--card); }
+html body #pairStatementModal .pair-stmt-actions{ flex:none; }
+/* 對帳單欄名：名字不拆行；手機上字小一點 */
+html body .pair-stmt-nw{ white-space:nowrap; }
+@media (max-width: 560px){
+  html body .pair-stmt-table th{ font-size:11px; padding:6px 2px; }
+  html body .pair-stmt-table col.c-amt{ width:30%; }
+  html body .pair-stmt-date{ display:block; font-size:11px; font-weight:500; color:var(--ink-soft); }
+}
+html body .pair-stmt-cumnote{ font-size:12px; color:var(--ink-soft); margin:-4px 0 8px; }
+/* 對帳單：欠款變多紅字、變少綠字 */
+html body .pair-stmt-table td.is-up{ color:var(--negative-text, #D0283F); font-weight:700; }
+html body .pair-stmt-table td.is-down{ color:var(--positive-text); font-weight:700; }
+
+/* 空白頁、全部結清 */
+html body .debt-empty-state.has-pie .debt-empty-icon{ background:none; box-shadow:none; width:64px; height:64px; }
+html body .debt-empty-state.has-pie .debt-empty-icon .sb-pie{ width:64px; height:64px; }

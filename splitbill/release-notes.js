@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1001",
+    date: "2026-12-06",
+    "zh-Hant": [
+      "首頁改版：最上面一眼看出你跟大家的帳——淨欠多少、誰欠你、你欠誰、欠了幾天，用長條排好，點一列就能直接還款或提醒",
+      "新增「這個月」：群組花了多少、你分攤多少、跟上個月同期比、最近半年的趨勢，還有每天的花費日曆和每一類比上個月多還少",
+    ],
+    "ja": [
+      "ホームを刷新：みんなとの貸し借りがひと目でわかります。差し引きの金額、誰に貸して誰に借りているか、何日たったかを棒グラフで並べて表示。行をタップするとそのまま返済や催促ができます",
+      "「今月」を追加：グループの支出、あなたの負担、先月同時期との比較、この半年の推移、日ごとの支出カレンダー、カテゴリごとの先月比",
+    ],
+    "en": [
+      "A new home screen: see where you stand with everyone at a glance — your overall balance, who owes you, who you owe and for how long, laid out as bars. Tap a row to pay or send a reminder",
+      "New \"This month\" card: group spending, your share, how it compares with the same point last month, the last six months, a daily spending calendar and how each category compares with last month",
+    ]
+  },
+  {
     version: "997",
     date: "2026-11-27",
     "zh-Hant": [
