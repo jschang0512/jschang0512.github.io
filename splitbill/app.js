@@ -1367,11 +1367,30 @@
   }
   document.querySelectorAll("#expTaxKind [data-tax-kind]").forEach(b => b.addEventListener("click", () => {
     setManualTaxKind(manualTaxKind === b.dataset.taxKind ? "" : b.dataset.taxKind);
+    updateAmountLabels();
     updateTaxPreview();
   }));
   let manualTaxType = "inclusive"; // "inclusive" (內含) | "exclusive" (外加)
+  // 金額欄位的標題跟著「有沒有另外加」和「加的是什麼」走：選了「有」，上面填的就是還沒加的小計
+  function manualTaxHasExtraOn(){ const b = document.getElementById("expTaxHasYesBtn"); return !!(b && b.classList.contains("active")); }
+  function manualFeeName(){ return manualTaxKind === "service" ? t("currency.calcServiceLabel") : manualTaxKind === "tax" ? t("currency.calcTaxOnlyLabel") : t("currency.calcTaxLabel"); }
+  function updateAmountLabels(){
+    const cur = { currency: (typeof CURRENCY_LABEL !== "undefined" ? CURRENCY_LABEL : "") };
+    const amtLbl = document.getElementById("expAmountLabel");
+    if(amtLbl){
+      amtLbl.textContent = !manualTaxHasExtraOn() ? t("currency.totalAmountLabel", cur)
+        : manualTaxKind === "service" ? t("currency.amountLabelSubSvc", cur)
+        : manualTaxKind === "tax" ? t("currency.amountLabelSubTax", cur)
+        : t("currency.amountLabelSub", cur);
+    }
+    const taxLbl = document.getElementById("expTaxAmountLabel");
+    if(taxLbl){
+      taxLbl.textContent = manualTaxKind === "service" ? t("currency.taxAmountLabelSvc") : manualTaxKind === "tax" ? t("currency.taxAmountLabelTax") : t("currency.taxAmountLabel");
+    }
+  }
+  // 換語言時 currency.html 會把標題蓋回預設，等它蓋完再依目前狀態重寫
+  document.addEventListener("splitbill-lang-changed", () => setTimeout(() => { updateAmountLabels(); updateTaxPreview(); }, 0));
 
-  const expAmountLabel = document.getElementById("expAmountLabel");
 
   function getManualExpenseTotals(){
     const subtotal = Number(document.getElementById("expAmount")?.value) || 0;
@@ -1381,9 +1400,7 @@
   }
 
   function updateManualTaxTypeUI(){
-    if(expAmountLabel){
-      expAmountLabel.textContent = manualTaxType === "inclusive" ? t("summary.amountLabelInclusive") : t("currency.amountLabelExclusiveFull");
-    }
+    updateAmountLabels();
     updateTaxPreview();
     updatePayerSumCheck();
     updateShareSumCheck();
@@ -1415,7 +1432,7 @@
     previewEl.classList.remove("hidden");
     const modeText = manualTaxSplitMode === "ratio" ? t("summary.taxModeRatioDesc") : t("currency.taxEqual");
     previewEl.innerHTML = `
-      <div>${t("currency.taxPreviewSummary", {subtotal: SYM+formatAmt(subtotal), tax: SYM+formatAmt(tax), total: SYM+formatAmt(total)})}</div>
+      <div>${t("currency.taxPreviewFee", {subtotal: SYM+formatAmt(subtotal), fee: escapeHtml(manualFeeName()), tax: SYM+formatAmt(tax), total: SYM+formatAmt(total)})}</div>
       <div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">
         ${t("currency.taxPreviewMode", {mode: modeText})}
       </div>
@@ -1455,6 +1472,7 @@
     if(expTaxHasNoBtn) expTaxHasNoBtn.classList.toggle("active", !hasExtra);
     if(expTaxBody) expTaxBody.classList.toggle("hidden", !hasExtra);
     if(!hasExtra){
+      setManualTaxKind("");
       if(expTaxInp){ expTaxInp.value = ""; clearRowCalc(expTaxInp); }
       manualTaxSplitMode = "ratio";
       if(expManualTaxRatioBtn) expManualTaxRatioBtn.classList.add("active");
@@ -1982,6 +2000,8 @@
     const itemTitle = document.getElementById("expDesc").value.trim();
     if(!amount || amount <= 0) return { ok:false, message:t("currency.amountInvalid") };
     if(!Number.isInteger(amount)) return { ok:false, message:t("summary.amountMustBeInteger") };
+    // 選了「有，要另外加」卻沒填金額：不擋的話會被當成已含稅存下去
+    if(manualTaxHasExtraOn() && !(Number(document.getElementById("expTaxAmount")?.value) > 0)) return { ok:false, message:t("currency.taxAmountMissing") };
     if(!itemTitle) return { ok:false, message:t("currency.itemTitleRequired") };
     return { ok:true };
   }

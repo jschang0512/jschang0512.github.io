@@ -733,6 +733,13 @@ const I18N = {
     "currency.wd5": "六",
     "currency.wd6": "日",
     "currency.calcTaxOnlyLabel": "稅",
+    "currency.amountLabelSub": "小計（還沒加服務費／稅，{currency}）",
+    "currency.amountLabelSubSvc": "小計（還沒加服務費，{currency}）",
+    "currency.amountLabelSubTax": "未稅金額（{currency}）",
+    "currency.taxAmountLabelSvc": "服務費金額",
+    "currency.taxAmountLabelTax": "稅金金額",
+    "currency.taxAmountMissing": "選了「有，要另外加」，請填服務費／稅的金額，或改選「沒有」",
+    "currency.taxPreviewFee": "<b>費用加總</b>：小計 {subtotal} + {fee} {tax} = <b>總支出 {total}</b>",
     "currency.taxKindLabel": "加的是？",
     "currency.taxKindService": "服務費",
     "currency.taxKindTax": "稅",
@@ -2282,7 +2289,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "ebbd4b0f3b", "ja": "ac3cc49fec"};
+const SB_LANG_V = {"en": "dad62f5f7e", "ja": "d0376a9ba0"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

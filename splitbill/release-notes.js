@@ -8,6 +8,19 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1003",
+    date: "2026-12-06",
+    "zh-Hant": [
+      "記帳時選了「有，要另外加」服務費或稅，上面的金額欄會改成「小計」或「未稅金額」，提醒你填還沒加的數字；選了卻沒填金額也會提醒"
+    ],
+    "ja": [
+      "サービス料・税を「あり」にすると、上の金額欄が「小計」や「税抜き金額」に変わり、加算前の金額を入れればいいとわかります。金額を入れ忘れたときも知らせます"
+    ],
+    "en": [
+      "When you choose to add a service fee or tax, the amount field above now says Subtotal or Pre-tax amount so you know to enter the amount before it is added, and you are reminded if the fee amount is missing"
+    ]
+  },
+  {
     version: "1002",
     date: "2026-12-06",
     "zh-Hant": [
