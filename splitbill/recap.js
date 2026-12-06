@@ -485,7 +485,7 @@
         <p class="rc-big rc-slam" data-count="${Math.round(perDay)}" data-code="${base}">${money(perDay)}</p>
         <p class="rc-detail rc-rise" style="--i:4">${t("recap.avgDetail", { amount:`<b>${money(stats.total / stats.count)}</b>` })}</p>
       </div>
-    `, foot: pai("recap.paiAvg", {}, "smirk") }));
+    `, foot: pai(stats.days.size < 60 ? "recap.paiAvgLight" : "recap.paiAvg", {}, stats.days.size < 60 ? "sweet" : "smirk") }));
 
     const top = stats.catList[0];
     const topThree = stats.catList.slice(0, 3);
@@ -541,6 +541,20 @@
     // 一起吃飯的次數太少就不具代表性，改講一起分帳的次數
     const foodTop = topOf(stats.food);
     const partner = foodTop && foodTop.count >= 3 ? { ...foodTop, meal:true } : topOf(stats.all);
+
+    // 同一個人不要連續好幾張：最佳旅伴、最常幫你先付的人如果跟前面的是同一個，
+    // 就不另開一張，改在那個人的卡片多一行
+    const buddyTop = topOf(stats.travel);
+    const buddy = buddyTop && buddyTop.count >= 3 ? buddyTop : null;
+    const helperId = Object.keys(stats.helpers).sort((a, b) => stats.helpers[b].amount - stats.helpers[a].amount)[0];
+    const extra = {};
+    const addExtra = (id, html) => { (extra[id] = extra[id] || []).push(html); };
+    const buddyOwn = !!buddy && !(partner && buddy.id === partner.id);
+    if(buddy && !buddyOwn) addExtra(buddy.id, t("recap.alsoBuddy", { count:`<b>${buddy.count}</b>` }));
+    const helperOwn = !!helperId && !(partner && helperId === partner.id) && !(buddyOwn && helperId === buddy.id);
+    if(helperId && !helperOwn) addExtra(helperId, t("recap.alsoHelper", { count:`<b>${stats.helpers[helperId].count}</b>`, amount:`<b>${money(stats.helpers[helperId].amount)}</b>` }));
+    const extraLines = (id, from) => (extra[id] || []).map((html, n) => `<p class="rc-detail rc-rise" style="--i:${from + n}">${html}</p>`).join("");
+
     if(partner){
       const name = memberById[partner.id];
       const partnerBody = `
@@ -548,7 +562,7 @@
         <p class="rc-label rc-rise" style="--i:2">${escapeHtml(t(partner.meal ? "recap.partnerFoodLabel" : "recap.partnerAllLabel"))}</p>
         <p class="rc-big is-name">${letters(name)}</p>
         <p class="rc-detail rc-rise" style="--i:5">${t(partner.meal ? "recap.partnerFoodDetail" : "recap.partnerAllDetail", { count:`<b>${partner.count}</b>` })}</p>
-        <p class="rc-detail rc-rise" style="--i:6">${t("recap.partnerPeople", { n:`<b>${Object.keys(stats.all).length}</b>` })}</p>`;
+        ${extra[partner.id] ? extraLines(partner.id, 6) : `<p class="rc-detail rc-rise" style="--i:6">${t("recap.partnerPeople", { n:`<b>${Object.keys(stats.all).length}</b>` })}</p>`}`;
       // 干擾選項：一起分過帳的其他人，最多兩個；沒有別人就不用猜
       const others = Object.keys(stats.all).filter(id => id !== partner.id).sort((a, b) => stats.all[b] - stats.all[a]).slice(0, 2);
       out.push(card({ tone:"is-plum", layout:"person", turn:300, attrs: others.length ? "data-quiz" : "",
@@ -582,18 +596,17 @@
       `, foot: pai("recap.paiCrew", {}, "sweet") }));
     }
 
-    const buddy = topOf(stats.travel);
-    if(buddy && buddy.count >= 3){
+    if(buddyOwn){
       out.push(card({ tone:"is-ocean", layout:"person", turn:120, body:`
         ${faceRing(ctx, buddy.id)}
         <p class="rc-label rc-rise" style="--i:2">${escapeHtml(t("recap.buddyLabel"))}</p>
         <p class="rc-big is-name">${letters(memberById[buddy.id])}</p>
         <p class="rc-detail rc-rise" style="--i:5">${t("recap.buddyDetail", { count:`<b>${buddy.count}</b>` })}</p>
+        ${extraLines(buddy.id, 6)}
       `, foot: pai("recap.paiBuddy", { name: memberById[buddy.id] }, "joy") }));
     }
 
-    const helperId = Object.keys(stats.helpers).sort((a, b) => stats.helpers[b].amount - stats.helpers[a].amount)[0];
-    if(helperId){
+    if(helperOwn){
       const helper = stats.helpers[helperId];
       out.push(card({ tone:"is-pine", layout:"person", turn:40, body:`
         ${faceRing(ctx, helperId)}
@@ -647,7 +660,7 @@
       <p class="rc-label rc-rise">${escapeHtml(t("recap.monthLabel"))}</p>
       <p class="rc-big is-name">${letters(monthName(peak))}</p>
       <p class="rc-detail rc-rise" style="--i:3">${t("recap.monthDetail", { amount:`<b>${money(peakAmt)}</b>` })}</p>
-      ${yearGrid(ctx, peak)}`;
+      ${stats.days.size >= 15 ? yearGrid(ctx, peak) : bars(stats.months, peak, "", i => String(i + 1))}`;
     // 選項：最高的、第二高的（比較難猜）、最低的有花錢的月份，照月份先後排，才不會從順序看出答案
     const ranked = stats.months.map((v, i) => ({ v, i })).filter(m => m.v > 0).sort((a, b) => b.v - a.v);
     const monthOpts = ranked.length >= 2 ? [ranked[0], ranked[1]].concat(ranked.length >= 3 ? [ranked[ranked.length - 1]] : []) : [];

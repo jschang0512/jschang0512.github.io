@@ -1852,6 +1852,9 @@ const I18N = {
     "recap.quizWrong": "不是喔，答案揭曉",
     "recap.quizFirst": "先選一個答案，才能看下一張",
     "recap.receiptCount": "記帳筆數",
+    "recap.paiAvgLight": "大部分的日子都沒花到錢，很會省喔",
+    "recap.alsoBuddy": "也是你的最佳旅伴，一起出去玩了 {count} 筆",
+    "recap.alsoHelper": "還先幫你付了 {count} 筆，一共 {amount}",
     "recap.tapReveal": "準備好了嗎？點一下揭曉",
     "recap.paiStore": "「{title}」這麼常出現，是不是該辦會員卡了",
     "recap.paiFirst": "一切都從這一筆開始",
@@ -2161,7 +2164,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "efff434558", "ja": "27adf2f9da"};
+const SB_LANG_V = {"en": "d815a34343", "ja": "5d437c7f37"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
