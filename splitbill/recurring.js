@@ -97,6 +97,7 @@
         <strong>${escapeHtml(money(code, byCurrency[code].mine))}</strong>
         <small>${escapeHtml(t("recurring.perMonthGroup", { amount: money(code, byCurrency[code].total) }))}</small>
         ${mixHTML(byCurrency[code])}
+        ${yearHTML(code, active)}
       </div>`).join("") + `<div class="fx-sum-next">
         <span class="sb-ico" style="--ico:var(--ico-clock)" aria-hidden="true"></span>
         <span>${escapeHtml(t("recurring.next", { name: next.description || "" }))}・${escapeHtml(nextText(next, next.next_due_date))}</span>
@@ -190,6 +191,53 @@
     return `<div class="fx-mix" role="img" aria-label="${escapeHtml(parts.map(p => p.name + " " + pct(p.v) + "%").join("、"))}">
         <div class="fx-mix-bar">${parts.map((p, i) => `<i class="s${i}" style="flex:${p.v.toFixed(2)}"></i>`).join("")}</div>
         <div class="fx-mix-leg" aria-hidden="true">${parts.map((p, i) => `<span><i class="s${i}"></i>${escapeHtml(p.name)} ${pct(p.v)}%</span>`).join("")}</div>
+      </div>`;
+  }
+
+  // 接下來 12 個月，每個月你要付多少：每年一次、每週那種會讓某幾個月特別重。全部都一樣就不畫
+  function yearHTML(code, active){
+    const myId = myMember && myMember.id;
+    const now = new Date();
+    const m0y = now.getFullYear(), m0m = now.getMonth();
+    const endIso = sbIsoDay(new Date(m0y, m0m + 12, 0));
+    const months = Array.from({ length: 12 }, () => ({ weekly: 0, monthly: 0, yearly: 0 }));
+    active.filter(x => x.currency === code).forEach(tmpl => {
+      const share = (tmpl.shares || []).find(s => s.member_id === myId);
+      const base = Number(tmpl.amount) || 0;
+      if(!share || !(base > 0)) return;
+      const ratio = Number(share.amount) / base;
+      const unit = tmpl.interval_unit === "weekly" || tmpl.interval_unit === "yearly" ? tmpl.interval_unit : "monthly";
+      let left = tmpl.total_count ? tmpl.total_count - (tmpl.generated_count || 0) : Infinity;
+      let d = tmpl.next_due_date;
+      for(let guard = 0; d && d <= endIso && left > 0 && guard < 80; guard++, left--){
+        if(tmpl.end_date && d > tmpl.end_date) break;
+        const amt = (tmpl.next_amount && tmpl.next_amount_from && d >= tmpl.next_amount_from ? Number(tmpl.next_amount) : base) * ratio;
+        const [y, m] = d.split("-").map(Number);
+        const idx = (y - m0y) * 12 + (m - 1 - m0m);
+        if(idx >= 0 && idx < 12) months[idx][unit] += amt;
+        d = sbRecurNextDate(tmpl, d);
+      }
+    });
+    const totals = months.map(x => x.weekly + x.monthly + x.yearly);
+    const max = Math.max(...totals), min = Math.min(...totals);
+    if(!(max > 0) || max - min < Math.max(1, max * 0.05)) return "";
+    const units = ["monthly", "weekly", "yearly"].filter(u => months.some(x => x[u] > 0));
+    const lang = typeof getLang === "function" ? getLang() : "zh-Hant";
+    const loc = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
+    const mName = i => new Date(m0y, m0m + i, 1).toLocaleDateString(loc, { month: "long" });
+    const peak = totals.indexOf(max);
+    const cols = months.map((x, i) => {
+      const aria = mName(i) + " " + money(code, totals[i]);
+      return `<div class="fx-yr-col" title="${escapeHtml(aria)}"><div class="fx-yr-stack" style="height:${(totals[i] / max * 100).toFixed(1)}%">${units.map(u => x[u] > 0 ? `<i class="${u}" style="flex-grow:${x[u].toFixed(2)}"></i>` : "").join("")}</div></div>`;
+    }).join("");
+    const labels = months.map((x, i) => `<span>${new Date(m0y, m0m + i, 1).getMonth() + 1}</span>`).join("");
+    const aria = months.map((x, i) => mName(i) + " " + money(code, totals[i])).join("、");
+    return `<div class="fx-yr">
+        <div class="fx-yr-head">${escapeHtml(t("recurring.yearTitle"))}</div>
+        <div class="fx-yr-bars" role="img" aria-label="${escapeHtml(aria)}">${cols}</div>
+        <div class="fx-yr-axis" aria-hidden="true">${labels}</div>
+        ${units.length > 1 ? `<div class="fx-yr-leg" aria-hidden="true">${units.map(u => `<span><i class="${u}"></i>${escapeHtml(t("recurring.freq_" + u))}</span>`).join("")}</div>` : ""}
+        <p class="fx-yr-peak">${escapeHtml(t("recurring.yearPeak", { m: mName(peak), amount: money(code, max) }))}</p>
       </div>`;
   }
 

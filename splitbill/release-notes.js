@@ -8,6 +8,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1006",
+    date: "2026-12-06",
+    "zh-Hant": [
+      "幣別頁的花費類別多了兩張圖：「什麼時候花錢」看星期幾、哪個時段花最多；「誰常跟誰一起分帳」用線的粗細看誰最常一起分",
+      "紀錄分頁上方的長條圖可以切成「整年每天」，一格一天、顏色越深花越多，點格子就跳到那天",
+      "固定收支頁多了「接下來 12 個月你要付的」，年繳、週繳的費用會讓哪幾個月特別重一眼就看得到",
+      "AI 拆單的帳單明細會畫出每個品項誰點的、每個人吃了多少；之前明細讀不到 AI 收據的品項，現在修好了",
+      "編輯 AI 拆單的帳，現在一定會打開拆單看板，品項和誰認領都會帶回來"
+    ],
+    "ja": [
+      "通貨ページのカテゴリに 2 つのグラフを追加：「いつ使ったか」で曜日と時間帯ごとの支出を、「誰と誰がよく一緒に割り勘」で線の太さから一緒に割り勘する頻度を確認できます",
+      "履歴タブ上部のグラフを「1年の毎日」に切り替え可能。1マス1日、濃いほど多く使った日で、マスを押すとその日へ移動します",
+      "固定費ページに「今後12か月のあなたの支払い」を追加。年払い・週払いで重くなる月がひと目でわかります",
+      "AI 割り勘の支出詳細に、品目ごとに誰が頼んだか・各自いくら分かを表示。これまで詳細で AI レシートの品目が読み込めなかった不具合も直しました",
+      "AI 割り勘の支出を編集すると、必ず割り勘画面が開き、品目と担当者が復元されます"
+    ],
+    "en": [
+      "Two new charts under spending by category: \"When you spend\" shows which weekday and time of day cost the most, and \"Who splits with whom\" uses line thickness to show who shares bills most often",
+      "The chart at the top of History can switch to \"Every day\": one square per day, darker means more spent, and tapping a square jumps to that day",
+      "Fixed costs now show what you'll pay over the next 12 months, so months made heavier by yearly or weekly charges stand out",
+      "AI receipt details now show who ordered each item and how much each person had. Details also failed to read AI receipt items before; that's fixed",
+      "Editing an AI receipt expense now always opens the receipt editor with items and claims restored"
+    ]
+  },
+  {
     version: "1005",
     date: "2026-12-06",
     "zh-Hant": [

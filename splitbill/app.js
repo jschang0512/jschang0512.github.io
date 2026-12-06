@@ -977,6 +977,8 @@
     let aiReady = null;
     const loadAi = () => aiReady || (aiReady = import("./" + sbAsset("ai-receipt.js")).then(m => { m.setupAiReceiptModal(aiReceiptDeps); }));
     const aiBtnEl = document.getElementById("aiReceiptBtn");
+    // 編輯 AI 拆單的紀錄時也要先載模組（還沒按過「AI 拆單」的話模組根本還沒載）
+    window.sbLoadAiReceipt = () => loadAi().then(() => { if(aiBtnEl) aiBtnEl.dataset.aiReady = "1"; });
     if(aiBtnEl){
       const warm = () => { loadAi().catch(() => { aiReady = null; }); };
       aiBtnEl.addEventListener("pointerenter", warm, { once: true });
@@ -2340,7 +2342,8 @@
     if(!text) return null;
 
     // 1. 嘗試解析 JSON 標籤 (支援各類包含/跨行/帶空格變體)
-    const match = text.match(/<!--?\s*AI_RECEIPT_DATA:\s*([\s\S]*?)(-->)?/i);
+    // 結尾的 --> 不能是可有可無的：非貪婪 + 可有可無的結尾會永遠抓到空字串，JSON 一直沒被讀到
+    const match = text.match(/<!--?\s*AI_RECEIPT_DATA:\s*([\s\S]*?)(?:-->|$)/i);
     if(match && match[1]){
       let raw = match[1].trim();
       if(raw.endsWith("-->")) raw = raw.slice(0, -3).trim();
@@ -2363,6 +2366,9 @@
     }
     return null;
   }
+
+  // 支出明細（showExpenseDebtDetail）在這個區塊外面，要從 window 拿
+  window.extractAiReceiptData = extractAiReceiptData;
 
   function parseLegacyAiDescription(description, members = []){
     const clean = (description || "").replace(/<!--AI_RECEIPT_DATA:[\s\S]*?-->/gi, "").trim();
@@ -2636,6 +2642,16 @@
       if(typeof window.openAiReceiptEditMode === "function"){
         window.openAiReceiptEditMode(e, aiData);
         return; // 🌟 100% 停留在 AI 拆單編輯看板，絕不跳轉到一般支出分頁！
+      }
+      if(typeof window.sbLoadAiReceipt === "function"){
+        const data = aiData;
+        window.sbLoadAiReceipt().then(() => {
+          if(typeof window.openAiReceiptEditMode === "function") window.openAiReceiptEditMode(e, data);
+        }).catch(async err => {
+          console.error("載入 AI 拆單失敗：", err);
+          await sbAlert(t("settings.msg.saveFailedRetry"), t("settings.errorTitle"));
+        });
+        return;
       }
     }
 
@@ -4251,9 +4267,56 @@
       const x = new Date(Date.parse(d + "T00:00:00")); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return toDateStr(x);
     };
   }
+  const HIST_MODE_KEY = "sb_hist_strip_mode";
+  function histStripMode(){ try { return localStorage.getItem(HIST_MODE_KEY) === "year" ? "year" : "bars"; } catch(e){ return "bars"; } }
+  function histModesHTML(mode){
+    return `<div class="hs-modes" role="group">${["bars", "year"].map(m => `<button type="button" class="hs-mode${m === mode ? " is-on" : ""}" data-mode="${m}" aria-pressed="${m === mode}">${escapeHtml(t(m === "year" ? "currency.stripModeYear" : "currency.stripModeBars"))}</button>`).join("")}</div>`;
+  }
+  // 整年每天：一格一天、一欄一週（週一在上），顏色越深那天花越多；用的是篩選後的資料
+  function histYearHTML(rows){
+    const P = d => new Date(d + "T00:00:00");
+    const sum = {};
+    rows.forEach(r => { const b = sum[r.date] || (sum[r.date] = { g: 0, n: 0 }); b.g += r.g; b.n++; });
+    const today = sbIsoDay(new Date());
+    const yearAgo = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return sbIsoDay(d); })();
+    const lastDate = rows.map(r => r.date).sort().pop();
+    const endIso = lastDate >= yearAgo ? (lastDate > today ? lastDate : today) : lastDate;
+    const end = P(endIso);
+    const endW = new Date(end); endW.setDate(endW.getDate() + (6 - (endW.getDay() + 6) % 7));
+    const start = new Date(endW); start.setDate(start.getDate() - 53 * 7 + 1);
+    const startIso = sbIsoDay(start);
+    const inRange = Object.keys(sum).filter(d => d >= startIso && d <= endIso);
+    const max = Math.max(1, ...inRange.map(d => sum[d].g));
+    const lang = typeof getLang === "function" ? getLang() : "zh-Hant";
+    const loc = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
+    const dLbl = iso => P(iso).toLocaleDateString(loc, { month: "numeric", day: "numeric" });
+    let cells = "", months = "";
+    for(let i = 0; i < 53 * 7; i++){
+      const d = new Date(start); d.setDate(d.getDate() + i);
+      const iso = sbIsoDay(d), b = sum[iso];
+      if(d.getDate() === 1 && i % 7 < 7){
+        const w = Math.floor(i / 7);
+        if(w <= 50) months += `<span style="grid-column:${w + 1} / span 3">${escapeHtml(d.toLocaleDateString(loc, { month: "short" }))}</span>`;
+      }
+      if(iso > endIso){ cells += `<span class="hy-cell is-out" aria-hidden="true"></span>`; continue; }
+      if(!b){ cells += `<span class="hy-cell" aria-hidden="true"></span>`; continue; }
+      const lv = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(b.g / max) * 4)));
+      const aria = t("currency.stripBarAria", { d: dLbl(iso), amt: SYM + formatAmt(b.g), n: b.n });
+      cells += `<button type="button" class="hy-cell l${lv}" data-k="${iso}" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}"></button>`;
+    }
+    const topDay = inRange.sort((a, b) => sum[b].g - sum[a].g)[0];
+    const summary = topDay ? t("currency.yearSummary", { n: inRange.length, d: dLbl(topDay), amt: SYM + formatAmt(sum[topDay].g) }) : "";
+    return `<div class="hist-strip is-year" data-gran="day">
+      ${histModesHTML("year")}
+      <div class="hy-scroll"><div class="hy-months" aria-hidden="true">${months}</div>
+      <div class="hy-grid">${cells}</div></div>
+      <div class="hs-foot"><span>${escapeHtml(summary)}</span><span class="hy-leg" aria-hidden="true">${escapeHtml(t("currency.yearLess"))}<i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>${escapeHtml(t("currency.yearMore"))}</span></div>
+    </div>`;
+  }
   function histStripHTML(rows, cfg){
     rows = (rows || []).filter(r => r.date);
     if(rows.length < 2) return "";
+    if(cfg.year && histStripMode() === "year") return histYearHTML(rows);
     const dates = rows.map(r => r.date).sort();
     const dayMs = 86400000, P = d => Date.parse(d + "T00:00:00");
     const first = dates[0], last = dates[dates.length - 1];
@@ -4293,17 +4356,25 @@
         <i class="g" style="height:${Math.max(6, b.g / max * 100).toFixed(1)}%"></i>${b.me > 0 ? `<i class="me" style="height:${Math.max(3, b.me / max * 100).toFixed(1)}%"></i>` : ""}</button>`;
     }).join("");
     return `<div class="hist-strip" data-gran="${gran}">
+      ${cfg.year ? histModesHTML("bars") : ""}
       <div class="hs-bars">${bars}</div>
       <div class="hs-axis"><span>${escapeHtml(lbl(keys[0]))}</span><span>${escapeHtml(lbl(keys[keys.length - 1]))}</span></div>
       <div class="hs-foot"><span>${escapeHtml(t("currency.stripHint_" + gran))}</span><span class="hs-leg"><span class="g">${escapeHtml(cfg.legG)}</span><span class="me">${escapeHtml(cfg.legMe)}</span>${cfg.ring ? `<span class="pay">${escapeHtml(t("currency.payerRingKey"))}</span>` : ""}</span></div>
     </div>`;
   }
   // dates：依列表順序排好的日期（新到舊）；jump(第幾筆) 負責翻頁＋重畫
-  function wireHistStrip(el, dates, jump){
+  function wireHistStrip(el, dates, jump, rerender){
     const strip = el.querySelector(".hist-strip");
     if(!strip) return;
     const keyOf = histStripKeyer(strip.dataset.gran);
-    strip.querySelectorAll(".hs-col[data-k]").forEach(b => b.addEventListener("click", () => {
+    strip.querySelectorAll(".hs-mode").forEach(b => b.addEventListener("click", () => {
+      if(b.classList.contains("is-on") || !rerender) return;
+      try { localStorage.setItem(HIST_MODE_KEY, b.dataset.mode); } catch(e){}
+      rerender();
+      const nb = el.querySelector(`.hs-mode[data-mode="${b.dataset.mode}"]`);
+      if(nb) nb.focus({ preventScroll: true });
+    }));
+    strip.querySelectorAll(".hs-col[data-k], .hy-cell[data-k]").forEach(b => b.addEventListener("click", () => {
       const k = b.dataset.k;
       const idx = dates.findIndex(d => d && keyOf(d) === k);
       if(idx < 0) return;
@@ -4314,7 +4385,7 @@
         g.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         g.classList.remove("is-flash"); void g.offsetWidth; g.classList.add("is-flash");
       }
-      const nb = el.querySelector(`.hs-col[data-k="${CSS.escape(k)}"]`);
+      const nb = el.querySelector(`.hist-strip [data-k="${CSS.escape(k)}"]`);
       if(nb) nb.focus({ preventScroll: true });
     }));
   }
@@ -4355,7 +4426,7 @@
 
     const stripRows = expenses.map(e => ({ date: e.expense_date, g: Number(e.amount) || 0,
       me: (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0) }));
-    el.innerHTML = histStripHTML(stripRows, { pageDates: pageItems.map(e => e.expense_date), legG: t("dash.groupSpend"), legMe: t("dash.myShare"), ring: true }) + groups.map(g => {
+    el.innerHTML = histStripHTML(stripRows, { pageDates: pageItems.map(e => e.expense_date), legG: t("dash.groupSpend"), legMe: t("dash.myShare"), ring: true, year: true }) + groups.map(g => {
       const dateTitle = formatDateGroupTitle(g.date);
       const itemsHtml = g.items.map(e => {
         const { title, note } = splitExpenseTitleAndNote(e.description, e.note);
@@ -4421,7 +4492,7 @@
         </div>
       `;
     }).join("") + paginationHTML(expensePage, totalPages);
-    wireHistStrip(el, expenses.map(e => e.expense_date), idx => { expensePage = Math.floor(idx / historyPageSize); renderHistory(expenses); });
+    wireHistStrip(el, expenses.map(e => e.expense_date), idx => { expensePage = Math.floor(idx / historyPageSize); renderHistory(expenses); }, () => renderHistory(expenses));
 
     el.querySelectorAll(".exp-item").forEach(itemEl => {
       itemEl.addEventListener("click", (evt) => {
@@ -5195,6 +5266,88 @@
         <div class="wd-row">${cells}</div>
         <p class="cat-bar-hint">${escapeHtml(t("currency.wdSummary", { d: wkName(top), p: Math.round(end / all * 100) + "%" }))}</p></div>`;
     }
+    // 什麼時候花：星期 × 時段。時段只看得到記帳時間，所以只算當天記的帳（隔天補記的時間不準）
+    let todHtml = "";
+    {
+      const grid = Array.from({ length: 5 }, () => new Array(7).fill(0)), gn = Array.from({ length: 5 }, () => new Array(7).fill(0));
+      let used = 0, sum = 0;
+      const bandOf = h => h >= 5 && h < 11 ? 0 : h < 14 && h >= 11 ? 1 : h >= 14 && h < 17 ? 2 : h >= 17 && h < 22 ? 3 : 4;
+      filteredExp.forEach(e => {
+        if(!e.created_at || !e.expense_date) return;
+        const c = new Date(e.created_at);
+        if(isNaN(c)) return;
+        const h = c.getHours();
+        let same = sbIsoDay(c) === e.expense_date;
+        // 凌晨記、帳上寫前一天的宵夜也算
+        if(!same && h < 5){ const p = new Date(c); p.setDate(p.getDate() - 1); same = sbIsoDay(p) === e.expense_date; }
+        if(!same) return;
+        let amt = 0;
+        if(donutScope === "my"){ const x = (e.shares || []).find(y => y.member_id === myId); amt = x ? (Number(x.amount) || 0) : 0; }
+        else amt = Number(e.amount) || 0;
+        if(amt <= 0.01) return;
+        const w = (new Date(e.expense_date + "T00:00:00").getDay() + 6) % 7, b = bandOf(h);
+        grid[b][w] += amt; gn[b][w]++; used++; sum += amt;
+      });
+      if(used >= 8){
+        let max = 0, tb = 0, tw = 0;
+        grid.forEach((r, b) => r.forEach((v, w) => { if(v > max){ max = v; tb = b; tw = w; } }));
+        const bands = t("currency.todBands").split(","), bandsL = t("currency.todBandsLong").split(",");
+        const wkName = i => t("currency.wd" + i);
+        let cells = `<span></span>` + [0, 1, 2, 3, 4, 5, 6].map(i => `<span class="tod-wd">${escapeHtml(wkName(i))}</span>`).join("");
+        grid.forEach((r, b) => {
+          cells += `<span class="tod-b">${escapeHtml(bands[b] || "")}</span>` + r.map((v, w) => {
+            const aria = t("currency.todAria", { d: wkName(w), band: bandsL[b] || "", amt: SYM + formatAmt(Math.round(v)), n: gn[b][w] });
+            return `<i class="tod-c${b === tb && w === tw ? " is-top" : ""}" role="img" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}" style="--a:${v > 0 ? (0.12 + Math.sqrt(v / max) * 0.88).toFixed(2) : 0}"></i>`;
+          }).join("");
+        });
+        todHtml = `<div class="wd-block tod-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.todTitle"))}</span></div>
+          <div class="tod-grid">${cells}</div>
+          <p class="cat-bar-hint">${escapeHtml(t("currency.todSummary", { d: wkName(tw), band: bandsL[tb] || "", p: Math.round(max / sum * 100) + "%" }))}・${escapeHtml(t("currency.todHint"))}</p></div>`;
+      }
+    }
+    // 誰常跟誰一起分帳：同一筆裡都有份就連一條線，越常越粗
+    let pairHtml = "";
+    {
+      const cnt = {}, deg = {};
+      filteredExp.forEach(e => {
+        const ids = [...new Set((e.shares || []).filter(s => (Number(s.amount) || 0) > 0.004).map(s => s.member_id))];
+        if(ids.length < 2) return;
+        ids.forEach(a => { deg[a] = (deg[a] || 0) + 1; });
+        for(let i = 0; i < ids.length; i++) for(let j = i + 1; j < ids.length; j++){
+          const k = [ids[i], ids[j]].sort().join("|");
+          cnt[k] = (cnt[k] || 0) + 1;
+        }
+      });
+      const nodes = Object.keys(deg).sort((a, b) => ((b === myId) - (a === myId)) || (deg[b] - deg[a])).slice(0, 7);
+      const edges = Object.entries(cnt).map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; })
+        .filter(x => nodes.includes(x.a) && nodes.includes(x.b)).sort((x, y) => x.n - y.n);
+      if(nodes.length >= 3 && edges.length >= 2){
+        const nm = id => id === myId ? t("dash.me") : (memberById[id] || "?");
+        const W = 320, H = 214, cx = W / 2, cy = 106, rx = 112, ry = 70;
+        const pos = {};
+        nodes.forEach((id, i) => {
+          const ang = -Math.PI / 2 + i * 2 * Math.PI / nodes.length;
+          pos[id] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang) };
+        });
+        const maxN = Math.max(...edges.map(x => x.n)), maxD = Math.max(...nodes.map(id => deg[id]));
+        const lines = edges.map(x => {
+          const r = x.n / maxN, A = pos[x.a], B = pos[x.b];
+          return `<line x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}" stroke-width="${(1.5 + r * 8).toFixed(1)}" style="opacity:${(0.22 + r * 0.6).toFixed(2)}"><title>${escapeHtml(t("currency.pairAria", { a: nm(x.a), b: nm(x.b), n: x.n }))}</title></line>`;
+        }).join("");
+        const dots = nodes.map(id => {
+          const p = pos[id], r = 11 + deg[id] / maxD * 5, label = nm(id);
+          const short = label.length > 6 ? label.slice(0, 5) + "…" : label;
+          return `<g class="pg-n${id === myId ? " is-me" : ""}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}"></circle>
+            <text class="pg-i" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle">${escapeHtml(Array.from(label)[0] || "?")}</text>
+            <text class="pg-l" x="${p.x.toFixed(1)}" y="${(p.y < cy - 1 ? p.y - r - 5 : p.y + r + 13).toFixed(1)}" text-anchor="middle">${escapeHtml(short)}</text></g>`;
+        }).join("");
+        const top = edges[edges.length - 1];
+        const aria = edges.slice().reverse().slice(0, 6).map(x => t("currency.pairAria", { a: nm(x.a), b: nm(x.b), n: x.n })).join("、");
+        pairHtml = `<div class="wd-block pg-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.pairTitle"))}</span></div>
+          <svg class="pg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(aria)}">${lines}${dots}</svg>
+          <p class="cat-bar-hint">${escapeHtml(t("currency.pairSummary", { a: nm(top.a), b: nm(top.b), n: top.n }))}・${escapeHtml(t("currency.pairHint"))}</p></div>`;
+      }
+    }
     const rowsHtml = catList.map((cat, idx) => {
       const pct = ((cat.amount / totalAmt) * 100).toFixed(1);
       const prev = prevCat[cat.type] || 0;
@@ -5212,6 +5365,8 @@
       ${hasPrev ? `<p class="cat-bar-hint">${escapeHtml(t("currency.catPrevHint"))}</p>` : ""}
       <div class="cat-bars">${rowsHtml}</div>
       ${weekdayHtml}
+      ${todHtml}
+      ${pairHtml}
     `;
 
     // 點一類：打開這一類的支出明細
@@ -6737,6 +6892,48 @@ function evalCalcExpr(expr){
 // 一行算式：「預付 = 2000 + 1000」「份額 = 280 + 130」
 const xdFormula = (label, expr) => `<div class="xd-f"><span class="xd-f-k">${escapeHtml(label)}</span>= ${escapeHtml(prettyExpr(expr))}</div>`;
 
+// AI 收據：一格一個品項，寬度＝價錢、顏色＝誰點的；好幾個人分的品項加斜線，沒人認領的是灰的
+function xdItemGridHTML(items, name){
+  const me = (typeof myMember !== "undefined" && myMember) || window.myMember;
+  const myId = me && me.id;
+  const tiles = [], tot = {};
+  items.forEach(it => {
+    const qty = Number(it.qty) || 1, price = (Number(it.price) || 0) * qty;
+    if(price <= 0) return;
+    let who = [];
+    if(it.qtyMode){
+      const mq = it.memberQty || {};
+      const ids = Object.keys(mq).filter(id => Number(mq[id]) > 0);
+      const q = ids.reduce((a, id) => a + Number(mq[id]), 0) || 1;
+      ids.forEach(id => { tot[id] = (tot[id] || 0) + price * Number(mq[id]) / q; });
+      who = ids;
+    } else {
+      who = (it.claimedMemberIds || []).filter(Boolean);
+      who.forEach(id => { tot[id] = (tot[id] || 0) + price / who.length; });
+    }
+    tiles.push({ name: it.name || "—", price, who });
+  });
+  if(tiles.length < 2 || !Object.keys(tot).length) return "";
+  // 顏色：你用主色，其他人照吃的多少排 c1..c5，超過的併成 c6
+  const order = Object.keys(tot).sort((a, b) => ((b === myId) - (a === myId)) || (tot[b] - tot[a]));
+  const cls = {};
+  let k = 0;
+  order.forEach(id => { cls[id] = id === myId ? "me" : "c" + Math.min(6, ++k); });
+  const tileHtml = tiles.map(x => {
+    const c = x.who.length ? cls[x.who[0]] : "none";
+    const whoTxt = x.who.length ? x.who.map(name).join("、") : t("currency.xdUnclaimed");
+    const aria = `${x.name} ${SYM}${formatAmt(x.price)}：${whoTxt}`;
+    return `<div class="xg-t ${c}${x.who.length > 1 ? " is-shared" : ""}" style="flex-grow:${x.price.toFixed(2)}" title="${escapeHtml(aria)}"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(whoTxt)}</small></div>`;
+  }).join("");
+  const leg = order.map(id => `<span><i class="${cls[id]}"></i>${escapeHtml(name(id))} <b>${SYM}${formatAmt(Math.round(tot[id] * 100) / 100)}</b></span>`).join("")
+    + (tiles.some(x => !x.who.length) ? `<span><i class="none"></i>${escapeHtml(t("currency.xdUnclaimed"))}</span>` : "");
+  const aria = order.map(id => `${name(id)} ${SYM}${formatAmt(Math.round(tot[id]))}`).join("、");
+  return `<div class="xg" role="img" aria-label="${escapeHtml(t("currency.xdGridTitle") + "：" + aria)}">
+      <div class="xg-tiles" aria-hidden="true">${tileHtml}</div>
+      <div class="xg-leg" aria-hidden="true">${leg}</div>
+      <p class="xg-hint">${escapeHtml(t("currency.xdGridHint"))}</p>
+    </div>`;
+}
 function expDetailBodyHTML(e, ctx){
   const me = (typeof myMember !== "undefined" && myMember) || window.myMember;
   const myId = me && me.id;
@@ -6882,7 +7079,7 @@ function expDetailBodyHTML(e, ctx){
       }
       return `<div class="xd-item"><span class="xd-item-n">${escapeHtml(it.name || "—")}${qty > 1 ? ` <small>×${qty}</small>` : ""}</span><span class="xd-item-p">${formatAmt(price * qty)}</span><span class="xd-item-w${who ? "" : " none"}">${escapeHtml(who || t("currency.xdUnclaimed"))}</span></div>`;
     }).join("");
-    itemsSec = `<section class="xd-sec"><h3 class="xd-h">${escapeHtml(t("currency.xdItemsTitle"))}</h3><div class="xd-items">${rowsI}</div></section>`;
+    itemsSec = `<section class="xd-sec"><h3 class="xd-h">${escapeHtml(t("currency.xdItemsTitle"))}</h3>${xdItemGridHTML(ai.items, name)}<div class="xd-items">${rowsI}</div></section>`;
   }
 
   // 備註：AI 拆單的備註是系統產生的分攤說明，收起來；手動寫的備註直接顯示

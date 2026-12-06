@@ -146,6 +146,11 @@ const I18N = {
     "summary.recapCardHint": "花最多的類別、最貴的一筆，一張一張看",
     "recurring.title": "固定收支",
     "recurring.mixOther": "其他",
+    "recurring.yearTitle": "接下來 12 個月你要付的",
+    "recurring.yearPeak": "{m}最重：{amount}",
+    "recurring.freq_monthly": "每月",
+    "recurring.freq_weekly": "每週",
+    "recurring.freq_yearly": "每年",
     "recurring.stripLabel": "接下來 30 天哪幾天要記帳",
     "recurring.stripToday": "今天",
     "recurring.stripIn": "{n} 天後",
@@ -735,6 +740,23 @@ const I18N = {
     "currency.wd4": "五",
     "currency.wd5": "六",
     "currency.wd6": "日",
+    "currency.todTitle": "什麼時候花錢",
+    "currency.todBands": "早,午,下午,晚,宵夜",
+    "currency.todBandsLong": "早上,中午,下午,晚上,宵夜",
+    "currency.todAria": "週{d}{band}：{amt}，{n} 筆",
+    "currency.todSummary": "週{d}{band}花最多，佔 {p}",
+    "currency.todHint": "只算當天記的帳",
+    "currency.pairTitle": "誰常跟誰一起分帳",
+    "currency.pairAria": "{a}跟{b}：{n} 筆",
+    "currency.pairSummary": "{a}跟{b}最常一起分（{n} 筆）",
+    "currency.pairHint": "線越粗越常一起分",
+    "currency.stripModeBars": "趨勢",
+    "currency.stripModeYear": "整年每天",
+    "currency.yearSummary": "{n} 天有花錢・最多的一天 {d} {amt}",
+    "currency.yearLess": "少",
+    "currency.yearMore": "多",
+    "currency.xdGridTitle": "誰吃掉多少",
+    "currency.xdGridHint": "格子寬度＝價錢；斜線＝好幾個人分；金額是品項小計，不含服務費／稅",
     "currency.calcTaxOnlyLabel": "稅",
     "currency.amountLabelSub": "小計（還沒加服務費／稅，{currency}）",
     "currency.amountLabelSubSvc": "小計（還沒加服務費，{currency}）",
@@ -2302,7 +2324,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "14df14dc72", "ja": "02e51e76ce"};
+const SB_LANG_V = {"en": "4b6159fcc0", "ja": "e48257f413"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
