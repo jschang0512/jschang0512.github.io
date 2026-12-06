@@ -37,7 +37,7 @@
 <script src="i18n.js?v=df1b582908"></script>
 <script src="currencies.js?v=7c67460b0e"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=001ed18ca8"></script>
+<script src="version.js?v=dc13aad8af"></script>
 <script src="notif-text.js?v=aa30591492"></script>
 <script src="shared-ui.js?v=d6af313822"></script>
 <script src="paipai.js?v=d376b3ab85"></script>
@@ -188,6 +188,11 @@ if("serviceWorker" in navigator){
         <button type="button" class="on-this-day-close" id="onThisDayClose" data-i18n-title="common.close" title="關閉" aria-label="關閉">✕</button>
       </div>
     </section>
+    <!-- 固定收支／活動：緊接在今日待辦下面 -->
+    <nav class="home-tools" data-i18n-title="summary.toolsLabel">
+      <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定收支</span></a>
+      <a href="events.html" class="hidden" id="homeEventsLink"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span><span data-i18n="events.title">活動</span><span class="home-tools-badge hidden" id="homeEventsBadge"></span></a>
+    </nav>
 
       <!-- 1. 我的餘額：只顯示有交易紀錄過的幣別 -->
       <div class="card" id="myAmtCard">
@@ -206,7 +211,7 @@ if("serviceWorker" in navigator){
 
     </div><!-- /sb-home-main -->
     <div class="sb-home-side">
-<!-- 年度回顧入口、固定收支／活動：放在帳務之後，不擋最重要的帳務狀態 -->
+<!-- 年度回顧入口：放在帳務之後，不擋最重要的帳務狀態 -->
     <a class="recap-entry hidden" id="recapEntry" href="recap.html">
       <svg class="recap-entry-mark" viewBox="60 90 392 392" aria-hidden="true">
         <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
@@ -219,10 +224,6 @@ if("serviceWorker" in navigator){
       </span>
       <span class="recap-entry-go" aria-hidden="true">›</span>
     </a>
-    <nav class="home-tools" data-i18n-title="summary.toolsLabel">
-      <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定收支</span></a>
-      <a href="events.html" class="hidden" id="homeEventsLink"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span><span data-i18n="events.title">活動</span><span class="home-tools-badge hidden" id="homeEventsBadge"></span></a>
-    </nav>
 
       <!-- 全組每個人的淨額（帳務狀態只看跟你有關的）：預設收起來，手機上不佔版面 -->
       <details class="card hd-fold-card" id="balanceFold">
