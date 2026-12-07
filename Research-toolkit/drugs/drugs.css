@@ -919,3 +919,42 @@
   .cv-svg text { font-size: 9px; fill: var(--muted); font-variant-numeric: tabular-nums; }
   .cv-svg .cv-ax { stroke: var(--border); stroke-width: 1; }
   .cv-svg .cv-grid-l { stroke: var(--border); stroke-width: .5; stroke-dasharray: 2 3; }
+
+  /* v3.25: labelled detail tools */
+  .ib.lb { width: auto; height: auto; min-width: 52px; flex-direction: column; gap: 2px; padding: 5px 8px; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+  .ib.lb svg { width: 16px; height: 16px; }
+  @media (max-width: 760px) { .d-tools .ib.lb { flex: 1 1 0; min-width: 0; } }
+  /* long indications: four lines until opened */
+  .ind.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .ind-more { margin-top: 4px; }
+  /* one ingredient searched: prices by strength above the list */
+  .ing-sum { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); margin: 0 0 10px; padding: 10px 14px 8px; }
+  .ing-sum .is-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 4px; }
+  .ing-sum .is-h b { font-size: 14px; overflow-wrap: anywhere; }
+  .ing-sum .is-h span { font-size: 12px; color: var(--muted); }
+  .ing-sum .is-h button { margin-left: auto; }
+  .ing-sum table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ing-sum th { text-align: left; font-weight: 600; font-size: 11.5px; color: var(--muted); padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  .ing-sum td { padding: 6px; border-bottom: 1px solid var(--border); }
+  .ing-sum tr:last-child td { border-bottom: 0; }
+  .ing-sum .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ing-sum td .lnk { font-weight: 600; white-space: nowrap; }
+  .ing-sum td .lnk small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); white-space: normal; }
+  .ing-sum .hint { margin: 4px 0 0; font-size: 11.5px; }
+  /* 12-month activity: each month is a tap target */
+  .ar .ab .c { display: flex; align-items: flex-end; height: 100%; cursor: pointer; border-radius: 2px 2px 0 0; }
+  .ar .ab .c i { width: 100%; }
+  .ar .ab .c.on { background: var(--panel-2); }
+  .ar .ab .c.on i { box-shadow: 0 0 0 1.5px var(--text); }
+  .ar .as.rd { color: var(--accent); }
+  .ar .as small { display: block; font-size: 10px; font-weight: 400; color: var(--muted); line-height: 1.1; }
+  /* batch lookup: filters over the results, suggestions for what was not found */
+  .bf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); font-size: 13px; }
+  .bf #bfQ { flex: 1 1 14em; min-width: 0; }
+  .bf select { max-width: 100%; }
+  .bf .check { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer; }
+  .bf .check b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bf .bf-n { color: var(--muted); font-size: 12px; }
+  .bf .bf-n b { color: var(--text); }
+  .batch-tbl .bsug { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; color: var(--muted); }
+  .batch-tbl .bsug button { color: var(--text); }
