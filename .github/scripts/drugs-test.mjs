@@ -163,6 +163,74 @@ await test('batch lookup', async () => {
   ok(await p.locator('.batch-tbl tr.miss').count() === 1, 'expected one item not found');
   return p;
 });
+await test('batch filters and the medication card', async () => {
+  const p = await open('?view=batch');
+  await p.waitForSelector('#bq', { timeout: 10000 });
+  await p.fill('#bq', 'AC57265100\nA10BA02');
+  await p.click('#bGo');
+  await p.waitForSelector('#bfSt', { timeout: 15000 });
+  await p.selectOption('#bfSt', 'paid');
+  ok(/篩選後|after filtering/.test(await p.locator('#bfN').innerText()), 'no filtered count');
+  await p.click('#bMc');
+  await p.click('[data-view="card"]');
+  await p.waitForSelector('#mcard .mc-b', { timeout: 15000 });
+  ok(await p.locator('#mcard .mc-b').count() === 2, 'expected two drugs on the card');
+  // one drug at a time: open the first and write its Sig
+  await p.click('[data-mcopen="0"]');
+  await p.waitForSelector('[data-mcuse="0"]');
+  await p.fill('[data-mcuse="0"]', 'one a day');
+  ok(/one a day/.test(await p.locator('#mcard').innerText()), 'the note did not reach the card');
+  await p.fill('#mcSig-0', '1 QDAM + 2 QDPM PC x7');
+  ok(await p.locator('[data-mcml="pc"][data-i="0"]').isChecked(), 'the Sig did not set the meal pick');
+  ok(/早上 1 \S+、晚上 2 \S+（飯後） · 共 7 天/.test(await p.locator('#mcSigZh-0').innerText()), 'the Sig was not read out in words');
+  await p.fill('#mcSig-0', '1 QDAM + 2 QDPM PC x7 STAT');
+  ok(/STAT/.test(await p.locator('#mcSigZh-0 .mc-bad').innerText()), 'a word it does not know was not named');
+  await p.fill('#mcSig-0', '1 QDAM + 2 QDPM PC x7');
+  await p.fill('[data-mcf="pu"][data-i="0"]', '降血壓');
+  await p.fill('[data-mcse="0"]', '可能頭暈');
+  const use = await p.locator('#mcard .mc-b:first-child .c-use').innerText(), eff = await p.locator('#mcard .mc-b:first-child .c-eff').innerText();
+  // the person's card is the Sig in words: 1 tab QDAM + 2 tab QDPM PC x 7d
+  ok(/每天早上 1 \S+、晚上 2 \S+（飯後）/.test(use) && !/BID|QDAM/.test(use) && /共 7 天/.test(use), 'the how-to-take column is wrong: ' + use);
+  ok(/【用途】降血壓/.test(eff) && /【注意】可能頭暈/.test(eff), 'purpose or side effects did not reach the card: ' + eff);
+  ok(/每天早上 1 \S+、晚上 2 \S+（飯後）/.test(await p.locator('#vCard .mc-list li[data-i="0"] .mc-sum').innerText()), 'the summary line did not follow');
+  // the clinicians' card writes the same dosing as a Sig
+  await p.click('[data-mcver="pro"]');
+  await p.waitForSelector('#mcard.pro');
+  const sig = await p.locator('#mcard .mc-b:first-child .c-use b.sig').innerText();
+  ok(/QDAM \+ 2 \w+ QDPM PC x 7d$/.test(sig.trim()), 'the Sig is wrong: ' + sig);
+  // one block per drug: English brand name first, then the Chinese one and the generic with its salt
+  ok(await p.locator('#mcard .mc-b:first-child .mc-inf li.ing').count() === 1, 'no ingredient point on the clinicians\' card');
+  ok(await p.locator('#mcard .mc-b:first-child .mc-inf li.zh').count() === 1, 'the Chinese name is not under the English one');
+  ok(/^Sig$/.test((await p.locator('#mcard .mc-b:first-child .c-use h4').innerText()).trim()), 'the Sig heading is not English');
+  await p.click('[data-mcver="pub"]');
+  await p.waitForSelector('#mcard.pub');
+  // a pick rewrites the Sig
+  await p.check('[data-mcfq="Q8H"][data-i="0"]', { force: true });
+  await p.waitForFunction(() => /每 8 小時/.test(document.querySelector('#mcard .mc-b:first-child .c-use')?.innerText || ''));
+  ok(/^\S+ \S+ PO Q8H PC x 7d$/.test(await p.inputValue('#mcSig-0')), 'the pick did not rewrite the Sig: ' + await p.inputValue('#mcSig-0'));
+  await p.click('[data-mcopen="1"]');
+  await p.check('[data-mcfq="PRN"][data-i="1"]', { force: true });
+  await p.waitForSelector('[data-mcp="pi"][data-i="1"]');
+  await p.fill('[data-mcp="pi"][data-i="1"]', '6');
+  ok(/間隔至少 6 小時/.test(await p.locator('#mcard').innerText()), 'as-needed with an interval did not reach the card');
+  const size = await p.evaluate(async () => { const c = await mcCanvas(); return [c.width, c.height]; });
+  ok(size[0] === 1080 && size[1] > 400, 'the picture was not drawn');
+  // the shorthand names which times, and keeps bedtime apart from the meal
+  const sigs = await p.evaluate(() => {
+    const b = { route: '口服', unit: '顆', qty: '1', meal: 'pc', days: '7', fm: 'day', wd: [], evN: '', evU: 'h', pi: '', pm: '' };
+    const sg = (o) => { const u = { ...b, ...o }; return mcSig(u, mcSlots(u)); };
+    return [sg({ sl: { m: '1', b: '1' } }), sg({ sl: { e: '1' } }), sg({ sl: { m: '1', n: '1', e: '1', b: '1' } }), sg({ sl: { m: '1', b: '2' } }), sg({ fm: 'week', wd: ['1', '4'], sl: { m: '1' } }), mcDefUnit('鼻用懸液劑')];
+  });
+  ok(sigs[0] === '1 tab PO QDAM PC & HS x 7d' && sigs[1] === '1 tab PO QDPM PC x 7d' && sigs[2] === '1 tab PO TID PC & HS x 7d' && sigs[3] === 'PO 1 tab QDAM PC + 2 tab HS x 7d' && sigs[4] === '1 tab PO QDAM PC, Mon/Thu (BIW) x 7d' && sigs[5] === '噴', 'Sig: ' + sigs.join(' | '));
+  // typed Sigs, the way they are written on prescriptions
+  const typed = await p.evaluate(() => ['1# BID PC x28', '0.5 tab QD', 'Q6H PRN max 4', '1 gtt OU QID', '1 PO HS + 2 QAM', '1 tab QD fasting'].map((t) => { const it = { rt: '口服', un: '顆', n: '1', ...mcParseSig(t).p }, u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)); }));
+  ok(typed.join(' | ') === '1 tab PO BID PC x 28d | 1/2 tab PO QD | 1 tab PO Q6H PRN (max 4/day) | 1 gtt OU QID | PO 2 tab QDAM + 1 tab HS | 1 tab PO QD fasting', 'typed Sigs: ' + typed.join(' | '));
+  const phone = await p.evaluate(async () => (await mcCanvas(true)).width);
+  ok(phone === 900, 'the phone picture was not drawn');
+  const keys = await p.evaluate(() => [mcIngKeys('AMLODIPINE BESYLATE 5 MG').join(), mcIngKeys('ATORVASTATIN (CALCIUM) 20 MG').join(), mcIngKeys('AMLODIPINE 5 MG;VALSARTAN 80 MG').join()]);
+  ok(keys[0] === 'AMLODIPINE' && keys[1] === 'ATORVASTATIN' && keys[2] === 'AMLODIPINE,VALSARTAN', 'ingredient keys: ' + keys.join(' | '));
+  return p;
+});
 await test('news views and help', async () => {
   const p = await open('?view=alerts');
   ok(!(await p.locator('#newsBar').isHidden()), 'news bar hidden');

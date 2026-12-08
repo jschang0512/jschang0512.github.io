@@ -24,7 +24,7 @@
 addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.catch(function(){});v.updateCallbackDone.catch(function(){});}});</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<link rel="stylesheet" href="drugs.css?v=a6c4cf6b">
+<link rel="stylesheet" href="drugs.css?v=d1d60ed2">
 </head>
 <body>
 <header class="topbar">
@@ -38,6 +38,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <button type="button" role="tab" data-view="search" data-en="Search">搜尋</button>
     <button type="button" role="tab" data-view="pill" data-en="Pill finder">認藥丸</button>
     <button type="button" role="tab" data-view="batch" data-en="Batch lookup">批次查詢</button>
+    <button type="button" role="tab" data-view="card" title="整理正在吃的藥，存成圖片或 PDF" data-en-title="The medicines you take, as a picture or PDF"><span data-en="Med card">用藥卡</span><span class="n" id="nCard"></span></button>
     <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="缺藥中" data-en-title="In short supply"></span></button>
     <button type="button" class="help-b" id="btnHelp" aria-haspopup="dialog" aria-label="使用說明與快捷鍵" data-en-aria="Help and keyboard shortcuts" title="使用說明與快捷鍵（按 ?）" data-en-title="Help and keyboard shortcuts (press ?)">?</button>
   </nav>
@@ -121,6 +122,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   <section id="vRules" hidden></section>
   <section id="vBatch" hidden></section>
   <section id="vPill" hidden></section>
+  <section id="vCard" hidden></section>
   <dialog class="help" id="helpDlg" aria-labelledby="helpT"><div class="help-in">
     <h2><span id="helpT" data-en="How to use">使用說明</span><button type="button" class="small" id="helpClose" data-en="Close">關閉</button></h2>
     <h3 data-en="What each part does">每個功能一句話</h3>
@@ -166,8 +168,8 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261207a"></script>
+<script src="../shared/common.js?v=20261209a"></script>
 <script src="../shared/twdrugs.js?v=20261202b"></script>
-<script src="drugs.js?v=333fd32f"></script>
+<script src="drugs.js?v=093e93d7"></script>
 </body>
 </html>

@@ -274,7 +274,7 @@
   .batch-tbl th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-weight: 600; color: var(--muted); padding: 7px 10px; white-space: nowrap; }
   .batch-tbl td { padding: 6px 10px; border-top: 1px solid var(--border); vertical-align: top; }
   .batch-tbl tr.first td { border-top-color: var(--muted); }
-  .batch-tbl tbody tr:first-child td { border-top: 0; }
+  .batch-tbl tbody:first-of-type tr:first-child td { border-top: 0; }
   .batch-tbl td small { display: block; color: var(--muted); font-size: 11.5px; }
   .batch-tbl .bi { min-width: 8em; max-width: 14em; overflow-wrap: anywhere; }
   .batch-tbl .cd { font-family: var(--font-mono); white-space: nowrap; }
@@ -792,7 +792,7 @@
   .home-stat { margin: 0; font-size: 13px; color: var(--muted); }
   .home-stat b { color: var(--text); }
   .tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
-  @media (max-width: 640px) { .views button { padding: 9px 8px 8px; } .views .help-b { flex: none; } .task { padding: 10px 12px; } .task svg { width: 20px; height: 20px; } }
+  @media (max-width: 640px) { .views button { padding: 9px 8px 8px; } .views .help-b { flex: none; position: sticky; right: 0; z-index: 1; background: var(--bg); box-shadow: -10px 0 8px -2px var(--bg); } .task { padding: 10px 12px; } .task svg { width: 20px; height: 20px; } }
   .task { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); white-space: normal; }
   .task:hover { border-color: var(--accent); }
   .task svg { grid-row: 1 / span 2; width: 24px; height: 24px; color: var(--accent); }
@@ -958,3 +958,174 @@
   .bf .bf-n b { color: var(--text); }
   .batch-tbl .bsug { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; color: var(--muted); }
   .batch-tbl .bsug button { color: var(--text); }
+  /* medication card: editor beside a paper-like preview, which is also what gets printed */
+  .mc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .mc { grid-template-columns: minmax(0, 1fr); } }
+  .mc-ed { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); padding: 12px 14px; }
+  .mc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 8px; }
+  .mc-head label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  .mc-list { list-style: none; margin: 0 0 8px; padding: 0; border-top: 1px solid var(--border); }
+  .mc-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .mc-list .mc-pic { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--panel-2); }
+  .mc-list .mc-pic svg { width: 32px; height: 32px; }
+  .mc-list .mc-pic { position: relative; }
+  .mc-list .mc-n { position: absolute; top: -5px; left: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  .mc-nm { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
+  .mc-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+  .mc-nm .lnk { font-weight: 600; color: var(--text); text-align: left; }
+  .mc-sum { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .mc-mv { display: flex; align-items: center; gap: 4px; }
+  .mc-mv .ib { width: 30px; height: 30px; }
+  .mc-mv .ib svg { width: 15px; height: 15px; }
+  .mc-list li.open .mc-mv [data-mcopen] { border-color: var(--accent); color: var(--accent); }
+  /* the editor for one drug: three questions, then shorthand */
+  .mc-pan { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); }
+  .mc-q { display: flex; flex-direction: column; gap: 7px; }
+  .mc-q > b { font-size: 12.5px; }
+  .mc-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+  .mc-pan input[type="text"], .mc-pan select { font-size: 13px; padding: 4px 7px; min-width: 0; }
+  .mc-pan .mc-w-rt { width: 7em; } .mc-pan .mc-w-un { width: 4.5em; } .mc-pan .mc-w-d { width: 4.5em; } .mc-pan .mc-w-pu { width: 8em; }
+  .mc-pan .mc-num { width: 3.4em; text-align: center; }
+  .mc-pan .mc-note-in { width: 100%; }
+  .mc-stp { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .mc-stp button { border: 0; border-radius: 0; background: none; min-width: 28px; padding: 2px 6px; font-size: 16px; line-height: 1; }
+  .mc-stp button:hover { background: var(--panel-2); }
+  .mc-stp button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .mc-pan .mc-stp input { width: 2.6em; border: 0; border-left: 1px solid var(--border); border-right: 1px solid var(--border); border-radius: 0; text-align: center; padding: 4px 2px; }
+  .mc-sc { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+  .mc-sl { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .mc-sl svg { width: 16px; height: 16px; }
+  .mc-sc.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .mc-sc.on .mc-sl { color: var(--text); }
+  .mc-pres { padding-top: 8px; border-top: 1px dashed var(--border); }
+  .mc-pres button { font-family: var(--font-mono); padding: 2px 7px; }
+  .mc-chip { position: relative; }
+  .mc-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .mc-chip span { display: inline-block; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; white-space: nowrap; cursor: pointer; background: var(--panel); }
+  .mc-chip input:checked + span { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); font-weight: 600; }
+  .mc-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .mc-tx2 { font-size: 12.5px; color: var(--muted); }
+  /* the Sig box and the shorthand picks under it */
+  .mc-sigrow { display: flex; align-items: center; gap: 8px; }
+  .mc-pan input.mc-sig { flex: 1; font-family: var(--font-mono); font-size: 15px; padding: 7px 10px; letter-spacing: .01em; }
+  .mc-sigzh { margin: -4px 0 0; font-size: 13px; line-height: 1.5; }
+  .mc-sigzh .mc-bad { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--danger, #c2410c) 14%, transparent); color: var(--danger, #c2410c); font-weight: 600; }
+  .mc-pk { display: flex; flex-direction: column; gap: 7px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .mc-rl { flex: none; width: 3.6em; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .mc-pk .mc-chip span, .mc-sigrow + .mc-sigzh + .mc-pk .mc-chip span { font-family: var(--font-mono); font-size: 12px; padding: 2px 8px; }
+  .mc-fq { display: contents; }
+  .mc-pr { flex-wrap: nowrap; align-items: flex-start; }
+  .mc-pr > .mc-rl { padding-top: 4px; }
+  .mc-cs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .mc-each summary { cursor: pointer; font-size: 12.5px; color: var(--muted); padding: 2px 0; }
+  .mc-each[open] summary { margin-bottom: 6px; }
+  .mc-sl small { font-weight: 400; }
+  .mc-more-q { padding-top: 8px; border-top: 1px solid var(--border); }
+  .mc-opts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 10px; font-size: 13px; }
+  .mc-opts .check { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer; }
+  .mc-ed .hint { margin: 8px 0 0; font-size: 12px; }
+  .mc-empty { border: 1px dashed var(--border); border-radius: 10px; padding: 18px; max-width: 60ch; }
+  .mc-empty p { color: var(--muted); font-size: 13.5px; }
+  /* the card itself: fixed colours, since it is printed and saved as a picture.
+     Laid out like a Japanese pharmacy's drug information sheet: a ruled table, one row per drug */
+  .mc-prev { container-type: inline-size; }
+  .mcard { background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mc-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 4px 12px; padding-bottom: 10px; }
+  .mc-top small { display: block; color: #6b7280; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; }
+  .mc-top b { display: block; font-size: 21px; line-height: 1.25; }
+  .mc-top > span { color: #374151; font-size: 12.5px; }
+  /* one framed block per drug: picture and the drug on the left, how to take it over what it does on the right, so each drug stays short */
+  .mc-bl { display: grid; gap: 8px; }
+  .mc-b { border: 1.5px solid #6b7280; border-radius: 10px; padding: 10px 12px; break-inside: avoid; display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 14px; align-items: start; }
+  .mc-br { border-left: 1px solid #e5e7eb; padding-left: 14px; min-width: 0; }
+  .mc-bs + .mc-bs { margin-top: 8px; padding-top: 7px; border-top: 1px solid #e5e7eb; }
+  .mc-bs h4 { margin: 0 0 2px; color: #6b7280; font-size: 11px; font-weight: 700; }
+  .c-use b { display: block; font-size: 14px; line-height: 1.4; } .c-use span { display: block; }
+  .c-info { min-width: 0; overflow-wrap: anywhere; }
+  /* narrow: the same order as the phone picture, one part under the other */
+  @container (max-width: 520px) {
+    .mc-b { grid-template-columns: 60px minmax(0, 1fr); column-gap: 12px; }
+    .mc-br { grid-column: 1 / -1; border-left: 0; padding-left: 0; margin-top: 10px; padding-top: 8px; border-top: 1px solid #e5e7eb; }
+  }
+  .mc-b .mc-pic { width: 64px; height: 64px; border-radius: 8px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .mc-b .mc-pic img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+  .mc-b .mc-pic.ph img { object-fit: cover; transform: scale(1.35); }
+  .mc-b .mc-pic svg { width: 48px; height: 48px; color: #6b7280; }
+  .c-info b { display: block; font-size: 14px; line-height: 1.4; }
+  /* each drug's number, in a filled circle, so 與第 N 項同成分 is easy to follow */
+  .c-info .no { display: inline-flex; align-items: center; justify-content: center; min-width: 1.45em; height: 1.45em; padding: 0 .3em; margin-right: .4em; border-radius: 999px; background: #111827; color: #fff; font-size: .8em; font-weight: 700; line-height: 1; vertical-align: .12em; font-variant-numeric: tabular-nums; }
+  .mc-inf { list-style: none; margin: 3px 0 0; padding: 0; }
+  .mc-inf li { position: relative; padding-left: .95em; font-size: 11.5px; line-height: 1.45; color: #374151; }
+  .mc-inf li::before { content: "•"; position: absolute; left: 0; color: #9ca3af; }
+  .mc-inf li.ing { color: #111827; font-weight: 700; font-size: 12px; }
+  .mc-inf li.en, .mc-inf li.cd { color: #6b7280; }
+  .mc-inf li.cd { font-size: 10.5px; }
+  .c-info .dup { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 4px; background: #fff1e6; color: #9a3412; font-size: 11.5px; font-weight: 700; }
+  .mcard.pro .c-use b.sig { font-weight: 400; }
+  .c-use .sig strong { font-weight: 800; }
+  .c-eff .ind.clamp:not(.open) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .mc-more { border: 0; background: none; padding: 0; margin-top: 2px; color: #0f5e57; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .mc-more:hover { text-decoration: underline; }
+  .mc-more:focus-visible { outline: 2px solid #0f5e57; outline-offset: 2px; }
+  .c-use span { font-size: 13.5px; }
+  .c-use .tl { font-weight: 700; color: #374151; font-size: 12.5px; margin-top: 3px; }
+  .c-use .sb { color: #6b7280; font-size: 11.5px; margin-top: 3px; }
+  .mcard.pro .c-use b { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13.5px; letter-spacing: -.01em; }
+  .mcard.pub .c-use b { font-size: 15.5px; } .mcard.pub .c-use span { font-size: 14.5px; } .mcard.pub .c-eff p { font-size: 13.5px; }
+  .mc-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 4px; }
+  .mc-ver .hint { margin: 0; font-size: 12px; color: var(--muted); }
+  .c-use .nt { color: #6b7280; font-size: 11.5px; margin-top: 3px; }
+  .c-eff p { margin: 0; font-size: 12.5px; }
+  .c-eff p + p { margin-top: 5px; }
+  .c-eff i { font-style: normal; font-weight: 700; }
+  .c-eff .ind { color: #374151; }
+  .c-eff .se { background: #fff1e6; color: #9a3412; padding: 3px 6px; border-radius: 5px; }
+  .c-eff .none { color: #9ca3af; }
+  .mc-pu { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: #dff3ef; color: #0f5e57; font-size: 11px; font-weight: 700; vertical-align: 2px; }
+  .mc-list .mc-pu { margin-left: 0; }
+  .mc-note { margin: 10px 0 0; color: #6b7280; font-size: 11px; line-height: 1.5; }
+  /* narrow: each drug becomes a block, photo and name on top, then how to take it and what it does */
+  #mcPrint { display: none; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    html.mc-printing body > *:not(#mcPrint) { display: none !important; }
+    html.mc-printing #mcPrint { display: block; }
+    html.mc-printing, html.mc-printing body { background: #fff !important; margin: 0; padding: 0; }
+    #mcPrint .mcard { border: 0; padding: 0; font-size: 10.5pt; }
+    #mcPrint .mc-top small { font-size: 9pt; } #mcPrint .mc-top b { font-size: 18pt; } #mcPrint .mc-top > span { font-size: 10pt; }
+    #mcPrint td.c-pic small { font-size: 8.5pt; }
+    #mcPrint .c-use span { font-size: 11pt; } #mcPrint .c-use .tl { font-size: 10pt; } #mcPrint .c-use .nt { font-size: 9.5pt; }
+    #mcPrint .c-eff p { font-size: 10pt; }
+    #mcPrint .pro .c-use b { font-size: 11pt; } #mcPrint .c-use .sb { font-size: 9pt; }
+    #mcPrint .pub .c-use b { font-size: 13pt; } #mcPrint .pub .c-use span { font-size: 12pt; } #mcPrint .pub .c-eff p { font-size: 11pt; }
+    #mcPrint .mc-note { font-size: 8.5pt; }
+    #mcPrint .mc-more { display: none; }
+    #mcPrint .c-eff .ind.clamp { display: block; -webkit-line-clamp: unset; overflow: visible; }
+    #mcPrint .c-info b { font-size: 12pt; } #mcPrint .mc-inf li { font-size: 9.5pt; } #mcPrint .mc-inf li.ing { font-size: 10pt; } #mcPrint .mc-inf li.cd { font-size: 8.5pt; } #mcPrint .c-info .dup { font-size: 9pt; }
+  }
+
+  /* batch lookup: long result groups fold to three rows; on phones each input becomes a card */
+  .batch-tbl .bexp { border: 0; background: none; padding: 2px 0; font-size: 12.5px; color: var(--accent); cursor: pointer; }
+  .batch-tbl .bexp:hover { text-decoration: underline; }
+  .batch-tbl .bexp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .batch-tbl .bfoot .hint { margin-left: 10px; color: var(--muted); font-size: 11.5px; }
+  @media (max-width: 640px) {
+    #bTbl .batch-tbl { overflow: visible; border: 0; border-radius: 0; }
+    #bTbl .batch-tbl table, .batch-tbl tbody { display: block; }
+    #bTbl .batch-tbl thead { display: none; }
+    #bTbl .batch-tbl tbody { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+    #bTbl .batch-tbl tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; padding: 8px 12px; border-top: 1px solid var(--border); }
+    #bTbl .batch-tbl tbody tr:first-child { border-top: 0; }
+    #bTbl .batch-tbl td { padding: 0; border-top: 0 !important; min-width: 0; }
+    #bTbl .batch-tbl .bi { grid-column: 1 / -1; order: 0; max-width: none; margin: -8px -12px 6px; padding: 7px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); }
+    #bTbl .batch-tbl .bi b { margin-right: 6px; }
+    #bTbl .batch-tbl .bi small { display: inline; }
+    #bTbl .batch-tbl .c-name { grid-column: 1 / 4; order: 1; }
+    #bTbl .batch-tbl td.num { grid-column: 4; order: 2; }
+    #bTbl .batch-tbl .c-code { grid-column: 1; order: 3; font-size: 11.5px; }
+    #bTbl .batch-tbl .c-atc { grid-column: 2; order: 4; font-size: 11.5px; color: var(--muted); }
+    #bTbl .batch-tbl .c-ing { grid-column: 3 / 5; order: 5; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #bTbl .batch-tbl td[colspan] { grid-column: 1 / -1; order: 1; }
+    #bTbl .batch-tbl tr.miss .bi { margin-bottom: 6px; }
+    #bTbl .batch-tbl .bexp { padding: 6px 0; }
+  }
