@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1010",
+    date: "2026-12-09",
+    "zh-Hant": [
+      "派派照片的去背現在卡通和寵物也可以：把要留的部分放在圓框正中間就好（第一次要下載約 6 MB）；人像還是只留頭",
+      "去背失敗時派派會告訴你，並先用一般照片存起來"
+    ],
+    "ja": [
+      "パイパイの写真の背景削除が、イラストやペットにも使えるようになりました。残したい部分を円の真ん中に置くだけです（初回は約 6 MB ダウンロード）。人物は今まで通り頭だけ残します",
+      "背景を消せなかったときはパイパイが知らせ、通常の写真で保存します"
+    ],
+    "en": [
+      "Background removal for pie photos now works on cartoons and pets too: just put what you want to keep in the middle of the circle (the first time downloads about 6 MB). People still keep only the head",
+      "If the background can't be removed, the pie tells you and saves the regular photo"
+    ]
+  },
+  {
     version: "1009",
     date: "2026-12-09",
     "zh-Hant": [

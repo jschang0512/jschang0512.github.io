@@ -609,9 +609,10 @@
     const pick = await cropDialog(img, { cx: w / 2, cy: h / 2, side }, { transparent: free });
     if(!pick || pick === "retake") return pick;
     if(pick.cutout) return pick.cutout;
+    const failed = !!pick.cutFailed;
     const k = PHOTO_PX / pick.side;
     ctx.drawImage(img, -(pick.cx - pick.side / 2) * k, -(pick.cy - pick.side / 2) * k, w * k, h * k);
-    return free ? { src: c.toDataURL("image/png"), free: true } : { src: c.toDataURL("image/jpeg", 0.85) };
+    return free ? { src: c.toDataURL("image/png"), free: true } : { src: c.toDataURL("image/jpeg", 0.85), cutFailed: failed || undefined };
   }
 
   // ---------- 找臉：MediaPipe 臉部偵測，在手機上跑、照片不會傳出去 ----------
@@ -704,6 +705,60 @@
       }
     }
     if(kept < N * N * 0.04) return null; // 幾乎什麼都沒留：當作失敗，用一般照片
+    ctx.putImageData(id, 0, 0);
+    const out = document.createElement("canvas");
+    out.width = out.height = PHOTO_PX;
+    const o = out.getContext("2d");
+    o.imageSmoothingQuality = "high";
+    o.drawImage(c, 0, 0, PHOTO_PX, PHOTO_PX);
+    return { src: out.toDataURL("image/png"), free: true, cut: true };
+  }
+
+  // ---------- 卡通、寵物去背：MediaPipe 的 magic touch（點一下就分出那個東西，約 6 MB）----------
+  // 沒找到人臉時用：使用者已經把頭擺在圓框中間，就拿正中間當作要留下來的東西。只有需要時才下載
+  const OBJ_MODEL = "https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/latest/magic_touch.tflite";
+  let objP = null;
+  function objSegmenter(){
+    if(!objP){
+      objP = (async () => {
+        const vision = await import(MP_BASE + "/vision_bundle.mjs");
+        const files = await vision.FilesetResolver.forVisionTasks(MP_BASE + "/wasm");
+        return vision.InteractiveSegmenterLegacy.createFromOptions(files, {
+          baseOptions: { modelAssetPath: OBJ_MODEL, delegate: "CPU" }, outputCategoryMask: false, outputConfidenceMasks: true
+        });
+      })();
+      objP.catch(() => { objP = null; });
+    }
+    return objP;
+  }
+  async function cutoutObject(img, pick){
+    const N = 256;
+    const c = document.createElement("canvas");
+    c.width = c.height = N;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingQuality = "high";
+    const k0 = N / pick.side;
+    ctx.drawImage(img, -(pick.cx - pick.side / 2) * k0, -(pick.cy - pick.side / 2) * k0, img.naturalWidth * k0, img.naturalHeight * k0);
+    const seg = await Promise.race([objSegmenter(), new Promise((_, bad) => setTimeout(() => bad(new Error("timeout")), 40000))]);
+    const res = seg.segment(c, { keypoint: { x: 0.5, y: 0.5 } });
+    const masks = (res && res.confidenceMasks) || [];
+    if(!masks.length) return null;
+    const mk = masks[masks.length - 1], mw = mk.width, mh = mk.height, m = mk.getAsFloat32Array();
+    masks.forEach(x => { try { x.close(); } catch(e){} });
+    const id = ctx.getImageData(0, 0, N, N), px = id.data;
+    let kept = 0;
+    for(let y = 0; y < N; y++){
+      const row = Math.min(mh - 1, Math.floor(y * mh / N)) * mw;
+      for(let x = 0; x < N; x++){
+        const p = m[row + Math.min(mw - 1, Math.floor(x * mw / N))];
+        const t2 = Math.min(1, Math.max(0, (p - 0.3) / 0.4));
+        const a = t2 * t2 * (3 - 2 * t2) * (px[(y * N + x) * 4 + 3] / 255);
+        px[(y * N + x) * 4 + 3] = Math.round(a * 255);
+        kept += a;
+      }
+    }
+    // 幾乎什麼都沒留、或幾乎整張都留（等於沒去背）都算失敗
+    if(kept < N * N * 0.04 || kept > N * N * 0.96) return null;
     ctx.putImageData(id, 0, 0);
     const out = document.createElement("canvas");
     out.width = out.height = PHOTO_PX;
@@ -809,10 +864,15 @@
         okBtn.disabled = true;
         okBtn.textContent = t("common.processing");
         let cut = null;
-        try { cut = await cutoutHead(img, sel); } catch(err){ console.warn("去背失敗，改用一般照片：", err); }
+        // 有人臉：用人像分割、下巴以下切掉；沒有人臉（卡通、寵物）或人像分割失敗：改用 magic touch
+        if(faceBox){ try { cut = await cutoutHead(img, sel); } catch(err){ console.warn("人像去背失敗：", err); } }
+        if(!cut){
+          if(!objP) hint.textContent = t("pai.cutoutDownloading");
+          try { cut = await cutoutObject(img, sel); } catch(err){ console.warn("去背失敗，改用一般照片：", err); }
+        }
         okBtn.disabled = false;
         okBtn.textContent = t("common.confirmCropping");
-        finish(Object.assign(sel, { cutout: cut }));
+        finish(Object.assign(sel, { cutout: cut, cutFailed: !cut }));
       }
       function finish(v){
         ended = true;
@@ -1001,13 +1061,16 @@
       if(!file || !target) return;
       try {
         const photo = await photoFromFile(file);
+        const cutFailed = !!(photo && photo.cutFailed);
+        if(photo && photo.cutFailed) delete photo.cutFailed;
         if(photo === "retake"){ input.value = ""; input.click(); return; }
         if(!photo) return;
         if(!sbPaiSetPhoto(target, Object.assign(photo, { dirty: true }))){ note(t("pai.photoFull")); return; }
         changed();
         store.set("sb-pai-del", pendingDel().filter(m => m !== target));
         syncPush([target]);
-        say(t("pai.photoSaved", { mood: t("pai.mood." + target) }), { mood: target });
+        if(cutFailed) say(t("pai.cutoutFailed"), { mood: "cry", hold: 6000 });
+        else say(t("pai.photoSaved", { mood: t("pai.mood." + target) }), { mood: target });
       } catch(err){ note(t("pai.photoBad")); }
     });
     render();

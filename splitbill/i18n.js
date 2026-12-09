@@ -1984,7 +1984,9 @@ const I18N = {
     "pai.cropFinding": "正在找臉…（第一次要下載一下）",
     "pai.cropFound": "已經對準臉了，盡量讓頭填滿圓框，可以拖曳、縮放微調",
     "pai.cropNoFace": "找不到臉，請拖曳、縮放，盡量讓頭填滿圓框",
-    "pai.cropCutout": "去背，只留頭",
+    "pai.cropCutout": "去背",
+    "pai.cutoutDownloading": "去背中…第一次要下載約 6 MB，請稍等",
+    "pai.cutoutFailed": "這張沒辦法去背，先用一般照片；可以把要留的部分放在圓框正中間再試一次",
     "pai.outfit.none": "衣服",
     "pai.outfit.bow": "蝴蝶結",
     "pai.outfit.shades": "墨鏡",
@@ -2356,7 +2358,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "412311b75a", "ja": "cff5f0ec59"};
+const SB_LANG_V = {"en": "9afa1fb4de", "ja": "17e53e3fe1"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
