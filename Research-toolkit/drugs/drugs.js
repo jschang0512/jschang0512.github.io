@@ -2773,22 +2773,25 @@ async function mcPickAdd(code) {
 }
 let mcPane = 'ed', mcSugT = 0;        // on a phone: the editor or the card
 // the picks under the Sig box: route, frequency, food, amount and days, all in shorthand
+// on a phone the long rows show the usual picks and the one chosen; the rest wait behind More
+const MC_COMMON = { rt: new Set(['口服', '外用', '舌下', '吸入', '點眼']), fq: new Set(['QD', 'QDAM', 'QDPM', 'HS', 'BID', 'TID', 'QID', 'PRN']), un: new Set(['顆', '粒', '包', 'mL']) };
+const mcAllRows = new Set();
 function mcPk(x, i, form, name) {
   const u = mcUseOf(x, form), st = mcSlots(u), nm = esc(name), fq = mcFqKey(u, st);
-  const radio = (group, attr, list, on) => list.map(([k, label, title]) => `<label class="mc-chip"${title ? ` title="${esc(title)}"` : ''}><input type="radio" name="${group}-${i}" ${attr}="${esc(k)}" data-i="${i}"${on(k) ? ' checked' : ''}><span>${esc(label)}</span></label>`).join('');
+  const radio = (group, attr, list, on, keep) => list.map(([k, label, title]) => `<label class="mc-chip${keep && !keep.has(k) && !on(k) ? ' x' : ''}"${title ? ` title="${esc(title)}"` : ''}><input type="radio" name="${group}-${i}" ${attr}="${esc(k)}" data-i="${i}"${on(k) ? ' checked' : ''}><span>${esc(label)}</span></label>`).join('');
   const stepper = (key, v, label) => `<span class="mc-stp"><button type="button" data-mcstep="${key}" data-dir="-1" data-i="${i}" aria-label="${nm} ${label} ${T('減少', 'less')}">−</button><input type="text" inputmode="decimal" ${key === 'n' ? `data-mcf="n"` : `data-mcsq="${key.slice(2)}"`} data-i="${i}" value="${esc(v)}" maxlength="6" aria-label="${nm} ${label}"><button type="button" data-mcstep="${key}" data-dir="1" data-i="${i}" aria-label="${nm} ${label} ${T('增加', 'more')}">+</button></span>`;
   const on = st.list.filter((a) => a.on), same = on.every((a) => mcNum(a.q) === mcNum(on[0].q)), slotMode = mcUsesSlots(u) && on.length;
   const each = slotMode ? (same ? on[0].q : '') : u.qty;
   const rtKey = MC_ROUTE.find((a) => a[0] === u.route || a[1] === u.route), unKey = MC_UNIT.find((a) => a[0] && (a[0] === u.unit || a[1] === u.unit));
-  const row = (label, body) => `<div class="mc-qr mc-pr"><span class="mc-rl">${label}</span><span class="mc-cs">${body}</span></div>`;
+  const row = (label, body, key) => { const more = key && / class="mc-chip x"/.test(body); return `<div class="mc-qr mc-pr${more && mcAllRows.has(key) ? ' all' : ''}"${key ? ` data-mcrow="${key}"` : ''}><span class="mc-rl">${label}</span><span class="mc-cs">${body}${more ? `<button type="button" class="mc-chip mc-mo" data-mcmo="${key}" aria-expanded="${mcAllRows.has(key)}">${mcAllRows.has(key) ? T('收起', 'Less') : T('更多…', 'More…')}</button>` : ''}</span></div>`; };
   const slotCards = `<div class="mc-qr">${MC_SLOT.map(([k, zh, e]) => { const q = mcSlotQty(u, k), o = !!q && mcNum(q) !== 0; return `<div class="mc-sc s-${k}${o ? ' on' : ''}"><span class="mc-sl">${MC_SL_AB[k]} <small>${T(zh, e)}</small></span>${stepper(`s:${k}`, o ? q : '0', MC_SL_AB[k])}</div>`; }).join('')}</div>`;
   return `
-    ${row(T('途徑', 'Route'), radio('mcrt', 'data-mcrt', MC_ROUTE.map((a, j) => [a[0], MC_SIG_RT[j], T(a[0], a[1])]), (k) => rtKey && rtKey[0] === k))}
-    ${row(T('頻次', 'Freq'), `<span class="mc-fq">${radio('mcfq', 'data-mcfq', MC_FQ.map(([k, zh]) => [k, k, T(zh, MC_FQ_EN[k])]), (k) => k === fq)}</span>`)}
+    ${row(T('途徑', 'Route'), radio('mcrt', 'data-mcrt', MC_ROUTE.map((a, j) => [a[0], MC_SIG_RT[j], T(a[0], a[1])]), (k) => rtKey && rtKey[0] === k, MC_COMMON.rt), 'rt')}
+    ${row(T('頻次', 'Freq'), `<span class="mc-fq">${radio('mcfq', 'data-mcfq', MC_FQ.map(([k, zh]) => [k, k, T(zh, MC_FQ_EN[k])]), (k) => k === fq, MC_COMMON.fq)}</span>`, 'fq')}
     ${u.fm === 'week' ? row(T('星期', 'Days'), MC_WD.map(([k], j) => `<label class="mc-chip"><input type="checkbox" data-mcwd="${k}" data-i="${i}"${u.wd.includes(k) ? ' checked' : ''}><span>${MC_SIG_WD[j]}</span></label>`).join('')) : ''}
     ${u.fm === 'prn' ? row('PRN', `<span class="mc-tx2">Q</span><input type="text" inputmode="numeric" class="mc-num" data-mcp="pi" data-i="${i}" value="${esc(u.pi)}" maxlength="3" aria-label="${nm} ${T('間隔小時', 'hours apart')}"><span class="mc-tx2">H · max</span><input type="text" inputmode="numeric" class="mc-num" data-mcp="pm" data-i="${i}" value="${esc(u.pm)}" maxlength="3" aria-label="${nm} ${T('每天最多次數', 'most times a day')}"><span class="mc-tx2">/day</span>`) : ''}
     ${row(T('飯前後', 'Meals'), radio('mcml', 'data-mcml', MC_ML_SIG.map(([k, l]) => [k, l, T((MC_MEAL.find((a) => a[0] === k) || [])[1], (MC_MEAL.find((a) => a[0] === k) || [])[2])]), (k) => k === u.meal))}
-    ${row(T('每次', 'Each'), `${stepper('n', each === '' ? '—' : each, T('每次', 'each dose'))}${radio('mcun', 'data-mcun', MC_UNIT.filter((a) => a[0]).map((a) => [a[0], MC_SIG_UN[MC_UNIT.indexOf(a)], T(a[0], a[1])]), (k) => unKey && unKey[0] === k)}`)}
+    ${row(T('每次', 'Each'), `${stepper('n', each === '' ? '—' : each, T('每次', 'each dose'))}${radio('mcun', 'data-mcun', MC_UNIT.filter((a) => a[0]).map((a) => [a[0], MC_SIG_UN[MC_UNIT.indexOf(a)], T(a[0], a[1])]), (k) => unKey && unKey[0] === k, MC_COMMON.un)}`, 'un')}
     ${row(T('天數', 'Days'), `<input type="text" inputmode="numeric" class="mc-num" data-mcf="d" data-i="${i}" value="${esc(u.days)}" maxlength="4" aria-label="${nm} ${T('天數', 'days')}">${radio('mcdy', 'data-mcdy', ['7', '14', '28', '30'].map((d) => [d, `${d}d`, '']), (k) => k === u.days)}`)}
     ${slotMode ? `<details class="mc-each"${same ? '' : ' open'}><summary>${T('各時段不同劑量', 'A different amount at each time')}</summary>${slotCards}</details>` : ''}`;
 }
@@ -3346,6 +3349,12 @@ $('vCard').addEventListener('keydown', (e) => {
 });
 $('vCard').addEventListener('click', (e) => {
   const pk = e.target.closest('[data-mcpick]'); if (pk) { mcPickAdd(pk.dataset.mcpick); return; }
+  const mo = e.target.closest('[data-mcmo]');
+  if (mo) {
+    const k = mo.dataset.mcmo, open = !mcAllRows.has(k); if (open) mcAllRows.add(k); else mcAllRows.delete(k);
+    document.querySelectorAll(`#vCard [data-mcrow="${k}"]`).forEach((r) => { r.classList.toggle('all', open); const b = r.querySelector('[data-mcmo]'); if (b) { b.setAttribute('aria-expanded', String(open)); b.textContent = open ? T('收起', 'Less') : T('更多…', 'More…'); } });
+    return;
+  }
   const g = e.target.closest('[data-go]'); if (g) { setView('search', true); goCode(g.dataset.go); return; }
   const go = e.target.closest('[data-mcgo]'); if (go) { setView(go.dataset.mcgo); window.scrollTo({ top: 0 }); return; }
   const m = mc(), b = e.target.closest('button'); if (!b) return;

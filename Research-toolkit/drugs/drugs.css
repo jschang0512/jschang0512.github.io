@@ -990,6 +990,11 @@
   .mc-edb { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; }
   .mc-edb svg { width: 15px; height: 15px; flex: none; }
   @media (max-width: 480px) { .mc-edb { width: 32px; padding: 0; justify-content: center; } .mc-edb span { display: none; } .mc-list li { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px 8px; } .mc-list .mc-pic { width: 36px; height: 36px; } }
+  .mc-mo { display: none; cursor: pointer; border-style: dashed; background: none; color: var(--muted); font: inherit; }
+  @media (max-width: 600px) {
+    .mc-pr:not(.all) .mc-chip.x { display: none; }
+    .mc-mo { display: inline-flex; align-items: center; }
+  }
   .mc-sum.sig { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
   /* the editor's parts */
   .mc-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }

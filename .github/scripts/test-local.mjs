@@ -3,8 +3,8 @@
 //   node .github/scripts/test-local.mjs
 // Playwright (the same version as CI) is installed once into a folder outside the repository (~/.cache/rt-tests),
 // the two test scripts are run from there against this checkout, and a local server on port 8765 is started if none
-// is running. The browser is Microsoft Edge by default; CHANNEL=chrome uses Chrome, CHANNEL=chromium downloads
-// Playwright's own Chromium. ONLY=smoke, ONLY=drugs, ONLY=phd or ONLY=splitbill runs one of them.
+// is running. The browser is Playwright's own Chromium by default (downloaded once, and kept apart from Edge and
+// Chrome updates); CHANNEL=msedge or CHANNEL=chrome uses an installed browser instead. ONLY=smoke, ONLY=drugs, ONLY=phd or ONLY=splitbill runs one of them.
 import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -13,7 +13,7 @@ import { execSync, spawn, spawnSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, '../..');
 const cache = join(homedir(), '.cache', 'rt-tests'), PW = '1.49.1', PORT = 8765, BASE = `http://localhost:${PORT}`;
-const channel = process.env.CHANNEL || 'msedge', only = process.env.ONLY || '';
+const channel = process.env.CHANNEL || 'chromium', only = process.env.ONLY || '';
 
 mkdirSync(cache, { recursive: true });
 if (!existsSync(join(cache, 'node_modules', 'playwright'))) {

@@ -258,6 +258,68 @@ await test('batch filters and the medication card', async () => {
   ok(JSON.stringify(undo) === JSON.stringify([undo[0], true, 0, true, true]) && undo[0] >= 0, 'undo: ' + JSON.stringify(undo));
   return p;
 });
+await test('medication card: adding from the card, the three styles and the page hint', async () => {
+  const p = await open('?view=card');
+  await p.waitForSelector('#mcAddQ', { timeout: 15000 });
+  // a code typed on the card itself is offered and added
+  await p.fill('#mcAddQ', 'AC57265100');
+  await p.waitForSelector('#mcSug [data-mcpick="AC57265100"]', { timeout: 10000 });
+  await p.press('#mcAddQ', 'Enter');
+  await p.waitForSelector('#mcard .mc-b', { timeout: 10000 });
+  await p.fill('#mcAddQ', 'A10BA02');
+  await p.waitForSelector('#mcSug [data-mcpick]', { timeout: 10000 });
+  await p.click('#mcSug [data-mcpick]:not([disabled])');
+  await p.waitForFunction(() => document.querySelectorAll('#mcard .mc-b').length === 2);
+  // each style draws its own blocks, on screen and as a picture
+  const styles = await p.evaluate(async () => {
+    const out = {};
+    for (const [t, sel] of [['std', '.mc-b'], ['list', '.mc-ls tbody tr'], ['band', '.mc-bd']]) {
+      mc().tpl = t; save(); await renderCard();
+      const c = await mcCanvas(false), ph = await mcCanvas(true);
+      out[t] = [document.querySelectorAll('#mcard ' + sel).length, document.getElementById('mcard').classList.contains('t-' + t), c.width, ph.width, c.height > 400];
+    }
+    mc().tpl = 'std'; save(); await renderCard();
+    return out;
+  });
+  for (const [t, v] of Object.entries(styles)) ok(JSON.stringify(v) === JSON.stringify([2, true, 1080, 900, true]), `style ${t}: ${JSON.stringify(v)}`);
+  // the footer names the data and says something different on each version; the date is not repeated there
+  const foot = await p.evaluate(async () => {
+    const pub = document.querySelector('#mcard .mc-foot').innerText;
+    mc().ver = 'pro'; save(); await renderCard();
+    const pro = document.querySelector('#mcard .mc-foot').innerText; mc().ver = 'pub'; save(); await renderCard();
+    return [pub, pro];
+  });
+  ok(foot[0] !== foot[1] && !/製表|Made /.test(foot[0]) && /台灣藥品速查|Taiwan drug lookup/.test(foot[0]), 'card footer: ' + JSON.stringify(foot));
+  // a long card in the framed style suggests the compact list, and the button switches to it
+  const fit = await p.evaluate(() => [mcLong(6), mcLong(7), (mc().tpl = 'list', mcLong(40)), (mc().tpl = 'std', true)]);
+  ok(JSON.stringify(fit) === '[false,true,false,true]', 'page hint: ' + JSON.stringify(fit));
+  return p;
+});
+
+await test('phone: the card editor folds rare picks behind More, and the compact list stacks', async () => {
+  const p = await open('?view=card', true);
+  await p.waitForSelector('#mcAddQ', { timeout: 15000 });
+  await p.evaluate(async () => { mc().items = [{ c: 'AC57265100' }]; save(); await renderCard(); });
+  await p.click('[data-mcopen="0"]');
+  await p.waitForSelector('[data-mcmo="fq"]');
+  const seen = () => p.evaluate(() => [...document.querySelectorAll('#vCard [data-mcrow="fq"] label.mc-chip')].filter((e) => e.offsetParent).length);
+  const before = await seen();
+  await p.click('[data-mcmo="fq"]');
+  const after = await seen();
+  ok(before < after && after === await p.evaluate(() => MC_FQ.length), `More: ${before} then ${after}`);
+  // a rare pick, once chosen, stays in sight with the row folded again
+  await p.check('[data-mcfq="Q8H"][data-i="0"]', { force: true });
+  await p.waitForFunction(() => /Q8H/.test(document.getElementById('mcSig-0')?.value || ''));
+  await p.click('[data-mcmo="fq"]');
+  ok(await p.evaluate(() => !!document.querySelector('[data-mcfq="Q8H"][data-i="0"]').closest('label').offsetParent), 'the chosen rare pick was hidden');
+  // the compact list on a narrow card: no header row, one block per drug
+  await p.evaluate(async () => { mc().tpl = 'list'; save(); await renderCard(); });
+  await p.click('[data-mcpane="pv"]');
+  const list = await p.evaluate(async () => { const t = document.querySelector('#mcard .mc-ls'); return [getComputedStyle(t.querySelector('thead')).display, getComputedStyle(t.querySelector('tbody tr')).display, document.documentElement.scrollWidth <= innerWidth]; });
+  ok(JSON.stringify(list) === '["none","grid",true]', 'narrow list: ' + JSON.stringify(list));
+  return p;
+});
+
 await test('news views and help', async () => {
   const p = await open('?view=alerts');
   ok(!(await p.locator('#newsBar').isHidden()), 'news bar hidden');
