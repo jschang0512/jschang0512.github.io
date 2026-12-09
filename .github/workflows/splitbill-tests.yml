@@ -1,5 +1,6 @@
-# Splitbill ledger tests: split, per-expense debts, who-owes-whom timeline, per-currency pair balance.
-# Pure calculation, no browser or network. Same command locally: node splitbill/tests/ledger-test.mjs
+# Splitbill tests: ledger (split, per-expense debts, who-owes-whom timeline, per-currency pair balance)
+# and pie photo sync (pai-photos.js against an in-memory storage).
+# Pure calculation, no browser or network. Same commands locally: node splitbill/tests/ledger-test.mjs, node splitbill/tests/pai-sync-test.mjs
 name: Splitbill tests
 
 on:
@@ -8,12 +9,14 @@ on:
     paths:
       - "splitbill/currencies.js"
       - "splitbill/expense-form-shared.js"
+      - "splitbill/pai-photos.js"
       - "splitbill/tests/**"
       - ".github/workflows/splitbill-tests.yml"
   pull_request:
     paths:
       - "splitbill/currencies.js"
       - "splitbill/expense-form-shared.js"
+      - "splitbill/pai-photos.js"
       - "splitbill/tests/**"
   workflow_dispatch:
 
@@ -31,3 +34,5 @@ jobs:
           node-version: 22
       - name: Ledger tests
         run: node splitbill/tests/ledger-test.mjs
+      - name: Pie photo sync tests
+        run: node splitbill/tests/pai-sync-test.mjs

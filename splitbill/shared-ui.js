@@ -665,13 +665,16 @@ async function initNotificationBell(sb, myMember){
   const getSeen = () => { try{ return localStorage.getItem(SEEN_KEY) || ""; }catch(e){ return ""; } };
   const markSeen = () => { try{ localStorage.setItem(SEEN_KEY, new Date().toISOString()); }catch(e){} };
 
+  // 角標算到的那幾則未讀的 id：別人刪通知的即時事件也會送到這裡（DELETE 沒辦法用 member_id 篩），
+  // 只有刪到這幾則才需要重算，不然每個人刪通知，線上所有人都要重查一次
+  let badgeIds = new Set();
   async function refreshBadge(){
     let q = sb.from("notifications")
       .select("id,type,title,body,params", { count: "exact" })
       .eq("member_id", myMember.id)
       .eq("is_read", false)
       .order("created_at", { ascending: false })
-      .limit(1);
+      .limit(100);
     const seen = getSeen();
     if(seen) q = q.gt("created_at", seen);
     const { data, count, error } = await q;
@@ -683,6 +686,7 @@ async function initNotificationBell(sb, myMember){
       return;
     }
     const n = count || 0;
+    badgeIds = new Set((data || []).map(x => x.id));
     if(badge){
       badge.textContent = n > 99 ? "99+" : String(n);
       badge.classList.toggle("hidden", n === 0);
@@ -963,7 +967,12 @@ async function initNotificationBell(sb, myMember){
       else if(payload && payload.new) showNotifToast(payload.new);
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter: `member_id=eq.${myMember.id}` }, () => refreshBadge())
-    .on("postgres_changes", { event: "DELETE", schema: "public", table: "notifications" }, () => refreshBadge())
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "notifications" }, (payload) => {
+      const id = payload && payload.old && payload.old.id;
+      if(!id){ refreshBadge(); return; }
+      if(badgeIds.has(id) || badgeIds.size >= 100) refreshBadge(); // 超過 100 則未讀時清單不完整，保守一點照樣重算
+      if(isOpen() && rows.some(x => x.id === id)){ rows = rows.filter(x => x.id !== id); renderList(); }
+    })
     .subscribe();
 }
 
@@ -2182,23 +2191,87 @@ const SB_PAI_MOOD_GROUPS = [
 ];
 const SB_PAI_MOOD_EMOJI = { smile: "🙂", sweet: "☺️", sideeye: "😒", stare: "😐", smirk: "😏", angry: "😠", furious: "🤬",
   shock: "😱", cry: "😢", sob: "😭", sinister: "😈", dead: "😵", joy: "🥳", sleep: "😴" };
-let sbPaiPhotoCache = null;
-function sbPaiPhotos(){
-  if(sbPaiPhotoCache) return sbPaiPhotoCache;
-  let v = {};
-  try { v = JSON.parse(localStorage.getItem(SB_PAI_PHOTO_KEY) || "{}") || {}; } catch(e){}
-  return (sbPaiPhotoCache = v);
+// 照片存在 IndexedDB（v1012 起；之前放 localStorage，會跟記帳資料搶那 5 MB）。
+// 畫派派要同步拿得到，所以整份放在記憶體（sbPaiPhotoCache），開頁時從 IndexedDB 讀進來，
+// 讀好之前 sbPaiPhotosReady() 還沒完成、sbPaiPhotos() 是空的；改的時候先改記憶體、再排隊寫回去。
+// 讀好時發 "sb-pai-photos-changed"，畫好的派派（標題旁、圖鑑）會重畫成照片。
+// sb-pai-has-photos：這台有照片的記號（同步讀得到），讀好之前標題旁先畫一個空的圓，不會先閃一下派派。
+const SB_PAI_DB = "sb-pai", SB_PAI_STORE = "kv";
+let sbPaiPhotoCache = {}, sbPaiPhotoLoaded = false, sbPaiDbP = null, sbPaiWriteChain = Promise.resolve();
+function sbPaiDb(){
+  if(!sbPaiDbP){
+    sbPaiDbP = new Promise((ok, bad) => {
+      if(!window.indexedDB) return bad(new Error("no indexedDB"));
+      const req = indexedDB.open(SB_PAI_DB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(SB_PAI_STORE);
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => bad(req.error);
+      req.onblocked = () => bad(new Error("blocked"));
+    });
+    sbPaiDbP.catch(() => {});
+  }
+  return sbPaiDbP;
 }
-// 存一張（photo＝null 就刪掉）；存不下（空間滿了）回傳 false
-function sbPaiSetPhoto(mood, photo){
-  const all = Object.assign({}, sbPaiPhotos());
-  if(photo) all[mood] = photo; else delete all[mood];
+function sbPaiDbDo(mode, fn){
+  return sbPaiDb().then(db => new Promise((ok, bad) => {
+    const tx = db.transaction(SB_PAI_STORE, mode);
+    const out = fn(tx.objectStore(SB_PAI_STORE));
+    tx.oncomplete = () => ok(out && "result" in out ? out.result : undefined);
+    tx.onerror = () => bad(tx.error);
+    tx.onabort = () => bad(tx.error || new Error("abort"));
+  }));
+}
+const sbPaiHasMark = on => { try { if(on) localStorage.setItem("sb-pai-has-photos", "1"); else localStorage.removeItem("sb-pai-has-photos"); } catch(e){} };
+const sbPaiLegacy = () => { try { return JSON.parse(localStorage.getItem(SB_PAI_PHOTO_KEY) || "null"); } catch(e){ return null; } };
+let sbPaiUseLS = false; // 沒有 IndexedDB（少數瀏覽器的無痕模式）：退回 localStorage
+const sbPaiReadyP = (async () => {
+  let v = null;
   try {
-    if(Object.keys(all).length) localStorage.setItem(SB_PAI_PHOTO_KEY, JSON.stringify(all));
-    else localStorage.removeItem(SB_PAI_PHOTO_KEY);
-  } catch(e){ return false; }
+    v = await sbPaiDbDo("readonly", st => st.get("photos"));
+    const old = sbPaiLegacy();
+    if(old && Object.keys(old).length){
+      // 舊版放在 localStorage：搬進 IndexedDB（兩邊都有就以 IndexedDB 為準），寫好才刪
+      if(!v || !Object.keys(v).length){ v = old; await sbPaiDbDo("readwrite", st => st.put(v, "photos")); }
+      try { localStorage.removeItem(SB_PAI_PHOTO_KEY); } catch(e){}
+    }
+  } catch(e){
+    console.warn("派派照片改用 localStorage（IndexedDB 不能用）：", e);
+    sbPaiUseLS = true;
+    v = sbPaiLegacy();
+  }
+  // 讀的時候已經有人改過（極少數：讀好之前就存了照片）：以記憶體為準
+  if(!sbPaiPhotoLoaded) sbPaiPhotoCache = Object.assign({}, v || {}, sbPaiPhotoCache);
+  sbPaiPhotoLoaded = true;
+  sbPaiHasMark(Object.keys(sbPaiPhotoCache).length > 0);
+  if(Object.keys(sbPaiPhotoCache).length || localStorage.getItem("sb-pai-use-photos") === "1"){
+    const fire = () => document.dispatchEvent(new Event("sb-pai-photos-changed"));
+    if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", fire); else fire();
+  }
+})();
+function sbPaiPhotosReady(){ return sbPaiReadyP; }
+function sbPaiPhotos(){ return sbPaiPhotoCache; }
+// 存一張（photo＝null 就刪掉）。記憶體馬上改好；寫進 IndexedDB 排隊做，寫失敗（空間滿了）會發 "sb-pai-photos-save-failed"
+function sbPaiSetPhoto(mood, photo){
+  const all = Object.assign({}, sbPaiPhotoCache);
+  if(photo) all[mood] = photo; else delete all[mood];
+  if(sbPaiUseLS){
+    try {
+      if(Object.keys(all).length) localStorage.setItem(SB_PAI_PHOTO_KEY, JSON.stringify(all));
+      else localStorage.removeItem(SB_PAI_PHOTO_KEY);
+    } catch(e){ return false; }
+  } else {
+    const snap = all;
+    sbPaiWriteChain = sbPaiWriteChain.then(() => sbPaiReadyP).then(() => sbPaiDbDo("readwrite", st => st.put(snap, "photos")))
+      .catch(e => { console.warn("派派照片存不進去：", e); document.dispatchEvent(new Event("sb-pai-photos-save-failed")); });
+  }
   sbPaiPhotoCache = all;
+  sbPaiHasMark(Object.keys(all).length > 0);
   return true;
+}
+// 照片還在讀、但這台有照片：先畫空的圓占位置
+function sbPaiPhotoPending(){
+  if(sbPaiPhotoLoaded) return false;
+  try { return localStorage.getItem("sb-pai-has-photos") === "1" && localStorage.getItem("sb-pai-use-photos") === "1"; } catch(e){ return false; }
 }
 // 設定頁「派派的樣子」：派派（預設）／我的照片。切回派派時照片留著，隨時可以再切回來
 function sbPaiUsePhotos(){
@@ -2252,6 +2325,7 @@ function sbPiePhotoSVG(level, mood, ph, opts){
 }
 window.sbPaiPhotos = sbPaiPhotos;
 window.sbPaiSetPhoto = sbPaiSetPhoto;
+window.sbPaiPhotosReady = sbPaiPhotosReady;
 window.sbPaiPhotoFor = sbPaiPhotoFor;
 window.sbPaiUsePhotos = sbPaiUsePhotos;
 window.sbPaiAccFit = sbPaiAccFit;
@@ -2260,7 +2334,11 @@ window.SB_PAI_MOOD_EMOJI = SB_PAI_MOOD_EMOJI;
 function sbPieMascotSVG(level, mood, preview, opts){
   if(!SB_PIE_MOODS.includes(mood)) mood = ["smile", "smile", "sideeye", "cry", "dead"][Math.min(4, Math.max(0, level))];
   if(!preview) sbPaiMarkSeen(mood);
-  if(!(opts && opts.drawn)){ const ph = sbPaiPhotoFor(mood); if(ph) return sbPiePhotoSVG(level, mood, ph, opts); }
+  if(!(opts && opts.drawn)){
+    const ph = sbPaiPhotoFor(mood);
+    if(ph) return sbPiePhotoSVG(level, mood, ph, opts);
+    if(sbPaiPhotoPending()) return '<svg class="sb-pie sb-pie-photo sb-pie-photo-wait" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="26" fill="none" stroke="var(--logo-1)" stroke-width="2" opacity=".35"/></svg>';
+  }
   const top ='<path d="M32 33 L9.48 20 A26 26 0 0 1 54.52 20 Z" fill="var(--logo-3)"/>';
   const right = '<path d="M32 33 L54.52 20 A26 26 0 0 1 32 59 Z" fill="var(--logo-2)"/>';
   const leftPath = '<path d="M32 33 L32 59 A26 26 0 0 1 9.48 20 Z" fill="var(--logo-1)"/>';

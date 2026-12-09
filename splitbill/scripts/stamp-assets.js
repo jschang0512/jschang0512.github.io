@@ -38,7 +38,7 @@ function setConst(file, name, value){
 setConst("i18n.js", "SB_LANG_V", { ja: hashOf("i18n-ja.js"), en: hashOf("i18n-en.js") });
 
 // 2. 按需載入的檔案 → version.js
-const onDemand = ["ai-receipt.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "release-notes.js"];
+const onDemand = ["ai-receipt.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
 const assetV = {};
 onDemand.forEach(f => { if(fs.existsSync(path.join(dir, f))) assetV[f] = hashOf(f); });
 setConst("version.js", "SB_ASSET_V", assetV);

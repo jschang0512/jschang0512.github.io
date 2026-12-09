@@ -8,6 +8,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1012",
+    date: "2026-12-09",
+    "zh-Hant": [
+      "派派照片改存在瀏覽器裡容量比較大的地方，放很多張也不會擠到記帳資料；原本的照片會自動搬過去",
+      "派派的照片功能拆成另外一個檔案，只有設定頁和同步時才下載，其他頁面打開更快",
+      "通知的即時更新只在刪到你自己的通知時才重新整理，不會因為別人刪通知一直重查"
+    ],
+    "ja": [
+      "パイパイの写真をブラウザ内の容量が大きい場所に保存するようにしました。たくさん入れても家計簿のデータを圧迫しません。これまでの写真は自動で移します",
+      "パイパイの写真機能を別のファイルに分け、設定ページと同期のときだけ読み込むので、ほかのページが速く開きます",
+      "通知のリアルタイム更新は、自分の通知が削除されたときだけ再読み込みするようにしました"
+    ],
+    "en": [
+      "Pie photos are now stored in a larger space in your browser, so many photos won't crowd out your expense data. Existing photos move over automatically",
+      "The pie photo features now live in a separate file that only loads on the settings page or when syncing, so other pages open faster",
+      "Live notification updates now only refresh when one of your own notifications is deleted, instead of every time anyone deletes one"
+    ]
+  },
+  {
     version: "1011",
     date: "2026-12-09",
     "zh-Hant": [
