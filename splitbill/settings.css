@@ -668,3 +668,20 @@ html body .sb-pai-fit-size{ display:flex; flex-direction:column; gap:4px; font-s
 html body .sb-pai-fit-size input{ width:100%; accent-color:var(--btn-primary); }
 html body .sb-pai-fit-ctl .sbs-btn{ align-self:flex-start; }
 html body .sb-pai-fit-size output{ font-weight:500; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+/* 裁切已經去背的圖：棋盤格底，看得出透明的地方 */
+html body #paiCropModal .avatar-crop-stage.is-clear{ background:repeating-conic-gradient(#d9d9e0 0 25%, #fff 0 50%) 0 0/20px 20px; }
+html body .sb-pai-crop-cut[hidden]{ display:none; }
+/* 調整哪一張照片的配件 */
+html body .sb-pai-fit-pick{ display:flex; flex-wrap:wrap; gap:6px; padding:0 var(--sbs-pad) 10px; }
+html body .sb-pai-fit-chip{
+  min-height:32px; padding:4px 12px; border-radius:999px; border:1.5px solid transparent;
+  background:color-mix(in srgb, var(--btn-primary) 8%, transparent); color:var(--ink-soft); font:inherit; font-size:13px; font-weight:600; cursor:pointer;
+}
+html body .sb-pai-fit-chip.is-on{ border-color:var(--btn-primary); color:var(--ink); background:color-mix(in srgb, var(--btn-primary) 16%, transparent); }
+html body .sb-pai-fit-chip:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+/* 調整配件位置：圖放大（約六成寬），右邊滑桿收窄 */
+html body .sb-pai-fit-row{ flex-wrap:nowrap; gap:12px; }
+html body .sb-pai-fit-stage{ width:min(240px, 60%); height:auto; aspect-ratio:1 / 1; padding:14px; }
+html body .sb-pai-fit-ctl{ flex:1 1 0; min-width:0; max-width:180px; gap:12px; }
+html body .sb-pai-fit-size{ font-size:12px; }
+html body .sb-pai-fit-ctl .sbs-btn{ align-self:stretch; justify-content:center; }

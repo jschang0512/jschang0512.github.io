@@ -1954,7 +1954,8 @@ const I18N = {
     "pai.wardrobe": "衣櫃（看過越多表情，解鎖越多衣服）",
     "pai.wardrobeNote": "節日或下雨、太冷太熱時，標題旁的派派會先戴節日或天氣的配件",
     "pai.fitTitle": "調整配件位置",
-    "pai.fitHint": "在圖上拖曳配件移動位置，用滑桿調整大小和角度；衣服、天氣和節日配件都會一起套用",
+    "pai.fitHint": "每張照片各自調整：在圖上拖曳配件移動位置，用滑桿調整大小和角度；沒放照片的表情跟著微笑那張",
+    "pai.fitWhich": "要調整哪一張",
     "pai.fitSize": "大小",
     "pai.fitAngle": "角度",
     "pai.fitReset": "重設",
@@ -2355,7 +2356,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "034827b948", "ja": "504ace353b"};
+const SB_LANG_V = {"en": "412311b75a", "ja": "cff5f0ec59"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

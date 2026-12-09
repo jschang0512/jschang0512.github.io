@@ -489,16 +489,24 @@
     for(const m of moods){
       const loc = sbPaiPhotos()[m], rem = man.moods[m];
       if(loc && loc.src){
-        if(!loc.dirty && rem && rem.f === loc.f) continue;
+        if(!loc.dirty && rem && rem.f === loc.f){
+          if(loc.fitDirty){
+            rem.fit = loc.fit;
+            touched = true;
+            const now = sbPaiPhotos()[m];
+            if(now && now.f === loc.f && JSON.stringify(now.fit) === JSON.stringify(loc.fit)) sbPaiSetPhoto(m, Object.assign({}, now, { fitDirty: undefined }));
+          }
+          continue;
+        }
         const f = "pai-" + m + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (loc.free ? ".png" : ".jpg");
         const blob = await (await fetch(loc.src)).blob();
         const { error } = await c.bucket.upload(c.uid + "/" + f, blob, { contentType: loc.free ? "image/png" : "image/jpeg", cacheControl: "31536000", upsert: false });
         if(error) throw error;
         if(rem && rem.f) stale.push(rem.f);
-        man.moods[m] = { f, free: !!loc.free };
+        man.moods[m] = { f, free: !!loc.free, fit: loc.fit };
         // 上傳的時候使用者又換了一張：不要蓋掉，下一輪再傳
         const now = sbPaiPhotos()[m];
-        if(now && now.src === loc.src) sbPaiSetPhoto(m, { src: loc.src, free: !!loc.free, f });
+        if(now && now.src === loc.src) sbPaiSetPhoto(m, { src: loc.src, free: !!loc.free, f, fit: now.fit, fitDirty: JSON.stringify(now.fit) !== JSON.stringify(loc.fit) || undefined });
         touched = true;
       } else if(del.includes(m)){
         if(rem){ if(rem.f) stale.push(rem.f); delete man.moods[m]; touched = true; }
@@ -506,7 +514,6 @@
     }
     if(touched){
       man.on = sbPaiUsePhotos();
-      man.fit = sbPaiAccFit();
       man.updated = Date.now();
       await writeManifest(c, man);
       store.set("sb-pai-synced", man.updated);
@@ -535,26 +542,25 @@
     for(const m of SB_PIE_MOODS){
       const loc = sbPaiPhotos()[m], rem = man.moods[m];
       if(del.includes(m)){ toPush.push(m); continue; }
-      if(loc && (loc.dirty || !loc.f)){ toPush.push(m); continue; }
+      if(loc && (loc.dirty || !loc.f || loc.fitDirty)){ toPush.push(m); continue; }
       if(rem){
-        if(loc && loc.f === rem.f) continue;
+        if(loc && loc.f === rem.f){
+          if(JSON.stringify(loc.fit || null) !== JSON.stringify(rem.fit || null)){ sbPaiSetPhoto(m, Object.assign({}, loc, { fit: rem.fit })); changed = true; }
+          continue;
+        }
         const r = await fetch(pubUrl(c, rem.f));
         if(!r.ok) continue;
         const src = await blobToDataURL(await r.blob());
-        if(sbPaiSetPhoto(m, { src, free: !!rem.free, f: rem.f })) changed = true;
+        if(sbPaiSetPhoto(m, { src, free: !!rem.free, f: rem.f, fit: rem.fit })) changed = true;
       } else if(loc){
         sbPaiSetPhoto(m, null); // 別台刪掉了
         changed = true;
       }
     }
     // 「派派／我的照片」也跟著帳號走（本機剛切換、還沒傳上去的就以本機為準）
-    if(!store.get("sb-pai-on-dirty", false)){
-      if(typeof man.on === "boolean" && man.on !== sbPaiUsePhotos()){ setUsePhotos(man.on, true); changed = true; }
-      const lf = sbPaiAccFit();
-      if(man.fit && isFinite(man.fit.x) && (man.fit.x !== lf.x || man.fit.y !== lf.y || man.fit.s !== lf.s || (man.fit.r || 0) !== lf.r)){
-        try { localStorage.setItem("sb-pai-acc-fit", JSON.stringify(man.fit)); } catch(e){}
-        changed = true;
-      }
+    if(!store.get("sb-pai-on-dirty", false) && typeof man.on === "boolean" && man.on !== sbPaiUsePhotos()){
+      setUsePhotos(man.on, true);
+      changed = true;
     }
     store.set("sb-pai-synced", man.updated || 0);
     if(changed) photosChanged();
@@ -598,17 +604,14 @@
     c.width = c.height = PHOTO_PX;
     const ctx = c.getContext("2d");
     ctx.imageSmoothingQuality = "high";
-    if(free){
-      const s = Math.min(PHOTO_PX / w, PHOTO_PX / h);
-      ctx.drawImage(img, (PHOTO_PX - w * s) / 2, (PHOTO_PX - h * s) / 2, w * s, h * s);
-      return { src: c.toDataURL("image/png"), free: true };
-    }
-    const side = Math.min(w, h);
-    const pick = await cropDialog(img, { cx: w / 2, cy: h / 2, side });
+    // 每張都進裁切視窗。已經去背的圖（四角透明）一開始整張放進框裡、可以縮得比框小，存成透明 PNG
+    const side = free ? Math.max(w, h) : Math.min(w, h);
+    const pick = await cropDialog(img, { cx: w / 2, cy: h / 2, side }, { transparent: free });
     if(!pick || pick === "retake") return pick;
     if(pick.cutout) return pick.cutout;
-    ctx.drawImage(img, pick.cx - pick.side / 2, pick.cy - pick.side / 2, pick.side, pick.side, 0, 0, PHOTO_PX, PHOTO_PX);
-    return { src: c.toDataURL("image/jpeg", 0.85) };
+    const k = PHOTO_PX / pick.side;
+    ctx.drawImage(img, -(pick.cx - pick.side / 2) * k, -(pick.cy - pick.side / 2) * k, w * k, h * k);
+    return free ? { src: c.toDataURL("image/png"), free: true } : { src: c.toDataURL("image/jpeg", 0.85) };
   }
 
   // ---------- 找臉：MediaPipe 臉部偵測，在手機上跑、照片不會傳出去 ----------
@@ -713,8 +716,9 @@
 
   // ---------- 裁切視窗：先放整張照片，找到臉就自動對準，使用者可以再拖曳、縮放 ----------
   // 回傳 { cx, cy, side }、"retake"（重新選）或 null（關掉）
-  function cropDialog(img, start){
-    const W = img.naturalWidth, H = img.naturalHeight, maxSide = Math.min(W, H);
+  function cropDialog(img, start, opts){
+    const clear = !!(opts && opts.transparent);
+    const W = img.naturalWidth, H = img.naturalHeight, maxSide = clear ? Math.max(W, H) : Math.min(W, H);
     let modal = document.getElementById("paiCropModal");
     if(!modal){
       modal = document.createElement("div");
@@ -740,14 +744,18 @@
     const cutBox = modal.querySelector(".sb-pai-crop-cut input");
     modal.querySelector(".sb-pai-crop-cut span").textContent = t("pai.cropCutout");
     cutBox.checked = store.get("sb-pai-cutout", true);
+    modal.querySelector(".sb-pai-crop-cut").hidden = clear; // 本來就去背了
+    stage.classList.toggle("is-clear", clear);
     const okBtn = modal.querySelector('[data-act="ok"]');
     okBtn.disabled = false;
     let faceBox = null;
     let st = Object.assign({}, start), touched = false, ended = false;
     const clamp = () => {
       st.side = Math.min(maxSide, Math.max(maxSide / 8, st.side));
-      st.cx = Math.min(W - st.side / 2, Math.max(st.side / 2, st.cx));
-      st.cy = Math.min(H - st.side / 2, Math.max(st.side / 2, st.cy));
+      // 框比圖小：框不能跑出圖；框比圖大（去背圖縮小）：圖不能跑出框
+      const lim = (c, len) => { const a = st.side / 2, b = len - st.side / 2; return Math.min(Math.max(a, b), Math.max(Math.min(a, b), c)); };
+      st.cx = lim(st.cx, W);
+      st.cy = lim(st.cy, H);
     };
     const draw = () => {
       clamp();
@@ -797,7 +805,7 @@
       async function confirm(){
         const sel = Object.assign({}, st, { box: faceBox });
         store.set("sb-pai-cutout", cutBox.checked);
-        if(!cutBox.checked) return finish(sel);
+        if(clear || !cutBox.checked) return finish(sel);
         okBtn.disabled = true;
         okBtn.textContent = t("common.processing");
         let cut = null;
@@ -897,11 +905,19 @@
     // ---- 調整配件位置：在大圖上拖曳配件、滑桿調大小；放開才存（也跟著帳號同步）----
     const clampFit = f => ({ x: Math.max(-20, Math.min(20, f.x)), y: Math.max(-20, Math.min(20, f.y)), s: Math.max(0.6, Math.min(1.6, f.s)), r: Math.max(-45, Math.min(45, f.r || 0)) });
     const fitOutfit = () => sbPaiOutfit() || "bow"; // 沒穿衣服時拿蝴蝶結來對位置
-    const fitSVG = f => sbPieMascotSVG(0, "smile", true, { outfit: fitOutfit(), fit: f });
+    // 每張照片各自調：要調哪一張（有自己照片的表情，微笑排第一）
+    let fitMood = "smile";
+    const fitMoods = () => SB_PIE_MOODS.filter(m => sbPaiPhotos()[m]);
+    const fitTarget = () => { const list = fitMoods(); if(!list.includes(fitMood)) fitMood = list[0] || "smile"; return fitMood; };
+    const curFit = () => { const e = sbPaiPhotos()[fitTarget()]; const f = e && e.fit; return f && isFinite(f.x) ? { x: f.x, y: f.y, s: f.s, r: f.r || 0 } : sbPaiAccFit(); };
+    const fitSVG = f => sbPieMascotSVG(0, fitTarget(), true, { outfit: fitOutfit(), fit: f });
     function fitHTML(){
-      const f = sbPaiAccFit();
+      const f = curFit(), list = fitMoods();
       return '<div class="sb-pai-fit"><p class="sb-pai-wd-title">' + escapeHtml(t("pai.fitTitle")) + '</p>'
         + '<p class="sb-pai-photo-wd-note">' + escapeHtml(t("pai.fitHint")) + '</p>'
+        + (list.length > 1 ? '<div class="sb-pai-fit-pick" role="radiogroup" aria-label="' + escapeHtml(t("pai.fitWhich")) + '">' + list.map(m =>
+            '<button type="button" role="radio" class="sb-pai-fit-chip' + (m === fitMood ? " is-on" : "") + '" data-fitmood="' + m + '" aria-checked="' + (m === fitMood) + '">'
+            + (SB_PAI_MOOD_EMOJI[m] || "") + " " + escapeHtml(t("pai.mood." + m)) + '</button>').join("") + '</div>' : "")
         + '<div class="sb-pai-fit-row"><div class="sb-pai-fit-stage" tabindex="0" role="application" aria-label="' + escapeHtml(t("pai.fitTitle")) + '">' + fitSVG(f) + '</div>'
         + '<div class="sb-pai-fit-ctl"><label class="sb-pai-fit-size"><span>' + escapeHtml(t("pai.fitSize")) + '</span>'
         + '<input type="range" min="60" max="160" step="2" value="' + Math.round(f.s * 100) + '"></label>'
@@ -911,11 +927,12 @@
     }
     function saveFit(f){
       f = clampFit(f);
-      try { localStorage.setItem("sb-pai-acc-fit", JSON.stringify({ x: +f.x.toFixed(2), y: +f.y.toFixed(2), s: +f.s.toFixed(2), r: Math.round(f.r) })); } catch(e){}
-      store.set("sb-pai-on-dirty", true);
+      const m = fitTarget(), entry = sbPaiPhotos()[m];
+      if(!entry) return;
+      sbPaiSetPhoto(m, Object.assign({}, entry, { fit: { x: +f.x.toFixed(2), y: +f.y.toFixed(2), s: +f.s.toFixed(2), r: Math.round(f.r) }, fitDirty: true }));
       render();
       refreshHeader();
-      syncPush([]);
+      syncPush([m]);
     }
     let fitDrag = null, fitLive = null;
     const fitStage = () => panel.querySelector(".sb-pai-fit-stage");
@@ -925,7 +942,7 @@
       if(!st) return;
       e.preventDefault();
       st.setPointerCapture(e.pointerId);
-      fitDrag = { x: e.clientX, y: e.clientY, f: sbPaiAccFit(), k: 64 / (st.getBoundingClientRect().width || 160) };
+      fitDrag = { x: e.clientX, y: e.clientY, f: curFit(), k: 64 / (st.getBoundingClientRect().width || 160) };
       st.classList.add("is-dragging");
     });
     panel.addEventListener("pointermove", e => {
@@ -940,12 +957,12 @@
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if(!d) return;
       e.preventDefault();
-      const f = sbPaiAccFit();
+      const f = curFit();
       saveFit({ x: f.x + d[0], y: f.y + d[1], s: f.s, r: f.r });
       const st = fitStage(); if(st) st.focus();
     });
     const sliderFit = el => {
-      const f = sbPaiAccFit(), v = Number(el.value);
+      const f = curFit(), v = Number(el.value);
       if(el.closest(".sb-pai-fit-rot")){
         const out = el.closest(".sb-pai-fit-rot").querySelector("output");
         if(out) out.textContent = v + "°";
@@ -955,7 +972,11 @@
     };
     panel.addEventListener("input", e => { if(e.target.closest(".sb-pai-fit-size")) showFit(sliderFit(e.target)); });
     panel.addEventListener("change", e => { if(e.target.closest(".sb-pai-fit-size")) saveFit(sliderFit(e.target)); });
-    panel.addEventListener("click", e => { if(e.target.closest(".sb-pai-fit-reset")) saveFit({ x: 0, y: 0, s: 1, r: 0 }); });
+    panel.addEventListener("click", e => {
+      if(e.target.closest(".sb-pai-fit-reset")) saveFit({ x: 0, y: 0, s: 1, r: 0 });
+      const chip = e.target.closest(".sb-pai-fit-chip");
+      if(chip){ fitMood = chip.dataset.fitmood; render(); const c = panel.querySelector('.sb-pai-fit-chip[data-fitmood="' + fitMood + '"]'); if(c) c.focus(); }
+    });
     panel.addEventListener("click", wardrobeClick);
     document.addEventListener("sb-pai-outfit-changed", render);
     panel.addEventListener("click", async e => {

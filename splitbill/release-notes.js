@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1009",
+    date: "2026-12-09",
+    "zh-Hant": [
+      "派派照片的配件位置可以每張照片各自調：在「調整配件位置」選要調哪一張，沒放照片的表情跟著微笑那張",
+      "上傳已經去背的圖（例如貼圖）也會進裁切視窗，可以把整張縮小放進圓框"
+    ],
+    "ja": [
+      "パイパイの写真の小物の位置を写真ごとに調整できるようになりました。「小物の位置を調整」で写真を選べます。写真がない表情はにっこりの写真に合わせます",
+      "背景を消した画像（スタンプなど）も切り抜き画面が開き、全体を縮めて円に収められます"
+    ],
+    "en": [
+      "Item position on pie photos can now be set per photo: pick which photo under \"Adjust item position\". Faces without a photo follow the smile photo",
+      "Pictures that are already cut out (like stickers) now open the crop screen too, and can be shrunk to fit the circle"
+    ]
+  },
+  {
     version: "1008",
     date: "2026-12-09",
     "zh-Hant": [

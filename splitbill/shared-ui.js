@@ -2216,7 +2216,8 @@ function sbPaiPhotoFor(mood){
   const k = all.smile ? "smile" : (group.find(m => all[m]) || keys[0]);
   return Object.assign({ borrowed: true }, all[k]);
 }
-// 使用者自己調的配件位置（照片的頭大小、位置都不一樣）：{ x, y 位移（64 格座標）, s 大小倍率, r 旋轉角度 }
+// 配件位置（照片的頭大小、位置都不一樣）：{ x, y 位移（64 格座標）, s 大小倍率, r 旋轉角度 }
+// 每張照片各自存在 sb-pai-photos[mood].fit；借別人照片的表情就用那張的。這裡是沒調過時的預設（舊版存的整體設定）
 function sbPaiAccFit(){
   try {
     const f = JSON.parse(localStorage.getItem("sb-pai-acc-fit") || "null");
@@ -2229,6 +2230,7 @@ function sbPaiFitAcc(acc, fit){
   if(!acc) return "";
   const f = fit || sbPaiAccFit();
   const rot = f.r || 0;
+  if(!isFinite(f.x) || !isFinite(f.y) || !isFinite(f.s)) return acc;
   if(!f.x && !f.y && f.s === 1 && !rot) return acc;
   return '<g transform="translate(' + (32 + f.x) + " " + (33 + f.y) + ") rotate(" + rot + ") scale(" + f.s + ') translate(-32 -33)">' + acc + "</g>";
 }
@@ -2246,7 +2248,7 @@ function sbPiePhotoSVG(level, mood, ph, opts){
     ? '<g class="sb-pie-badge"><circle cx="53" cy="53" r="9" fill="var(--card, #fff)" stroke="var(--logo-1)" stroke-width="1"/><text x="53" y="53" text-anchor="middle" dominant-baseline="central" font-size="11">' + SB_PAI_MOOD_EMOJI[mood] + '</text></g>'
     : "";
   return '<svg class="sb-pie sb-pie-photo lv-' + level + ' mood-' + mood + '" viewBox="0 0 64 64" aria-hidden="true">' + img + crack + crack2
-    + sbPaiFitAcc(sbPieAccessory(mood, opts), opts && opts.fit) + badge + '</svg>';
+    + sbPaiFitAcc(sbPieAccessory(mood, opts), (opts && opts.fit) || ph.fit) + badge + '</svg>';
 }
 window.sbPaiPhotos = sbPaiPhotos;
 window.sbPaiSetPhoto = sbPaiSetPhoto;
