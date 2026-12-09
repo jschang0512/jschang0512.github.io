@@ -1952,7 +1952,38 @@ const I18N = {
     "recap.paiFinalGood": "有借有還的好人，明年也請多指教",
     "recap.paiFinalBusy": "這麼忙的一年，辛苦了。明年見",
     "pai.wardrobe": "衣櫃（看過越多表情，解鎖越多衣服）",
+    "pai.wardrobeNote": "節日或下雨、太冷太熱時，標題旁的派派會先戴節日或天氣的配件",
+    "pai.fitTitle": "調整配件位置",
+    "pai.fitHint": "在圖上拖曳配件移動位置，用滑桿調整大小和角度；衣服、天氣和節日配件都會一起套用",
+    "pai.fitSize": "大小",
+    "pai.fitAngle": "角度",
+    "pai.fitReset": "重設",
     "pai.outfitNone": "不穿",
+    "pai.lookHintPie": "用原本畫的派派；放過的照片會留著，隨時可以切回來",
+    "pai.lookPhoto": "我的照片",
+    "pai.lookPie": "派派",
+    "pai.lookTitle": "派派的樣子",
+    "pai.photoMainTitle": "主要照片（微笑）",
+    "pai.photoMainHint": "其他表情沒放照片時，都用這張再加上表情符號",
+    "pai.photoChoose": "選照片",
+    "pai.photoChange": "換一張",
+    "pai.photoRemoveShort": "拿掉",
+    "pai.photoOthers": "其他表情（選填）：放了就照語氣換成那張",
+    "pai.photoHint": "先放一張微笑的照片就好，登入後會跟著帳號同步到其他裝置",
+    "pai.photoHintSome": "已放 {n} / 14 張，沒放的表情用微笑那張加表情符號",
+    "pai.photoPick": "幫「{mood}」換照片",
+    "pai.photoRemove": "拿掉「{mood}」的照片",
+    "pai.photoClear": "全部拿掉，換回派派",
+    "pai.photoClearConfirm": "要拿掉所有表情的照片，換回原本的派派嗎？",
+    "pai.photoBack": "我回來了！",
+    "pai.photoSaved": "「{mood}」換好了",
+    "pai.photoFull": "這台裝置的空間不夠，存不下這張照片",
+    "pai.photoBad": "這張圖讀不出來，換一張試試",
+    "pai.cropTitle": "裁切派派照片",
+    "pai.cropFinding": "正在找臉…（第一次要下載一下）",
+    "pai.cropFound": "已經對準臉了，盡量讓頭填滿圓框，可以拖曳、縮放微調",
+    "pai.cropNoFace": "找不到臉，請拖曳、縮放，盡量讓頭填滿圓框",
+    "pai.cropCutout": "去背，只留頭",
     "pai.outfit.none": "衣服",
     "pai.outfit.bow": "蝴蝶結",
     "pai.outfit.shades": "墨鏡",
@@ -2324,7 +2355,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "4b6159fcc0", "ja": "e48257f413"};
+const SB_LANG_V = {"en": "034827b948", "ja": "504ace353b"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

@@ -614,3 +614,57 @@ html body .sbs-sublist .sbs-row::before{ left:var(--sbs-pad); }
 html body .sbs-sublist .sbs-title{ font-weight:500; }
 html body .sbs-sublist .filter-hint{ padding-left:var(--sbs-pad); }
 html body .sbs-subhead .sbs-title{ font-size:13px; font-weight:600; color:var(--ink-soft); }
+
+/* 設定頁：派派照片（每種表情換成自己的照片） */
+html body .sb-pai-photo-grid li{ position:relative; }
+html body .sb-pai-photo-grid li.has-photo{ background:color-mix(in srgb, var(--btn-primary) 14%, transparent); }
+html body .sb-pai-photo-pick{
+  display:grid; place-items:center; width:52px; height:52px; padding:4px; border:1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius:50%; background:none; cursor:pointer;
+}
+html body .sb-pai-photo-grid li.has-photo .sb-pai-photo-pick{ border-style:solid; border-color:transparent; }
+html body .sb-pai-photo-pick:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .sb-pai-photo-grid .sb-pie{ width:44px; height:44px; }
+html body .sb-pai-photo-del{
+  position:absolute; top:2px; right:2px; width:24px; height:24px; padding:0; border:0; border-radius:50%;
+  background:color-mix(in srgb, var(--ink) 12%, transparent); color:var(--ink-soft); font-size:12px; line-height:24px; cursor:pointer;
+}
+html body .sb-pai-photo-foot{ display:flex; justify-content:flex-end; padding:0 var(--sbs-pad) 14px; }
+html body .sb-pai-photo-clear{ min-height:36px; padding:6px 12px; border:0; border-radius:10px; background:none; color:var(--danger, #D9443A); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+html body .sb-pai-photo-grid .sb-pai-photo-name{ font-size:12px; font-weight:600; color:var(--ink-soft); line-height:1.3; }
+/* 「派派的樣子」選了我的照片才出現的照片格子（跟上一列連在一起，不另外畫分隔線） */
+html body .sb-pai-photo-panel{ display:block; padding:0; border-top:0; }
+html body .sb-pai-photo-panel[hidden]{ display:none; }
+/* 主要照片（微笑）：放大擺最前面 */
+html body .sb-pai-photo-main{ display:flex; align-items:center; gap:14px; margin:4px var(--sbs-pad) 6px; padding:12px; border-radius:14px; background:color-mix(in srgb, var(--btn-primary) 8%, transparent); }
+html body .sb-pai-photo-main.has-photo{ background:color-mix(in srgb, var(--btn-primary) 14%, transparent); }
+html body .sb-pai-photo-main-pick{ flex:none; width:84px; height:84px; padding:6px; border:1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent); border-radius:50%; background:none; cursor:pointer; }
+html body .sb-pai-photo-main.has-photo .sb-pai-photo-main-pick{ border-color:transparent; }
+html body .sb-pai-photo-main-pick .sb-pie{ width:70px; height:70px; }
+html body .sb-pai-photo-main-body{ display:flex; flex-direction:column; gap:4px; min-width:0; }
+html body .sb-pai-photo-main-title{ font-size:14px; font-weight:700; color:var(--ink); }
+html body .sb-pai-photo-main-hint{ font-size:12px; color:var(--ink-soft); line-height:1.45; }
+html body .sb-pai-photo-main-acts{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+html body .sb-pai-photo-sub{ margin:10px var(--sbs-pad) 0; font-size:13px; font-weight:700; color:var(--ink); }
+/* 裁切視窗：去背只留頭 */
+html body .sb-pai-crop-cut{ display:flex; align-items:center; gap:8px; margin:0 0 14px; font-size:14px; font-weight:600; color:var(--ink); cursor:pointer; }
+html body .sb-pai-crop-cut input{ width:18px; height:18px; margin:0; accent-color:var(--btn-primary); }
+/* 「我的照片」裡的衣櫃 */
+html body .sb-pai-photo-wd{ margin-top:12px; }
+html body .sb-pai-photo-wd .sb-pai-wd{ padding-bottom:6px; }
+html body .sb-pai-photo-wd-note{ margin:0; padding:0 var(--sbs-pad) 12px; font-size:12px; color:var(--ink-soft); line-height:1.45; }
+/* 調整配件位置：大圖拖曳＋大小滑桿 */
+html body .sb-pai-fit{ margin-top:4px; }
+html body .sb-pai-fit-row{ display:flex; align-items:center; gap:16px; padding:0 var(--sbs-pad) 14px; flex-wrap:wrap; }
+html body .sb-pai-fit-stage{
+  flex:none; width:148px; height:148px; padding:18px; border-radius:16px; box-sizing:border-box;
+  background:color-mix(in srgb, var(--btn-primary) 8%, transparent); cursor:grab; touch-action:none; user-select:none;
+}
+html body .sb-pai-fit-stage.is-dragging{ cursor:grabbing; }
+html body .sb-pai-fit-stage:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .sb-pai-fit-stage .sb-pie{ width:100%; height:100%; pointer-events:none; }
+html body .sb-pai-fit-ctl{ display:flex; flex-direction:column; gap:10px; flex:1; min-width:140px; }
+html body .sb-pai-fit-size{ display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; color:var(--ink); }
+html body .sb-pai-fit-size input{ width:100%; accent-color:var(--btn-primary); }
+html body .sb-pai-fit-ctl .sbs-btn{ align-self:flex-start; }
+html body .sb-pai-fit-size output{ font-weight:500; color:var(--ink-soft); font-variant-numeric:tabular-nums; }

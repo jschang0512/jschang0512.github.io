@@ -2169,11 +2169,97 @@ function sbPieHolidaySVG(){
     default: return "";
   }
 }
-// opts：{ weather:true 戴天氣配件（標題旁那顆）, outfit:"bow"… 指定衣服、"none" 不穿 }
+// 使用者自己的派派照片（2026-12）：每種表情可以各放一張，只存在這台裝置（localStorage sb-pai-photos）。
+// 存的是 { mood: { src: dataURL, free: true＝去背圖不裁圓 } }。
+// 主要是微笑那張：沒放的表情就借微笑的照片（沒有微笑才借同一類的、再沒有就隨便一張），
+// 借來的照片右下角貼一個小表情，看得出派派現在的心情。
+const SB_PAI_PHOTO_KEY = "sb-pai-photos";
+const SB_PAI_MOOD_GROUPS = [
+  ["smile", "sweet", "joy", "sleep"],
+  ["sideeye", "stare", "smirk", "sinister"],
+  ["angry", "furious"],
+  ["shock", "cry", "sob", "dead"]
+];
+const SB_PAI_MOOD_EMOJI = { smile: "🙂", sweet: "☺️", sideeye: "😒", stare: "😐", smirk: "😏", angry: "😠", furious: "🤬",
+  shock: "😱", cry: "😢", sob: "😭", sinister: "😈", dead: "😵", joy: "🥳", sleep: "😴" };
+let sbPaiPhotoCache = null;
+function sbPaiPhotos(){
+  if(sbPaiPhotoCache) return sbPaiPhotoCache;
+  let v = {};
+  try { v = JSON.parse(localStorage.getItem(SB_PAI_PHOTO_KEY) || "{}") || {}; } catch(e){}
+  return (sbPaiPhotoCache = v);
+}
+// 存一張（photo＝null 就刪掉）；存不下（空間滿了）回傳 false
+function sbPaiSetPhoto(mood, photo){
+  const all = Object.assign({}, sbPaiPhotos());
+  if(photo) all[mood] = photo; else delete all[mood];
+  try {
+    if(Object.keys(all).length) localStorage.setItem(SB_PAI_PHOTO_KEY, JSON.stringify(all));
+    else localStorage.removeItem(SB_PAI_PHOTO_KEY);
+  } catch(e){ return false; }
+  sbPaiPhotoCache = all;
+  return true;
+}
+// 設定頁「派派的樣子」：派派（預設）／我的照片。切回派派時照片留著，隨時可以再切回來
+function sbPaiUsePhotos(){
+  try { return localStorage.getItem("sb-pai-use-photos") === "1"; } catch(e){ return false; }
+}
+// 這個表情要用的照片：{ src, free, borrowed }；沒選「我的照片」或一張都沒放就是 null（照畫原本的派派）
+function sbPaiPhotoFor(mood){
+  if(!sbPaiUsePhotos()) return null;
+  const all = sbPaiPhotos();
+  if(all[mood]) return Object.assign({ borrowed: false }, all[mood]);
+  const keys = Object.keys(all).filter(k => all[k] && all[k].src);
+  if(!keys.length) return null;
+  // 大部分人只放微笑那張：沒放的表情先用微笑；沒有微笑才借同一類的，再沒有就隨便一張
+  const group = SB_PAI_MOOD_GROUPS.find(g => g.includes(mood)) || [];
+  const k = all.smile ? "smile" : (group.find(m => all[m]) || keys[0]);
+  return Object.assign({ borrowed: true }, all[k]);
+}
+// 使用者自己調的配件位置（照片的頭大小、位置都不一樣）：{ x, y 位移（64 格座標）, s 大小倍率, r 旋轉角度 }
+function sbPaiAccFit(){
+  try {
+    const f = JSON.parse(localStorage.getItem("sb-pai-acc-fit") || "null");
+    if(f && isFinite(f.x) && isFinite(f.y) && isFinite(f.s)) return { x: f.x, y: f.y, s: f.s, r: isFinite(f.r) ? f.r : 0 };
+  } catch(e){}
+  return { x: 0, y: 0, s: 1, r: 0 };
+}
+// 所有配件包一層 transform：以派的中心（32, 33）旋轉、縮放再位移。fit 有給就用（調整時的即時預覽）
+function sbPaiFitAcc(acc, fit){
+  if(!acc) return "";
+  const f = fit || sbPaiAccFit();
+  const rot = f.r || 0;
+  if(!f.x && !f.y && f.s === 1 && !rot) return acc;
+  return '<g transform="translate(' + (32 + f.x) + " " + (33 + f.y) + ") rotate(" + rot + ") scale(" + f.s + ') translate(-32 -33)">' + acc + "</g>";
+}
+// 照片版派派：同樣 64×64，配件、裂痕照樣疊上去
+let sbPiePhotoSeq = 0;
+function sbPiePhotoSVG(level, mood, ph, opts){
+  const id = "sbPiePh" + (++sbPiePhotoSeq);
+  const img = ph.free
+    ? '<image href="' + ph.src + '" x="5" y="6" width="54" height="54" preserveAspectRatio="xMidYMid meet"/>'
+    : '<clipPath id="' + id + '"><circle cx="32" cy="33" r="26"/></clipPath><image href="' + ph.src + '" x="6" y="7" width="52" height="52" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + id + ')"/>'
+      + '<circle cx="32" cy="33" r="26" fill="none" stroke="var(--logo-1)" stroke-width="1.6"/>';
+  const crack = level >= 3 ? '<path class="sb-pie-crack" d="M32 7 L30 17 L34 24 L31 33 L33 41 L31 50 L32 59"/>' : "";
+  const crack2 = level >= 4 ? '<path class="sb-pie-crack" d="M31 33 L22 36 L15 34 M33 41 L42 45 L50 44"/>' : "";
+  const badge = ph.borrowed && SB_PAI_MOOD_EMOJI[mood]
+    ? '<g class="sb-pie-badge"><circle cx="53" cy="53" r="9" fill="var(--card, #fff)" stroke="var(--logo-1)" stroke-width="1"/><text x="53" y="53" text-anchor="middle" dominant-baseline="central" font-size="11">' + SB_PAI_MOOD_EMOJI[mood] + '</text></g>'
+    : "";
+  return '<svg class="sb-pie sb-pie-photo lv-' + level + ' mood-' + mood + '" viewBox="0 0 64 64" aria-hidden="true">' + img + crack + crack2
+    + sbPaiFitAcc(sbPieAccessory(mood, opts), opts && opts.fit) + badge + '</svg>';
+}
+window.sbPaiPhotos = sbPaiPhotos;
+window.sbPaiSetPhoto = sbPaiSetPhoto;
+window.sbPaiPhotoFor = sbPaiPhotoFor;
+window.sbPaiUsePhotos = sbPaiUsePhotos;
+window.sbPaiAccFit = sbPaiAccFit;
+window.SB_PAI_MOOD_EMOJI = SB_PAI_MOOD_EMOJI;
+// opts：{ weather:true 戴天氣配件（標題旁那顆）, outfit:"bow"… 指定衣服、"none" 不穿, drawn:true 一定畫原本的派派 }
 function sbPieMascotSVG(level, mood, preview, opts){
   if(!SB_PIE_MOODS.includes(mood)) mood = ["smile", "smile", "sideeye", "cry", "dead"][Math.min(4, Math.max(0, level))];
   if(!preview) sbPaiMarkSeen(mood);
-  const top = '<path d="M32 33 L9.48 20 A26 26 0 0 1 54.52 20 Z" fill="var(--logo-3)"/>';
+  if(!(opts && opts.drawn)){ const ph = sbPaiPhotoFor(mood); if(ph) return sbPiePhotoSVG(level, mood, ph, opts); }
+  const top ='<path d="M32 33 L9.48 20 A26 26 0 0 1 54.52 20 Z" fill="var(--logo-3)"/>';
   const right = '<path d="M32 33 L54.52 20 A26 26 0 0 1 32 59 Z" fill="var(--logo-2)"/>';
   const leftPath = '<path d="M32 33 L32 59 A26 26 0 0 1 9.48 20 Z" fill="var(--logo-1)"/>';
   const left = level >= 4 ? '<g class="sb-pie-fallen" transform="translate(-5 4) rotate(-12 20 40)">' + leftPath + '</g>' : leftPath;
@@ -2239,6 +2325,7 @@ function sbPieStandaloneSVG(level, mood){
     + ".sb-pie-cheek{fill:#E24B4A;opacity:.55}.sb-pie-blush{fill:#F4A7C0;opacity:.75}.sb-pie-spark{fill:#EF9F27}";
   return sbPieMascotSVG(level, mood, true)
     .replace(/var\((--logo-[123])\)/g, (m, k) => logo[k])
+    .replace(/var\(--card, (#\w+)\)/g, "$1")
     .replace('<svg class="', '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" class="')
     .replace('aria-hidden="true">', 'aria-hidden="true" overflow="visible"><style>' + css + '</style>');
 }

@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1008",
+    date: "2026-12-09",
+    "zh-Hant": [
+      "派派可以換成你自己的照片了：設定 → 通知 → 「派派的樣子」切到「我的照片」，放一張微笑的照片就能用；想要的話其他表情也能各放一張，派派會照語氣換，沒放的就用微笑那張加表情符號；衣櫃的衣服、天氣和節日配件照片也照戴，位置、大小和角度都可以自己調；登入後照片會跟著帳號同步到其他裝置",
+      "選好照片後會自動找臉、對準頭部，再讓你拖曳、縮放微調，也可以勾「去背，只留頭」把背景拿掉；找臉在手機上進行，不會把照片傳給別人分析"
+    ],
+    "ja": [
+      "パイパイを自分の写真にできるようになりました：設定 → 通知 →「パイパイの見た目」で「自分の写真」に切り替えると、にっこりの写真を1枚設定するだけで使えます。ほかの表情にも設定すると口調に合わせて切り替わり、写真がない表情はにっこりの写真に絵文字をつけます。クローゼットの服や天気・祝日の小物も写真に身につけ、位置・大きさ・角度を調整できます。ログイン中は写真がアカウントで他の端末にも同期されます",
+      "写真を選ぶと自動で顔を見つけて頭の部分に合わせ、ドラッグや拡大縮小で微調整できます。「背景を消して頭だけ残す」をオンにすると背景も消せます。顔の検出は端末上で行い、写真を外部で解析することはありません"
+    ],
+    "en": [
+      "The pie can now wear your own photos: switch Settings → Notifications → \"Pie look\" to \"My photos\" and add a smiling photo. You can also add photos for other faces and the pie switches to match its tone; faces without one use the smile photo with an emoji. Wardrobe outfits and weather or holiday items show on your photos too, and you can drag to adjust their position, size and angle. When signed in, your photos sync to your other devices",
+      "After you pick a photo, it finds the face and centers on the head, then lets you drag and zoom to fine-tune. Tick \"Remove background, keep only the head\" to cut out the background. Face finding runs on your phone, so no outside service analyzes your photo"
+    ]
+  },
+  {
     version: "1007",
     date: "2026-12-06",
     "zh-Hant": [
