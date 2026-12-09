@@ -4296,3 +4296,5 @@ html body .xg-leg span{ display:inline-flex; align-items:center; gap:5px; }
 html body .xg-leg b{ color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
 html body .xg-leg i{ width:9px; height:9px; border-radius:2px; }
 html body .xg-hint{ margin:4px 0 0; font-size:11px; color:var(--ink-soft); }
+/* 上方提示不要疊太多：有未讀通知橫幅時，「已自動記錄固定支出」先收起來（通知裡本來就有這幾筆，點了一樣打得開） */
+#curAlertSlot:has(.unread-notif-alert) + .recurring-auto-banner{ display:none; }

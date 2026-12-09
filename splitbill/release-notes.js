@@ -8,6 +8,28 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1013",
+    date: "2026-12-09",
+    "zh-Hant": [
+      "隱私權政策和服務條款更新：拿掉已經停用的系統推播說明，補上天氣、活動、支出留言、派派照片、上傳內容的規則和查詢或刪除個人資料的方式",
+      "銷毀帳號時會一併刪除你的派派照片",
+      "介面整理：更新公告跳出來時派派會先安靜、關掉後再說；幣別頁有未讀通知時不再重複顯示自動記錄的固定支出；月初還沒記帳時不顯示「-100%」和空白日曆；首頁欠款天數標成「欠了幾天」",
+      "修正派派照片有時在卡片上只顯示空圓的問題"
+    ],
+    "ja": [
+      "プライバシーポリシーと利用規約を更新しました。停止したプッシュ通知の説明を削除し、天気、イベント、支出へのコメント、パイパイの写真、アップロードする内容のルール、個人データの開示や削除の方法を追加しました",
+      "アカウントを削除すると、パイパイの写真も削除されるようになりました",
+      "画面の整理：お知らせが開いている間はパイパイが静かにし、閉じてから話します。通貨ページで未読の通知があるときは自動記録の固定支出を重ねて表示しません。月初でまだ記録がないときは「-100%」と空のカレンダーを出しません。ホームの日数は「何日経過」と表示します",
+      "パイパイの写真がカードで空の円になることがある問題を修正しました"
+    ],
+    "en": [
+      "Updated privacy policy and terms: removed the retired system push notifications, and added weather, events, expense comments, pie photos, rules for content you upload, and how to see or delete your personal data",
+      "Deleting your account now deletes your pie photos too",
+      "Interface tidy-up: the pie stays quiet while the What's New dialog is open and speaks after it closes; the currency page no longer repeats auto-recorded fixed costs when you have unread notifications; early in the month with nothing recorded there's no \"-100%\" or empty calendar; the day count on home now reads as days owed",
+      "Fixed pie photos sometimes showing as an empty circle on cards"
+    ]
+  },
+  {
     version: "1012",
     date: "2026-12-09",
     "zh-Hant": [

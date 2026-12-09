@@ -62,6 +62,18 @@
     const c = store.get("sb-pai-auto", null);
     store.set("sb-pai-auto", { day: today(), n: (c && c.day === today() ? c.n : 0) + 1 });
   }
+  // 更新公告這類自己跳出來的對話框：派派正在講的話先收起來，對話框關掉後再講一次
+  let lastSaid = null;
+  document.addEventListener("sb-modal-open", () => {
+    if(!bubbleEl || !lastSaid) return;
+    const again = lastSaid;
+    hide();
+    let tries = 0;
+    (function wait(){
+      if(blocked()){ if(++tries < 40) setTimeout(wait, 1500); return; }
+      say(again.text, Object.assign({}, again.opts, { auto: false, _cb: null, onShown: null }));
+    })();
+  });
   function hide(){
     clearTimeout(bubbleTimer);
     if(!bubbleEl) return;
@@ -106,6 +118,7 @@
     document.body.appendChild(el);
     place(el, btn);
     bubbleEl = el;
+    lastSaid = { text, opts };
     bubbleTimer = setTimeout(hide, opts.action ? 8000 : Math.min(7000, 3200 + text.length * 70));
     return true;
   }

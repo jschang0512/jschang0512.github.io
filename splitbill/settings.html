@@ -35,13 +35,13 @@
 <script src="holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
-<script src="i18n.js?v=58b28accac"></script>
+<script src="i18n.js?v=3ef3f86542"></script>
 <script src="currencies.js?v=7c67460b0e"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=064e3db3ca"></script>
+<script src="version.js?v=21a827c6d6"></script>
 <script src="notif-text.js?v=aa30591492"></script>
-<script src="shared-ui.js?v=42ced038da"></script>
-<script src="paipai.js?v=af4b7a8dcc"></script>
+<script src="shared-ui.js?v=a248017783"></script>
+<script src="paipai.js?v=9f3014c8ad"></script>
 <script src="pai-photos.js?v=af1de761d9"></script>
 <script src="claim.js?v=6fed58526b"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
@@ -1119,6 +1119,22 @@ if(backBtn){
       msg.textContent = t("common.processing"); msg.className = "msg";
       const { error } = await sb.rpc("delete_account");
       if(error){ msg.textContent = t("settings.msg.deleteAccountFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      // 派派照片只有本人用得到：帳號刪掉就一起刪（隱私權政策有寫）。帳號刪成功才刪，免得還沒結清就先沒了照片；
+      // 這時登入憑證還有效，刪得到自己的資料夾。舊版放在公開 avatars 的派派檔也一起清（大頭貼留給群組對帳）
+      try {
+        const uid = currentUser && currentUser.id;
+        if(uid){
+          const pai = sb.storage.from("pai");
+          const { data: mine } = await pai.list(uid, { limit: 1000 });
+          if(mine && mine.length) await pai.remove(mine.map(f => uid + "/" + f.name));
+          const old = sb.storage.from("avatars");
+          const { data: legacy } = await old.list(uid, { limit: 100, search: "pai" });
+          const paiFiles = (legacy || []).map(f => f.name).filter(n => /^pai(\.json|-)/.test(n));
+          if(paiFiles.length) await old.remove(paiFiles.map(n => uid + "/" + n));
+        }
+      } catch(e){ console.warn("派派照片沒刪乾淨：", e); }
+      try { indexedDB.deleteDatabase("sb-pai"); } catch(e){}
+      ["sb-pai-photos", "sb-pai-use-photos", "sb-pai-has-photos", "sb-pai-del", "sb-pai-on-dirty", "sb-pai-synced", "sb-pai-sync-at"].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
       await sb.auth.signOut();
       location.href = "index.html";
     });

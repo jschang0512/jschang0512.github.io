@@ -125,7 +125,7 @@
     const lastTotal = last.reduce((s, e) => s + v(e), 0);
     const mine = k => cur.reduce((s, e) => s + (e[k] || []).filter(x => x.member_id === o.myId).reduce((a, x) => a + twd(x.amount, e.currency), 0), 0);
     const myShare = mine("shares"), myPaid = mine("payers");
-    const pct = lastSame > 0 ? Math.round((total - lastSame) / lastSame * 100) : null;
+    const pct = lastSame > 0 && (total > 0 || !isCur) ? Math.round((total - lastSame) / lastSame * 100) : null;
     const foreign = cur.some(e => (e.currency || "TWD") !== "TWD");
     const pctTxt = pct != null ? "・" + esc(T(isCur ? "dash.vsLast" : "dash.vsPrev", { p: (pct > 0 ? "+" : "") + pct + "%" })) : "";
 
@@ -138,6 +138,10 @@
     html += trendHtml(all, o.myId, now.getFullYear(), now.getMonth(), off);
 
     if(cur.length < 3){
+      if(!cur.length){
+        html += `<p class="hd-few">${esc(T(isCur ? "dash.noBillsYet" : "dash.noBillsPast"))}</p>`;
+        el.innerHTML = html; wireTrend(el, o); play(el); return;
+      }
       html += `<p class="hd-few">${esc(T(isCur ? "dash.fewBills" : "dash.fewBillsPast", { n: cur.length }))}</p>` + calendarHtml(cur, y, m, dim, today, null, Number(el.dataset.mark));
       el.innerHTML = html; wireCalendar(el, cur, y, m, dim, today, o); wireTrend(el, o); play(el); return;
     }

@@ -1713,6 +1713,7 @@ window.sbRenderLatestNotes = sbRenderLatestNotes;
     modal.querySelector("#sbWhatsNewClose").addEventListener("click", close);
     modal.querySelector("#sbWhatsNewOk").addEventListener("click", close);
     modal.classList.add("show");
+    document.dispatchEvent(new Event("sb-modal-open")); // 派派正在講話的話先收起來，關掉後再講
     markSeen();
     modal.querySelector("#sbWhatsNewOk").focus({ preventScroll: true });
   }
@@ -2244,7 +2245,17 @@ const sbPaiReadyP = (async () => {
   sbPaiPhotoLoaded = true;
   sbPaiHasMark(Object.keys(sbPaiPhotoCache).length > 0);
   if(Object.keys(sbPaiPhotoCache).length || localStorage.getItem("sb-pai-use-photos") === "1"){
-    const fire = () => document.dispatchEvent(new Event("sb-pai-photos-changed"));
+    const fire = () => {
+      // 讀好之前畫的占位圓：照原本的表情、選項重畫一次
+      document.querySelectorAll("svg.sb-pie-photo-wait").forEach(el => {
+        let o = {};
+        try { o = JSON.parse(el.getAttribute("data-opts") || "{}") || {}; } catch(e){}
+        const tmp = document.createElement("div");
+        tmp.innerHTML = sbPieMascotSVG(Number(el.getAttribute("data-level")) || 0, el.getAttribute("data-mood") || "smile", true, o);
+        if(tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
+      });
+      document.dispatchEvent(new Event("sb-pai-photos-changed"));
+    };
     if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", fire); else fire();
   }
 })();
@@ -2337,7 +2348,11 @@ function sbPieMascotSVG(level, mood, preview, opts){
   if(!(opts && opts.drawn)){
     const ph = sbPaiPhotoFor(mood);
     if(ph) return sbPiePhotoSVG(level, mood, ph, opts);
-    if(sbPaiPhotoPending()) return '<svg class="sb-pie sb-pie-photo sb-pie-photo-wait" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="33" r="26" fill="none" stroke="var(--logo-1)" stroke-width="2" opacity=".35"/></svg>';
+    if(sbPaiPhotoPending()){
+      let o = "";
+      try { o = JSON.stringify(opts || {}); } catch(e){}
+      return '<svg class="sb-pie sb-pie-photo sb-pie-photo-wait" viewBox="0 0 64 64" aria-hidden="true" data-level="' + (Number(level) || 0) + '" data-mood="' + mood + '" data-opts="' + escapeHtml(o) + '"><circle cx="32" cy="33" r="26" fill="none" stroke="var(--logo-1)" stroke-width="2" opacity=".35"/></svg>';
+    }
   }
   const top ='<path d="M32 33 L9.48 20 A26 26 0 0 1 54.52 20 Z" fill="var(--logo-3)"/>';
   const right = '<path d="M32 33 L54.52 20 A26 26 0 0 1 32 59 Z" fill="var(--logo-2)"/>';
