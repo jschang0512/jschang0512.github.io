@@ -12,13 +12,15 @@ import { chromium } from 'playwright';
 const BASE = (process.env.BASE || 'http://localhost:8765').replace(/\/$/, '');
 const FIX = process.env.FIX || join(dirname(fileURLToPath(import.meta.url)), '../fixtures/tw-drugs');
 const URL0 = `${BASE}/Research-toolkit/drugs/`;
+// the pages follow the browser's language; the checks are written for the Chinese one
+const LOCALE = process.env.LOCALE || 'zh-TW';
 const browser = await chromium.launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
 const results = [];
 
-async function open(path = '', mobile = false) {
+async function open(path = '', mobile = false, locale = LOCALE) {
   const ctx = await browser.newContext(mobile
-    ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }
-    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+    ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale }
+    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', locale });
   // the data come from the fixture; outside images are not needed
   await ctx.route('**/Research-toolkit/data/tw-drugs/**', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
@@ -317,6 +319,30 @@ await test('phone: the card editor folds rare picks behind More, and the compact
   await p.click('[data-mcpane="pv"]');
   const list = await p.evaluate(async () => { const t = document.querySelector('#mcard .mc-ls'); return [getComputedStyle(t.querySelector('thead')).display, getComputedStyle(t.querySelector('tbody tr')).display, document.documentElement.scrollWidth <= innerWidth]; });
   ok(JSON.stringify(list) === '["none","grid",true]', 'narrow list: ' + JSON.stringify(list));
+  return p;
+});
+
+await test('medication card in English, and links in the older format', async () => {
+  const p = await open('?view=card', false, 'en-US');
+  await p.waitForSelector('#mcAddQ', { timeout: 15000 });
+  await p.evaluate(async () => { mc().items = [{ c: 'AC57265100' }, { c: 'BC22890100' }]; save(); await renderCard(); });
+  const en = await p.evaluate(async () => {
+    const out = [];
+    for (const ver of ['pub', 'pro']) for (const tpl of ['std', 'list', 'band']) {
+      mc().ver = ver; mc().tpl = tpl; save(); await renderCard();
+      const card = document.getElementById('mcard'), w = mcRow(mc().items[0]);
+      out.push([ver + '-' + tpl, !!w.en && card.innerText.includes(w.en) && card.innerText.includes(w.name), /[一-鿿]/.test(card.querySelector('.mc-top').innerText + card.querySelector('.mc-foot').innerText)]);
+    }
+    return out;
+  });
+  ok(en.every(([, both, zh]) => both && !zh), 'English card: ' + JSON.stringify(en));
+  // a card shared before the shorter links still opens the same
+  const old = await p.evaluate(async () => {
+    const raw = new TextEncoder().encode(JSON.stringify({ t: 'x', d: '2026-12-01', v: 'pro', s: 'list', i: [{ c: 'AC57265100', rt: '口服', un: '顆', n: '1', d: '7', fm: 'day', sl: { m: '1' } }] }));
+    const z = await mcUnpack('z' + b64u(await mcPipe(raw, new CompressionStream('deflate-raw')))), j = await mcUnpack('j' + b64u(raw));
+    return [z.ver, z.tpl, z.items[0].sl.m, JSON.stringify(z) === JSON.stringify(j)];
+  });
+  ok(JSON.stringify(old) === '["pro","list","1",true]', 'older link: ' + JSON.stringify(old));
   return p;
 });
 

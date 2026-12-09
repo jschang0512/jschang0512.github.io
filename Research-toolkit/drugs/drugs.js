@@ -2681,18 +2681,46 @@ const MC_KEYS = ['c', 'rt', 'un', 'n', 'sl', 'ml', 'd', 'fm', 'ev', 'wd', 'pi', 
 const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
 const mcPipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+// the link holds each drug as a short list in MC_KEYS order, with route, unit and purpose as their place in the
+// pick lists, so the QR code stays sparse enough to scan ('y' squeezed, 'k' plain; older 'z' and 'j' links still open)
+const MC_ENUM = { rt: () => MC_ROUTE, un: () => MC_UNIT, pu: () => MC_PURPOSE };
+const mcSlim = (x) => {
+  const a = MC_KEYS.map((k) => {
+    const v = x[k];
+    if (v == null || v === '') return '';
+    if (MC_ENUM[k]) { const j = MC_ENUM[k]().findIndex((o) => o[0] === v || o[1] === v); return j < 0 ? String(v) : j; }
+    if (k === 'sl') return Object.keys(v).length ? v : '';
+    if (k === 'ev') return v.n ? [v.n, v.u] : '';
+    if (k === 'wd') return v.join('');
+    return v;
+  });
+  while (a.length > 1 && a[a.length - 1] === '') a.pop();
+  return a;
+};
+const mcFat = (a) => Object.fromEntries(MC_KEYS.map((k, j) => {
+  const v = a[j];
+  if (v === '' || v == null) return null;
+  if (MC_ENUM[k] && typeof v === 'number') { const o = MC_ENUM[k]()[v]; return o ? [k, o[0]] : null; }
+  if (k === 'ev') return Array.isArray(v) ? [k, { n: v[0], u: v[1] }] : null;
+  if (k === 'wd') return [k, String(v).split('')];
+  return [k, v];
+}).filter(Boolean));
 async function mcPack() {
-  const m = mc(), keep = (v) => v !== '' && v != null && !(Array.isArray(v) && !v.length) && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
-  const data = { t: m.title || '', d: m.date || '', v: m.ver, ...(m.tpl && m.tpl !== 'std' ? { s: m.tpl } : {}), i: m.items.map((x) => Object.fromEntries(MC_KEYS.filter((k) => keep(x[k])).map((k) => [k, x[k]]))) };
+  const m = mc();
+  const data = [m.title || '', m.date || '', m.ver === 'pro' ? 1 : 0, Math.max(0, MC_TPL.findIndex((a) => a[0] === m.tpl)), m.items.map(mcSlim)];
   const raw = new TextEncoder().encode(JSON.stringify(data));
   // squeezed where the browser can, so the code stays small enough to scan
-  if (typeof CompressionStream === 'function') { try { return 'z' + b64u(await mcPipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* plain below */ } }
-  return 'j' + b64u(raw);
+  if (typeof CompressionStream === 'function') { try { return 'y' + b64u(await mcPipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* plain below */ } }
+  return 'k' + b64u(raw);
 }
 async function mcUnpack(t) {
   const bytes = unb64u(t.slice(1));
-  const raw = t[0] === 'z' ? await mcPipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
-  const d = JSON.parse(new TextDecoder().decode(raw));
+  const raw = 'zy'.includes(t[0]) ? await mcPipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
+  let d = JSON.parse(new TextDecoder().decode(raw));
+  if ('yk'.includes(t[0])) {
+    if (!Array.isArray(d)) throw new Error('not a card');
+    d = { t: d[0], d: d[1], v: d[2] === 1 ? 'pro' : 'pub', s: (MC_TPL[d[3]] || MC_TPL[0])[0], i: (Array.isArray(d[4]) ? d[4] : []).filter(Array.isArray).map(mcFat) };
+  }
   // only what a card holds, in the shapes it holds them
   const str = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : '');
   const items = (Array.isArray(d.i) ? d.i : []).slice(0, MC_MAX).filter((x) => x && /^[A-Z0-9]{10}$/.test(x.c)).map((x) => {
@@ -2842,16 +2870,17 @@ function mcRow(x) {
   // the person's card keeps the indication to a line, and only when no purpose was written
   const ind = sh.ind && (pro || !u.pu) ? indText(licOf(r)).replace(/\s+/g, ' ').trim() : '', freq = mcFreq(u, st), cap = pro ? 160 : 40;
   // half-width digits, and the maker's name in quotes set apart from the medicine's
+  const fm = (RT.lang === 'en' && FORM_EN[r[N.form]]) || r[N.form] || '';
   const full = String(r[N.zh] || r[N.en]).normalize('NFKC').trim(), mk = full.match(/^["“「]([^"”」]{1,16})["”」]\s*/);
   return {
     x, r, lk, u, st, freq, pro, sig: pro ? mcSig(u, st) : '', total: mcTotal(u, st, mc().date), end: mcEnd(u, mc().date),
     cls: /^[A-Z]\d\d[A-Z]{2}/.test(r[N.atc] || '') ? r[N.atc].slice(0, 5) : '', same: [], atc: pro && sh.atc ? r[N.atc] : '',
     // the clinician's card: the ingredient as listed, salt and strength included
     ingFull: pro ? String(r[N.ingredient] || '').trim() : '',
-    form: pro ? r[N.form] || '' : '', maker: (mk && full.length > mk[0].length ? mk[1] : '') || (pro ? r[N.maker] || r[N.vendor] || '' : ''),
+    form: pro ? fm : '', maker: (mk && full.length > mk[0].length ? mk[1] : '') || (pro ? r[N.maker] || r[N.vendor] || '' : ''),
     name: mk && full.length > mk[0].length ? full.slice(mk[0].length) : full, mk: mk && full.length > mk[0].length ? mk[1] : '',
-    en: r[N.zh] && pro ? String(r[N.en] || '').normalize('NFKC').replace(/\s*["“「][^"”」]{1,24}["”」]\s*/g, ' ').trim() : '', keys: mcIngKeys(r[N.ingredient]), dup: [],
-    ing: sh.ing && !pro ? [r[N.ingredient], r[N.form]].filter(Boolean).join(' · ') : '',
+    en: r[N.zh] && (pro || RT.lang === 'en') ? String(r[N.en] || '').normalize('NFKC').replace(/\s*["“「][^"”」]{1,24}["”」]\s*/g, ' ').trim() : '', keys: mcIngKeys(r[N.ingredient]), dup: [],
+    ing: sh.ing && !pro ? [r[N.ingredient], fm].filter(Boolean).join(' · ') : '',
     looks: sh.looks ? mcLookText(lk) : '',
     code: pro && sh.code ? r[N.code] : '',
     price: pro && sh.price ? (r[N.price] > 0 ? T(`健保支付價 $${fmtP(r[N.price])}`, `NHI price $${fmtP(r[N.price])}`) : T('已取消給付', 'Delisted')) : '',
@@ -2918,11 +2947,12 @@ function mcUseLines(w) {
 // the clinician's 藥品資訊 cell: one point a line
 // the clinician's card leads with the English brand name, then the Chinese one, then the generic
 const mcSubs = (w) => [
+  w.en ? [w.name, 'zh'] : null,
   w.pro ? [w.ingFull, 'ing'] : [w.ing, ''], w.pro ? [[w.code, w.atc && `ATC ${w.atc}`, w.price].filter(Boolean).join(' · '), 'cd'] : null, [w.looks, 'lk'],
   w.pro ? [w.ind, 'ind'] : [w.pu || w.ind, w.pu ? 'pu' : 'ind'],
 ].filter((a) => a && a[0]);
-const mcTitle = (w) => (w.pro && w.en ? w.en : w.name);
-const mcInfo = (w) => [w.pro && w.en ? [w.name, 'zh'] : [w.en, 'en'], [w.ingFull, 'ing'], [w.ing, ''], [[w.form, w.maker].filter(Boolean).join(' · '), ''], [w.looks ? T(`外觀：${w.looks}`, `Looks: ${w.looks}`) : '', ''], [[w.code, w.atc ? `ATC ${w.atc}` : '', w.price].filter(Boolean).join(' · '), 'cd']].filter((a) => a[0]);
+const mcTitle = (w) => w.en || w.name;
+const mcInfo = (w) => [w.en ? [w.name, 'zh'] : ['', ''], [w.ingFull, 'ing'], [w.ing, ''], [[w.form, w.maker].filter(Boolean).join(' · '), ''], [w.looks ? T(`外觀：${w.looks}`, `Looks: ${w.looks}`) : '', ''], [[w.code, w.atc ? `ATC ${w.atc}` : '', w.price].filter(Boolean).join(' · '), 'cd']].filter((a) => a[0]);
 // the 作用・注意 column: what it is for, the licensed indication, and what to watch for
 const mcEff = (w) => [w.pu ? [T('【用途】', '[For] '), w.pu, ''] : null, w.ind ? [T('【適應症】', '[Indication] '), w.ind, 'ind'] : null, w.se ? [T('【注意】', '[Watch for] '), w.se, 'se'] : null].filter(Boolean);
 // how often, picked out in bold inside a Sig
@@ -2946,7 +2976,7 @@ function mcCardHTML(rows) {
       return `<tr><td class="l-pic">${picD}</td><td class="l-nm"><b>${no}${esc(mcTitle(w))}</b>${mcSubs(w).map(([t, k]) => `<small class="${k}">${esc(t)}</small>`).join('')}${warn}${se}</td><td class="l-use c-use">${use1}${nt}</td><td class="l-q">${q.days ? `<b>${esc(q.days)}</b>` : ''}${q.all ? `<span>${esc(q.all)}</span>` : ''}${q.end ? `<small>${esc(q.end)}</small>` : ''}${!q.days && !q.all && !q.end ? '—' : ''}</td></tr>`;
     }
     if (tpl === 'band') {
-      const bd = mcBand(w), info = pro ? `<ul class="mc-inf">${inf.map(([t, k]) => `<li${k ? ` class="${k}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : [w.ing, w.looks].filter(Boolean).map((t) => `<small class="lk">${esc(t)}</small>`).join('');
+      const bd = mcBand(w), info = pro ? `<ul class="mc-inf">${inf.map(([t, k]) => `<li${k ? ` class="${k}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : [w.en && w.name, w.ing, w.looks].filter(Boolean).map((t) => `<small class="lk">${esc(t)}</small>`).join('');
       return `<article class="mc-bd" style="--bd:${bd.bg};--bdi:${bd.ink}"><header><b>${no}${esc(mcTitle(w))}</b>${bd.label ? `<em>${esc(bd.label)}</em>` : ''}</header>
         <div class="bd-body">${picD}<div class="bd-r">${info}${warn}<div class="c-use"><h4>${pro ? 'Sig' : T('用法', 'How to take')}</h4>${use}${us.sub ? `<span class="sb">${esc(us.sub)}</span>` : ''}${nt}</div></div></div>
         ${ef.length ? `<div class="mc-bs c-eff">${ef.map(effP).join('')}</div>` : ''}</article>`;
@@ -3179,7 +3209,7 @@ async function mcCanvas(phone) {
     const blocks = rows.map((w, i) => {
       const rb = box(RW), bd = mcBand(w);
       if (pro) mcInfo(w).forEach(([t, k], n) => put(rb, t, k === 'ing' ? 20 : 19, k === 'ing' ? 700 : 400, k === 'ing' ? INK : MUTED, 27, { dot: true, gap: n ? 0 : 0 }));
-      else [w.ing, w.looks].filter(Boolean).forEach((t) => put(rb, t, 20, 400, MUTED, 28));
+      else [w.en && w.name, w.ing, w.looks].filter(Boolean).forEach((t) => put(rb, t, 20, 400, MUTED, 28));
       warnTo(rb, w, 19, 28);
       const us = useBox(w, RW, 1), ef = mcEff(w).length ? effBox(w, IW, 1) : null, LB = 30;
       const rh = hOf(rb) + (rb.length ? 12 : 0) + LB + hOf(us), body = Math.max(PIC, rh);
