@@ -1074,7 +1074,7 @@ function openDrug(li) {
   save();
   if (phone()) {
     [...open].forEach((c) => { open.delete(c); const o = document.querySelector(`#out li[data-code="${CSS.escape(c)}"]`); if (o) redrawRow(o); });
-    open.add(id); document.body.classList.add('sheet-open');
+    open.add(id); if (S.view === 'search') document.body.classList.add('sheet-open');
     if (!sheetState) { history.pushState({ sheet: id }, ''); sheetState = true; }
   } else open.add(id);
   loadExtra(); loadMore(); loadAlerts(); loadSafety(); sync();
@@ -1094,7 +1094,7 @@ function openLicRow(li) {
   if (phone()) {
     [...open].forEach((c) => { open.delete(c); const o = document.querySelector(`#out li[data-code="${CSS.escape(c)}"]`); if (o) redrawRow(o); });
     [...openLic].forEach((c) => { openLic.delete(c); const o = licLi(c); if (o) redrawLic(o); });
-    openLic.add(no); document.body.classList.add('sheet-open');
+    openLic.add(no); if (S.view === 'search') document.body.classList.add('sheet-open');
     if (!sheetState) { history.pushState({ sheet: no }, ''); sheetState = true; }
   } else openLic.add(no);
   loadExtra(); loadMore(); loadAlerts(); loadSafety();
@@ -1969,6 +1969,8 @@ function setView(v, quiet) {
   if (v === 'news') v = NEWS.includes(S.newsSub) ? S.newsSub : 'changes';
   if (!VIEWS.includes(v)) v = 'search';
   S.view = v; if (NEWS.includes(v)) S.newsSub = v; save();
+  // a drug sheet left open on a phone locks the page; only the search view has one
+  if (v !== 'search') document.body.classList.remove('sheet-open');
   const top = NEWS.includes(v) ? 'news' : v;
   $('views').querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === top)));
   $('newsBar').hidden = !NEWS.includes(v);
@@ -1996,13 +1998,23 @@ const drugBtn = (code) => `<button type="button" data-go="${esc(code)}">${esc(na
 
 /* batch lookup: a pasted list of codes, licence numbers, ATC codes or names, one result table */
 const BATCH_MAX = 2000;
+// an NHI code with a Sig after it, as a pharmacist would type it: BC22890100 1# BID PC x28
+const MC_CODE_SIG = /^([A-Za-z]{1,2}\d{8,9})\s+(\S.*)$/;
+const mcCodeSig = (l) => { const m = l.match(MC_CODE_SIG); return m && m[1].length === 10 && mcParseSig(m[2]).any ? { code: m[1].toUpperCase(), sig: m[2].trim() } : null; };
 function batchItems(text) {
   const seen = new Set(), out = [];
-  String(text || '').split(/[\n\r\t,;，；、]+/).map((s) => s.trim()).filter(Boolean).forEach((s) => { const k = TW.fold(s); if (!seen.has(k)) { seen.add(k); out.push(s); } });
+  const add = (s) => { const k = TW.fold(s); if (!seen.has(k)) { seen.add(k); out.push(s); } };
+  String(text || '').split(/[\n\r;；]+/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    // a code and its Sig stay one entry, even with a tab between them; anything else splits as before
+    if (mcCodeSig(l.replace(/\t/g, ' '))) add(l.replace(/\t/g, ' ').replace(/\s+/g, ' '));
+    else l.split(/[\t,，、]+/).map((s) => s.trim()).filter(Boolean).forEach(add);
+  });
   return out.slice(0, BATCH_MAX);
 }
 // one input → { kind, rows (NHI), lic (licence-only) }
 function batchMatch(s) {
+  const cs = mcCodeSig(s);
+  if (cs && nhiD.byCode.has(cs.code)) return { kind: 'code', rows: [nhiD.byCode.get(cs.code)], lic: [], sig: cs.sig };
   const k = TW.fold(s).trim(), up = s.trim().toUpperCase();
   if (nhiD.byCode.has(up)) return { kind: 'code', rows: [nhiD.byCode.get(up)], lic: [] };
   if (/字第/.test(s)) {
@@ -2025,8 +2037,8 @@ async function renderBatch() {
   const box = $('vBatch');
   if (!box.querySelector('#bq')) {
     box.innerHTML = `<div class="subv" id="batchBar" role="tablist" aria-label="${T('查詢方式', 'How to look up')}"><button type="button" role="tab" data-bmode="list">${T('貼清單查詢', 'Paste a list')}</button><button type="button" role="tab" data-bmode="sql">${T('SQL 查詢', 'SQL')}</button></div><div id="bList"><div class="batch">
-      <label for="bq" class="batch-l">${T('每行一個（也可以用逗號分開）：健保代號、許可證字號、ATC 碼或藥名、成分', 'One per line (or comma-separated): NHI codes, licence numbers, ATC codes, names or ingredients')}</label>
-      <textarea id="bq" rows="7" spellcheck="false" placeholder="A009186100&#10;BC23743100&#10;C10AA05&#10;metformin"></textarea>
+      <label for="bq" class="batch-l">${T('每行一個（也可以用逗號分開）：健保代號、許可證字號、ATC 碼或藥名、成分。健保代號後面可以接 Sig，加入用藥卡時會帶入用法', 'One per line (or comma-separated): NHI codes, licence numbers, ATC codes, names or ingredients. A Sig after an NHI code fills in the dosing on the medication card')}</label>
+      <textarea id="bq" rows="7" spellcheck="false" placeholder="A009186100&#10;BC23743100 1# BID PC x28&#10;C10AA05&#10;metformin"></textarea>
       <div class="batch-acts"><button type="button" class="primary" id="bGo">${T('查詢', 'Look up')}</button><button type="button" id="bClear">${T('清除', 'Clear')}</button><span class="hint" id="bCount" style="margin:0"></span></div>
       <div id="bOut"></div></div></div><div id="bSql" hidden></div>`;
     const ta = $('bq'); ta.value = S.bq || '';
@@ -2279,10 +2291,11 @@ function drawBatch() {
   };
   // one item per input: the first reimbursed match (the list is sorted reimbursed first)
   $('bMc').onclick = () => {
-    const codes = []; batchShown().forEach(({ rows: rs }) => { const r = rs.slice().sort(batchPaidFirst)[0]; if (r && !codes.includes(r[N.code])) codes.push(r[N.code]); });
+    const codes = [], sigs = {};
+    batchShown().forEach(({ x, rows: rs }) => { const r = rs.slice().sort(batchPaidFirst)[0]; if (!r) return; if (!codes.includes(r[N.code])) codes.push(r[N.code]); if (x.sig) sigs[r[N.code]] = x.sig; });
     if (!codes.length) { RT.toast(T('沒有健保品項可以加入', 'No NHI items to add'), 3000); return; }
-    const { added, full } = mcAdd(codes);
-    RT.toast(T(`已加入 ${added} 項到用藥卡${full ? `（上限 ${MC_MAX} 項）` : ''}`, `Added ${added} to the medication card${full ? ` (limit ${MC_MAX})` : ''}`), 3000);
+    const { added, full, dosed, dups } = mcAdd(codes, sigs);
+    RT.toast(T(`已加入 ${added} 項到用藥卡${dosed ? `，${dosed} 項帶入用法` : ''}${full ? `（上限 ${MC_MAX} 項）` : ''}`, `Added ${added} to the medication card${dosed ? `, ${dosed} with dosing` : ''}${full ? ` (limit ${MC_MAX})` : ''}`) + (dups.length ? ' · ' + mcDupMsg(dups) : ''), dups.length ? 7000 : 3000);
   };
   drawBatchTable();
 }
@@ -2329,23 +2342,55 @@ function drawBatchTable() {
    recorded colour and shape; the printed card (PDF) shows the photos themselves. */
 const MC_MAX = 30;
 // 民眾版 (for the person taking them) and 專業版 (for a doctor or pharmacist), each with its own details shown
-const MC_DEF = { title: '', date: '', items: [], ver: 'pub', show: { photo: true, ing: false, ind: true, looks: true, code: false, price: false }, showPx: { photo: true, ing: true, ind: true, looks: true, code: false, price: true, atc: false } };
+const MC_DEF = { title: '', date: '', items: [], ver: 'pub', tpl: 'std', show: { photo: true, ing: false, ind: true, looks: true, code: false, price: false, qr: true }, showPx: { photo: true, ing: true, ind: true, looks: true, code: false, price: true, atc: false, qr: true } };
 const mc = () => { S.mcard = { ...MC_DEF, ...(S.mcard || {}) }; S.mcard.show = { ...MC_DEF.show, ...(S.mcard.show || {}) }; S.mcard.showPx = { ...MC_DEF.showPx, ...(S.mcard.showPx || {}) }; delete S.mcard.showPro; if (!Array.isArray(S.mcard.items)) S.mcard.items = []; return S.mcard; };
 const mcPro = () => mc().ver === 'pro';
+// the card's look: framed blocks, a compact list, large print (the person's card only) or colour bands
+const MC_TPL = [['std', 'A 標準框', 'A Framed'], ['list', 'B 精簡清單', 'B Compact list'], ['band', 'C 色帶', 'C Colour bands']];
+const mcTpl = () => { const t = mc().tpl; return MC_TPL.some((a) => a[0] === t) ? t : 'std'; };
+// the colour band of a drug: by what it is for when that was written, else by its ATC group
+const MC_CAT = { A: ['消化與代謝', 'Digestion', '#FAEEDA', '#633806'], B: ['血液', 'Blood', '#FCEBEB', '#791F1F'], C: ['心血管', 'Heart and vessels', '#E6F1FB', '#0C447C'], D: ['皮膚', 'Skin', '#FBEAF0', '#72243E'], G: ['泌尿生殖', 'Urogenital', '#FBEAF0', '#72243E'], H: ['荷爾蒙', 'Hormones', '#FAECE7', '#712B13'], J: ['抗感染', 'Infections', '#EAF3DE', '#27500A'], L: ['腫瘤與免疫', 'Cancer and immunity', '#EEEDFE', '#3C3489'], M: ['肌肉骨骼', 'Muscles and bones', '#FAECE7', '#712B13'], N: ['神經', 'Nervous system', '#EEEDFE', '#3C3489'], P: ['抗寄生蟲', 'Parasites', '#EAF3DE', '#27500A'], R: ['呼吸', 'Breathing', '#E1F5EE', '#085041'], S: ['眼耳', 'Eyes and ears', '#E1F5EE', '#085041'], V: ['其他', 'Other', '#F1EFE8', '#444441'] };
+const MC_PU_CAT = { 降血壓: 'C', 降血糖: 'A', 降血脂: 'C', 止痛: 'M', 退燒: 'N', 胃藥: 'A', 抗生素: 'J', 抗凝血: 'B', 過敏: 'R', 咳嗽: 'R', 助眠: 'N', 便秘: 'A', 甲狀腺: 'H', 痛風: 'M', 氣喘: 'R' };
+function mcBand(w) {
+  const pu = (MC_PURPOSE.find((a) => a[0] === w.u.pu || a[1] === w.u.pu) || [])[0];
+  const k = (pu && MC_PU_CAT[pu]) || String(w.r[N.atc] || '')[0], c = MC_CAT[k] || ['', '', '#F1EFE8', '#444441'];
+  return { label: w.pu || (c[0] ? T(c[0], c[1]) : ''), bg: c[2], ink: c[3] };
+}
+// the amount column of the compact list: days, how much in all, the last day
+function mcQty(w) {
+  const t = w.total, u = w.u, un = u.unit ? mcSigOf(MC_UNIT, MC_SIG_UN, u.unit) : '';
+  const all = t ? (w.pro ? `${t.max ? 'max ' : ''}${t.n}${un ? ' ' + un : ''}` : T(`${t.max ? '最多 ' : ''}${mcDose(u, t.n)}`, `${t.max ? 'at most ' : ''}${mcDose(u, t.n)}`)) : '';
+  return { days: w.pro ? '' : mcDaysText(u), all, end: w.end ? T(`到 ${w.end}`, `until ${w.end}`) : '' };
+}
 const mcShow = () => (mcPro() ? mc().showPx : mc().show);
 const mcHas = (code) => mc().items.some((x) => x.c === code);
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function mcBadge() { const n = mc().items.length; if ($('nCard')) $('nCard').textContent = n || ''; }
-function mcAdd(codes) {
-  const m = mc(); let added = 0, full = false;
-  codes.forEach((c) => { if (m.items.some((x) => x.c === c)) return; if (m.items.length >= MC_MAX) { full = true; return; } m.items.push({ c, u: '' }); added++; });
+function mcAdd(codes, sigs = {}) {
+  const m = mc(); let added = 0, full = false, dosed = 0;
+  codes.forEach((c) => {
+    // a Sig typed after the code fills in the dosing, on a new drug or one already on the card
+    const p = sigs[c] ? mcParseSig(sigs[c]).p : null, had = m.items.find((x) => x.c === c);
+    if (had) { if (p) { Object.assign(had, p); dosed++; } return; }
+    if (m.items.length >= MC_MAX) { full = true; return; }
+    m.items.push({ c, u: '', ...(p || {}) }); added++; if (p) dosed++;
+  });
   save(); mcBadge();
-  return { added, full };
+  return { added, full, dosed, dups: mcDupsOf(m.items.length - added) };
 }
+// drugs added from `from` on that share an ingredient with one before them: [new name, earlier name]
+function mcDupsOf(from) {
+  const its = mc().items, nm = (c) => { const r = nhiD && nhiD.byCode.get(c); return r ? String(r[N.zh] || r[N.en]).normalize('NFKC').replace(/^["“「][^"”」]{1,16}["”」]\s*/, '') : c; };
+  const keys = its.map((x) => { const r = nhiD && nhiD.byCode.get(x.c); return r ? mcIngKeys(r[N.ingredient]) : []; });
+  const out = [];
+  for (let i = Math.max(from, 0); i < its.length; i++) { const j = its.findIndex((x, k) => k < i && keys[k].some((v) => keys[i].includes(v))); if (j >= 0) out.push([nm(its[i].c), nm(its[j].c)]); }
+  return out;
+}
+const mcDupMsg = (d) => (!d.length ? '' : T(`注意：${d.map(([a, b]) => `「${a}」和「${b}」`).join('、')}成分相同`, `Note: ${d.map(([a, b]) => `${a} and ${b}`).join('; ')} share an ingredient`));
 function mcToggle(code) {
   const m = mc();
   if (mcHas(code)) { m.items = m.items.filter((x) => x.c !== code); save(); mcBadge(); RT.toast(T('已從用藥卡移除', 'Removed from the medication card')); }
-  else { const { added, full } = mcAdd([code]); RT.toast(added ? T(`已加入用藥卡（共 ${m.items.length} 項）`, `Added to the medication card (${m.items.length})`) : full ? T(`用藥卡最多 ${MC_MAX} 項`, `Up to ${MC_MAX} items`) : ''); }
+  else { const { added, full, dups } = mcAdd([code]); RT.toast(added ? T(`已加入用藥卡（共 ${m.items.length} 項）`, `Added to the medication card (${m.items.length})`) + (dups.length ? ' · ' + mcDupMsg(dups) : '') : full ? T(`用藥卡最多 ${MC_MAX} 項`, `Up to ${MC_MAX} items`) : '', dups.length ? 6000 : 2600); }
   document.querySelectorAll('#out [data-act="mcard"]').forEach((b) => b.setAttribute('aria-pressed', String(mcHas(b.closest('.detail').dataset.code))));
 }
 // what a pill looks like, from the first appearance record of its licence
@@ -2395,7 +2440,7 @@ function mcPillCanvas(ctx, x, y, s, lk, form) {
   ctx.restore();
 }
 // how each drug is taken, picked from lists the way a medicine bag prints it; the free text (x.u) is now the note
-const MC_ROUTE = [['口服', 'By mouth'], ['外用', 'On the skin'], ['舌下', 'Under the tongue'], ['吸入', 'Inhaled'], ['點眼', 'In the eye'], ['點雙眼', 'Both eyes'], ['點右眼', 'Right eye'], ['點左眼', 'Left eye'], ['點耳', 'In the ear'], ['點鼻', 'In the nose'], ['塞劑', 'Suppository'], ['注射', 'Injection']];
+const MC_ROUTE = [['口服', 'By mouth'], ['外用', 'On the skin'], ['舌下', 'Under the tongue'], ['吸入', 'Inhaled'], ['點眼', 'In the eye'], ['點雙眼', 'Both eyes'], ['點右眼', 'Right eye'], ['點左眼', 'Left eye'], ['點耳', 'In the ear'], ['點雙耳', 'Both ears'], ['點右耳', 'Right ear'], ['點左耳', 'Left ear'], ['點鼻', 'In the nose'], ['塞劑', 'Suppository'], ['注射', 'Injection']];
 const MC_QTY = [['½', '½'], ['1', '1'], ['1½', '1½'], ['2', '2'], ['2½', '2½'], ['3', '3'], ['4', '4'], ['5', '5'], ['10', '10'], ['15', '15'], ['20', '20'], ['適量', 'Enough to cover']];
 const MC_UNIT = [['顆', 'tablet'], ['粒', 'capsule'], ['包', 'sachet'], ['mL', 'mL'], ['噴', 'puff'], ['滴', 'drop'], ['片', 'patch'], ['支', 'unit'], ['', '—']];
 const MC_SLOT = [['m', '早', 'Morning'], ['n', '中', 'Noon'], ['e', '晚', 'Evening'], ['b', '睡前', 'Bedtime']];
@@ -2478,6 +2523,33 @@ function mcFreq(u, st) {
   return `${T('需要時', 'When needed')} (${+u.pi ? `Q${+u.pi}H PRN` : 'PRN'})`;
 }
 const mcLimit = (u) => (u.fm !== 'prn' ? '' : [+u.pi ? T(`間隔至少 ${+u.pi} 小時`, `at least ${+u.pi} hours apart`) : '', +u.pm ? T(`每天最多 ${+u.pm} 次`, `no more than ${+u.pm} times a day`) : ''].filter(Boolean).join(T('，', ', ')));
+// how much in all over the days written: the most it can be for as-needed use
+function mcTotal(u, st, start) {
+  if (!/^\d+$/.test(u.days)) return null;
+  const D = +u.days, on = st.list.filter((a) => a.on), q = mcNum(u.qty);
+  let n = NaN, max = false;
+  if (mcUsesSlots(u) && on.length) {
+    const per = on.reduce((t, a) => t + mcNum(a.q), 0);
+    if (u.fm === 'day') n = per * D;
+    else {
+      // set weekdays, counted from the card's date
+      const d0 = new Date(`${start || todayISO()}T00:00`); let c = 0;
+      for (let k = 0; k < D; k++) { const d = new Date(d0); d.setDate(d0.getDate() + k); if (u.wd.includes(String(d.getDay() || 7))) c++; }
+      n = per * c;
+    }
+  } else if (u.fm === 'every' && +u.evN) {
+    const e = +u.evN;
+    n = q * (u.evU === 'h' ? Math.floor((D * 24) / e) : u.evU === 'd' ? Math.ceil(D / e) : u.evU === 'w' ? Math.ceil(D / (7 * e)) : Math.ceil(D / (30 * e)));
+  } else if (u.fm === 'prn' && +u.pm) { n = q * +u.pm * D; max = true; }
+  return isFinite(n) && n > 0 ? { n: String(+n.toFixed(2)), max } : null;
+}
+// the last day of taking it, from the card's date
+function mcEnd(u, start) {
+  if (!/^\d+$/.test(u.days) || +u.days < 1) return '';
+  const d = new Date(`${start || todayISO()}T00:00`); if (isNaN(d)) return '';
+  d.setDate(d.getDate() + +u.days - 1);
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+}
 const mcDaysText = (u) => (!u.days ? '' : /^\d+$/.test(u.days) ? T(`${u.days} 天`, `${u.days} day${u.days === '1' ? '' : 's'}`) : u.days);
 const mcSlotText = (st) => st.list.filter((a) => a.on).map((a) => `${a.label} ${a.dose}`).join(T('、', ', '));
 // one line for the editor list: 口服 · 每天 2 次 (BID) · 早 1 顆、晚 2 顆 · 飯後 · 28 天
@@ -2549,7 +2621,7 @@ function mcFqKey(u, st) {
 }
 // reads a typed Sig: 1 tab PO BID PC x28, 1# QD, 0.5 tab QDAM, 1 QDAM + 2 QDPM PC, Q6H PRN max 4, 1 tab QW Mon
 const MC_P_UNIT = { TAB: '顆', TABS: '顆', T: '顆', '#': '顆', CAP: '粒', CAPS: '粒', PACK: '包', PACKS: '包', PK: '包', ML: 'mL', PUFF: '噴', PUFFS: '噴', GTT: '滴', GTTS: '滴', DROP: '滴', DROPS: '滴', PATCH: '片', AMP: '支', VIAL: '支', 顆: '顆', 粒: '粒', 包: '包', 噴: '噴', 滴: '滴', 片: '片', 支: '支' };
-const MC_P_RT = { PO: '口服', EXT: '外用', TOP: '外用', SL: '舌下', INHL: '吸入', INH: '吸入', OPH: '點眼', OU: '點雙眼', OD: '點右眼', OS: '點左眼', OTIC: '點耳', AU: '點耳', NASAL: '點鼻', PR: '塞劑', RECT: '塞劑', SUPP: '塞劑', INJ: '注射', IM: '注射', IV: '注射', SC: '注射', SQ: '注射' };
+const MC_P_RT = { PO: '口服', EXT: '外用', TOP: '外用', SL: '舌下', INHL: '吸入', INH: '吸入', OPH: '點眼', OU: '點雙眼', OD: '點右眼', OS: '點左眼', OTIC: '點耳', AU: '點雙耳', AD: '點右耳', AS: '點左耳', NASAL: '點鼻', PR: '塞劑', RECT: '塞劑', SUPP: '塞劑', INJ: '注射', IM: '注射', IV: '注射', SC: '注射', SQ: '注射' };
 const MC_P_SLOT = { QDAM: 'm', QAM: 'm', AM: 'm', QNOON: 'n', NOON: 'n', QDPM: 'e', QPM: 'e', PM: 'e', HS: 'b' };
 const MC_P_DAYS = { BID: ['m', 'e'], TID: ['m', 'n', 'e'], QID: ['m', 'n', 'e', 'b'] };
 const MC_P_WD = { MON: '1', TUE: '2', WED: '3', THU: '4', FRI: '5', SAT: '6', SUN: '7' };
@@ -2585,7 +2657,10 @@ function mcParseSig(text) {
     if (MC_P_WD[t.slice(0, 3)] && /^[A-Z]{3,9}$/.test(t)) { wd.push(MC_P_WD[t.slice(0, 3)]); return; }
     bad.push(raw);
   });
-  if (pending != null && pending !== glob) bad.push(pending);
+  if (pending != null && pending !== glob) {
+    const often = daySl.size || every || prn || weekAb || wd.length;
+    if (!days && often && /^\d+$/.test(pending) && num(toks[toks.length - 1].toUpperCase()) === pending && (toks.length < 2 || num(toks[toks.length - 2].toUpperCase()) == null)) days = pending; else bad.push(pending);
+  }
   const p = {};
   if (rt) p.rt = rt;
   if (un) p.un = un;
@@ -2600,6 +2675,103 @@ function mcParseSig(text) {
   return { p, bad, any: toks.length > bad.length };
 }
 let mcOpen = -1;          // the drug whose editor is open
+/* the card travels inside a link: only after the #, so it never reaches a server */
+const MC_QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';
+const MC_KEYS = ['c', 'rt', 'un', 'n', 'sl', 'ml', 'd', 'fm', 'ev', 'wd', 'pi', 'pm', 'pu', 'se', 'u'];
+const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
+const mcPipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+async function mcPack() {
+  const m = mc(), keep = (v) => v !== '' && v != null && !(Array.isArray(v) && !v.length) && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+  const data = { t: m.title || '', d: m.date || '', v: m.ver, ...(m.tpl && m.tpl !== 'std' ? { s: m.tpl } : {}), i: m.items.map((x) => Object.fromEntries(MC_KEYS.filter((k) => keep(x[k])).map((k) => [k, x[k]]))) };
+  const raw = new TextEncoder().encode(JSON.stringify(data));
+  // squeezed where the browser can, so the code stays small enough to scan
+  if (typeof CompressionStream === 'function') { try { return 'z' + b64u(await mcPipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* plain below */ } }
+  return 'j' + b64u(raw);
+}
+async function mcUnpack(t) {
+  const bytes = unb64u(t.slice(1));
+  const raw = t[0] === 'z' ? await mcPipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
+  const d = JSON.parse(new TextDecoder().decode(raw));
+  // only what a card holds, in the shapes it holds them
+  const str = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : '');
+  const items = (Array.isArray(d.i) ? d.i : []).slice(0, MC_MAX).filter((x) => x && /^[A-Z0-9]{10}$/.test(x.c)).map((x) => {
+    const o = { c: x.c, u: str(x.u, 60) };
+    ['rt', 'un', 'n', 'ml', 'd', 'fm', 'pi', 'pm', 'pu'].forEach((k) => { if (x[k] != null) o[k] = str(x[k], 16); });
+    if (x.se != null) o.se = str(x.se, 60);
+    if (x.sl && typeof x.sl === 'object') o.sl = Object.fromEntries(Object.entries(x.sl).filter(([k]) => 'mneb'.includes(k) && k.length === 1).map(([k, v]) => [k, str(v, 6)]));
+    if (x.ev && typeof x.ev === 'object') o.ev = { n: str(x.ev.n, 3), u: str(x.ev.u, 1) };
+    if (Array.isArray(x.wd)) o.wd = x.wd.map((v) => str(v, 1)).filter((v) => /^[1-7]$/.test(v));
+    return o;
+  });
+  return { title: str(d.t, 40), date: /^\d{4}-\d\d-\d\d$/.test(d.d) ? d.d : '', ver: d.v === 'pro' ? 'pro' : 'pub', tpl: MC_TPL.some((a) => a[0] === d.s) ? d.s : 'std', items };
+}
+const mcLink = async () => `${location.origin}${location.pathname}#mc=${await mcPack()}`;
+let mcQrKey = '', mcQrM = null;
+async function mcQrMatrix() {
+  const url = await mcLink();
+  if (url === mcQrKey && mcQrM) return mcQrM;
+  await RT.loadScript(MC_QR_LIB);
+  const q = new window.QRCode(document.createElement('div'), { text: url, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.L })._oQRCode, n = q.getModuleCount();
+  mcQrKey = url; mcQrM = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (__, c) => q.isDark(r, c)));
+  return mcQrM;
+}
+async function mcQrFill(root) {
+  const fig = root.querySelector('[data-mcqr]'); if (!fig) return;
+  try {
+    const m = await mcQrMatrix(), n = m.length;
+    let d = ''; m.forEach((row, r) => row.forEach((on, c) => { if (on) d += `M${c + 1} ${r + 1}h1v1h-1z`; }));
+    fig.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="${T('這張用藥卡的 QR code', 'QR code for this card')}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111827"/></svg>`);
+  } catch (e) { fig.remove(); }   // offline the first time: the card goes without it
+}
+// a card that arrived in a link: opened straight away on an empty card, offered otherwise
+let mcIn = null;
+async function mcReceive(t) {
+  try { mcIn = await mcUnpack(t); } catch (e) { RT.toast(T('這個用藥卡連結無法讀取', 'This card link could not be read'), 4000); return; }
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (!mcIn.items.length) { mcIn = null; return; }
+  if (!mc().items.length) mcTake();
+  if (S.view === 'card') renderCard(); else setView('card');
+}
+function mcTake() {
+  const m = mc(); Object.assign(m, { title: mcIn.title, date: mcIn.date, ver: mcIn.ver, tpl: mcIn.tpl || 'std', items: mcIn.items }); mcIn = null; mcOpen = -1; save(); mcBadge();
+}
+// what was last taken off the card: [index, drug] pairs, put back where they were
+let mcUndo = null, mcUndoT = 0;
+function mcRemoved(pairs, text) {
+  mcUndo = { pairs, text }; clearTimeout(mcUndoT);
+  mcUndoT = setTimeout(() => { mcUndo = null; document.querySelector('#vCard .mc-undo')?.remove(); }, 15000);
+}
+const mcUndoHTML = () => (mcUndo ? `<div class="mc-undo" role="status"><span>${esc(mcUndo.text)}</span><button type="button" class="small" data-mcundo="1">${T('復原', 'Undo')}</button><button type="button" class="small x" data-mcundo="0" aria-label="${T('關閉', 'Dismiss')}">✕</button></div>` : '');
+function mcPutBack() {
+  if (!mcUndo) return; const m = mc();
+  mcUndo.pairs.forEach(([k, x]) => { if (m.items.length < MC_MAX && !m.items.some((y) => y.c === x.c)) m.items.splice(Math.min(k, m.items.length), 0, x); });
+  mcUndo = null; clearTimeout(mcUndoT); mcOpen = -1; save(); mcBadge();
+}
+// adding from the card itself: the first matches for a name or a code, reimbursed first
+function mcFind(q) {
+  q = String(q || '').trim(); if (!nhiD || q.length < 2) return [];
+  let rs; try { rs = batchMatch(q).rows; } catch (e) { return []; }
+  const seen = new Set();
+  // a name that starts with what was typed comes first, then the reimbursed ones
+  const k = TW.fold(q), head = (r) => +!TW.fold(String(r[N.zh] || '').normalize('NFKC').replace(/^["“「][^"”」]{1,16}["”」]\s*/, '')).startsWith(k) && +!TW.fold(r[N.en] || '').startsWith(k);
+  return rs.slice().sort((a, b) => head(a) - head(b) || batchPaidFirst(a, b)).filter((r) => !seen.has(r[N.code]) && seen.add(r[N.code])).slice(0, 8);
+}
+const mcAddBox = () => `<div class="mc-add"><label for="mcAddQ" class="sr-only">${T('加入藥品', 'Add a medicine')}</label><input type="search" id="mcAddQ" autocomplete="off" enterkeyhint="search" placeholder="${T('＋ 輸入藥名或健保代號加入', '+ Type a name or NHI code to add')}" aria-controls="mcSug" aria-autocomplete="list"><ul class="mc-sug" id="mcSug" role="listbox" hidden></ul></div>`;
+function mcSugDraw(q) {
+  const ul = $('mcSug'); if (!ul) return;
+  const rs = mcFind(q), shown = String(q || '').trim().length >= 2;
+  ul.hidden = !shown;
+  if (!shown) { ul.innerHTML = ''; return; }
+  ul.innerHTML = rs.length ? rs.map((r) => { const on = mcHas(r[N.code]); return `<li role="option" aria-selected="false"><button type="button" data-mcpick="${esc(r[N.code])}"${on ? ' disabled' : ''}><b>${esc(String(r[N.zh] || r[N.en]).normalize('NFKC'))}</b><small>${esc([r[N.ingredient], r[N.code]].filter(Boolean).join(' · '))}${r[N.price] > 0 ? '' : T(' · 未給付', ' · not reimbursed')}</small>${on ? `<em>${T('已在卡上', 'On the card')}</em>` : ''}</button></li>`; }).join('')
+    : `<li class="none">${nhiD ? T('找不到，試試成分名或健保代號', 'Nothing found; try the ingredient or the NHI code') : T('資料載入中…', 'Loading…')}</li>`;
+}
+async function mcPickAdd(code) {
+  const { added, full, dups } = mcAdd([code]);
+  RT.toast(added ? T('已加入', 'Added') + (dups.length ? ' · ' + mcDupMsg(dups) : '') : full ? T(`用藥卡最多 ${MC_MAX} 項`, `Up to ${MC_MAX} items`) : '', dups.length ? 6000 : 2000);
+  await mcRefocus('#mcAddQ');
+}
+let mcPane = 'ed', mcSugT = 0;        // on a phone: the editor or the card
 // the picks under the Sig box: route, frequency, food, amount and days, all in shorthand
 function mcPk(x, i, form, name) {
   const u = mcUseOf(x, form), st = mcSlots(u), nm = esc(name), fq = mcFqKey(u, st);
@@ -2634,7 +2806,10 @@ function mcPanel(x, i, form, name) {
     </div>
   </div>`;
 }
-const MC_NOTE = () => T('藥品資料來自健保署與食藥署公開資料，用法由本人填寫，僅供參考；請依醫師與藥師指示用藥。', 'Drug details from NHIA and TFDA open data; how each is taken was written by the user. For reference only: follow your doctor and pharmacist.');
+const MC_NOTE_MAIN = () => (mcPro() ? T('用法依本人或照護者提供的資料整理，調劑或開立前請與處方核對。', 'Dosing as given by the patient or carer; check it against the prescription before dispensing or prescribing.') : T('請依醫師與藥師指示用藥，有疑問請詢問藥師。', 'Take them as your doctor and pharmacist say; ask your pharmacist if unsure.'));
+const MC_NOTE_SRC = () => mcPro() ? T('藥品、成分、ATC 與支付價來自健保署與食藥署公開資料，僅供參考。', 'Products, ingredients, ATC and NHI prices from NHIA and TFDA open data; for reference only.') : T('藥品資料來自健保署與食藥署公開資料；用法由本人填寫，僅供參考。', 'Drug details from NHIA and TFDA open data; how each is taken was written by the user. For reference only.');
+const mcMark2 = () => T(`台灣藥品速查${metaD && metaD.built ? ` · 資料版本 ${metaD.built}` : ''}`, `Taiwan drug lookup${metaD && metaD.built ? ` · data of ${metaD.built}` : ''}`);
+const mcDateText = (d) => String(d || todayISO()).split('-').map(Number).join('/');
 // one row of the card: everything the screen, the print and the picture show
 // one drug on the card, with everything the screen, the print and the picture show
 // salt and form words that do not change which medicine it is
@@ -2643,10 +2818,21 @@ const MC_SALT = new Set(['SODIUM', 'POTASSIUM', 'CALCIUM', 'MAGNESIUM', 'HYDROCH
 const mcIngKeys = (ing) => [...new Set(String(ing || '').toUpperCase().split(/[;+,、，]|\bAND\b|\bWITH\b/).map((p) => p.replace(/\([^)]*\)/g, ' ').replace(/[\d.].*$/, '').split(/[^A-Z]+/).filter((x) => x.length > 2 && !MC_SALT.has(x)).join(' ')).filter(Boolean))];
 // marks each row with the numbers of the other rows that share an ingredient
 function mcMark(rows) {
-  rows.forEach((w, i) => { w.dup = []; rows.forEach((v, j) => { if (i !== j && w.keys.some((k) => v.keys.includes(k))) w.dup.push(j + 1); }); });
+  rows.forEach((w, i) => {
+    w.dup = []; w.same = [];
+    rows.forEach((v, j) => {
+      if (i === j) return;
+      if (w.keys.some((k) => v.keys.includes(k))) w.dup.push(j + 1);
+      else if (w.cls && w.cls === v.cls) w.same.push(j + 1);   // a different drug of the same kind, e.g. two statins
+    });
+  });
   return rows;
 }
 const mcDupText = (w) => T(`與第 ${w.dup.join('、')} 項同成分`, `Same ingredient as no. ${w.dup.join(', ')}`);
+// the warnings under a drug's name: the same ingredient, then the same kind
+const mcWarn = (w) => [w.dup.length ? [mcDupText(w), 'dup'] : null, w.same.length ? [T(`與第 ${w.same.join('、')} 項同類${w.pro ? `（${w.cls}）` : '藥'}`, `Same class as no. ${w.same.join(', ')}${w.pro ? ` (${w.cls})` : ''}`), 'same'] : null].filter(Boolean);
+const mcWarnHTML = (w) => mcWarn(w).map(([t, k]) => `<span class="${k}">${MC_WARN_ICO}${esc(t)}</span>`).join('');
+const MC_WARN_ICO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>';
 function mcRow(x) {
   const r = nhiD.byCode.get(x.c); if (!r) return null;
   const pro = mcPro(), sh = mcShow(), lk = extraD ? mcLook(r) : null, u = mcUseOf(x, r[N.form]), st = mcSlots(u);
@@ -2655,12 +2841,13 @@ function mcRow(x) {
   // half-width digits, and the maker's name in quotes set apart from the medicine's
   const full = String(r[N.zh] || r[N.en]).normalize('NFKC').trim(), mk = full.match(/^["“「]([^"”」]{1,16})["”」]\s*/);
   return {
-    x, r, lk, u, st, freq, pro, sig: pro ? mcSig(u, st) : '', atc: pro && sh.atc ? r[N.atc] : '',
+    x, r, lk, u, st, freq, pro, sig: pro ? mcSig(u, st) : '', total: mcTotal(u, st, mc().date), end: mcEnd(u, mc().date),
+    cls: /^[A-Z]\d\d[A-Z]{2}/.test(r[N.atc] || '') ? r[N.atc].slice(0, 5) : '', same: [], atc: pro && sh.atc ? r[N.atc] : '',
     // the clinician's card: the ingredient as listed, salt and strength included
     ingFull: pro ? String(r[N.ingredient] || '').trim() : '',
     form: pro ? r[N.form] || '' : '', maker: (mk && full.length > mk[0].length ? mk[1] : '') || (pro ? r[N.maker] || r[N.vendor] || '' : ''),
     name: mk && full.length > mk[0].length ? full.slice(mk[0].length) : full, mk: mk && full.length > mk[0].length ? mk[1] : '',
-    en: r[N.zh] && pro ? r[N.en] : '', keys: mcIngKeys(r[N.ingredient]), dup: [],
+    en: r[N.zh] && pro ? String(r[N.en] || '').normalize('NFKC').replace(/\s*["“「][^"”」]{1,24}["”」]\s*/g, ' ').trim() : '', keys: mcIngKeys(r[N.ingredient]), dup: [],
     ing: sh.ing && !pro ? [r[N.ingredient], r[N.form]].filter(Boolean).join(' · ') : '',
     looks: sh.looks ? mcLookText(lk) : '',
     code: pro && sh.code ? r[N.code] : '',
@@ -2671,7 +2858,7 @@ function mcRow(x) {
   };
 }
 // prescription shorthand for the professional card
-const MC_SIG_RT = ['PO', 'EXT', 'SL', 'INHL', 'OPH', 'OU', 'OD', 'OS', 'OTIC', 'NASAL', 'PR', 'INJ'];
+const MC_SIG_RT = ['PO', 'EXT', 'SL', 'INHL', 'OPH', 'OU', 'OD', 'OS', 'OTIC', 'AU', 'AD', 'AS', 'NASAL', 'PR', 'INJ'];
 const MC_SIG_UN = ['tab', 'cap', 'pack', 'mL', 'puff', 'gtt', 'patch', 'amp', ''];
 const MC_SIG_ML = { ac: 'AC', pc: 'PC', cc: 'with meals', es: 'fasting' };
 const MC_SIG_SL = { m: 'QDAM', n: 'QNOON', e: 'QDPM', b: 'HS' };
@@ -2712,13 +2899,25 @@ function mcSig(u, st, noDays) {
 function mcUseLines(w) {
   const u = w.u, st = w.st, rt = u.route ? mcPick(MC_ROUTE, u.route) : '', dose = mcDose(u, u.qty);
   const amt = st.n ? st.list.filter((a) => a.on).map((a) => `${a.label} ${a.dose}${st.meal && a.k !== 'b' ? ` · ${st.meal}` : ''}`) : dose && w.freq ? [T(`每次 ${dose}`, `${dose} each time`)] : [];
-  if (w.pro) return { head: w.sig || T('還沒填用法', 'No dosing yet'), sig: !!w.sig, amt: [], limit: '', tail: '', sub: '', note: w.note };
+  const tot = w.total;
+  if (w.pro) {
+    const un = u.unit ? mcSigOf(MC_UNIT, MC_SIG_UN, u.unit) : '';
+    const sub = [tot ? `Total ${tot.max ? 'max ' : ''}${tot.n}${un ? ' ' + un : ''}` : '', w.end ? `until ${w.end}` : ''].filter(Boolean).join(' · ');
+    return { head: w.sig || T('還沒填用法', 'No dosing yet'), sig: !!w.sig, amt: [], limit: '', tail: '', sub, note: w.note };
+  }
   // the person's card is the Sig in words
   const sw = mcSigWords(u, st), head = [sw.rt, sw.main].filter(Boolean).join(' ');
-  return { head: head || T('還沒填用法', 'No dosing yet'), sig: false, amt: [], limit: sw.extra.join(T('，', ', ')), tail: sw.days, sub: '', note: w.note };
+  // 共 28 天（84 顆），用到 2027/1/5
+  const all = tot ? T(`（${tot.max ? '最多 ' : ''}${mcDose(u, tot.n)}）`, ` (${tot.max ? 'at most ' : ''}${mcDose(u, tot.n)})`) : '';
+  const tail = sw.days ? sw.days + all + (w.end ? T(`，用到 ${w.end}`, `, until ${w.end}`) : '') : '';
+  return { head: head || T('還沒填用法', 'No dosing yet'), sig: false, amt: [], limit: sw.extra.join(T('，', ', ')), tail, sub: '', note: w.note };
 }
 // the clinician's 藥品資訊 cell: one point a line
 // the clinician's card leads with the English brand name, then the Chinese one, then the generic
+const mcSubs = (w) => [
+  w.pro ? [w.ingFull, 'ing'] : [w.ing, ''], w.pro ? [[w.code, w.atc && `ATC ${w.atc}`, w.price].filter(Boolean).join(' · '), 'cd'] : null, [w.looks, 'lk'],
+  w.pro ? [w.ind, 'ind'] : [w.pu || w.ind, w.pu ? 'pu' : 'ind'],
+].filter((a) => a && a[0]);
 const mcTitle = (w) => (w.pro && w.en ? w.en : w.name);
 const mcInfo = (w) => [w.pro && w.en ? [w.name, 'zh'] : [w.en, 'en'], [w.ingFull, 'ing'], [w.ing, ''], [[w.form, w.maker].filter(Boolean).join(' · '), ''], [w.looks ? T(`外觀：${w.looks}`, `Looks: ${w.looks}`) : '', ''], [[w.code, w.atc ? `ATC ${w.atc}` : '', w.price].filter(Boolean).join(' · '), 'cd']].filter((a) => a[0]);
 // the 作用・注意 column: what it is for, the licensed indication, and what to watch for
@@ -2728,8 +2927,7 @@ const MC_SIG_FREQ = /\b(Q\d+[HDWM]|QOD|QDAM|QDPM|QD|BID|TID|QID|HS|QAM|QPM|QNOON
 const mcSigHTML = (t) => esc(t).replace(MC_SIG_FREQ, '<strong>$1</strong>');
 // laid out like a Japanese pharmacy's drug information sheet: one ruled row per drug
 function mcCardHTML(rows) {
-  const m = mc(), sh = mcShow(), pro = mcPro(); mcMark(rows);
-  const eff = rows.some((w) => mcEff(w).length);
+  const m = mc(), sh = mcShow(), pro = mcPro(), tpl = mcTpl(); mcMark(rows);
   const blk = (w, i) => {
     const us = mcUseLines(w), ef = mcEff(w), svg = mcPillSVG(w.lk, w.r[N.form], 46), inf = mcInfo(w);
     const pic = sh.photo && w.lk && w.lk.photo ? `<img src="${esc(w.lk.photo)}" alt=""><span class="mc-fb" hidden>${svg}</span>` : svg;
@@ -2737,22 +2935,38 @@ function mcCardHTML(rows) {
       ? `<p class="ind clamp"><i>${l}</i>${esc(t)}</p><button type="button" class="mc-more" data-mcmore aria-expanded="false">${T('展開', 'More')}</button>`
       : `<p${c ? ` class="${c}"` : ''}><i>${l}</i>${esc(t)}</p>`);
     const use = us.sig ? `<b class="sig">${mcSigHTML(us.head)}</b>` : `<b>${esc(us.head)}</b>${us.limit ? `<span>${esc(us.limit)}</span>` : ''}${us.tail ? `<span class="tl">${esc(us.tail)}</span>` : ''}`;
+    const picD = `<div class="mc-pic${pic === svg ? '' : ' ph'}">${pic}</div>`, warn = mcWarnHTML(w);
+    const no = `<span class="no">${i + 1}</span>`, nt = us.note ? `<span class="nt">${T('備註：', 'Note: ')}${esc(us.note)}</span>` : '';
+    const se = w.se ? `<span class="se">${T('注意：', 'Care: ')}${esc(w.se)}</span>` : '';
+    if (tpl === 'list') {
+      const q = mcQty(w), use1 = us.sig ? use : `<b>${esc(us.head)}</b>${us.limit ? `<span>${esc(us.limit)}</span>` : ''}`;
+      return `<tr><td class="l-pic">${picD}</td><td class="l-nm"><b>${no}${esc(mcTitle(w))}</b>${mcSubs(w).map(([t, k]) => `<small class="${k}">${esc(t)}</small>`).join('')}${warn}${se}</td><td class="l-use c-use">${use1}${nt}</td><td class="l-q">${q.days ? `<b>${esc(q.days)}</b>` : ''}${q.all ? `<span>${esc(q.all)}</span>` : ''}${q.end ? `<small>${esc(q.end)}</small>` : ''}${!q.days && !q.all && !q.end ? '—' : ''}</td></tr>`;
+    }
+    if (tpl === 'band') {
+      const bd = mcBand(w), info = pro ? `<ul class="mc-inf">${inf.map(([t, k]) => `<li${k ? ` class="${k}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : [w.ing, w.looks].filter(Boolean).map((t) => `<small class="lk">${esc(t)}</small>`).join('');
+      return `<article class="mc-bd" style="--bd:${bd.bg};--bdi:${bd.ink}"><header><b>${no}${esc(mcTitle(w))}</b>${bd.label ? `<em>${esc(bd.label)}</em>` : ''}</header>
+        <div class="bd-body">${picD}<div class="bd-r">${info}${warn}<div class="c-use"><h4>${pro ? 'Sig' : T('用法', 'How to take')}</h4>${use}${us.sub ? `<span class="sb">${esc(us.sub)}</span>` : ''}${nt}</div></div></div>
+        ${ef.length ? `<div class="mc-bs c-eff">${ef.map(effP).join('')}</div>` : ''}</article>`;
+    }
     return `<article class="mc-b">
       <div class="mc-pic${pic === svg ? '' : ' ph'}">${pic}</div>
-      <div class="c-info"><b><span class="no">${i + 1}</span>${esc(mcTitle(w))}</b>${inf.length ? `<ul class="mc-inf">${inf.map(([t, k]) => `<li${k ? ` class="${k}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : ''}${w.dup.length ? `<span class="dup">${esc(mcDupText(w))}</span>` : ''}</div>
-      <div class="mc-br"><div class="mc-bs c-use"><h4>${pro ? 'Sig' : T('用法', 'How to take')}</h4>${use}${us.note ? `<span class="nt">${T('備註：', 'Note: ')}${esc(us.note)}</span>` : ''}</div>${eff ? `<div class="mc-bs c-eff"><h4>${pro ? T('適應症・注意', 'Indication · Care') : T('作用・注意', 'What it does · Care')}</h4>${ef.length ? ef.map(effP).join('') : '<p class="none">—</p>'}</div>` : ''}</div>
+      <div class="c-info"><b><span class="no">${i + 1}</span>${esc(mcTitle(w))}</b>${inf.length ? `<ul class="mc-inf">${inf.map(([t, k]) => `<li${k ? ` class="${k}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : ''}${mcWarnHTML(w)}</div>
+      <div class="mc-br"><div class="mc-bs c-use"><h4>${pro ? 'Sig' : T('用法', 'How to take')}</h4>${use}${us.sub ? `<span class="sb">${esc(us.sub)}</span>` : ''}${us.note ? `<span class="nt">${T('備註：', 'Note: ')}${esc(us.note)}</span>` : ''}</div></div>${ef.length ? `<div class="mc-bs mc-bx c-eff"><h4>${pro ? T('適應症・注意', 'Indication · Care') : T('作用・注意', 'What it does · Care')}</h4>${ef.map(effP).join('')}</div>` : ''}
     </article>`;
   };
-  return `<div class="mcard ${pro ? 'pro' : 'pub'}" id="mcard">
-    <div class="mc-top"><div><small>${pro ? T('用藥清單 · 專業版', 'Medication list · for clinicians') : T('藥品說明書', 'Medicine information')}</small><b>${esc(m.title || T('我的用藥', 'My medicines'))}</b></div><span>${esc(m.date || todayISO())} · ${T(`共 ${rows.length} 種`, `${rows.length} medicine${rows.length === 1 ? '' : 's'}`)}</span></div>
-    <div class="mc-bl">${rows.map(blk).join('')}</div>
-    <p class="mc-note">${MC_NOTE()}</p>
+  const body = tpl === 'list'
+    ? `<table class="mc-ls"><thead><tr><th class="l-pic"></th><th>${T('藥品', 'Medicine')}</th><th>${pro ? 'Sig' : T('用法', 'How to take')}</th><th class="l-q">${pro ? 'Total' : T('天數・數量', 'Days · amount')}</th></tr></thead><tbody>${rows.map(blk).join('')}</tbody></table>`
+    : `<div class="mc-bl">${rows.map(blk).join('')}</div>`;
+  return `<div class="mcard ${pro ? 'pro' : 'pub'} t-${tpl}" id="mcard">
+    <header class="mc-top"><div class="mc-tt"><small>${pro ? T('用藥清單 · 專業版', 'Medication list · for clinicians') : T('藥品說明書', 'Medicine information')}</small><b>${esc(m.title || T('我的用藥', 'My medicines'))}</b></div><dl class="mc-meta"><div><dt>${T('日期', 'Date')}</dt><dd>${esc(mcDateText(m.date))}</dd></div><div><dt>${T('藥品', 'Items')}</dt><dd>${T(`${rows.length} 種`, String(rows.length))}</dd></div></dl></header>
+    ${body}
+    <footer class="mc-foot"><div class="mc-note"><p class="mn">${MC_NOTE_MAIN()}</p><p>${MC_NOTE_SRC()}</p><p class="mk">${esc(mcMark2())}</p></div>${sh.qr ? `<figure class="mc-qrc" data-mcqr><figcaption>${T('掃描在手機打開', 'Scan to open')}</figcaption></figure>` : ''}</footer>
   </div>`;
 }
 async function renderCard() {
   const box = $('vCard'), m = mc();
   if (!m.items.length) {
-    box.innerHTML = `<div class="mc-empty"><b>${T('把正在吃的藥整理成一張卡', 'Put the medicines you take on one card')}</b><p>${T('在藥品明細按「用藥卡」，或在批次查詢貼上藥袋上的代號後按「加入用藥卡」。可以填每個藥的用法，再存成圖片或 PDF 傳給家人、醫師或藥師。資料只存在這台裝置。', 'Press “Med card” on a drug, or paste the codes from your medicine bags into Batch lookup and add them all. Write how you take each one, then save the card as a picture or PDF to send to family, a doctor or a pharmacist. It stays on this device.')}</p><div class="batch-acts"><button type="button" data-mcgo="search">${T('去搜尋', 'Search')}</button><button type="button" data-mcgo="batch">${T('批次查詢', 'Batch lookup')}</button></div></div>`;
+    box.innerHTML = `${mcUndoHTML()}<div class="mc-empty"><b>${T('把正在吃的藥整理成一張卡', 'Put the medicines you take on one card')}</b>${mcAddBox()}<p>${T('在藥品明細按「用藥卡」，或在批次查詢貼上藥袋上的代號後按「加入用藥卡」。可以填每個藥的用法，再存成圖片或 PDF 傳給家人、醫師或藥師。資料只存在這台裝置。', 'Press “Med card” on a drug, or paste the codes from your medicine bags into Batch lookup and add them all. Write how you take each one, then save the card as a picture or PDF to send to family, a doctor or a pharmacist. It stays on this device.')}</p><div class="batch-acts"><button type="button" data-mcgo="search">${T('去搜尋', 'Search')}</button><button type="button" data-mcgo="batch">${T('批次查詢', 'Batch lookup')}</button></div></div>`;
     return;
   }
   if (!nhiD) { loadingBox('vCard'); return; }          // drawn again once the NHI list is in
@@ -2765,23 +2979,31 @@ async function renderCard() {
   if (mcOpen < 0 && m.items.length === 1) mcOpen = 0;
   const rows = m.items.map(mcRow).filter(Boolean), sh = mcShow(), pro = mcPro();
   const chk = (k, zh, en) => `<label class="check"><input type="checkbox" data-mcshow="${k}"${sh[k] ? ' checked' : ''}> ${T(zh, en)}</label>`;
-  box.innerHTML = `<div class="mc">
+  const offer = mcIn ? `<div class="mc-in" role="status"><b>${T(`收到一張用藥卡（${mcIn.items.length} 種藥）`, `A card arrived (${mcIn.items.length} medicine${mcIn.items.length === 1 ? '' : 's'})`)}</b><span>${T('打開會取代目前這張卡。', 'Opening it replaces the card you have.')}</span><span class="batch-acts"><button type="button" class="primary" data-mcin="take">${T('打開這張卡', 'Open it')}</button><button type="button" data-mcin="keep">${T('保留我的卡', 'Keep mine')}</button></span></div>` : '';
+  const undo = mcUndoHTML();
+  box.innerHTML = `${offer}${undo}<div class="mc" data-pane="${mcPane}">
+    <div class="mc-tabs scope" role="group" aria-label="${T('編輯或預覽', 'Edit or preview')}"><button type="button" data-mcpane="ed" aria-pressed="${mcPane === 'ed'}">${T('編輯', 'Edit')}</button><button type="button" data-mcpane="pv" aria-pressed="${mcPane === 'pv'}">${T(`預覽（${rows.length}）`, `Preview (${rows.length})`)}</button></div>
     <div class="mc-ed">
       <div class="mc-head"><label><span>${T('標題', 'Title')}</span><input type="text" id="mcTitle" value="${esc(m.title)}" placeholder="${T('我的用藥', 'My medicines')}"></label><label><span>${T('日期', 'Date')}</span><input type="date" id="mcDate" value="${esc(m.date || todayISO())}"></label></div>
+      <div class="mc-sec"><h3>${T(`藥品 <small>${rows.length}</small>`, `Medicines <small>${rows.length}</small>`)}</h3><button type="button" class="small ghost" id="mcClear">${T('清空', 'Clear')}</button></div>
       ${mcLists()}<ol class="mc-list">${rows.map((w, i) => `<li data-i="${i}"${mcOpen === i ? ' class="open"' : ''}>
         <span class="mc-pic">${mcPillSVG(w.lk, w.r[N.form], 36)}<span class="mc-n" aria-hidden="true">${i + 1}</span></span>
-        <span class="mc-nm"><span class="mc-h"><button type="button" class="lnk" data-go="${esc(w.r[N.code])}">${esc(w.name)}</button>${w.pu ? `<span class="mc-pu">${esc(w.pu)}</span>` : ''}</span><span class="mc-sum">${esc(mcSummary(w.u, w.st) || T('還沒填用法', 'No dosing yet'))}</span></span>
-        <span class="mc-mv"><button type="button" class="small" data-mcopen="${i}" aria-expanded="${mcOpen === i}">${mcOpen === i ? T('收起', 'Done') : T('編輯', 'Edit')}</button><button type="button" class="ib" data-mcup="${i}"${i ? '' : ' disabled'} aria-label="${T('往上移', 'Move up')}" title="${T('往上移', 'Move up')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button><button type="button" class="ib" data-mcdel="${i}" aria-label="${T('移除', 'Remove')}" title="${T('移除', 'Remove')}">${ICO.close}</button></span>
+        <span class="mc-nm"><span class="mc-h"><button type="button" class="lnk" data-go="${esc(w.r[N.code])}">${esc(w.name)}</button>${w.pu ? `<span class="mc-pu">${esc(w.pu)}</span>` : ''}</span><span class="mc-sum${pro && w.sig ? ' sig' : ''}">${esc((pro && w.sig) || mcSummary(w.u, w.st) || T('還沒填用法', 'No dosing yet'))}</span></span>
+        <span class="mc-mv"><button type="button" class="small mc-edb" data-mcopen="${i}" aria-expanded="${mcOpen === i}" aria-label="${mcOpen === i ? T('收起', 'Done') : T(`編輯 ${esc(w.name)}`, `Edit ${esc(w.name)}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${mcOpen === i ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>'}</svg><span>${mcOpen === i ? T('收起', 'Done') : T('編輯', 'Edit')}</span></button><button type="button" class="ib mc-grip" data-mcdrag="${i}" aria-label="${T(`拖曳排序：${esc(w.name)}，可用上下鍵移動`, `Reorder ${esc(w.name)}: drag, or use the up and down keys`)}" title="${T('拖曳排序', 'Drag to reorder')}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button><button type="button" class="ib" data-mcdel="${i}" aria-label="${T('移除', 'Remove')}" title="${T('移除', 'Remove')}">${ICO.close}</button></span>
         ${mcOpen === i ? mcPanel(w.x, i, w.r[N.form], w.name) : ''}
       </li>`).join('')}</ol>
-      <div class="mc-ver"><span class="scope" role="group" aria-label="${T('卡片版本', 'Card version')}"><button type="button" data-mcver="pub" aria-pressed="${!pro}">${T('民眾版', 'For the patient')}</button><button type="button" data-mcver="pro" aria-pressed="${pro}">${T('專業版', 'For clinicians')}</button></span><span class="hint">${pro ? T('Sig 縮寫、英文名與完整適應症', 'Sig shorthand, English names and full indications') : T('白話用法、用途，字大一點', 'Plain words, what each is for, larger text')}</span></div>
-      <div class="mc-opts">${chk('photo', '藥品照片', 'Photos')}${pro ? '' : chk('ing', '成分與劑型', 'Ingredient and form')}${chk('ind', '適應症', 'Indication')}${chk('looks', '外觀說明', 'Appearance')}${pro ? chk('code', '健保代號', 'NHI code') + chk('price', '支付價', 'NHI price') + chk('atc', 'ATC 碼', 'ATC code') : ''}</div>
-      <div class="batch-acts"><button type="button" class="primary" id="mcPng">${T('存成圖片', 'Save picture')}</button><button type="button" id="mcPngPh" title="${T('一種藥一個區塊，直式，適合用 LINE 傳', 'One block per drug, tall, for sending in a chat')}">${T('手機版圖片', 'Phone picture')}</button><button type="button" id="mcPdf">${T('存成 PDF', 'Save PDF')}</button>${navigator.canShare ? `<button type="button" id="mcShare">${T('分享', 'Share')}</button>` : ''}<span class="spacer"></span><button type="button" class="small" id="mcClear">${T('清空', 'Clear')}</button></div>
+      ${mcAddBox()}
+      <div class="mc-sec"><h3>${T('卡片', 'Card')}</h3></div>
+      <div class="mc-ver"><span class="scope" role="group" aria-label="${T('卡片版本', 'Card version')}"><button type="button" data-mcver="pub" aria-pressed="${!pro}">${T('民眾版', 'For the patient')}</button><button type="button" data-mcver="pro" aria-pressed="${pro}">${T('專業版', 'For clinicians')}</button></span><label class="mc-tpl"><span>${T('樣式', 'Style')}</span><select data-mctpl>${MC_TPL.map(([k, zh, en]) => `<option value="${k}"${mcTpl() === k ? ' selected' : ''}>${T(zh, en)}</option>`).join('')}</select></label><span class="hint">${pro ? T('Sig 縮寫、英文名與完整適應症', 'Sig shorthand, English names and full indications') : T('白話用法、用途，字大一點', 'Plain words, what each is for, larger text')}</span></div>
+      <p class="mc-lbl">${T('卡片上顯示', 'Show on the card')}</p>
+      <div class="mc-opts">${chk('photo', '藥品照片', 'Photos')}${pro ? '' : chk('ing', '成分與劑型', 'Ingredient and form')}${chk('ind', '適應症', 'Indication')}${chk('looks', '外觀說明', 'Appearance')}${pro ? chk('code', '健保代號', 'NHI code') + chk('price', '支付價', 'NHI price') + chk('atc', 'ATC 碼', 'ATC code') : ''}${chk('qr', 'QR code（掃描打開這張卡）', 'QR code (scan to open the card)')}</div>
+      ${mcLong(rows.length) ? `<p class="mc-fit">${T(`${rows.length} 種藥用這個樣式印出來可能超過一頁。`, `${rows.length} medicines in this style may run past one page.`)}<button type="button" class="small" data-mcfit>${T('改用 B 精簡清單', 'Use B Compact list')}</button></p>` : ''}
       <p class="hint">${T('只存在這台裝置。圖片裡的藥丸依食藥署登錄的顏色與形狀畫成；PDF 會用實際照片（在列印視窗選「另存為 PDF」）。', 'Kept on this device only. The picture draws each pill from the colour and shape the TFDA records; the PDF uses the photos (choose “Save as PDF” in the print window).')}</p>
     </div>
     <div class="mc-prev">${mcCardHTML(rows)}</div>
+    <div class="mc-out" role="group" aria-label="${T('存檔與分享', 'Save and share')}"><button type="button" class="primary" id="mcPng">${T('存成圖片', 'Save picture')}</button><button type="button" id="mcPngPh" title="${T('一種藥一個區塊，直式，適合用 LINE 傳', 'One block per drug, tall, for sending in a chat')}">${T('手機版圖片', 'Phone picture')}</button><button type="button" id="mcPdf">${T('存成 PDF', 'Save PDF')}</button>${navigator.canShare ? `<button type="button" id="mcShare">${T('分享', 'Share')}</button>` : ''}</div>
   </div>`;
-  mcFallback(box);
+  mcFallback(box); mcQrFill(box);
 }
 // a photo that does not load gives way to the drawn pill
 function mcFallback(root) {
@@ -2790,7 +3012,7 @@ function mcFallback(root) {
     if (img.complete && !img.naturalWidth) swap(); else img.addEventListener('error', swap, { once: true });
   });
 }
-const mcRedraw = () => { const p = document.querySelector('#vCard .mc-prev'); if (p) { p.innerHTML = mcCardHTML(mc().items.map(mcRow).filter(Boolean)); mcFallback(p); } };
+const mcRedraw = () => { const p = document.querySelector('#vCard .mc-prev'); if (p) { p.innerHTML = mcCardHTML(mc().items.map(mcRow).filter(Boolean)); mcFallback(p); mcQrFill(p); } };
 // wraps text to a width, by words for Latin text and by character for CJK
 function mcWrap(ctx, text, w) {
   const out = []; let line = '';
@@ -2808,18 +3030,21 @@ function mcWrap(ctx, text, w) {
 // the card as a picture: the ruled table at 1080 px wide, or one block per drug at 900 px for reading on a phone
 const MC_FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif';
 const MC_MONO = 'ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace';
+const MC_WMARK = { dup: '▲ ', same: '△ ' };
 async function mcCanvas(phone) {
   const m = mc(), rows = mcMark(m.items.map(mcRow).filter(Boolean)), pro = mcPro(), eff = rows.some((w) => mcEff(w).length);
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
   const f = (px, wt = 400, mono) => `${wt} ${px}px ${mono ? MC_MONO : MC_FONT}`;
-  const INK = '#111827', MUTED = '#6b7280', BODY = '#374151', LINE = '#d1d5db', FRAME = '#6b7280', HEADBG = '#f3f4f6', SEBG = '#fff1e6', SE = '#9a3412';
+  const INK = '#111827', MUTED = '#6b7280', BODY = '#374151', LINE = '#d1d5db', FRAME = '#6b7280', HEADBG = '#f3f4f6', SEBG = '#fff1e6', SE = '#9a3412', DUPBG = '#fee2e2', DUP = '#b91c1c';
   const fit = (t, w) => { if (ctx.measureText(t).width <= w) return t; let s = t; while (s.length > 1 && ctx.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
   // a block of text is a list of lines: words, size, weight, colour, line height, an optional bold lead-in and a shaded band
   const box = (w) => { const L = []; L.w = w; return L; };
   const put = (L, text, px, wt, col, lh, o = {}) => {
     ctx.font = f(px, o.sig ? 800 : wt, o.mono);
     const ind = o.dot ? Math.round(px * 0.95) : o.badge ? Math.round(px * 1.45) : 0;
-    mcWrap(ctx, text, L.w - (o.bg ? 12 : 0) - ind).forEach((t, k) => L.push({ t, px, wt, col, lh, ind, dot: o.dot && k === 0, badge: k === 0 ? o.badge : '', mono: o.mono, sig: o.sig, lead: k === 0 ? o.lead : '', bg: o.bg, gap: k === 0 ? o.gap || 0 : 0 }));
+    let ls = mcWrap(ctx, text, L.w - (o.bg ? 12 : 0) - ind);
+    if (o.max && ls.length > o.max) { ls = ls.slice(0, o.max); let t = ls[o.max - 1]; while (t.length > 1 && ctx.measureText(t + '…').width > L.w - ind) t = t.slice(0, -1); ls[o.max - 1] = t + '…'; }
+    ls.forEach((t, k) => L.push({ t, px, wt, col, lh, ind, dot: o.dot && k === 0, badge: k === 0 ? o.badge : '', mono: o.mono, sig: o.sig, lead: k === 0 ? o.lead : '', bg: o.bg, gap: k === 0 ? o.gap || 0 : 0 }));
   };
   const hOf = (L) => L.reduce((s, l) => s + l.lh + l.gap, 0);
   const draw = (L, x, ty) => {
@@ -2852,7 +3077,7 @@ async function mcCanvas(phone) {
     const L = box(wd);
     put(L, mcTitle(w), (w.pro ? 28 : 30) * s, 700, INK, (w.pro ? 38 : 40) * s, { badge: String(i + 1) });
     mcInfo(w).forEach(([t, c], k) => put(L, t, (c === 'ing' ? 21 : c === 'cd' ? 19 : 20) * s, c === 'ing' ? 700 : 400, c === 'ing' ? INK : c === 'cd' || c === 'en' ? MUTED : BODY, 29 * s, { dot: true, gap: k ? 0 : 4 }));
-    if (w.dup.length) put(L, mcDupText(w), 21 * s, 700, SE, 31 * s, { bg: SEBG, gap: 8 });
+    mcWarn(w).forEach(([t, k]) => put(L, MC_WMARK[k] + t, 21 * s, 700, k === 'dup' ? DUP : SE, 31 * s, { bg: k === 'dup' ? DUPBG : SEBG, gap: 8 }));
     return L;
   };
   const useBox = (w, wd, s) => {
@@ -2869,30 +3094,120 @@ async function mcCanvas(phone) {
   const effBox = (w, wd, s) => {
     const L = box(wd), ef = mcEff(w);
     if (!ef.length) put(L, '—', 24 * s, 400, MUTED, 32 * s);
-    ef.forEach(([l, t, k], n) => put(L, l + t, (w.pro ? 23 : 26) * s, 400, k === 'se' ? SE : k === 'ind' ? BODY : INK, 33 * s, { lead: l, bg: k === 'se' ? SEBG : '', gap: n ? 8 : 0 }));
+    ef.forEach(([l, t, k], n) => put(L, l + t, (w.pro ? 23 : 26) * s, 400, k === 'se' ? SE : k === 'ind' ? BODY : INK, 33 * s, { lead: l, bg: k === 'se' ? SEBG : '', gap: n ? 8 : 0, max: k === 'ind' ? 4 : 0 }));
     return L;
   };
   const W = phone ? 900 : 1080, P = phone ? 36 : 44, TW0 = W - 2 * P;
+  const frame = (x, y, w, h, col = FRAME, lw = 2.5) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.stroke(); };
+  const hr = (x, y, w, col = LINE, lw = 1.5) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.stroke(); };
   const head = (y0) => {
     ctx.fillStyle = MUTED; ctx.font = f(24, 700); ctx.fillText(pro ? T('用藥清單 · 專業版', 'Medication list · for clinicians') : T('藥品說明書', 'Medicine information'), P, y0);
-    ctx.fillStyle = INK; ctx.font = f(50, 700); ctx.fillText(fit(m.title || T('我的用藥', 'My medicines'), TW0 - 320), P, y0 + 36);
-    ctx.textAlign = 'right'; ctx.font = f(26); ctx.fillStyle = BODY;
-    ctx.fillText(`${m.date || todayISO()} · ${T(`共 ${rows.length} 種`, `${rows.length} medicine${rows.length === 1 ? '' : 's'}`)}`, W - P, y0 + 58);
+    ctx.fillStyle = INK; ctx.font = f(50, 700); ctx.fillText(fit(m.title || T('我的用藥', 'My medicines'), TW0 - 300), P, y0 + 34);
+    // date and count, labelled, at the right
+    [[T('日期', 'Date'), mcDateText(m.date)], [T('藥品', 'Items'), T(`${rows.length} 種`, String(rows.length))]].forEach(([k, v], j) => {
+      const yy = y0 + 22 + j * 36; ctx.textAlign = 'right';
+      ctx.fillStyle = INK; ctx.font = f(26, 700); ctx.fillText(v, W - P, yy); const vw = ctx.measureText(v).width;
+      ctx.fillStyle = MUTED; ctx.font = f(21, 700); ctx.fillText(k, W - P - vw - 14, yy + 4);
+    });
     ctx.textAlign = 'left';
+    hr(P, y0 + 100, TW0, INK, 4); hr(P, y0 + 108, TW0, INK, 1.5);
   };
   const pill = (w, x, y, s) => { ctx.fillStyle = HEADBG; ctx.beginPath(); ctx.roundRect(x, y, s, s, 14); ctx.fill(); mcPillCanvas(ctx, x + s * 0.1, y + s * 0.1, s * 0.8, w.lk, w.r[N.form]); };
-  ctx.font = f(22); const note = mcWrap(ctx, MC_NOTE(), TW0);
-  const HEAD = 132;
+  const qr = mcShow().qr ? await mcQrMatrix().catch(() => null) : null, QS = qr ? (phone ? 210 : 170) : 0;
+  const NW0 = TW0 - (QS ? QS + 36 : 0);
+  ctx.font = f(24, 700); const nMain = mcWrap(ctx, MC_NOTE_MAIN(), NW0);
+  ctx.font = f(21); const nSrc = mcWrap(ctx, MC_NOTE_SRC(), NW0);
+  const NOTE_H = 20 + nMain.length * 34 + 6 + nSrc.length * 29 + 10 + 28, FOOT = Math.max(NOTE_H, QS ? 20 + QS + 40 : 0);
+  // the closing note, and the QR code that opens this card on another phone
+  const foot = (y0) => {
+    hr(P, y0, TW0, LINE, 2);
+    let y = y0 + 20;
+    ctx.fillStyle = INK; ctx.font = f(24, 700); nMain.forEach((t) => { ctx.fillText(t, P, y); y += 34; });
+    y += 6; ctx.fillStyle = MUTED; ctx.font = f(21); nSrc.forEach((t) => { ctx.fillText(t, P, y); y += 29; });
+    y += 10; ctx.font = f(19, 700); ctx.fillText(mcMark2(), P, y);
+    if (!qr) return;
+    const x0 = W - P - QS, yq = y0 + 20, n = qr.length, cell = QS / (n + 2);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x0, yq, QS, QS); frame(x0 - 6, yq - 6, QS + 12, QS + 12, LINE, 2); ctx.fillStyle = INK;
+    qr.forEach((row, r) => row.forEach((on, c) => { if (on) ctx.fillRect(x0 + (c + 1) * cell, yq + (r + 1) * cell, Math.ceil(cell), Math.ceil(cell)); }));
+    ctx.fillStyle = MUTED; ctx.font = f(19, 700); ctx.textAlign = 'center'; ctx.fillText(T('掃描在手機打開', 'Scan to open'), x0 + QS / 2, yq + QS + 12); ctx.textAlign = 'left';
+  };
+  const HEAD = 140;
+  const tpl = mcTpl();
+  const sheet = (H) => { c.width = W; c.height = H; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top'; head(P); return P + HEAD - 14; };
+  const warnTo = (L, w, px, lh) => mcWarn(w).forEach(([t, k]) => put(L, MC_WMARK[k] + t, px, 700, k === 'dup' ? DUP : SE, lh, { bg: k === 'dup' ? DUPBG : SEBG, gap: 6 }));
+  if (tpl === 'list') {
+    // B: one ruled line per drug, so a long list still fits on a page
+    const PAD = 12, PIC = 58, CW0 = PIC + 2 * PAD, QW = phone ? 170 : 200, NW = Math.round((TW0 - CW0 - QW) * 0.46), UW = TW0 - CW0 - QW - NW;
+    const CW = [CW0, NW, UW, QW], CX = CW.reduce((a, x, j) => (a.push(a[j] + x), a), [P]);
+    const body = rows.map((w, i) => {
+      const nm = box(NW - 2 * PAD), us = mcUseLines(w), ub = box(UW - 2 * PAD), qb = box(QW - 2 * PAD), q = mcQty(w);
+      put(nm, mcTitle(w), 23, 700, INK, 32, { badge: String(i + 1) });
+      mcSubs(w).forEach(([t, k], n) => put(nm, t, 18, k === 'ing' ? 700 : 400, k === 'ing' ? BODY : MUTED, 25, { gap: n ? 0 : 2, max: k === 'ind' ? 2 : 0 }));
+      warnTo(nm, w, 17, 25);
+      if (w.se) put(nm, T(`注意：${w.se}`, `Care: ${w.se}`), 18, 400, SE, 25, { gap: 4 });
+      if (us.sig) put(ub, us.head, 20, 400, INK, 29, { mono: true, sig: true }); else put(ub, us.head, 22, 700, INK, 31);
+      if (us.limit) put(ub, us.limit, 18, 400, BODY, 25, { gap: 2 });
+      if (us.note) put(ub, T(`備註：${us.note}`, `Note: ${us.note}`), 17, 400, MUTED, 24, { gap: 4 });
+      if (q.days) put(qb, q.days, 21, 700, INK, 30);
+      if (q.all) put(qb, q.all, 19, 400, BODY, 27);
+      if (q.end) put(qb, q.end, 17, 400, MUTED, 24);
+      if (!qb.length) put(qb, '—', 20, 400, MUTED, 28);
+      return { w, cells: [nm, ub, qb], h: Math.max(PIC, hOf(nm), hOf(ub), hOf(qb)) + 2 * PAD };
+    });
+    const TH = 44;
+    let y = sheet(P + HEAD + TH + body.reduce((t, r) => t + r.h, 0) + 24 + FOOT + P);
+    const top = y;
+    ctx.fillStyle = HEADBG; ctx.fillRect(P, y, TW0, TH); ctx.fillStyle = INK; ctx.font = f(19, 700);
+    ['', T('藥品', 'Medicine'), pro ? 'Sig' : T('用法', 'How to take'), pro ? 'Total' : T('天數・數量', 'Days · amount')].forEach((t, j) => ctx.fillText(fit(t, CW[j] - 2 * PAD), CX[j] + PAD, y + 12));
+    y += TH; hr(P, y, TW0, FRAME, 2);
+    body.forEach(({ w, cells, h }, i) => {
+      if (i) hr(P, y, TW0);
+      pill(w, CX[0] + PAD, y + PAD, PIC);
+      cells.forEach((L, j) => draw(L, CX[j + 1] + PAD, y + PAD));
+      y += h;
+    });
+    ctx.strokeStyle = FRAME; ctx.lineWidth = 2; ctx.strokeRect(P, top, TW0, y - top);
+    foot(y + 24);
+    return c;
+  }
+  if (tpl === 'band') {
+    // C: a coloured band per drug, by what it is for
+    const BH = 52, BP = 20, PIC = phone ? 130 : 116, IW = TW0 - 2 * BP, RW = IW - PIC - 22;
+    const blocks = rows.map((w, i) => {
+      const rb = box(RW), bd = mcBand(w);
+      if (pro) mcInfo(w).forEach(([t, k], n) => put(rb, t, k === 'ing' ? 20 : 19, k === 'ing' ? 700 : 400, k === 'ing' ? INK : MUTED, 27, { dot: true, gap: n ? 0 : 0 }));
+      else [w.ing, w.looks].filter(Boolean).forEach((t) => put(rb, t, 20, 400, MUTED, 28));
+      warnTo(rb, w, 19, 28);
+      const us = useBox(w, RW, 1), ef = mcEff(w).length ? effBox(w, IW, 1) : null, LB = 30;
+      const rh = hOf(rb) + (rb.length ? 12 : 0) + LB + hOf(us), body = Math.max(PIC, rh);
+      return { w, i, bd, rb, us, ef, body, rh, LB, h: BH + BP + body + (ef ? 18 + hOf(ef) : 0) + BP };
+    });
+    let y = sheet(P + HEAD + blocks.reduce((t, b) => t + b.h + 16, 0) + 10 + FOOT + P);
+    blocks.forEach(({ w, i, bd, rb, us, ef, body, rh, LB, h }) => {
+      ctx.fillStyle = bd.bg; ctx.beginPath(); ctx.roundRect(P, y, TW0, BH, [14, 14, 0, 0]); ctx.fill();
+      frame(P, y, TW0, h, bd.ink, 2);
+      ctx.fillStyle = bd.ink; ctx.font = f(20, 700); ctx.textAlign = 'right'; const lw = bd.label ? ctx.measureText(bd.label).width : 0; if (bd.label) ctx.fillText(bd.label, P + TW0 - BP, y + 15); ctx.textAlign = 'left';
+      const L = box(TW0 - 2 * BP - lw - 24); put(L, fit(mcTitle(w), TW0 - 2 * BP - lw - 70), 25, 700, bd.ink, BH - 14, { badge: String(i + 1) }); draw(L.slice(0, 1), P + BP, y + 7);
+      const x0 = P + BP, y0 = y + BH + BP;
+      const yr = y0 + (body - rh) / 2, xr = x0 + PIC + 22, yu = yr + hOf(rb) + (rb.length ? 12 : 0);
+      pill(w, x0, y0 + (body - PIC) / 2, PIC); draw(rb, xr, yr);
+      ctx.fillStyle = MUTED; ctx.font = f(19, 700); ctx.fillText(pro ? 'Sig' : T('用法', 'How to take'), xr, yu + 2); draw(us, xr, yu + LB);
+      if (ef) { const yy = y0 + body + 9; hr(x0, yy, IW); draw(ef, x0, yy + 9); }
+      y += h + 16;
+    });
+    foot(y + 10);
+    return c;
+  }
   const useL = pro ? 'Sig' : T('用法', 'How to take'), effL = pro ? T('適應症・注意', 'Indication · Care') : T('作用・注意', 'What it does · Care');
   if (phone) {
     // one framed block per drug: picture and name on top, then how to take it, then what it does
     const S = 1.25, BP = 26, PIC = 150, IW = TW0 - 2 * BP, LBL = 40;
     const blocks = rows.map((w, i) => {
-      const nm = nameBox(w, i, IW - PIC - 24, S), us = useBox(w, IW, S), ef = eff ? effBox(w, IW, S) : null;
+      const nm = nameBox(w, i, IW - PIC - 24, S), us = useBox(w, IW, S), ef = mcEff(w).length ? effBox(w, IW, S) : null;
       const top = Math.max(PIC, hOf(nm)), h = BP + top + 22 + LBL + hOf(us) + (ef ? 22 + LBL + hOf(ef) : 0) + BP;
       return { w, nm, us, ef, top, h };
     });
-    const H = P + HEAD + blocks.reduce((s, b) => s + b.h + 20, 0) + 10 + note.length * 31 + P;
+    const H = P + HEAD + blocks.reduce((s, b) => s + b.h + 20, 0) + 10 + FOOT + P;
     c.width = W; c.height = H;
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
     head(P);
@@ -2908,36 +3223,38 @@ async function mcCanvas(phone) {
       if (ef) { yy += 22; rule(yy - 10); label(effL, yy); yy += LBL; draw(ef, P + BP, yy); }
       y += h + 20;
     });
-    y += 10; ctx.fillStyle = MUTED; ctx.font = f(22); note.forEach((t) => { ctx.fillText(t, P, y); y += 31; });
+    foot(y + 10);
     return c;
   }
   // the wide picture: picture | the drug | how to take it over what it does, side by side so each drug stays short
   const BP = 20, PIC = 112, IW = TW0 - 2 * BP, NW = 372, RX = PIC + 18 + NW + 22, RW = IW - RX - 18, LBL = 34;
   const blocks = rows.map((w, i) => {
-    const nm = nameBox(w, i, NW, 1), us = useBox(w, RW, 1), ef = eff ? effBox(w, RW, 1) : null;
-    const rh = LBL + hOf(us) + (ef ? 30 + LBL + hOf(ef) : 0);
-    return { w, nm, us, ef, h: BP + Math.max(PIC, hOf(nm), rh) + BP };
+    const nm = nameBox(w, i, NW, 1), us = useBox(w, RW, 1), ef = mcEff(w).length ? effBox(w, IW - PIC - 18, 1) : null;
+    const top = Math.max(PIC, hOf(nm), LBL + hOf(us));
+    return { w, nm, us, ef, top, h: BP + top + (ef ? 30 + LBL + hOf(ef) : 0) + BP };
   });
-  const H = P + HEAD + blocks.reduce((t, k) => t + k.h + 14, 0) + 10 + note.length * 31 + P;
+  const H = P + HEAD + blocks.reduce((t, k) => t + k.h + 14, 0) + 10 + FOOT + P;
   c.width = W; c.height = H;
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
   head(P);
   let y = P + HEAD - 14;
   const label = (t, x, yy) => { ctx.fillStyle = MUTED; ctx.font = f(21, 700); ctx.fillText(t, x, yy + 4); };
-  blocks.forEach(({ w, nm, us, ef, h }) => {
+  blocks.forEach(({ w, nm, us, ef, top, h }) => {
     ctx.strokeStyle = FRAME; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(P, y, TW0, h, 14); ctx.stroke();
-    const x0 = P + BP, xr = x0 + RX + 18;
-    pill(w, x0, y + BP, PIC); draw(nm, x0 + PIC + 18, y + BP);
-    ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 + RX, y + BP); ctx.lineTo(x0 + RX, y + h - BP); ctx.stroke();
+    const x0 = P + BP, xr = x0 + RX + 18, xn = x0 + PIC + 18;
+    // the picture and the name sit in the middle of the row
+    pill(w, x0, y + BP + (top - PIC) / 2, PIC); draw(nm, xn, y + BP + Math.max(0, (top - hOf(nm)) / 2));
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 + RX, y + BP); ctx.lineTo(x0 + RX, y + BP + top); ctx.stroke();
     let yy = y + BP;
-    label(useL, xr, yy); yy += LBL; draw(us, xr, yy); yy += hOf(us);
-    if (ef) { yy += 15; ctx.beginPath(); ctx.moveTo(xr, yy); ctx.lineTo(P + TW0 - BP, yy); ctx.stroke(); yy += 15; label(effL, xr, yy); yy += LBL; draw(ef, xr, yy); }
+    label(useL, xr, yy); yy += LBL; draw(us, xr, yy);
+    if (ef) { yy = y + BP + top + 15; ctx.beginPath(); ctx.moveTo(xn, yy); ctx.lineTo(P + TW0 - BP, yy); ctx.stroke(); yy += 15; label(effL, xn, yy); yy += LBL; draw(ef, xn, yy); }
     y += h + 14;
   });
-  y += 10; ctx.fillStyle = MUTED; ctx.font = f(22); note.forEach((t) => { ctx.fillText(t, P, y); y += 31; });
+  foot(y + 10);
   return c;
 }
-const mcFile = (phone) => `medication-${mcPro() ? 'list' : 'card'}${phone ? '-phone' : ''}-${(mc().date || todayISO()).replace(/-/g, '')}.png`;
+const mcBase = () => `${(mc().title || T('我的用藥', 'My medicines')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 40) || 'medication'}-${mc().date || todayISO()}`;
+const mcFile = (phone) => `${mcBase()}${mcPro() ? T('-專業版', '-clinician') : ''}${phone ? T('-手機', '-phone') : ''}.png`;
 async function mcPng(phone) {
   const c = await mcCanvas(phone);
   c.toBlob((b) => { if (!b) { RT.toast(T('無法產生圖片', 'Could not make the picture'), 3000); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = mcFile(phone); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
@@ -2950,12 +3267,14 @@ async function mcShare() {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: mc().title || T('我的用藥', 'My medicines') }); } catch (e) { /* closed */ } }
   else mcPng(true);
 }
+// how many drugs a page holds in each style, roughly, on A4
+const mcLong = (n) => n > ({ std: 6, band: 5 }[mcTpl()] || Infinity);
 function mcPdf() {
   // a copy of the card as the only thing on the page, so the print has no blank pages after it
   const html = document.documentElement, src = $('mcard'); if (!src) return;
   const pr = document.createElement('div'); pr.id = 'mcPrint'; pr.appendChild(src.cloneNode(true)); pr.firstChild.removeAttribute('id'); document.body.appendChild(pr);
-  html.classList.add('mc-printing');
-  const done = () => { html.classList.remove('mc-printing'); pr.remove(); removeEventListener('afterprint', done); };
+  html.classList.add('mc-printing'); const title0 = document.title; document.title = mcBase() + (mcPro() ? T('-專業版', '-clinician') : '');
+  const done = () => { html.classList.remove('mc-printing'); document.title = title0; pr.remove(); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done);
   // let the photos arrive before the print dialog takes its snapshot
   const imgs = [...pr.querySelectorAll('img')].filter((i) => !i.complete);
@@ -2980,14 +3299,63 @@ function mcTouched(i, o = {}) {
 const mcSaveSoon = RT.debounce(save, 300);
 async function mcRefocus(sel) { await renderCard(); const el = document.querySelector('#vCard ' + sel); if (el) el.focus(); }
 const mcSlotsOf = (it) => (it.sl && typeof it.sl === 'object' ? { ...it.sl } : {});
+// moves a drug in the list, keeping the open editor with its drug
+function mcMove(from, to) {
+  const m = mc(); if (to < 0 || to >= m.items.length || to === from) return false;
+  const [x] = m.items.splice(from, 1); m.items.splice(to, 0, x);
+  if (mcOpen === from) mcOpen = to; else if (from < mcOpen && mcOpen <= to) mcOpen--; else if (to <= mcOpen && mcOpen < from) mcOpen++;
+  save(); return true;
+}
+$('vCard').addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('[data-mcdrag]'); if (!g || e.button > 0) return;
+  e.preventDefault();
+  const li = g.closest('li'), list = li.parentElement, from = +g.dataset.mcdrag;
+  // the row moves in the page while dragging, which drops pointer capture, so the page listens
+  li.classList.add('drag');
+  const move = (ev) => {
+    const over = [...list.children].find((x) => { if (x === li) return false; const r = x.getBoundingClientRect(); return ev.clientY >= r.top && ev.clientY <= r.bottom; });
+    if (!over) return;
+    const r = over.getBoundingClientRect(); list.insertBefore(li, ev.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+  };
+  const done = () => {
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', done); document.removeEventListener('pointercancel', done); li.classList.remove('drag');
+    const to = [...list.children].indexOf(li);
+    if (mcMove(from, to)) mcRefocus(`[data-mcdrag="${to}"]`); else renderCard();
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', done);
+  document.addEventListener('pointercancel', done);
+});
+$('vCard').addEventListener('keydown', (e) => {
+  if (e.target.id === 'mcAddQ') {
+    const opts = [...document.querySelectorAll('#mcSug [data-mcpick]:not([disabled])')];
+    if (e.key === 'Enter') { e.preventDefault(); const one = opts.length === 1 ? opts[0] : null, exact = opts.find((b) => b.dataset.mcpick === e.target.value.trim().toUpperCase()); if (exact || one) mcPickAdd((exact || one).dataset.mcpick); else if (opts.length) opts[0].focus(); }
+    else if (e.key === 'ArrowDown' && opts.length) { e.preventDefault(); opts[0].focus(); }
+    else if (e.key === 'Escape') { e.target.value = ''; mcSugDraw(''); }
+    return;
+  }
+  if (e.target.matches('#mcSug [data-mcpick]') && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Escape')) {
+    e.preventDefault(); const opts = [...document.querySelectorAll('#mcSug [data-mcpick]:not([disabled])')], k = opts.indexOf(e.target);
+    if (e.key === 'Escape' || (e.key === 'ArrowUp' && k <= 0)) $('mcAddQ').focus(); else (opts[k + (e.key === 'ArrowDown' ? 1 : -1)] || e.target).focus();
+    return;
+  }
+  const g = e.target.closest('[data-mcdrag]'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const k = +g.dataset.mcdrag, to = k + (e.key === 'ArrowUp' ? -1 : 1);
+  if (mcMove(k, to)) mcRefocus(`[data-mcdrag="${to}"]`);
+});
 $('vCard').addEventListener('click', (e) => {
+  const pk = e.target.closest('[data-mcpick]'); if (pk) { mcPickAdd(pk.dataset.mcpick); return; }
   const g = e.target.closest('[data-go]'); if (g) { setView('search', true); goCode(g.dataset.go); return; }
   const go = e.target.closest('[data-mcgo]'); if (go) { setView(go.dataset.mcgo); window.scrollTo({ top: 0 }); return; }
   const m = mc(), b = e.target.closest('button'); if (!b) return;
   const i = b.dataset.i != null ? +b.dataset.i : NaN, it = m.items[i];
-  if (b.dataset.mcup != null) { const k = +b.dataset.mcup; if (k > 0) { [m.items[k - 1], m.items[k]] = [m.items[k], m.items[k - 1]]; if (mcOpen === k) mcOpen = k - 1; else if (mcOpen === k - 1) mcOpen = k; save(); renderCard(); } return; }
-  if (b.dataset.mcdel != null) { const k = +b.dataset.mcdel; m.items.splice(k, 1); if (mcOpen === k) mcOpen = -1; else if (mcOpen > k) mcOpen--; save(); mcBadge(); renderCard(); return; }
+  if (b.dataset.mcfit != null) { m.tpl = 'list'; save(); mcRefocus('[data-mctpl]'); return; }
+  if (b.dataset.mcundo) { if (b.dataset.mcundo === '1') mcPutBack(); else { mcUndo = null; clearTimeout(mcUndoT); } renderCard(); return; }
+  if (b.dataset.mcdel != null) { const k = +b.dataset.mcdel, gone = m.items[k]; if (gone) { const nm = (nhiD && nhiD.byCode.get(gone.c)) ? mcRow(gone).name : gone.c; mcRemoved([[k, gone]], T(`已移除「${nm}」`, `Removed ${nm}`)); } m.items.splice(k, 1); if (mcOpen === k) mcOpen = -1; else if (mcOpen > k) mcOpen--; save(); mcBadge(); renderCard(); return; }
   if (b.hasAttribute('data-mcmore')) { const p = b.previousElementSibling, open = p.classList.toggle('open'); b.setAttribute('aria-expanded', open); b.textContent = open ? T('收起', 'Less') : T('展開', 'More'); return; }
+  if (b.dataset.mcin) { if (b.dataset.mcin === 'take') mcTake(); else mcIn = null; renderCard(); return; }
+  if (b.dataset.mcpane) { mcPane = b.dataset.mcpane; const box = b.closest('.mc'); box.dataset.pane = mcPane; box.querySelectorAll('[data-mcpane]').forEach((x) => x.setAttribute('aria-pressed', x === b)); box.scrollIntoView({ block: 'start' }); return; }
   if (b.dataset.mcver) { if (m.ver !== b.dataset.mcver) { m.ver = b.dataset.mcver; save(); mcRefocus(`[data-mcver="${m.ver}"]`); } return; }
   if (b.dataset.mcopen != null) { const k = +b.dataset.mcopen; mcOpen = mcOpen === k ? -1 : k; mcRefocus(`[data-mcopen="${k}"]`); return; }
   if (b.dataset.mcstep && it) {
@@ -3007,10 +3375,11 @@ $('vCard').addEventListener('click', (e) => {
   else if (b.id === 'mcPngPh') mcPng(true);
   else if (b.id === 'mcPdf') mcPdf();
   else if (b.id === 'mcShare') mcShare();
-  else if (b.id === 'mcClear') { if (confirm(T('清空用藥卡上的所有藥品？', 'Remove every drug from the card?'))) { m.items = []; mcOpen = -1; save(); mcBadge(); renderCard(); } }
+  else if (b.id === 'mcClear') { if (m.items.length) mcRemoved(m.items.map((x, k) => [k, x]), T(`已清空 ${m.items.length} 種藥`, `Removed all ${m.items.length} medicines`)); m.items = []; mcOpen = -1; save(); mcBadge(); renderCard(); document.querySelector('#vCard [data-mcundo="1"]')?.focus(); }
 });
 $('vCard').addEventListener('input', (e) => {
   const t = e.target, m = mc();
+  if (t.id === 'mcAddQ') { clearTimeout(mcSugT); mcSugT = setTimeout(() => mcSugDraw(t.value), 120); return; }
   if (t.id === 'mcTitle') { m.title = t.value.slice(0, 40); mcSaveSoon(); mcRedraw(); return; }
   if (t.id === 'mcDate') { m.date = t.value; mcSaveSoon(); mcRedraw(); return; }
   const i = +(t.dataset.i ?? t.dataset.mcuse ?? t.dataset.mcse), it = m.items[i]; if (!it || t.tagName !== 'INPUT' || t.type === 'radio' || t.type === 'checkbox') return;
@@ -3041,6 +3410,7 @@ $('vCard').addEventListener('input', (e) => {
 });
 $('vCard').addEventListener('change', (e) => {
   const t = e.target, m = mc();
+  if (t.matches('[data-mctpl]')) { m.tpl = t.value; save(); mcRefocus('[data-mctpl]'); return; }
   if (t.dataset.mcshow) { mcShow()[t.dataset.mcshow] = t.checked; save(); if (t.dataset.mcshow === 'ind') renderCard(); else mcRedraw(); return; }
   const i = +t.dataset.i, it = m.items[i]; if (!it) return;
   if (t.dataset.mcrt) it.rt = t.dataset.mcrt;
@@ -3301,7 +3671,10 @@ setPack(['foil', 'can', 'both'].includes(S.pack) ? S.pack : 'foil', true);
 $('fSort').value = S.sort;
 setByGroup(S.byGroup, true);
 // a shared link to a search or a drug opens the search, whatever view was used last
-{ const u = new URLSearchParams(location.search); setView(u.get('view') || (['q', 'code', 'atc', 'group'].some((k) => u.get(k)) ? 'search' : S.view) || 'search', true); }
+const mcHash = location.hash.startsWith('#mc=') ? location.hash.slice(4) : '';
+{ const u = new URLSearchParams(location.search); setView(mcHash ? 'card' : u.get('view') || (['q', 'code', 'atc', 'group'].some((k) => u.get(k)) ? 'search' : S.view) || 'search', true); }
+if (mcHash) mcReceive(mcHash);
+addEventListener('hashchange', () => { if (location.hash.startsWith('#mc=')) mcReceive(location.hash.slice(4)); });
 // the filter sheet never opens by itself on a phone
 showAdv(!!S.advOpen && !matchMedia('(max-width: 640px)').matches);
 $('aCls').innerHTML = `<option value="">${T('不限', 'All')}</option>` + CLS.map((c) => `<option value="${esc(c)}">${esc(clsName(c))}</option>`).join('');

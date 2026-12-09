@@ -229,6 +229,33 @@ await test('batch filters and the medication card', async () => {
   ok(phone === 900, 'the phone picture was not drawn');
   const keys = await p.evaluate(() => [mcIngKeys('AMLODIPINE BESYLATE 5 MG').join(), mcIngKeys('ATORVASTATIN (CALCIUM) 20 MG').join(), mcIngKeys('AMLODIPINE 5 MG;VALSARTAN 80 MG').join()]);
   ok(keys[0] === 'AMLODIPINE' && keys[1] === 'ATORVASTATIN' && keys[2] === 'AMLODIPINE,VALSARTAN', 'ingredient keys: ' + keys.join(' | '));
+  // how much in all, the last day, ears, and a bare number at the end taken as days
+  const more = await p.evaluate(() => {
+    const b = { route: '口服', unit: '顆', qty: '1', meal: '', days: '28', fm: 'day', wd: [], evN: '', evU: 'h', pi: '', pm: '' };
+    const tot = (o) => { const u = { ...b, ...o }; const t = mcTotal(u, mcSlots(u), '2026-12-09'); return t ? (t.max ? 'max ' : '') + t.n : '-'; };
+    const sig = (t) => { const it = { rt: '口服', un: '顆', n: '1', ...mcParseSig(t).p }; const u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)) + (mcParseSig(t).bad.length ? ' BAD' : ''); };
+    return [tot({ sl: { m: '1', e: '2' } }), tot({ fm: 'every', evN: '8', evU: 'h' }), tot({ fm: 'every', evN: '2', evU: 'd' }), tot({ fm: 'week', wd: ['1', '4'], sl: { m: '1' } }), tot({ fm: 'prn', pm: '4' }), tot({ qty: '適量', sl: { m: '適量' } }),
+      mcEnd({ days: '28' }, '2026-12-09'), sig('1 tab QD 28'), sig('2 gtt AU TID'), sig('1 tab BID 1 2')];
+  });
+  ok(more.join(' | ') === '84 | 84 | 14 | 8 | max 112 | - | 2027/1/5 | 1 tab PO QD x 28d | 2 gtt AU TID | 1 tab PO BID BAD', 'totals and Sig reading: ' + more.join(' | '));
+  // the card travels in a link and comes back the same; a Sig after a code in Batch lookup stays with it
+  const trip = await p.evaluate(async () => {
+    const link = await mcLink(), back = await mcUnpack(link.split('#mc=')[1]);
+    const strip = (xs) => JSON.stringify(xs.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== '' && v != null).sort())));
+    mc().tpl = 'list'; const styled = (await mcUnpack((await mcLink()).split('#mc=')[1])).tpl; mc().tpl = 'std';
+    return [strip(back.items) === strip(mc().items) && styled === 'list', batchItems('BC22890100 1# BID PC x28\nAC58401100\t1 tab QD 28\nA, B').join('|'), (mcCodeSig('BC22890100 立普妥') || 'none')];
+  });
+  ok(trip[0] && trip[1] === 'BC22890100 1# BID PC x28|AC58401100 1 tab QD 28|A|B' && trip[2] === 'none', 'card link or batch Sig: ' + JSON.stringify(trip));
+  // a removed drug and a cleared card both come back with Undo
+  const undo = await p.evaluate(async () => {
+    const before = mc().items.map((x) => x.c).join(','), tick = () => new Promise((r) => setTimeout(r, 100));
+    document.querySelector('#vCard [data-mcdel="0"]').click(); await tick(); const one = mc().items.length;
+    document.querySelector('#vCard [data-mcundo="1"]').click(); await tick(); const back1 = mc().items.map((x) => x.c).join(',') === before;
+    document.getElementById('mcClear').click(); await tick(); const none = mc().items.length;
+    document.querySelector('#vCard [data-mcundo="1"]').click(); await tick();
+    return [one, back1, none, mc().items.map((x) => x.c).join(',') === before, /.png$/.test(mcFile(true))];
+  });
+  ok(JSON.stringify(undo) === JSON.stringify([undo[0], true, 0, true, true]) && undo[0] >= 0, 'undo: ' + JSON.stringify(undo));
   return p;
 });
 await test('news views and help', async () => {
