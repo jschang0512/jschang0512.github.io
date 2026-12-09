@@ -26,8 +26,8 @@
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
 <link rel="stylesheet" href="shared.css?v=f776995c18">
 <script src="holiday.js?v=6eb9208a44"></script>
-<script src="i18n.js?v=40cfeefd4f"></script>
-<script src="version.js?v=12dc4729fb"></script>
+<script src="i18n.js?v=58b28accac"></script>
+<script src="version.js?v=e3058d2e8a"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
 <script src="app-banner.js" defer></script>
 </head>
@@ -66,13 +66,14 @@
   </div>
 
   <div class="card legal-card">
-    <div class="legal-updated" data-i18n="privacy.lastUpdated">最後更新：2026 年 11 月 1 日</div>
+    <div class="legal-updated" data-i18n="privacy.lastUpdated">最後更新：2026 年 12 月 9 日</div>
 
     <p data-i18n="privacy.intro">Splitbill（帳務系統）是一套專為朋友、旅遊夥伴或小群體記帳、分攤共同開銷所設計之工具。本文件詳細說明在使用本服務（包含 Web 網頁版、PWA 與 Android App 原生應用程式）時，我們如何收集、使用、保護及共享相關資料。</p>
 
     <h3 data-i18n="privacy.dataCollectedTitle">我們會收集的資料</h3>
     <ul>
       <li data-i18n-html="privacy.data.account"><b>帳號與個人檔案：</b>顯示名稱、個人大頭貼圖片、電子信箱（選填）、密碼（由 Supabase 加密儲存，無明文存取），或透過 Google／Discord 快速登入時取得之帳號識別碼、信箱與顯示名稱。</li>
+      <li data-i18n-html="privacy.data.paiPhotos"><b>派派照片（選用）：</b>在「派派的樣子」選「我的照片」時上傳的照片，以及每張照片的配件位置。照片會存在這台裝置，並同步到你帳號專屬的私人雲端空間，只有你自己登入後讀得到，群組成員和其他人都看不到；按「全部拿掉」就會從雲端刪除。</li>
       <li data-i18n-html="privacy.data.records"><b>記帳與分攤紀錄：</b>群組內新增之支出項目、金額、幣別、消費日期、類別、備註（含 AI 拆單的品項明細）、代付人與分攤成員名單，以及還款與結清紀錄；另外包含你建立的週期性支出設定、群組共用的「店家／關鍵字 → 類別」自動學習紀錄，以及使用「提醒對方」時記錄的提醒時間（用於限制 24 小時內只能提醒一次）。</li>
       <li data-i18n-html="privacy.data.receiptImages"><b>發票與收據影像（選用）：</b>使用「AI 拆單」時，拍攝或選取的圖片會先在你的裝置上檢查是否為台灣電子發票：讀得到發票 QR code 的話，品項與金額直接在裝置上解碼，圖片不會為了辨識而送出。其他圖片會送去 AI 辨識；若你未自行填寫個人 AI 金鑰，圖片會先送至我方後端伺服器（Supabase Edge Function）代為轉送給 AI 服務商並取回結果，金鑰全程不會暴露於你的瀏覽器。我們不會把圖片用於模型訓練。存檔時「保留這張收據原圖」預設為勾選：勾選時，原圖會存放在不公開的雲端儲存空間（Supabase Storage），只有同群組成員看得到，並在 180 天後自動刪除；取消勾選則不保留。</li>
       <li data-i18n-html="privacy.data.paymentAccounts"><b>收款帳戶資訊（選填）：</b>你可以在「設定」中主動填寫銀行帳號或行動支付帳戶，供其他成員知道該轉帳至何處還款。這筆資訊會加密儲存於雲端資料庫，僅顯示給你設定為「可見」之群組內的真實成員，你可以隨時修改、清除，或針對個別群組關閉顯示。</li>
@@ -107,6 +108,7 @@
       <li data-i18n-html="privacy.storage.password"><b>密碼加密儲存：</b>登入密碼由 Supabase Auth 以業界標準演算法加密雜湊儲存，包含開發者在內任何人皆無法取得明碼密碼。</li>
       <li data-i18n-html="privacy.storage.paymentEncryption"><b>收款帳戶額外加密：</b>你填寫的收款帳戶資訊（銀行帳號、行動支付帳號）採用 Supabase Vault 加密儲存於獨立的加密金鑰庫，資料庫本身不會留存明碼，僅在你本人或你設定為「可見」之同群組成員合法查詢時，由後端伺服器即時解密回傳。</li>
       <li data-i18n-html="privacy.storage.aiKey"><b>AI 金鑰不落地前端：</b>使用系統預設額度進行「AI 照片自動拆單」時，辨識金鑰只存放在後端伺服器（Supabase Edge Function）的環境變數中，全程不會傳送到你的瀏覽器，避免金鑰遭側錄或濫用。</li>
+      <li data-i18n-html="privacy.storage.paiPrivate"><b>派派照片只有你看得到：</b>派派照片放在 Supabase 的私人儲存空間，每個人只能讀寫自己的資料夾，沒有公開網址。找臉、去背都在你的裝置上完成，照片不會傳給 AI 服務。</li>
       <li data-i18n-html="privacy.storage.securityAudit"><b>持續資安檢測：</b>開發者會定期使用 Supabase 官方資安掃描工具（Security Advisor）檢視資料庫權限設定，主動修補已發現之潛在弱點。</li>
     </ul>
     <p data-i18n-html="privacy.storageDisclaimer">儘管我們已採取上述多層防護措施，仍必須提醒：<b>沒有任何系統能保證絕對零風險</b>，請你也一併留意自身帳號密碼與登入裝置的保管安全。若發現任何疑似資安異常或漏洞，歡迎立即來信 <a href="mailto:split7bill@gmail.com">split7bill@gmail.com</a> 告知，我們會儘速處理。</p>
@@ -124,6 +126,7 @@
       <li data-i18n-html="privacy.thirdParty.flagcdn"><b>flagcdn.com：</b>提供各幣別對應之國旗圖示素材，僅為靜態圖片載入，不涉及任何帳號或個人資訊。</li>
       <li data-i18n-html="privacy.thirdParty.googleFonts"><b>Google Fonts：</b>提供介面使用的 Noto Sans TC 字型。載入字型時，你的瀏覽器會連線到 Google 的伺服器（Google 因此會得知你的 IP 位址），但不會傳送任何帳號或帳務資料。</li>
       <li data-i18n-html="privacy.thirdParty.jsdelivr"><b>jsDelivr CDN：</b>提供 Supabase 程式庫等前端程式檔案的下載，僅為靜態檔案載入，不涉及任何帳號或個人資訊。</li>
+      <li data-i18n-html="privacy.thirdParty.mediapipe"><b>Google MediaPipe：</b>派派照片的找臉和去背工具。第一次使用時，瀏覽器會從 jsDelivr 和 Google 的伺服器下載程式和模型檔；照片本身只在你的裝置上處理，不會上傳給它們。</li>
       <li data-i18n-html="privacy.thirdParty.hosting"><b>GitHub（GitHub Pages）：</b>託管本網站的網頁檔案並提供 Android APK 下載。瀏覽網站時，GitHub 會依其政策記錄一般的連線資訊（例如 IP 位址）。</li>
       <li data-i18n-html="privacy.thirdParty.oauth"><b>Google / Discord OAuth：</b>提供便捷安全之第三方單一登入（SSO）。</li>
       <li data-i18n-html="privacy.thirdParty.turnstile"><b>Cloudflare Turnstile：</b>登入防護與防止惡意機器人濫用。</li>

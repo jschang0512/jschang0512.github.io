@@ -443,7 +443,7 @@
   }
 
   // ---------- 派派照片跨裝置同步（2026-12） ----------
-  // 存在大頭貼同一個 Storage bucket（avatars）、自己的 user id 資料夾裡：
+  // 存在私人的 Storage bucket「pai」、自己的 user id 資料夾裡（只有本人讀得到；v1008–v1010 放在公開的 avatars，第一次同步時搬過來）：
   //   {uid}/pai.json            清單：{ updated, moods: { smile: { f: 檔名, free } } }
   //   {uid}/pai-smile-xxxx.jpg  照片本身；每次換照片都用新檔名，舊的刪掉，快取不會卡到舊圖
   // 本機照樣存一份（畫派派不用等網路）。本機改了先標 dirty，傳上去才拿掉；
@@ -455,15 +455,54 @@
     if(!sb || !sb.auth || !sb.storage || !navigator.onLine) return null;
     const { data } = await sb.auth.getSession();
     const u = data && data.session && data.session.user;
-    return u ? { uid: u.id, bucket: sb.storage.from("avatars") } : null;
+    if(!u) return null;
+    const c = { uid: u.id, bucket: sb.storage.from("pai"), sb };
+    // 舊檔還沒搬完就先不同步：不然新的私人空間是空的，會被當成「別台刪掉了」把這台的照片也刪掉
+    return (await moveLegacy(c)) ? c : null;
   }
-  const pubUrl = (c, name) => c.bucket.getPublicUrl(c.uid + "/" + name).data.publicUrl;
+  // 私人 bucket 沒有公開網址：用登入身分下載
+  const notFound = err => { const st = Number(err && (err.statusCode || err.status || (err.originalError && err.originalError.status))); return st === 400 || st === 404 || /not.?found/i.test(String(err && err.message)); };
+  async function download(c, name){
+    const { data, error } = await c.bucket.download(c.uid + "/" + name); // pai.json 存的時候是 cacheControl 0，每次都會重新跟伺服器確認
+    if(error){ if(notFound(error)) return null; throw error; }
+    return data;
+  }
   async function readManifest(c){
-    const r = await fetch(pubUrl(c, "pai.json") + "?t=" + Date.now(), { cache: "no-store" });
-    if(r.status === 400 || r.status === 404) return EMPTY_MAN(); // 還沒有清單（Storage 找不到檔案回 400）
-    if(!r.ok) throw new Error("pai.json " + r.status);
-    const j = await r.json();
+    const blob = await download(c, "pai.json");
+    if(!blob) return EMPTY_MAN(); // 還沒有清單
+    const j = JSON.parse(await blob.text());
     return j && j.moods ? j : EMPTY_MAN();
+  }
+  // 舊版放在公開的 avatars：複製到私人的 pai，全部複製成功才刪舊的。每個帳號在每台裝置只做一次；
+  // 中途失敗就下次再來（複製用 upsert，重來不會出錯）。回傳 true＝搬好了（或本來就沒有舊檔）
+  let legacyP = null;
+  function moveLegacy(c){
+    const key = "sb-pai-moved-" + c.uid;
+    if(store.get(key, false)) return Promise.resolve(true);
+    if(!legacyP){
+      legacyP = (async () => {
+        const old = c.sb.storage.from("avatars");
+        const { data: list, error } = await old.list(c.uid, { limit: 100, search: "pai" });
+        if(error) throw error;
+        const files = (list || []).map(o => o.name).filter(n => /^pai(.json|-[a-z]+-[a-z0-9]+.(jpg|png))$/.test(n));
+        // 清單最後搬：照片都到了才讓別台看得到新清單
+        files.sort((a, b) => (a === "pai.json") - (b === "pai.json"));
+        for(const n of files){
+          const { data: blob, error: e1 } = await old.download(c.uid + "/" + n);
+          if(e1) throw e1;
+          const type = n.endsWith(".json") ? "application/json" : n.endsWith(".png") ? "image/png" : "image/jpeg";
+          const { error: e2 } = await c.bucket.upload(c.uid + "/" + n, blob, { contentType: type, cacheControl: n.endsWith(".json") ? "0" : "31536000", upsert: true });
+          if(e2) throw e2;
+        }
+        if(files.length){
+          const { error: e3 } = await old.remove(files.map(n => c.uid + "/" + n));
+          if(e3) console.warn("舊的派派照片沒刪掉（下次再試）：", e3);
+          else store.set(key, true);
+        } else store.set(key, true);
+        return true;
+      })().catch(e => { console.warn("派派照片搬到私人空間失敗（下次再試）：", e); return false; }).finally(() => { legacyP = null; });
+    }
+    return legacyP;
   }
   async function writeManifest(c, man){
     const blob = new Blob([JSON.stringify(man)], { type: "application/json" });
@@ -548,9 +587,9 @@
           if(JSON.stringify(loc.fit || null) !== JSON.stringify(rem.fit || null)){ sbPaiSetPhoto(m, Object.assign({}, loc, { fit: rem.fit })); changed = true; }
           continue;
         }
-        const r = await fetch(pubUrl(c, rem.f));
-        if(!r.ok) continue;
-        const src = await blobToDataURL(await r.blob());
+        const blob = await download(c, rem.f).catch(() => null);
+        if(!blob) continue;
+        const src = await blobToDataURL(blob);
         if(sbPaiSetPhoto(m, { src, free: !!rem.free, f: rem.f, fit: rem.fit })) changed = true;
       } else if(loc){
         sbPaiSetPhoto(m, null); // 別台刪掉了

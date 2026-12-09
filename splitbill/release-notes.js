@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1011",
+    date: "2026-12-09",
+    "zh-Hant": [
+      "派派照片改放在只有你自己讀得到的私人雲端空間，群組成員和其他人都看不到；之前上傳的照片下次打開時會自動搬過去",
+      "隱私權政策補上派派照片和找臉、去背工具的說明"
+    ],
+    "ja": [
+      "パイパイの写真を、あなただけが読める非公開のクラウド領域に保存するようにしました。グループのメンバーやほかの人には見えません。これまでの写真は次に開いたときに自動で移します",
+      "プライバシーポリシーにパイパイの写真と、顔検出・背景削除ツールの説明を追加しました"
+    ],
+    "en": [
+      "Pie photos are now kept in a private cloud space only you can read, so group members and anyone else can't see them. Photos you uploaded before move there automatically the next time you open the app",
+      "The privacy policy now covers pie photos and the face-finding and background-removal tools"
+    ]
+  },
+  {
     version: "1010",
     date: "2026-12-09",
     "zh-Hant": [
