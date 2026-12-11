@@ -14,6 +14,10 @@
    content to fall back on, so the page waits for the cloud (or says it can't).
    Besides the days, the cloud copy may carry FLIGHTS, CONTACTS, LODGING, PACKING,
    WEATHER_CITIES and TRIP (title, dests, dateRange, departISO); each replaces data.js's.
+   Contacts (phone numbers) are members-only: the database returns them only with a
+   member's sign-in, so the request carries the Splitbill session when there is one, and a
+   copy saved on this device drops them when nobody is signed in. Open pages ask for the
+   version once a minute (and on coming back to the tab) and offer the newer copy.
    ============================================================ */
 (function(){
   const me = document.currentScript;
@@ -26,7 +30,8 @@
   const SB_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
   const SB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
   const CACHE = "trip-cloud-" + slug;
-  const cloud = window.TRIP_CLOUD = { slug, shared, url: SB_URL, key: SB_KEY, base, version: null, cacheKey: CACHE, source: "file", clean: cleanData, saveCache };
+  const TOKEN_KEY = "sb-ofevarwtqzvzrvhbanmf-auth-token";
+  const cloud = window.TRIP_CLOUD = { slug, shared, url: SB_URL, key: SB_KEY, base, version: null, latest: null, cacheKey: CACHE, source: "file", clean: cleanData, cleanHtml: (v)=> cleanHtml(v), saveCache, contactsLocked: false };
 
   let started = false;
   function start(){
@@ -149,7 +154,14 @@
     Object.keys(target).forEach((k)=>{ delete target[k]; });
     Object.assign(target, src);
   }
+  // contacts come with the record only for members; they apply even when the days are still data.js's
+  function applyPrivate(rec){
+    cloud.contactsLocked = !!(rec && rec.contacts_locked);
+    const c = rec && rec.data && Array.isArray(rec.data.CONTACTS) ? cleanData({ CONTACTS: rec.data.CONTACTS }).CONTACTS : null;
+    if(c && typeof CONTACTS !== "undefined") CONTACTS.splice(0, CONTACTS.length, ...c);
+  }
   function apply(rec){
+    applyPrivate(rec);
     if(!hasDays(rec)) return false;
     const d = cleanData(rec.data);
     if(!d.days.length) return false;
@@ -178,31 +190,52 @@
   function saveCache(rec){
     try{
       // an empty copy is kept too, so the next visit doesn't wait for the network
-      localStorage.setItem(CACHE, JSON.stringify({ version: rec.version, updated_at: rec.updated_at, data: hasDays(rec) ? rec.data : {} }));
+      const data = hasDays(rec) ? rec.data : (rec.data && Array.isArray(rec.data.CONTACTS) ? { CONTACTS: rec.data.CONTACTS } : {});
+      localStorage.setItem(CACHE, JSON.stringify({ version: rec.version, updated_at: rec.updated_at, data, contacts_locked: !!rec.contacts_locked }));
     }catch(e){}
   }
 
   /* ---------- loading ---------- */
-  async function fetchTrip(){
-    const res = await fetch(SB_URL + "/rest/v1/rpc/get_trip", {
-      method: "POST",
-      headers: { apikey: SB_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_slug: slug })
-    });
+  // the Splitbill session on this device, if it hasn't run out (supabase-js renews it on Splitbill pages and in the editor)
+  function token(){
+    try{
+      const t = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
+      if(t && t.access_token && (t.expires_at || 0) * 1000 > Date.now() + 30000) return t.access_token;
+    }catch(e){}
+    return null;
+  }
+  async function rpc(name, args, tk){
+    const headers = { apikey: SB_KEY, "Content-Type": "application/json" };
+    if(tk) headers.Authorization = "Bearer " + tk;
+    const res = await fetch(SB_URL + "/rest/v1/rpc/" + name, { method: "POST", headers, body: JSON.stringify(args) });
+    if(res.status === 401 && tk) return rpc(name, args, null);   // a session the server no longer takes: ask as a visitor
     if(!res.ok) throw new Error("HTTP " + res.status);
-    const rows = await res.json();
+    return res.json();
+  }
+  async function fetchTrip(tk){
+    const rows = await rpc("get_trip", { p_slug: slug }, tk === undefined ? token() : tk);
     return rows && rows[0] || null;
   }
+  cloud.fetchTrip = fetchTrip;
 
   let cached = null;
   try{ cached = JSON.parse(localStorage.getItem(CACHE) || "null"); }catch(e){}
+  // signed out on this device: a saved copy keeps no phone numbers
+  if(cached && cached.data && cached.data.CONTACTS && !signedIn()){
+    if(cached.data.CONTACTS.length) cached.contacts_locked = true;
+    delete cached.data.CONTACTS;
+    try{ localStorage.setItem(CACHE, JSON.stringify(cached)); }catch(e){}
+  }
+  const contactsOf = (rec)=> JSON.stringify((rec && rec.data && rec.data.CONTACTS) || null) + !!(rec && rec.contacts_locked);
   if(cached && typeof cached.version === "number" && (!shared || hasDays(cached))){
     apply(cached);
+    cloud.latest = cached.version;
     start();
     fetchTrip().then((rec)=>{
       if(!rec) return;
       cloud.latest = rec.version;
-      if(rec.version !== cached.version){ saveCache(rec); if(hasDays(rec) || hasDays(cached)) offerUpdate(); }
+      const people = contactsOf(rec) !== contactsOf(cached);
+      if(rec.version !== cached.version || people){ saveCache(rec); if(hasDays(rec) || hasDays(cached) || people) offerUpdate(); }
     }).catch(()=>{});
   } else if(shared){
     const wait = setTimeout(()=> fail("讀不到這個行程，請檢查網路後重新整理。"), 15000);
@@ -219,11 +252,25 @@
       if(!rec) return;
       cloud.latest = rec.version;
       saveCache(rec);
-      if(!started) apply(rec); else if(hasDays(rec)) offerUpdate();
+      if(!started) apply(rec); else if(hasDays(rec) || (rec.data && rec.data.CONTACTS)) offerUpdate();
     }).catch(()=>{}).finally(()=>{ clearTimeout(wait); start(); });
   }
 
+  // someone saved while this page is open: ask for the version once a minute, and when the tab comes back
+  let lastAsk = 0;
+  async function askVersion(){
+    if(document.visibilityState !== "visible" || Date.now() - lastAsk < 50000 || cloud.latest == null) return;
+    lastAsk = Date.now();
+    try{
+      const v = await rpc("trip_version", { p_slug: slug }, null);
+      if(typeof v === "number" && v > cloud.latest){ cloud.latest = v; offerUpdate(); }
+    }catch(e){}
+  }
+  setInterval(askVersion, 60000);
+  document.addEventListener("visibilitychange", askVersion);
+
   function offerUpdate(){
+    if(document.querySelector("dialog.te[open]")) return;   // the editor loads others' saves itself
     const show = ()=>{
       if(document.getElementById("cloudUpdate")) return;
       const bar = document.createElement("div");
@@ -246,6 +293,8 @@
   }
   const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   function afterEngine(){
+    const unlock = document.getElementById("contactsUnlock");
+    if(unlock) unlock.addEventListener("click", ()=> unlockContacts(unlock));
     if(!slug || !signedIn()) return;
     document.querySelectorAll('.day-page[id^="day-"] .day-head').forEach((head)=>{
       const idx = Number(head.parentElement.id.slice(4));
@@ -268,6 +317,25 @@
     const again = sessionStorage.getItem("trip-edit-reopen");
     if(again){ sessionStorage.removeItem("trip-edit-reopen"); openEditor(/^\d+$/.test(again) ? Number(again) : again); }
   }
+  // "登入後查看": renew the session (or go sign in), then read the trip again as a member
+  async function unlockContacts(btn){
+    btn.disabled = true;
+    const goSignIn = ()=>{
+      try{ localStorage.setItem("splitbill-post-login-redirect", "../trip/" + location.pathname.split("/trip/")[1] + location.search + "#contacts"); }catch(e){}
+      location.href = "/group/index.html";
+    };
+    if(!signedIn()){ goSignIn(); return; }
+    try{
+      if(!window.supabase) await new Promise((ok, no)=>{ const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const { data: { session } } = await window.supabase.createClient(SB_URL, SB_KEY).auth.getSession();
+      if(!session){ goSignIn(); return; }
+      const rec = await fetchTrip(session.access_token);
+      if(rec && rec.data && Array.isArray(rec.data.CONTACTS)){ saveCache(rec); location.hash = "#contacts"; location.reload(); return; }
+      if(typeof showToast === "function") showToast("你不在這個行程的群組裡，看不到團員的聯絡方式");
+    }catch(e){ if(typeof showToast === "function") showToast("讀不到聯絡方式，請檢查網路後再試"); }
+    btn.disabled = false;
+  }
+
   let loading = null;
   function openEditor(idx, btn){   // idx: a day number, or a page name (flights, contacts, packing, settings)
     if(window.TripEditor){ window.TripEditor.open(idx); return; }

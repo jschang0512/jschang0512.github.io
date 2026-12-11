@@ -198,3 +198,48 @@
 .te-x:focus-visible { outline: 2px solid var(--m-acc); outline-offset: 1px; }
 .te-strings-wrap { display: grid; gap: 8px; justify-items: start; }
 .te-strings-wrap .te-strings { width: 100%; }
+
+/* text with bold words and links, edited as it looks */
+.te-rich-wrap { display: grid; gap: 6px; min-width: 0; }
+.te-rich {
+  min-height: 72px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--m-line); border-radius: var(--m-r-sm);
+  background: var(--m-card); color: var(--m-ink); font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap;
+  outline: 2px solid transparent; outline-offset: 1px; cursor: text;
+}
+.te-rich.single { min-height: 40px; padding: 8px 12px; white-space: normal; }
+.te-rich:hover { border-color: var(--m-check); }
+.te-rich:focus-visible, .te-rich:focus { outline-color: var(--m-acc); }
+.te-rich.empty::before { content: attr(data-placeholder); color: var(--m-ink-faint); opacity: .6; pointer-events: none; }
+.te-rich a { color: var(--m-acc); text-decoration: underline; text-underline-offset: 2px; }
+.te-rich-tools { display: none; gap: 6px; flex-wrap: wrap; }
+.te-rich-wrap:focus-within > .te-rich-tools, .te-rich-wrap:has(> .te-link-row:not([hidden])) > .te-rich-tools { display: flex; }
+.te-tool {
+  min-height: 32px; padding: 0 12px; border: 1px solid var(--m-line); border-radius: 999px; background: var(--m-card);
+  color: var(--m-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.te-tool:first-child { font-weight: 800; }
+.te-tool:hover { background: var(--m-fill); }
+.te-tool:focus-visible { outline: 2px solid var(--m-acc); outline-offset: 1px; }
+.te-tool[hidden] { display: none; }
+.te-link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; gap: 6px; align-items: center; padding: 8px; border-radius: var(--m-r-sm); background: var(--m-fill); }
+.te-link-row[hidden] { display: none; }
+.te-link-row input { min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--m-line); border-radius: var(--m-r-sm); background: var(--m-card); color: var(--m-ink); font: inherit; font-size: 15px; outline: 2px solid transparent; outline-offset: 1px; }
+.te-link-row input:focus-visible { outline-color: var(--m-acc); }
+@media (max-width: 520px) { .te-link-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.te-strings li > .te-rich-wrap { min-width: 0; }
+.te-strings li { align-items: start; }
+.te-fit:not(:empty) { display: grid; gap: 8px; justify-items: start; margin-top: 10px; padding: 12px 14px; border-radius: var(--m-r-sm); background: var(--m-fill); }
+.te-fit p { margin: 0; font-size: 14px; color: var(--m-ink); }
+
+/* 這一天的資訊：收成一行摘要，點「修改」打開 */
+.te-di { padding: 0; }
+.te-di > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; border-radius: inherit; }
+.te-di > summary::-webkit-details-marker { display: none; }
+.te-di > summary:focus-visible { outline: 2px solid var(--acc, #2F5BD3); outline-offset: -2px; }
+.te-di-s { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.te-di-t { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.te-di-d { font-size: 13px; color: var(--ink-soft, #5E6570); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-di-more { flex: none; font-size: 14px; font-weight: 600; color: var(--acc, #2F5BD3); }
+.te-di[open] .te-di-more { visibility: hidden; }
+.te-di[open] > summary { padding-bottom: 4px; }
+.te-di > .te-dayinfo { padding: 8px 16px 16px; box-shadow: none; border: 0; background: none; margin: 0; }

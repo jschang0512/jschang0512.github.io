@@ -1,3 +1,6 @@
+/* ⚠ 這個行程已經放上雲端（群組首頁 /group/）。在網頁上存過一次之後，雲端那份就是正本，
+   這份 data.js 只剩兩個用途：雲端讀不到時的備用內容，以及還沒在網頁上存過的部分。
+   要改行程請在網頁上按「編輯」，改這裡不會蓋過雲端的內容。 */
 /* ============================================================
    data.js — everything specific to this trip.
    TRIP holds the settings the engine reads; the rest is the itinerary.
@@ -12,7 +15,7 @@ const TRIP = {
   sun: true,                          // show sunrise/sunset on each day
   food: {"city":"福岡"},        // null = no food map page; otherwise uses FOOD_AREAS
   couponFile: "Donquijote_coupon.pdf",
-  contactsGate: {"question":"🔒 此次出行人員誰最斜咖？","answer":"王浩恩"},  // optional quiz before contacts show
+  contactsGate: null,  // contacts are members-only in the cloud now (no quiz needed)
   branch: {"fromDay":5},     // from this day index on, the route map uses colors.branch
   colors: {
     "route": "#C2445F",
@@ -494,14 +497,8 @@ const FOOD_AREAS = [
   ]}
 ];
 
-const CONTACTS = [
-  { name:"張家菘", phone:"0902-256-889", fb:"https://www.facebook.com/jschang0512/" },
-  { name:"王浩恩", phone:"0975-865-279", fb:"https://www.facebook.com/david.wang.79827803" },
-  { name:"吳建豐", phone:"0937-034-020", fb:"https://www.facebook.com/wu.jian.feng.53210" },
-  { name:"蕭名燁", phone:"0989-895-116", fb:"https://www.facebook.com/xiao.xiang.sheng.804897" },
-  { name:"呂乙宸", phone:"0912-214-657", fb:"https://www.facebook.com/lu.yi.chen.732296" },
-  { name:"廖昱翔", phone:"0902-132-628", fb:"https://www.facebook.com/barbed.rose.94123" }
-];
+// 團員聯絡方式只存在雲端，只有群組成員登入後才看得到（2026-12 起），不要再寫回這個公開的檔案
+const CONTACTS = [];
 
 const LODGING = [
   { city:"福岡住宿地", name:"Elif Hakata（メルベーユ博多）", addr:"5-chōme-1-12 Katakasu, Hakata Ward, Fukuoka, 812-0043" },

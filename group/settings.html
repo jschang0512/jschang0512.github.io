@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem("splitbill-theme");
+    if(t !== "dark" && t !== "light") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  }catch(e){}
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>群組與帳號設定</title>
+<link rel="icon" href="/splitbill/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="192x192" href="/splitbill/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../splitbill/theme.css?v=599a4d1bd5">
+<link rel="stylesheet" href="../splitbill/shared.css?v=f3c426efd1">
+<link rel="stylesheet" href="../splitbill/settings.css?v=51dfcf334f">
+<link rel="stylesheet" href="group.css?v=c7ff1231e3">
+<script src="../splitbill/holiday.js?v=6eb9208a44"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+<script src="../splitbill/i18n.js?v=c8c053305e"></script>
+<script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
+<script src="../splitbill/motion.js?v=c960fb49b3"></script>
+<script src="../splitbill/version.js?v=7453fa3e81"></script>
+<script src="../splitbill/notif-text.js?v=aa30591492"></script>
+<script src="../splitbill/shared-ui.js?v=8806411c98"></script>
+<script src="../splitbill/claim.js?v=6fed58526b"></script>
+<script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
+</head>
+<body class="g-page">
+<svg class="svg-defs-hidden" aria-hidden="true">
+  <defs>
+    <linearGradient id="logoGrad" x1="90" y1="90" x2="430" y2="430" gradientUnits="userSpaceOnUse">
+      <stop class="logo-stop-a" offset="0%"/>
+      <stop class="logo-stop-b" offset="100%"/>
+    </linearGradient>
+  </defs>
+</svg>
+<script>window.hidePwaSplash = function(){};</script>
+
+<div class="wrap">
+  <div class="app-header g-set-head">
+    <div class="header-utility-row">
+      <a class="btn secondary small" href="/group/index.html">‹ <span data-i18n="group.home">群組首頁</span></a>
+    </div>
+    <div class="title-row">
+      <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
+        <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
+        <path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/>
+        <path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>
+      </svg>
+      <h1 data-i18n="group.settingsTitle">群組與帳號設定</h1>
+    </div>
+  </div>
+
+  <div id="configWarning" class="card hidden"></div>
+
+  <div id="appScreen">
+    <div class="offline-banner hidden" id="offlineBanner">
+      <span class="offline-banner-text" data-i18n="shared.offlineBannerText">目前離線，部分功能可能無法使用</span>
+    </div>
+    <div id="settingsRoot"></div>
+  </div>
+</div>
+
+<script>
+// 群組、帳號兩個分頁；換群組、加入或建立群組之後回群組首頁；沒登入就到群組首頁登入，登入後回來
+window.SB_SETTINGS_PAGE = {
+  tabs: ["group", "account"],
+  home: "/group/index.html",
+  signIn(){
+    try{ localStorage.setItem("splitbill-post-login-redirect", "../group/settings.html" + location.search.replace(/[^?&=\w-]/g, "")); }catch(e){}
+    location.href = "/group/index.html";
+  }
+};
+</script>
+<script src="../splitbill/settings-ui.js?v=2fc5b82103"></script>
+<script src="../splitbill/settings.js?v=0f36b2073a"></script>
+</body>
+</html>

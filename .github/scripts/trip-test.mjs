@@ -119,7 +119,8 @@ async function openStubbed(path, mobile, server, { signedIn = false } = {}) {
     const u = new URL(r.request().url()), body = r.request().postDataJSON?.() || null;
     server.calls.push(u.pathname + u.search);
     const t = server.trip;
-    if (u.pathname.endsWith('/rpc/get_trip')) return json(r, t ? [{ slug: body.p_slug, title: 'T', data: t.data, version: t.version, updated_at: '2026-12-01T00:00:00Z', updated_by_name: t.by || null, can_edit: !!t.can_edit && signedIn }] : []);
+    if (u.pathname.endsWith('/rpc/get_trip')) return json(r, t ? [{ slug: body.p_slug, title: 'T', data: t.data, version: t.version, updated_at: '2026-12-01T00:00:00Z', updated_by_name: t.by || null, can_edit: !!t.can_edit && signedIn, contacts_locked: !!t.locked }] : []);
+    if (u.pathname.endsWith('/rpc/trip_version')) return json(r, t ? t.version + (server.bump || 0) : null);
     if (u.pathname.endsWith('/rpc/save_trip')) {
       if (body.p_version !== t.version) return json(r, { code: '40001', message: 'version_conflict', details: null, hint: null }, 400);
       t.version++; t.data = body.p_data; server.saves.push(body);
@@ -128,6 +129,9 @@ async function openStubbed(path, mobile, server, { signedIn = false } = {}) {
     if (u.pathname.endsWith('/rpc/update_trip_meta')) { server.meta = body; return json(r, null); }
     if (u.pathname.endsWith('/rpc/create_trip')) { server.created = body; server.trip = { version: 1, data: body.p_data, can_edit: true }; return json(r, 'tnew123'); }
     if (u.pathname.endsWith('/rpc/my_group_id')) return json(r, server.active);
+    if (u.pathname.endsWith('/rpc/member_balances')) return json(r, server.bal || []);
+    if (u.pathname.endsWith('/rpc/archive_trip')) { server.archived = body; return json(r, null); }
+    if (u.pathname.endsWith('/rpc/delete_trip')) { server.deleted = body; return json(r, null); }
     if (u.pathname.endsWith('/rpc/switch_active_group')) { server.active = body.p_group_id; return json(r, null); }
     if (u.pathname.endsWith('/members')) {
       if (u.searchParams.get('user_id')) return json(r, server.groups);
@@ -136,7 +140,7 @@ async function openStubbed(path, mobile, server, { signedIn = false } = {}) {
     if (u.pathname.endsWith('/trips')) return json(r, server.trips[(u.searchParams.get('group_id') || '').replace('eq.', '')] || []);
     return json(r, { message: 'not stubbed' }, 404);
   });
-  if (signedIn) await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); }, [TOKEN_KEY, fakeSession()]);
+  if (signedIn) await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); if (!localStorage.getItem('sb_login_time')) localStorage.setItem('sb_login_time', String(Date.now())); }, [TOKEN_KEY, fakeSession()]);
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', (e) => page.errs.push(String(e.message || e)));
@@ -188,6 +192,9 @@ await test('a member edits a day: saves, catches a clash, shows it after 完成'
     ok(server.saves.length === 2 && server.saves[1].p_data.days[0].items[first + 1].time === '06:15', 'the move was not saved');
     // someone else saves meanwhile: the next save is caught and the latest copy loads
     server.trip.version = 9; server.trip.data = JSON.parse(JSON.stringify(server.saves[1].p_data)); server.trip.data.days[0].theme = '別人改的';
+    // the day's details are folded into one line until opened
+    ok(!(await p.isVisible('.te-dayinfo [name="route"]')), 'the day details are open from the start');
+    await p.click('.te-di summary');
     await p.fill('.te-dayinfo [name="route"]', '新的路線');
     await p.waitForFunction(() => /剛改了行程/.test(document.querySelector('.te-toast')?.textContent || ''), null, { timeout: 8000 });
     ok(await p.inputValue('.te-dayinfo [name="theme"]') === '別人改的', 'the latest copy did not load after the clash');
@@ -217,30 +224,54 @@ await test('someone outside the group cannot edit', async () => {
   } finally { await p.context().close(); }
 });
 
-await test('group home: sign-in when signed out; groups, trips and switching when signed in', async () => {
+await test('group home: its own sign-in; groups, balance, trips, archive and delete when signed in', async () => {
   const out = await openStubbed('/group/index.html', true, fresh());
   try {
-    await out.waitForSelector('#signin:not([hidden])', { timeout: 15000 });
-    ok(await out.evaluate(() => document.getElementById('tiles').hidden), 'tiles show while signed out');
+    await out.waitForSelector('#loginScreen #authSubmitBtn', { state: 'visible', timeout: 15000 });
+    const st = await out.evaluate(() => ({ home: getComputedStyle(document.getElementById('home')).display, title: document.getElementById('loginAppTitle').textContent }));
+    ok(st.home === 'none' && st.title === '群組帳號', 'signed out: ' + JSON.stringify(st));
   } finally { await out.context().close(); }
   const iso = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   const server = fresh();
-  server.groups = [{ group_id: 'g1', groups: { name: '美食殿堂' } }, { group_id: 'g2', groups: { name: '測試群' } }];
+  server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }, { id: 'm9', group_id: 'g2', groups: { name: '測試群' } }];
   server.active = 'g1';
-  server.people = { g1: [{ name: '甲', user_id: 'u1' }, { name: '乙', user_id: 'u2' }], g2: [{ name: '丙', user_id: 'u1' }] };
+  server.people = { g1: [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }, { id: 'm2', group_id: 'g1', name: '乙', user_id: 'u2' }], g2: [{ id: 'm9', group_id: 'g2', name: '丙', user_id: 'u1' }] };
+  server.bal = [{ member_id: 'm1', currency: 'TWD', balance: 1200 }, { member_id: 'm2', currency: 'TWD', balance: -1200 }];
   server.trips = { g1: [
     { slug: 'a', title: '去年的旅行', path: '/trip/fukuoka/schedule.html', start_date: iso(-40), end_date: iso(-33) },
     { slug: 'b', title: '下個月', path: '/trip/niigata/schedule.html', start_date: iso(20), end_date: iso(25) },
-    { slug: 'c', title: '正在玩', path: 'javascript:alert(1)', start_date: iso(-1), end_date: iso(2) }], g2: [] };
+    { slug: 'c', title: '正在玩', path: 'javascript:alert(1)', start_date: iso(-1), end_date: iso(2) },
+    { slug: 'd', title: '收起來的', path: '/trip/shared/schedule.html?t=d', start_date: iso(-90), end_date: iso(-88), archived_at: '2026-01-01T00:00:00Z' },
+    { slug: 'e', title: '新建的', path: '/trip/shared/schedule.html?t=e', start_date: iso(60), end_date: iso(61) }], g2: [] };
   const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
   try {
-    await p.waitForSelector('#tiles:not([hidden]) .g-trip', { timeout: 15000 });
+    await p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false' && document.querySelector('#trips .g-trip'), null, { timeout: 15000 });
     const st = await p.evaluate(() => ({ name: document.querySelector('.g-name').textContent, people: document.querySelectorAll('#people li').length,
-      trips: [...document.querySelectorAll('.g-trip')].map((a) => a.querySelector('b').textContent + '|' + a.querySelector('.g-badge').textContent + '|' + a.getAttribute('href')),
+      login: getComputedStyle(document.getElementById('loginScreen')).display, bal: document.getElementById('balance').textContent,
+      trips: [...document.querySelectorAll('#trips .g-trip')].map((a) => a.querySelector('.sbs-title').textContent + '|' + (a.querySelector('.g-badge')?.textContent || '') + '|' + a.getAttribute('href')),
+      archived: [...document.querySelectorAll('#archivedTrips .sbs-title')].map((x) => x.textContent), arTitle: document.getElementById('archivedTitle').textContent,
       wide: document.documentElement.scrollWidth > innerWidth + 1 }));
-    ok(st.name === '美食殿堂' && st.people === 2, 'group: ' + JSON.stringify(st));
-    ok(st.trips.join() === '正在玩|旅途中 · 第 2 天|#,下個月|還有 20 天出發|/trip/niigata/schedule.html,去年的旅行|已結束|/trip/fukuoka/schedule.html', 'trips: ' + st.trips.join());
+    ok(st.name === '美食殿堂' && st.people === 2 && st.login === 'none', 'group: ' + JSON.stringify(st));
+    ok(/^\+NT\$\s?1,200$/.test(st.bal), 'balance: ' + st.bal);
+    ok(st.trips.join() === '正在玩|旅途中 · 第 2 天|#,下個月|還有 20 天出發|/trip/niigata/schedule.html,新建的|還有 60 天出發|/trip/shared/schedule.html?t=e,去年的旅行|已結束|/trip/fukuoka/schedule.html', 'trips: ' + st.trips.join());
+    ok(st.archived.join() === '收起來的' && st.arTitle === '已封存（1）', 'archived: ' + JSON.stringify(st));
     ok(!st.wide, 'the page scrolls sideways');
+    // a trip from the data files can be archived but not deleted
+    await p.click('#trips .g-trip-row:nth-child(2) .g-more');
+    ok(!(await p.$('#trips .g-trip-row:nth-child(2) .g-del')), 'a delete button on a trip from the data files');
+    await p.click('#trips .g-trip-row:nth-child(2) [data-act="archive"]');
+    await p.waitForFunction(() => document.querySelectorAll('#archivedTrips .g-trip').length === 2, null, { timeout: 8000 });
+    ok(server.archived && server.archived.p_slug === 'b' && server.archived.p_archived === true, 'archive: ' + JSON.stringify(server.archived));
+    // a trip made here: delete takes two taps
+    await p.click('#trips .g-trip-row:nth-child(2) .g-more');
+    await p.click('#trips .g-trip-row:nth-child(2) .g-del');
+    ok(!server.deleted, 'deleted on the first tap');
+    await p.click('#trips .g-trip-row:nth-child(2) .g-del');
+    await p.waitForFunction(() => ![...document.querySelectorAll('#trips .sbs-title')].some((x) => x.textContent === '新建的'), null, { timeout: 8000 });
+    ok(server.deleted && server.deleted.p_slug === 'e', 'delete: ' + JSON.stringify(server.deleted));
+    // the next visit shows the saved copy at once, before the server answers
+    const cached = await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('group-home:')));
+    ok(cached, 'nothing kept for the next visit');
     await p.selectOption('.g-pick select', 'g2');
     await p.waitForFunction(() => /還沒有旅遊行程/.test(document.getElementById('trips').textContent), null, { timeout: 8000 });
     ok(server.active === 'g2' && (await p.textContent('.g-name')) === '測試群', 'switching groups');
@@ -268,7 +299,7 @@ await test('the other pages and the trip settings edit and save', async () => {
     await p.fill('.te-cards >> nth=0 >> .te-card >> nth=-1 >> [name="phone"]', '0900-000-000');
     // packing: Enter adds the next item
     await p.click('.te-view >> text=待辦清單');
-    const first = p.locator('.te-strings input').first();
+    const first = p.locator('.te-strings .te-rich').first();
     await first.click(); await p.keyboard.press('End'); await p.keyboard.press('Enter'); await p.keyboard.type('新項目');
     // settings: the name
     await p.click('.te-view >> text=行程設定');
@@ -338,6 +369,118 @@ await test('the shared page says so when there is no trip', async () => {
     ok(/找不到/.test(await b.textContent('.cloud-missing')), 'not found');
     ok(!b.errs.length, b.errs.join('; '));
   } finally { await b.context().close(); }
+});
+
+await test('text with links is edited as it looks, and links are added with two boxes', async () => {
+  const server = fresh();
+  const day = { date: '1/1（一）', theme: 'X', route: '', hotel: '', items: [{ type: 'activity', tag: 'sight', time: '10:00', text: '去 <a href="https://example.com">官網</a> 看', map: '' }] };
+  server.trip = { version: 1, data: { days: [day], INFO: {}, COORDS: {} }, can_edit: true };
+  const p = await openStubbed('/trip/' + TRIPS[0] + '/schedule.html#day-0', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#day-0.active .day-edit', { timeout: 15000 });
+    await p.click('#day-0 .day-edit');
+    await p.waitForSelector('dialog.te[open] .te-row', { timeout: 15000 });
+    await p.click('.te-row[data-i="0"] .te-r-body');
+    const ed = p.locator('.te-form .te-rich').first();
+    ok((await ed.innerText()).trim() === '去 官網 看', 'shown as: ' + (await ed.innerText()));
+    // put the caret at the end and add a second link
+    await ed.click(); await p.keyboard.press('End');
+    await p.click('.te-form .te-tool >> text=連結');
+    await p.fill('.te-link-row input[aria-label="連結文字"]', '地圖');
+    await p.fill('.te-link-row input[aria-label="網址"]', 'maps.example.com/x');
+    await p.click('.te-link-row .te-btn.primary');
+    await p.click('.te-form [type="submit"]');
+    await p.waitForFunction(() => document.querySelector('.te-status')?.textContent === '已儲存', null, { timeout: 8000 });
+    const text = server.saves.at(-1).p_data.days[0].items[0].text;
+    ok(/<a href="https:\/\/example\.com"[^>]*>官網<\/a>/.test(text) && /<a href="https:\/\/maps\.example\.com\/x"[^>]*>地圖<\/a>/.test(text), 'saved: ' + text);
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('contacts: held back for people outside the group, and dropped from a signed-out copy', async () => {
+  const server = fresh();
+  server.trip = { version: 2, data: {}, can_edit: false, locked: true };
+  const p = await openStubbed('/trip/' + TRIPS[0] + '/schedule.html#contacts', true, server);
+  try {
+    await p.waitForSelector('#page-contacts.active', { timeout: 15000 });
+    await p.waitForSelector('#contactsUnlock', { timeout: 15000 });
+    ok(!(await p.$('#page-contacts .contact-name')), 'phone numbers shown');
+    // a copy saved while signed in still holds the contacts: signed out, they are not shown
+    await p.evaluate(() => localStorage.setItem(TRIP_CLOUD.cacheKey, JSON.stringify({ version: 2, data: { CONTACTS: [{ name: '甲', phone: '0900' }] } })));
+    await p.reload(); await p.waitForSelector('#page-contacts.active', { timeout: 15000 });
+    const st = await p.evaluate(() => ({ shown: document.querySelectorAll('#page-contacts .contact-name').length, kept: JSON.parse(localStorage.getItem(TRIP_CLOUD.cacheKey)).data.CONTACTS }));
+    ok(st.shown === 0 && st.kept === undefined, 'signed-out copy: ' + JSON.stringify(st));
+  } finally { await p.context().close(); }
+});
+
+await test('an empty day shows no map box, and an open page offers a newer copy', async () => {
+  const server = fresh();
+  server.trip = { version: 4, data: { days: [{ date: '1/1（一）', theme: '空', items: [] }, { date: '1/2（二）', theme: 'B', items: [] }], INFO: {}, COORDS: {} }, can_edit: false };
+  const p = await openStubbed('/trip/shared/schedule.html?t=tempty#day-0', true, server);
+  try {
+    await p.waitForSelector('#day-0.active', { timeout: 15000 });
+    const st = await p.evaluate(() => ({ map: !!document.getElementById('daymap-0'), empty: !!document.querySelector('#day-0 .day-empty') }));
+    ok(!st.map && st.empty, 'empty day: ' + JSON.stringify(st));
+    server.bump = 1;
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await p.waitForSelector('#cloudUpdate', { timeout: 8000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('new dates: the editor offers to add days and write the dates again', async () => {
+  const server = fresh();
+  server.trip = { version: 1, can_edit: true, data: { days: [{ date: '3/1（一）', theme: 'A', items: [] }, { date: '3/2（二）', theme: 'B', items: [] }], INFO: {}, COORDS: {}, TRIP: { title: 'T', start: '2027-03-01', end: '2027-03-02' } } };
+  const p = await openStubbed('/trip/shared/schedule.html?t=tdates#day-0', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#day-0.active .day-edit', { timeout: 15000 });
+    await p.click('#day-0 .day-edit');
+    await p.waitForSelector('dialog.te[open]', { timeout: 15000 });
+    await p.click('.te-view >> text=行程設定');
+    ok(!(await p.$('.te-fit button')), 'offered before anything changed');
+    await p.fill('.te-card [name="end"]', '2027-03-04');
+    await p.click('.te-fit button');
+    await p.waitForFunction(() => document.querySelector('.te-status')?.textContent === '已儲存', null, { timeout: 8000 });
+    await p.waitForTimeout(200);
+    const d = server.saves.at(-1).p_data.days;
+    ok(d.length === 4 && d[3].date === '3/4（四）' && d[0].theme === 'A', 'days: ' + JSON.stringify(d.map((x) => x.date)));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('settings: group and account on the group home, preferences on Splitbill; both sign-in pages work', async () => {
+  const server = fresh();
+  server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];
+  server.active = 'g1';
+  server.people = { g1: [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }] };
+  const p = await openStubbed('/group/settings.html?tab=account', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#settingsTabAccount:not(.hidden) #deleteAccountBtn', { timeout: 15000 });
+    const st = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#settingsTabs [data-settings-tab]')].map((b) => b.dataset.settingsTab).join(),
+      prefs: document.getElementById('settingsTabPrefs').classList.contains('hidden'), wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    ok(st.tabs === 'group,account' && st.prefs && !st.wide, 'group settings: ' + JSON.stringify(st));
+    await p.click('[data-settings-tab="group"]');
+    await p.waitForSelector('#settingsTabGroup:not(.hidden) #leaveGroupBtn', { timeout: 5000 });
+    ok(!p.errs.length, p.errs.join('; '));
+    // Splitbill: preferences only; the old group / account links go to the group home
+    await p.goto(BASE + '/splitbill/settings.html');
+    await p.waitForSelector('#settingsTabPrefs:not(.hidden) #settingsThemeBtn', { timeout: 15000 });
+    const sb = await p.evaluate(() => ({ bar: getComputedStyle(document.getElementById('settingsTabs')).display, moved: !!document.querySelector('.sbs-moved a[href="/group/settings.html"]') }));
+    ok(sb.bar === 'none' && sb.moved, 'Splitbill settings: ' + JSON.stringify(sb));
+    await p.goto(BASE + '/splitbill/settings.html?tab=group');
+    await p.waitForURL(/\/group\/settings\.html\?tab=group$/, { timeout: 10000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+  // signed out: Splitbill's own sign-in page still works, and the group settings page sends you to the group sign-in
+  const out = await openStubbed('/splitbill/index.html', true, fresh());
+  try {
+    await out.waitForSelector('#loginScreen #authSubmitBtn', { state: 'visible', timeout: 15000 });
+    ok((await out.textContent('#loginAppTitle')) === '帳務系統', 'Splitbill sign-in title');
+    await out.goto(BASE + '/group/settings.html?tab=group');
+    await out.waitForURL(/\/group\/index\.html$/, { timeout: 10000 });
+    ok((await out.evaluate(() => localStorage.getItem('splitbill-post-login-redirect'))) === '../group/settings.html?tab=group', 'the way back after sign-in');
+    ok(!out.errs.length, out.errs.join('; '));
+  } finally { await out.context().close(); }
 });
 
 await browser.close();

@@ -44,16 +44,19 @@ onDemand.forEach(f => { if(fs.existsSync(path.join(dir, f))) assetV[f] = hashOf(
 setConst("version.js", "SB_ASSET_V", assetV);
 
 // 3. 各頁面引用的本地 js / css
-const htmlFiles = fs.readdirSync(dir).filter(f => f.endsWith(".html"));
+// Splitbill 的頁面，加上群組首頁（/group/，用 ../splitbill/ 載入同一批檔案，也用自己的 group.js、group.css）
+const groupDir = path.resolve(dir, "../group");
+const htmlFiles = fs.readdirSync(dir).filter(f => f.endsWith(".html")).map(f => path.join(dir, f))
+  .concat(fs.existsSync(groupDir) ? fs.readdirSync(groupDir).filter(f => f.endsWith(".html")).map(f => path.join(groupDir, f)) : []);
 const seen = new Map();
 let changed = 0;
-for(const h of htmlFiles){
-  const p = path.join(dir, h);
+for(const p of htmlFiles){
   const src = fs.readFileSync(p, "utf8");
   const out = src.replace(/((?:src|href)=")([^":?#]+\.(?:js|css))\?v=[^"]*(")/g, (m, a, file, b) => {
-    if(!fs.existsSync(path.join(dir, file))) return m;
-    if(!seen.has(file)) seen.set(file, hashOf(file));
-    return a + file + "?v=" + seen.get(file) + b;
+    const abs = path.resolve(path.dirname(p), file);
+    if(!fs.existsSync(abs)) return m;
+    if(!seen.has(abs)) seen.set(abs, crypto.createHash("sha256").update(fs.readFileSync(abs).toString("utf8").replace(/\r\n/g, "\n"), "utf8").digest("hex").slice(0, 10));
+    return a + file + "?v=" + seen.get(abs) + b;
   });
   if(out !== src){ fs.writeFileSync(p, out); changed++; }
 }

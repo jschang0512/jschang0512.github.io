@@ -8,6 +8,28 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1015",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "群組首頁有自己的登入頁了，在群組首頁或 Splitbill 登入都可以，用的是同一個帳號",
+      "帳號設定（頭像、密碼、信箱、連結 Google／Discord）和群組設定（邀請成員、切換、建立、退出群組）搬到群組首頁；Splitbill 的設定頁只留分帳相關的設定",
+      "群組首頁可以看到你在這個群組的分帳餘額，旅遊行程可以封存",
+      "首頁打開更快"
+    ],
+    "ja": [
+      "グループのホームに専用のログイン画面ができました。グループのホームでも Splitbill でも、同じアカウントでログインできます",
+      "アカウント設定（アイコン、パスワード、メール、Google／Discord の連携）とグループ設定（メンバー招待、切り替え、作成、退出）はグループのホームに移りました。Splitbill の設定には割り勘の設定だけが残ります",
+      "グループのホームでこのグループの残高が見られ、旅行をアーカイブできるようになりました",
+      "ホームの表示が速くなりました"
+    ],
+    "en": [
+      "The group home now has its own sign-in page; sign in there or in Splitbill with the same account",
+      "Account settings (photo, password, email, linking Google/Discord) and group settings (inviting members, switching, creating or leaving groups) moved to the group home; Splitbill's settings keep only the bill-splitting ones",
+      "The group home shows your balance in this group, and trips can be archived",
+      "Home opens faster"
+    ]
+  },
+  {
     version: "1013",
     date: "2026-12-09",
     "zh-Hant": [

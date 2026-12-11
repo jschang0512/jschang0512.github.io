@@ -1069,8 +1069,52 @@ const I18N = {
 
     "login.welcomeTitle": "歡迎登入",
     "nav.group": "群組",
+    "group.eyebrow": "群組",
+    "group.splitbill": "分帳",
+    "group.splitbillHint": "記帳、拆帳、看誰欠誰",
+    "group.settled": "已結清",
+    "group.youGet": "你應收",
+    "group.youOwe": "你應付",
+    "group.trips": "旅遊行程",
+    "group.newTrip": "新行程",
+    "group.noTrips": "這個群組還沒有旅遊行程。",
+    "group.tripsError": "讀不到行程，請稍後再試。",
+    "group.ntTitle": "行程名稱",
+    "group.ntTitlePh": "沖繩四天三夜",
+    "group.ntStart": "出發日",
+    "group.ntEnd": "回程日",
+    "group.ntNeedTitle": "請填行程名稱",
+    "group.ntNeedDates": "請選出發日和回程日",
+    "group.ntEndEarly": "回程日不能比出發日早",
+    "group.ntTooLong": "一個行程最多 60 天",
+    "group.ntTooMany": "這個群組的行程太多了",
+    "group.ntFailed": "建立失敗，請稍後再試",
+    "group.creating": "建立中…",
+    "group.live": "旅途中 · 第 {n} 天",
+    "group.tomorrow": "明天出發",
+    "group.inDays": "還有 {n} 天出發",
+    "group.ended": "已結束",
+    "group.archived": "已封存（{n}）",
+    "group.tripMenu": "行程選項",
+    "group.archive": "封存",
+    "group.unarchive": "取消封存",
+    "group.delete": "刪除",
+    "group.deleteConfirm": "再按一次刪除",
+    "group.actionFailed": "沒有成功，請稍後再試",
+    "group.more": "設定",
+    "group.groupSettings": "群組設定・邀請成員",
+    "group.accountSettings": "帳號設定",
+    "group.later": "之後的新功能也會放在這裡。",
+    "group.members": "成員",
+    "group.moreMembers": "還有 {n} 人",
+    "group.switch": "切換群組",
+    "group.switchFailed": "切換失敗，請稍後再試",
+    "group.unnamed": "未命名群組",
+    "group.offline": "連不上伺服器，顯示的是上次的內容。",
+    "group.settingsTitle": "群組與帳號設定",
+    "group.home": "群組首頁",
     "login.sharedEyebrow": "群組・分帳・旅遊行程",
-    "login.sharedTitle": "登入",
+    "login.sharedTitle": "群組帳號",
     "login.sharedHint": "群組首頁、分帳和旅遊行程用同一個帳號，登入後會回到剛才的頁面。",
     "login.createAccountTitle": "建立帳號",
     "login.accountLabel": "登入帳號或電子信箱",
@@ -1314,6 +1358,8 @@ const I18N = {
     "settings.tab.account": "帳號",
     "settings.tab.group": "群組",
     "settings.tab.prefs": "偏好設定",
+    "settings.movedTitle": "帳號與群組設定",
+    "settings.movedHint": "大頭貼、密碼、邀請成員、切換群組都在群組首頁",
 
     "settings.basicInfoTitle": "基本資料",
     "settings.avatarLabel": "個人大頭貼",
@@ -2376,14 +2422,16 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "123bf9f528", "ja": "873bc6618c"};
+const SB_LANG_V = {"en": "d42d6f8d0d", "ja": "c30d60529e"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
   const ver = SB_LANG_V[currentLang] ? "?v=" + SB_LANG_V[currentLang]
     : (self && self.src.includes("?") ? self.src.slice(self.src.indexOf("?")) : "");
   if(document.readyState === "loading"){
-    document.write('<script src="i18n-' + currentLang + '.js' + ver + '"><\/script>');
+    // 跟 i18n.js 同一個資料夾（群組首頁 /group/ 也用 ../splitbill/i18n.js 載入）
+    const dir = self && self.src ? self.src.replace(/[^/]*(\?.*)?$/, "") : "";
+    document.write('<script src="' + dir + 'i18n-' + currentLang + '.js' + ver + '"><\/script>');
   }
 })();
 

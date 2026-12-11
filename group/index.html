@@ -5,78 +5,149 @@
 <script>
 (function(){
   try{
-    var t = localStorage.getItem("group-theme");
+    // 深淺色跟 Splitbill 同一個設定
+    var t = localStorage.getItem("splitbill-theme");
     if(t !== "dark" && t !== "light") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", t);
+    // 掃邀請碼 QR 進來：記下來，登入或註冊後幫忙填好
+    var join = new URLSearchParams(location.search).get("join");
+    if(join) localStorage.setItem("splitbill-pending-invite-code", join);
+    // 看起來有登入：先藏登入表單、先顯示上次的群組內容（auth.js 確認後再更新；萬一其實沒登入，會換回登入表單）
+    var loginTime = Number(localStorage.getItem("sb_login_time"));
+    var remember = localStorage.getItem("sb_remember") !== "0";
+    var alive = /(?:^|;\s*)sb_alive=1/.test(document.cookie || "");
+    var expired = !loginTime || (Date.now() - loginTime > 90 * 24 * 60 * 60 * 1000) || (!remember && !alive);
+    var hasToken = false;
+    for(var i = 0; i < localStorage.length; i++){ if(/^sb-.+-auth-token$/.test(localStorage.key(i) || "")){ hasToken = true; break; } }
+    if(!expired && hasToken) document.write('<style id="flashGuard">#loginScreen{display:none !important;}</style>');
+    else document.documentElement.classList.add("g-out");
   }catch(e){}
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#F5F6F8">
 <title>群組</title>
-<link rel="icon" href="/trip/icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="group.css">
+<link rel="icon" href="/splitbill/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="192x192" href="/splitbill/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../splitbill/theme.css?v=599a4d1bd5">
+<link rel="stylesheet" href="../splitbill/shared.css?v=f3c426efd1">
+<link rel="stylesheet" href="../splitbill/index.css?v=b771fcd7dc">
+<link rel="stylesheet" href="../splitbill/settings.css?v=51dfcf334f">
+<link rel="stylesheet" href="group.css?v=c7ff1231e3">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
+<script src="../splitbill/i18n.js?v=c8c053305e"></script>
+<script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
+<script src="../splitbill/motion.js?v=c960fb49b3"></script>
+<script src="../splitbill/version.js?v=7453fa3e81"></script>
+<script src="../splitbill/shared-ui.js?v=8806411c98"></script>
+<script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
-<body>
-<main class="g" id="app" aria-busy="true">
-  <header class="g-top">
-    <div class="g-switch" id="groupSwitch"></div>
-    <ul class="g-people" id="people" aria-label="成員"></ul>
-  </header>
+<body class="g-page">
+<svg class="svg-defs-hidden" aria-hidden="true">
+  <defs>
+    <linearGradient id="logoGrad" x1="90" y1="90" x2="430" y2="430" gradientUnits="userSpaceOnUse">
+      <stop class="logo-stop-a" offset="0%"/>
+      <stop class="logo-stop-b" offset="100%"/>
+    </linearGradient>
+  </defs>
+</svg>
+<script>window.hidePwaSplash = function(){};</script>
 
-  <p class="g-loading" id="loading">讀取中…</p>
-
-  <section class="g-signin" id="signin" hidden>
-    <h1>群組</h1>
-    <p>分帳、旅遊行程都在這裡，共用同一個帳號。</p>
-    <button type="button" class="g-btn primary" id="signinBtn">登入</button>
-  </section>
-
-  <section class="g-empty" id="noGroup" hidden>
-    <h1>還沒有群組</h1>
-    <p>建立一個新群組，或用朋友給的邀請碼加入。</p>
-    <a class="g-btn primary" href="/splitbill/index.html?stay=1">建立或加入群組</a>
-  </section>
-
-  <div class="g-tiles" id="tiles" hidden>
-    <a class="g-tile g-tile-link" id="splitbillTile" href="/splitbill/summary.html">
-      <span class="g-tile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
-      <span class="g-tile-txt"><b>分帳</b><span>記帳、拆帳、看誰欠誰</span></span>
-      <span class="g-arr" aria-hidden="true">›</span>
-    </a>
-
-    <section class="g-tile g-trips" aria-labelledby="tripsTitle">
-      <div class="g-tile-head">
-        <span class="g-tile-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>
-        <h2 id="tripsTitle">旅遊行程</h2>
-        <button type="button" class="g-btn small" id="newTripBtn" aria-expanded="false" aria-controls="newTrip">＋ 新行程</button>
-      </div>
-      <form class="g-new" id="newTrip" hidden novalidate>
-        <div class="g-field wide"><label for="ntTitle">行程名稱</label><input id="ntTitle" name="title" type="text" maxlength="120" placeholder="沖繩四天三夜" autocomplete="off" required></div>
-        <div class="g-field"><label for="ntStart">出發日</label><input id="ntStart" name="start" type="date" required></div>
-        <div class="g-field"><label for="ntEnd">回程日</label><input id="ntEnd" name="end" type="date" required></div>
-        <p class="g-err wide" id="ntErr" role="alert"></p>
-        <div class="g-new-b wide">
-          <button type="button" class="g-btn" id="ntCancel">取消</button>
-          <button type="submit" class="g-btn primary" id="ntGo">建立</button>
-        </div>
-      </form>
-      <ol class="g-trip-list" id="trips"></ol>
-    </section>
-
-    <p class="g-later">之後的新功能也會放在這裡。</p>
+<div class="wrap">
+  <div class="lang-switcher" id="langSwitcher">
+    <button type="button" class="lang-switch-toggle" id="langSwitchToggle" aria-haspopup="true" aria-expanded="false">
+      <span id="langSwitchCurrentLabel">中</span>
+      <span class="lang-switch-caret">▾</span>
+    </button>
+    <div class="lang-switch-menu hidden" id="langSwitchMenu">
+      <button type="button" class="lang-switch-option" data-lang="zh-Hant">繁體中文</button>
+      <button type="button" class="lang-switch-option" data-lang="ja">日本語</button>
+      <button type="button" class="lang-switch-option" data-lang="en">English</button>
+    </div>
   </div>
 
-  <footer class="g-foot" id="foot" hidden>
-    <a href="/splitbill/settings.html?tab=group" id="groupSettings" hidden>群組設定・邀請成員</a>
-    <a href="/splitbill/settings.html">帳號設定</a>
-    <button type="button" id="logoutBtn">登出</button>
-    <button type="button" id="themeBtn">切換深色</button>
-  </footer>
-</main>
+  <div id="configWarning" class="card hidden"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="group.js"></script>
+  <div id="authRoot"></div>
+
+  <!-- 登入後：群組首頁 -->
+  <main class="sbs g-home" id="home" aria-busy="true">
+    <div class="app-header g-head">
+      <div class="eyebrow" data-i18n="group.eyebrow">群組</div>
+      <div class="title-row">
+        <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
+          <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
+          <path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/>
+          <path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>
+        </svg>
+        <div class="g-switch" id="groupSwitch"><h1 class="g-name">&nbsp;</h1></div>
+      </div>
+      <ul class="g-people" id="people"></ul>
+    </div>
+
+    <div class="g-body" id="tiles">
+      <div class="sbs-list">
+        <a class="sbs-row sbs-nav" id="splitbillTile" href="/splitbill/summary.html">
+          <span class="sbs-ico" data-c="green" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-receipt)"></span></span>
+          <span class="sbs-body">
+            <span class="sbs-title" data-i18n="group.splitbill">分帳</span>
+            <span class="sbs-hint" id="balanceHint" data-i18n="group.splitbillHint">記帳、拆帳、看誰欠誰</span>
+          </span>
+          <span class="sbs-ctl"><span class="sbs-val g-bal" id="balance"></span></span>
+        </a>
+      </div>
+
+      <div class="g-sec">
+        <h2 class="sbs-label" id="tripsTitle" data-i18n="group.trips">旅遊行程</h2>
+        <button type="button" class="sbs-btn" id="newTripBtn" aria-expanded="false" aria-controls="newTrip"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="group.newTrip">新行程</span></button>
+      </div>
+      <div class="sbs-list">
+        <form class="sbs-block g-new" id="newTrip" hidden novalidate>
+          <div class="g-field wide"><label for="ntTitle" data-i18n="group.ntTitle">行程名稱</label><input id="ntTitle" name="title" type="text" maxlength="120" data-i18n-placeholder="group.ntTitlePh" placeholder="沖繩四天三夜" autocomplete="off" required></div>
+          <div class="g-field"><label for="ntStart" data-i18n="group.ntStart">出發日</label><input id="ntStart" name="start" type="date" required></div>
+          <div class="g-field"><label for="ntEnd" data-i18n="group.ntEnd">回程日</label><input id="ntEnd" name="end" type="date" required></div>
+          <p class="g-err wide" id="ntErr" role="alert"></p>
+          <div class="g-new-b wide">
+            <button type="button" class="btn secondary small" id="ntCancel" data-i18n="common.cancel">取消</button>
+            <button type="submit" class="btn small" id="ntGo" data-i18n="common.create">建立</button>
+          </div>
+        </form>
+        <ol class="g-trip-list" id="trips" aria-labelledby="tripsTitle"></ol>
+      </div>
+      <details class="g-archived" id="archived" hidden>
+        <summary class="sbs-label" id="archivedTitle"></summary>
+        <div class="sbs-list"><ol class="g-trip-list" id="archivedTrips"></ol></div>
+      </details>
+
+      <h2 class="sbs-label" data-i18n="group.more">設定</h2>
+      <div class="sbs-list">
+        <a class="sbs-row sbs-nav" id="groupSettings" href="/group/settings.html?tab=group">
+          <span class="sbs-ico" data-c="teal" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-users)"></span></span>
+          <span class="sbs-body"><span class="sbs-title" data-i18n="group.groupSettings">群組設定・邀請成員</span></span>
+          <span class="sbs-ctl"></span>
+        </a>
+        <a class="sbs-row sbs-nav" href="/group/settings.html?tab=account">
+          <span class="sbs-ico" data-c="indigo" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-user)"></span></span>
+          <span class="sbs-body"><span class="sbs-title" data-i18n="group.accountSettings">帳號設定</span></span>
+          <span class="sbs-ctl"></span>
+        </a>
+        <button type="button" class="sbs-row sbs-nav" id="logoutBtn">
+          <span class="sbs-ico" data-c="gray" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-x)"></span></span>
+          <span class="sbs-body"><span class="sbs-title" data-i18n="common.logout">登出</span></span>
+          <span class="sbs-ctl"></span>
+        </button>
+      </div>
+      <p class="sbs-foot g-later" data-i18n="group.later">之後的新功能也會放在這裡。</p>
+    </div>
+  </main>
+</div>
+
+<script src="group.js?v=93f355b95a"></script>
+<script src="../splitbill/auth.js?v=ad910562f8"></script>
 </body>
 </html>

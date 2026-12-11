@@ -1,92 +1,252 @@
-/* group.js — the group home: pick a group (the same groups as Splitbill),
-   then open its Splitbill or one of its trips. Signing in happens on the
-   Splitbill page, which sends you back here afterwards. Everything shown
-   is written with textContent. */
+/* group.js — 群組首頁（/group/）：登入以後看到的第一頁。
+   登入、註冊、忘記密碼、選或建立群組都交給 Splitbill 共用的 auth.js（這支先載入，
+   設好 window.SB_AUTH_PAGE，auth.js 登入完成後呼叫 onSignedIn）。
+   這裡負責：切換群組、成員頭像、分帳餘額、旅遊行程（新增、封存、刪除），
+   還有把上次看到的內容存在這台裝置，下次打開先顯示、再更新。
+   顯示的文字一律用 textContent。 */
 (function(){
-  const SB_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
-  const SB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
   const $ = (id)=> document.getElementById(id);
+  const T = (k, v)=> (typeof t === "function" ? t(k, v) : k);
   function h(tag, attrs, ...kids){
     const el = document.createElement(tag);
     if(attrs) Object.entries(attrs).forEach(([k, v])=>{
       if(v == null || v === false) return;
-      if(k === "text") el.textContent = v; else el.setAttribute(k, v);
+      if(k === "text") el.textContent = v; else if(k === "html") el.innerHTML = v; else el.setAttribute(k, v);
     });
     kids.flat().forEach((k)=>{ if(k != null && k !== false) el.append(k); });
     return el;
   }
-  const show = (id, on)=>{ $(id).hidden = !on; };
-  function done(){ $("app").setAttribute("aria-busy", "false"); show("loading", false); }
+  const ico = (name)=> h("span", { class: "sb-ico", style: "--ico:var(--ico-" + name + ")", "aria-hidden": "true" });
 
-  /* theme */
-  function setTheme(t){
-    document.documentElement.setAttribute("data-theme", t);
-    try{ localStorage.setItem("group-theme", t); }catch(e){}
-    $("themeBtn").textContent = t === "dark" ? "切換淺色" : "切換深色";
-    document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0F1115" : "#F5F6F8";
+  /* ---------- 這台裝置上次看到的內容 ---------- */
+  const TOKEN_KEY = "sb-ofevarwtqzvzrvhbanmf-auth-token";
+  const CACHE_PREFIX = "group-home:";
+  function tokenUid(){
+    try{ const s = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null"); return s && s.user && s.user.id || null; }catch(e){ return null; }
   }
-  setTheme(document.documentElement.getAttribute("data-theme") || "light");
-  $("themeBtn").addEventListener("click", ()=> setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
-
-  $("signinBtn").addEventListener("click", ()=>{
-    try{ localStorage.setItem("splitbill-post-login-redirect", "../group/index.html"); }catch(e){}
-    location.href = "/splitbill/index.html?stay=1";
-  });
-
-  if(!window.supabase){
-    done();
-    $("loading").hidden = false;
-    $("loading").textContent = "連不上伺服器，請檢查網路後重新整理。";
-    return;
+  function readCache(uid){
+    try{ return uid ? JSON.parse(localStorage.getItem(CACHE_PREFIX + uid) || "null") : null; }catch(e){ return null; }
   }
-  const sb = window.supabase.createClient(SB_URL, SB_KEY);
-
-  async function main(){
-    const { data: { session } } = await sb.auth.getSession();
-    if(!session){ done(); show("signin", true); return; }
-    const uid = session.user.id;
-
-    const { data: mine, error } = await sb.from("members")
-      .select("group_id, groups(name)").eq("user_id", uid).is("left_at", null);
-    if(error) throw error;
-    if(!mine || !mine.length){ done(); show("noGroup", true); show("foot", true); return; }
-
-    let { data: active } = await sb.rpc("my_group_id");
-    if(!active || !mine.some((m)=> m.group_id === active)){
-      active = mine[0].group_id;
-      await sb.rpc("switch_active_group", { p_group_id: active });
-    }
-    renderSwitch(mine, active);
-    await renderGroup(active);
-    done();
-    show("tiles", true); show("foot", true); show("groupSettings", true);
+  function writeCache(){
+    if(!state.uid) return;
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal })); }catch(e){}
+  }
+  function clearCaches(){
+    try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  function renderSwitch(mine, active){
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, live: false };
+  let sb = null;
+
+  /* ---------- 畫面 ---------- */
+  function showHome(on){
+    document.documentElement.classList.toggle("g-out", !on);
+    $("home").setAttribute("aria-busy", on && !state.live ? "true" : "false");
+  }
+  function renderAll(){
+    renderSwitch();
+    renderPeople();
+    renderBalance();
+    renderTrips();
+  }
+
+  const groupName = (m)=> (m && m.groups && m.groups.name) || T("group.unnamed");
+  function renderSwitch(){
     const box = $("groupSwitch");
-    const name = (m)=> (m.groups && m.groups.name) || "未命名群組";
-    if(mine.length === 1){
-      box.replaceChildren(h("h1", { class: "g-name", text: name(mine[0]) }));
+    const cur = state.mine.find((m)=> m.group_id === state.active) || state.mine[0];
+    if(state.mine.length < 2){ box.replaceChildren(h("h1", { class: "g-name", text: groupName(cur) })); return; }
+    const sel = h("select", { "aria-label": T("group.switch") },
+      state.mine.map((m)=>{ const o = h("option", { value: m.group_id, text: groupName(m) }); if(m.group_id === state.active) o.selected = true; return o; }));
+    box.replaceChildren(h("label", { class: "g-pick" }, h("h1", { class: "g-name", text: groupName(cur) }), h("span", { class: "g-chev", "aria-hidden": "true", text: "▾" }), sel));
+    sel.disabled = !state.live;
+    sel.addEventListener("change", ()=> switchGroup(sel.value, sel));
+  }
+
+  function renderPeople(){
+    const ul = $("people");
+    const real = state.people.filter((p)=> p.user_id);
+    const list = real.length ? real : state.people;
+    const shown = list.slice(0, 6), more = list.length - shown.length;
+    ul.setAttribute("aria-label", T("group.members"));
+    ul.replaceChildren(...shown.map((p)=>{
+      const nm = p.nickname || p.name || "?";
+      const url = typeof p.avatar_url === "string" && /^https:\/\//.test(p.avatar_url) ? p.avatar_url : "";
+      return h("li", { title: nm }, url ? h("img", { src: url, alt: nm, loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-label": nm, text: Array.from(nm)[0] }));
+    }), ...(more > 0 ? [h("li", { class: "more", text: "+" + more, "aria-label": T("group.moreMembers", { n: more }) })] : []));
+  }
+
+  // 分帳餘額：跟 Splitbill 側欄同一個算法（member_balances，自己這一列，每個幣別一個數字）
+  function renderBalance(){
+    const el = $("balance"), hint = $("balanceHint");
+    el.classList.remove("is-pos", "is-neg");
+    if(!state.bal){ el.textContent = ""; hint.textContent = T("group.splitbillHint"); return; }
+    const cur = typeof CURRENCIES !== "undefined" ? CURRENCIES : [];
+    const parts = state.bal.map((r)=>{
+      const c = cur.find((x)=> x.code === r.currency);
+      const v = Number(r.balance) || 0;
+      if(Math.abs(v) < (c && c.decimals === 0 ? 0.5 : 0.005)) return null;
+      const amt = (c ? c.symbol : r.currency + " ") + (typeof formatAmt === "function" ? formatAmt(Math.abs(v)) : Math.abs(v).toFixed(0));
+      return { v, amt };
+    }).filter(Boolean);
+    if(!parts.length){ el.textContent = T("group.settled"); hint.textContent = T("group.splitbillHint"); return; }
+    const pos = parts.filter((p)=> p.v > 0), neg = parts.filter((p)=> p.v < 0);
+    // 只有一個幣別時右邊顯示數字；好幾個幣別就只寫在說明那行，免得擠成一團
+    el.textContent = parts.length === 1 ? (parts[0].v > 0 ? "+" : "−") + parts[0].amt : "";
+    if(parts.length === 1) el.classList.add(parts[0].v > 0 ? "is-pos" : "is-neg");
+    hint.textContent = [pos.length ? T("group.youGet") + " " + pos.map((p)=> p.amt).join("、") : "", neg.length ? T("group.youOwe") + " " + neg.map((p)=> p.amt).join("、") : ""].filter(Boolean).join("，");
+  }
+
+  /* 行程：進行中、即將出發（近的在前）、沒有日期、已結束（近的在前） */
+  const DAY = 86400000;
+  function parse(d){ if(!d) return null; const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); }
+  function status(tr){
+    const s = parse(tr.start_date), e = parse(tr.end_date) || s;
+    if(!s) return { rank: 2, text: "" };
+    const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if(today < s){ const n = Math.round((s - today) / DAY); return { rank: 1, text: n === 1 ? T("group.tomorrow") : T("group.inDays", { n }), soon: n <= 30 }; }
+    if(today <= e) return { rank: 0, text: T("group.live", { n: Math.round((today - s) / DAY) + 1 }), live: true };
+    return { rank: 3, text: T("group.ended") };
+  }
+  function range(tr){
+    const s = parse(tr.start_date), e = parse(tr.end_date);
+    if(!s) return "";
+    const f = (d, y)=> (y ? d.getFullYear() + "/" : "") + (d.getMonth() + 1) + "/" + d.getDate();
+    const thisYear = new Date().getFullYear();
+    const y = s.getFullYear() !== thisYear || (e && e.getFullYear() !== s.getFullYear());
+    return !e || +e === +s ? f(s, y) : f(s, y) + " – " + f(e, e.getFullYear() !== s.getFullYear());
+  }
+  const SAFE_PATH = /^\/trip\/([a-z0-9_-]+\/schedule\.html|shared\/schedule\.html\?t=[a-z0-9-]+)$/;
+  const isShared = (tr)=> /^\/trip\/shared\/schedule\.html\?t=/.test(tr.path || "");
+
+  function renderTrips(){
+    const ol = $("trips");
+    if(state.trips === null){ ol.replaceChildren(h("li", { class: "g-none", text: T("group.tripsError") })); $("archived").hidden = true; return; }
+    const sorted = state.trips.map((tr)=> ({ tr, s: status(tr) }))
+      .sort((a, b)=> a.s.rank - b.s.rank || (a.s.rank === 3 ? (b.tr.start_date || "").localeCompare(a.tr.start_date || "") : (a.tr.start_date || "").localeCompare(b.tr.start_date || "")));
+    const open = sorted.filter((x)=> !x.tr.archived_at), shelved = sorted.filter((x)=> x.tr.archived_at);
+    ol.replaceChildren(...(open.length ? open.map(tripRow) : [h("li", { class: "g-none", text: T("group.noTrips") })]));
+    $("archived").hidden = !shelved.length;
+    $("archivedTitle").textContent = T("group.archived", { n: shelved.length });
+    $("archivedTrips").replaceChildren(...shelved.map(tripRow));
+  }
+  function tripRow({ tr, s }){
+    const href = SAFE_PATH.test(tr.path || "") ? tr.path : "#";
+    const meta = h("span", { class: "sbs-hint g-trip-meta" },
+      range(tr) ? h("span", { text: range(tr) }) : null,
+      s.text && !tr.archived_at ? h("span", { class: "g-badge" + (s.live ? " live" : s.soon ? " soon" : ""), text: s.text }) : null);
+    const link = h("a", { class: "sbs-row sbs-nav g-trip", href },
+      h("span", { class: "sbs-ico", "data-c": tr.archived_at ? "gray" : s.live ? "green" : "blue", "aria-hidden": "true" }, ico("plane")),
+      h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: tr.title }), meta),
+      h("span", { class: "sbs-ctl" }));
+    const more = h("button", { type: "button", class: "g-more", "aria-label": T("group.tripMenu") + "：" + tr.title, "aria-expanded": "false", text: "⋯" });
+    const menu = h("div", { class: "g-menu", hidden: "" },
+      h("button", { type: "button", class: "sbs-btn", "data-act": "archive", text: tr.archived_at ? T("group.unarchive") : T("group.archive") }),
+      isShared(tr) ? h("button", { type: "button", class: "sbs-btn g-del", "data-act": "delete", text: T("group.delete") }) : null,
+      h("span", { class: "g-menu-msg", role: "status" }));
+    more.addEventListener("click", ()=>{
+      const on = menu.hidden;
+      document.querySelectorAll(".g-menu").forEach((m)=>{ m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); });
+      menu.hidden = !on; more.setAttribute("aria-expanded", String(on));
+      if(on) menu.querySelector("button").focus();
+    });
+    menu.addEventListener("click", (e)=>{
+      const b = e.target.closest("button[data-act]");
+      if(b) tripAction(tr, b, menu);
+    });
+    return h("li", { class: "g-trip-row" + (tr.archived_at ? " is-archived" : "") }, link, more, menu);
+  }
+  async function tripAction(tr, btn, menu){
+    const msg = menu.querySelector(".g-menu-msg");
+    msg.textContent = "";
+    if(btn.dataset.act === "delete" && !btn.classList.contains("is-armed")){
+      btn.classList.add("is-armed"); btn.textContent = T("group.deleteConfirm");
+      setTimeout(()=>{ if(btn.isConnected){ btn.classList.remove("is-armed"); btn.textContent = T("group.delete"); } }, 4000);
       return;
     }
-    const sel = h("select", { "aria-label": "切換群組" },
-      mine.map((m)=>{ const o = h("option", { value: m.group_id, text: name(m) }); if(m.group_id === active) o.selected = true; return o; }));
-    const label = h("h1", { class: "g-name", text: name(mine.find((m)=> m.group_id === active)) });
-    box.replaceChildren(h("label", { class: "g-pick" }, label, h("span", { class: "g-chev", "aria-hidden": "true", text: "▾" }), sel));
-    sel.addEventListener("change", async ()=>{
-      sel.disabled = true;
-      const { error } = await sb.rpc("switch_active_group", { p_group_id: sel.value });
-      if(error){ sel.value = active; sel.disabled = false; alert("切換失敗，請稍後再試"); return; }
-      active = sel.value;
-      label.textContent = sel.options[sel.selectedIndex].textContent;
-      $("app").setAttribute("aria-busy", "true");
-      await renderGroup(active);
-      $("app").setAttribute("aria-busy", "false");
-      sel.disabled = false;
-    });
+    menu.querySelectorAll("button").forEach((b)=> b.disabled = true);
+    const { error } = btn.dataset.act === "delete"
+      ? await sb.rpc("delete_trip", { p_slug: tr.slug })
+      : await sb.rpc("archive_trip", { p_slug: tr.slug, p_archived: !tr.archived_at });
+    if(error){
+      menu.querySelectorAll("button").forEach((b)=> b.disabled = false);
+      msg.textContent = T("group.actionFailed");
+      return;
+    }
+    if(btn.dataset.act === "delete") state.trips = state.trips.filter((x)=> x.slug !== tr.slug);
+    else tr.archived_at = tr.archived_at ? null : new Date().toISOString();
+    writeCache();
+    renderTrips();
   }
 
-  /* a new trip: one empty day per date, a starter packing list; opens on 行程設定 */
+  /* ---------- 讀資料 ---------- */
+  async function loadGroup(gid){
+    const [people, trips] = await Promise.all([
+      sb.from("members").select("name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
+      sb.from("trips").select("slug, title, path, start_date, end_date, archived_at").eq("group_id", gid),
+      loadBalance(gid)
+    ]);
+    state.people = people.data || [];
+    state.trips = trips.error ? null : (trips.data || []);
+  }
+  async function loadBalance(gid){
+    const me = state.mine.find((m)=> m.group_id === gid);
+    state.bal = null;
+    if(!me) return;
+    try{
+      const { data, error } = await sb.rpc("member_balances", { p_since: null });
+      if(!error && Array.isArray(data)) state.bal = data.filter((r)=> r.member_id === me.id);
+    }catch(e){}
+  }
+
+  async function switchGroup(gid, sel){
+    sel.disabled = true;
+    const { error } = await sb.rpc("switch_active_group", { p_group_id: gid });
+    if(error){ sel.value = state.active; sel.disabled = false; alert(T("group.switchFailed")); return; }
+    state.active = gid;
+    const me = state.mine.find((m)=> m.group_id === gid);
+    if(me && window.myMember) window.myMember = Object.assign({}, window.myMember, { id: me.id, group_id: gid });
+    $("home").setAttribute("aria-busy", "true");
+    await loadGroup(gid);
+    $("home").setAttribute("aria-busy", "false");
+    writeCache();
+    renderAll();
+  }
+
+  async function onSignedIn(user, ctx){
+    sb = ctx.sb;
+    window.currentUser = user;
+    window.myMember = ctx.member;
+    state.uid = user.id;
+    // 掃邀請碼進來、已經有群組的人：直接到群組設定，邀請碼已經填好
+    if(localStorage.getItem("splitbill-pending-invite-code")){ location.replace("/group/settings.html?tab=group"); return; }
+    showHome(true);
+    try{
+      const { data: mine, error } = await sb.from("members").select("id, group_id, groups(name)").eq("user_id", user.id).is("left_at", null);
+      if(error) throw error;
+      state.mine = mine || [];
+      state.active = ctx.member && ctx.member.group_id;
+      if(!state.mine.some((m)=> m.group_id === state.active)) state.active = state.mine[0] && state.mine[0].group_id;
+      await loadGroup(state.active);
+      state.live = true;
+      writeCache();
+      renderAll();
+      $("home").setAttribute("aria-busy", "false");
+    }catch(e){
+      state.live = true;
+      $("home").setAttribute("aria-busy", "false");
+      if(!state.mine.length) state.trips = null;
+      renderAll();
+      if(typeof showToast === "function") showToast(T("group.offline"));
+    }
+  }
+
+  window.SB_AUTH_PAGE = {
+    shared: true,
+    onSignedIn,
+    onSignedOut(){ clearCaches(); showHome(false); }
+  };
+
+  /* ---------- 新行程：每個日期一個空白天，再加一份基本待辦清單；建好直接開「行程設定」 ---------- */
   const WEEK = "日一二三四五六";
   function blankTrip(title, start, end){
     const days = [];
@@ -107,7 +267,6 @@
       TRIP: { title, dests: [], start, end, dateRange: ymd(start) + (end !== start ? "～" + ymd(end) : ""), departISO: start + "T08:00:00+08:00" }
     };
   }
-  let activeGroup = null;
   function setupNewTrip(){
     const form = $("newTrip"), btn = $("newTripBtn"), err = $("ntErr");
     const toggle = (on)=>{ form.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if(on) $("ntTitle").focus(); else { form.reset(); err.textContent = ""; } };
@@ -118,84 +277,43 @@
     form.addEventListener("submit", async (e)=>{
       e.preventDefault();
       const title = $("ntTitle").value.trim(), start = $("ntStart").value, end = $("ntEnd").value;
-      if(!title){ err.textContent = "請填行程名稱"; $("ntTitle").focus(); return; }
-      if(!start || !end){ err.textContent = "請選出發日和回程日"; return; }
-      if(end < start){ err.textContent = "回程日不能比出發日早"; return; }
-      if((new Date(end) - new Date(start)) / 86400000 > 59){ err.textContent = "一個行程最多 60 天"; return; }
-      $("ntGo").disabled = true; $("ntGo").textContent = "建立中…";
-      const { data: slug, error } = await sb.rpc("create_trip", { p_group_id: activeGroup, p_title: title, p_start: start, p_end: end, p_data: blankTrip(title, start, end) });
-      $("ntGo").disabled = false; $("ntGo").textContent = "建立";
-      if(error || !slug){ err.textContent = /too_many/.test(error && error.message || "") ? "這個群組的行程太多了" : "建立失敗，請稍後再試"; return; }
+      if(!title){ err.textContent = T("group.ntNeedTitle"); $("ntTitle").focus(); return; }
+      if(!start || !end){ err.textContent = T("group.ntNeedDates"); return; }
+      if(end < start){ err.textContent = T("group.ntEndEarly"); return; }
+      if((new Date(end) - new Date(start)) / DAY > 59){ err.textContent = T("group.ntTooLong"); return; }
+      if(!sb || !state.active){ err.textContent = T("group.ntFailed"); return; }
+      const go = $("ntGo"), label = go.textContent;
+      go.disabled = true; go.textContent = T("group.creating");
+      const { data: slug, error } = await sb.rpc("create_trip", { p_group_id: state.active, p_title: title, p_start: start, p_end: end, p_data: blankTrip(title, start, end) });
+      go.disabled = false; go.textContent = label;
+      if(error || !slug){ err.textContent = /too_many/.test(error && error.message || "") ? T("group.ntTooMany") : T("group.ntFailed"); return; }
       try{ sessionStorage.setItem("trip-edit-reopen", "settings"); }catch(x){}
       location.href = "/trip/shared/schedule.html?t=" + encodeURIComponent(slug) + "#day-0";
     });
   }
-  setupNewTrip();
-  // 登出：跟 Splitbill 的登出按鈕一樣，順便清掉登入時間（90 天的滑動時效用的）
-  $("logoutBtn").addEventListener("click", async ()=>{
-    $("logoutBtn").disabled = true;
-    try{ localStorage.removeItem("sb_login_time"); await sb.auth.signOut(); }catch(e){}
-    location.reload();
-  });
 
-  async function renderGroup(gid){
-    activeGroup = gid;
-    const [people, trips] = await Promise.all([
-      sb.from("members").select("name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
-      sb.from("trips").select("slug, title, path, start_date, end_date").eq("group_id", gid)
-    ]);
-    renderPeople(people.data || []);
-    renderTrips(trips.error ? null : (trips.data || []));
+  /* ---------- 開始 ---------- */
+  function start(){
+    setupNewTrip();
+    $("logoutBtn").addEventListener("click", async ()=>{
+      $("logoutBtn").disabled = true;
+      clearCaches();
+      try{ localStorage.removeItem("sb_login_time"); if(sb) await sb.auth.signOut(); }catch(e){}
+      location.reload();
+    });
+    document.addEventListener("click", (e)=>{
+      if(!e.target.closest(".g-trip-row")) document.querySelectorAll(".g-menu").forEach((m)=>{ m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); });
+    });
+    document.addEventListener("splitbill-lang-changed", renderAll);
+    // 先顯示這台裝置上次看到的內容
+    if(!document.documentElement.classList.contains("g-out")){
+      const c = readCache(tokenUid());
+      if(c && c.mine && c.mine.length && !state.live){
+        Object.assign(state, c, { uid: tokenUid() });
+        renderAll();
+      }
+    }
   }
-
-  function renderPeople(list){
-    const ul = $("people");
-    const real = list.filter((p)=> p.user_id);
-    const shown = (real.length ? real : list).slice(0, 5);
-    const more = (real.length ? real : list).length - shown.length;
-    ul.replaceChildren(...shown.map((p)=>{
-      const nm = p.nickname || p.name || "?";
-      const url = typeof p.avatar_url === "string" && /^https:\/\//.test(p.avatar_url) ? p.avatar_url : "";
-      return h("li", { title: nm }, url ? h("img", { src: url, alt: nm, loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-label": nm, text: Array.from(nm)[0] }));
-    }), ...(more > 0 ? [h("li", { class: "more", text: "+" + more, "aria-label": "還有 " + more + " 人" })] : []));
-  }
-
-  const DAY = 86400000;
-  function parse(d){ if(!d) return null; const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); }
-  function status(t){
-    const s = parse(t.start_date), e = parse(t.end_date) || s;
-    if(!s) return { rank: 2, text: "" };
-    const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if(today < s){ const n = Math.round((s - today) / DAY); return { rank: 1, text: n === 1 ? "明天出發" : "還有 " + n + " 天出發", soon: n <= 30 }; }
-    if(today <= e){ return { rank: 0, text: "旅途中 · 第 " + (Math.round((today - s) / DAY) + 1) + " 天", live: true }; }
-    return { rank: 3, text: "已結束" };
-  }
-  function range(t){
-    const s = parse(t.start_date), e = parse(t.end_date);
-    if(!s) return "";
-    const a = s.getFullYear() + "/" + (s.getMonth() + 1) + "/" + s.getDate();
-    if(!e || +e === +s) return a;
-    return a + "–" + (e.getFullYear() !== s.getFullYear() ? e.getFullYear() + "/" : "") + (e.getMonth() + 1) + "/" + e.getDate();
-  }
-  function renderTrips(list){
-    const ol = $("trips");
-    if(list === null){ ol.replaceChildren(h("li", { class: "g-none", text: "讀不到行程，請稍後再試。" })); return; }
-    if(!list.length){ ol.replaceChildren(h("li", { class: "g-none", text: "這個群組還沒有旅遊行程。" })); return; }
-    const rows = list.map((t)=> ({ t, s: status(t) }))
-      .sort((a, b)=> a.s.rank - b.s.rank || (a.s.rank === 3 ? (b.t.start_date || "").localeCompare(a.t.start_date || "") : (a.t.start_date || "").localeCompare(b.t.start_date || "")));
-    ol.replaceChildren(...rows.map(({ t, s })=> h("li", {},
-      h("a", { class: "g-trip", href: /^\/trip\/([a-z0-9_-]+\/schedule\.html|shared\/schedule\.html\?t=[a-z0-9-]+)$/.test(t.path) ? t.path : "#" },
-        h("span", { class: "g-trip-txt" },
-          h("b", { text: t.title }),
-          h("span", { class: "g-trip-meta" },
-            range(t) ? h("span", { text: range(t) }) : null,
-            s.text ? h("span", { class: "g-badge" + (s.live ? " live" : s.soon ? " soon" : ""), text: s.text }) : null)),
-        h("span", { class: "g-arr", "aria-hidden": "true", text: "›" })))));
-  }
-
-  main().catch(()=>{
-    done();
-    $("loading").hidden = false;
-    $("loading").textContent = "讀取失敗，請檢查網路後重新整理。";
-  });
+  // 這支放在 body 最後、auth.js 之前：畫面元素都在了，auth.js 確認登入之前先把上次的內容畫好
+  start();
 })();

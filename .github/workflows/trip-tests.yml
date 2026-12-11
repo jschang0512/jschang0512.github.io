@@ -9,6 +9,10 @@ on:
     paths:
       - "trip/**"
       - "group/**"
+      - "splitbill/auth.js"
+      - "splitbill/settings*.js"
+      - "splitbill/settings.html"
+      - "splitbill/index.html"
       - ".github/scripts/trip-test.mjs"
       - ".github/workflows/trip-tests.yml"
   workflow_dispatch:

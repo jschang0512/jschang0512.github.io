@@ -1,3 +1,6 @@
+/* ⚠ 這個行程已經放上雲端（群組首頁 /group/）。在網頁上存過一次之後，雲端那份就是正本，
+   這份 data.js 只剩兩個用途：雲端讀不到時的備用內容，以及還沒在網頁上存過的部分。
+   要改行程請在網頁上按「編輯」，改這裡不會蓋過雲端的內容。 */
 /* ============================================================
    data.js — everything specific to this trip.
    TRIP holds the settings the engine reads; the rest is the itinerary.

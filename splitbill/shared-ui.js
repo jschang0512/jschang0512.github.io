@@ -1301,7 +1301,7 @@ window.sbBindKeyboardHide = sbBindKeyboardHide;
 // 首頁與設定頁的底部導覽：群組 · 首頁 · 記一筆 · 設定 · 幣別（幣別頁有自己的一列，見 app.js）
 // 「群組」回到群組首頁 /group/（分帳是群組裡的一個功能，跟旅遊行程並列）
 function sbBuildPageNav(){
-  const page = (location.pathname.split("/").pop() || "").toLowerCase();
+  const page = /\/splitbill\//.test(location.pathname) ? (location.pathname.split("/").pop() || "").toLowerCase() : "";   // 只認 Splitbill 自己的頁面（群組首頁也有 settings.html）
   const current = page === "summary.html" ? "SUMMARY" : page === "settings.html" ? "SETTINGS" : (page === "recurring.html" || page === "events.html") ? "TOOL" : null;
   if(!current || document.querySelector(".sb-bottom-nav")) return;
   const item = (key, icon, label, active) =>
@@ -1829,7 +1829,7 @@ document.addEventListener("click", e => {
 // 照舊用底部導覽列和上方膠囊。幣別清單跟上方膠囊同一份（設定裡勾選顯示的幣別）。
 // ============================================================
 (function initSideNav(){
-  const page = (location.pathname.split("/").pop() || "").toLowerCase();
+  const page = /\/splitbill\//.test(location.pathname) ? (location.pathname.split("/").pop() || "").toLowerCase() : "";   // 只認 Splitbill 自己的頁面（群組首頁也有 settings.html）
   const params = new URLSearchParams(location.search);
   const here = page === "summary.html" ? "home"
     : page === "currency.html" ? "cur:" + (params.get("c") || "TWD")
@@ -2030,7 +2030,7 @@ window.sbStartQuickExpense = sbStartQuickExpense;
 // 正在打字、按著 Ctrl/⌘/Alt、或有彈窗開著的時候不作用（? 除外的都是）。
 // ============================================================
 (function initShortcuts(){
-  const page = (location.pathname.split("/").pop() || "").toLowerCase();
+  const page = /\/splitbill\//.test(location.pathname) ? (location.pathname.split("/").pop() || "").toLowerCase() : "";   // 只認 Splitbill 自己的頁面（群組首頁也有 settings.html）
   if(!["summary.html", "currency.html", "settings.html", "recurring.html", "events.html"].includes(page)) return;
   const typing = el => el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
 

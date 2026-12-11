@@ -311,12 +311,12 @@ function buildPage(day, idx){
       </div>
       ${TRIP.sun ? `<div class="sun-info" id="sun-${idx}">${SB_ICON.sun} 讀取中…</div>` : ""}
     </div>
-    <div class="daymap-wrap">
+    ${dayStops(day).length >= 2 ? `<div class="daymap-wrap">
       <div class="daymap-label">今日移動路線</div>
       <div class="daymap" id="daymap-${idx}"></div>
       ${daySummary(day)}
-    </div>
-    <div class="timeline">${rows}</div>
+    </div>` : `<div class="daymap-wrap no-map">${daySummary(day)}</div>`}
+    <div class="timeline">${rows || `<p class="day-empty">這一天還沒有安排。</p>`}</div>
     <div class="day-end">
       ${day.hotel && !String((day.items[day.items.length - 1] || {}).text || "").includes(day.hotel) ? `<button type="button" class="de-hotel" data-goto="contacts"><span class="de-k">今晚住</span><b>${day.hotel}</b></button>` : ""}
       ${days[idx + 1] ? `<button type="button" class="de-next" data-goto="${idx + 1}"><span class="de-k">下一天 · DAY ${String(idx + 2).padStart(2, "0")}</span><b>${days[idx + 1].theme}</b><span class="de-arr" aria-hidden="true">›</span></button>` : `<p class="de-last">行程最後一天</p>`}
@@ -669,8 +669,12 @@ function buildContactsPage(){
       <a class="maplink" href="${MAP_URL_OVERRIDE[l.addr] || ('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.addr))}" target="_blank" rel="noopener">${SB_ICON.pin}地圖</a>
     </div>`).join("");
 
+  // trips in the cloud keep phone numbers for group members only (cloud.js says when they're held back)
+  const locked = !contactRows && window.TRIP_CLOUD && window.TRIP_CLOUD.contactsLocked;
   const people = `<div class="section-label">團員聯絡方式</div>
-      ${contactRows ? `<div class="contact-block">${contactRows}</div>` : `<div class="empty-note">還沒有團員聯絡資訊。</div>`}`;
+      ${contactRows ? `<div class="contact-block">${contactRows}</div>`
+        : locked ? `<div class="contacts-locked">${SB_ICON.lock}<p>團員的電話只有群組成員看得到。</p><button type="button" class="gate-btn" id="contactsUnlock">登入後查看</button></div>`
+        : `<div class="empty-note">還沒有團員聯絡資訊。</div>`}`;
   const gate = TRIP.contactsGate;
 
   return `<section class="day-page" id="page-contacts">
