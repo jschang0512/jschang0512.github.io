@@ -1043,6 +1043,10 @@ I18N["ja"] = {
     "common.save": "保存",
 
     "login.welcomeTitle": "ログイン",
+    "nav.group": "グループ",
+    "login.sharedEyebrow": "グループ・割り勘・旅程",
+    "login.sharedTitle": "ログイン",
+    "login.sharedHint": "グループのホーム、割り勘、旅程は同じアカウントで使えます。ログイン後は元のページに戻ります。",
     "login.createAccountTitle": "アカウント作成",
     "login.accountLabel": "アカウントまたはメールアドレス",
     "login.emailLabel": "メールアドレス",

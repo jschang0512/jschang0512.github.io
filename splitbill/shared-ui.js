@@ -1298,7 +1298,8 @@ function sbBindKeyboardHide(){
 }
 window.sbBindKeyboardHide = sbBindKeyboardHide;
 
-// 首頁與設定頁的底部導覽：首頁 · 幣別 · 記一筆 · 設定（幣別頁有自己的一列，見 app.js）
+// 首頁與設定頁的底部導覽：群組 · 首頁 · 記一筆 · 設定 · 幣別（幣別頁有自己的一列，見 app.js）
+// 「群組」回到群組首頁 /group/（分帳是群組裡的一個功能，跟旅遊行程並列）
 function sbBuildPageNav(){
   const page = (location.pathname.split("/").pop() || "").toLowerCase();
   const current = page === "summary.html" ? "SUMMARY" : page === "settings.html" ? "SETTINGS" : (page === "recurring.html" || page === "events.html") ? "TOOL" : null;
@@ -1309,7 +1310,8 @@ function sbBuildPageNav(){
   nav.className = "sb-bottom-nav is-page-nav";
   nav.setAttribute("aria-label", t("nav.mainLabel"));
   // 幣別切換放最右邊，大拇指最好按
-  nav.innerHTML = item("home", "grid", t("common.overview"), current === "SUMMARY")
+  nav.innerHTML = item("group", "users", t("nav.group"), false)
+    + item("home", "grid", t("common.overview"), current === "SUMMARY")
     + item("quick", "zap", t("summary.quickExpFabText"), false)
     + item("settings", "gear", t("common.settings"), current === "SETTINGS")
     + `<button type="button" data-nav="currency" aria-haspopup="dialog"><span class="sb-nav-ico">${sbIcon("globe")}</span><span>${escapeHtml(t("nav.currencies"))} ▾</span></button>`;
@@ -1319,7 +1321,8 @@ function sbBuildPageNav(){
     const b = e.target.closest("button[data-nav]");
     if(!b) return;
     const k = b.dataset.nav;
-    if(k === "home"){ if(current === "SUMMARY") window.scrollTo({ top: 0, behavior: "smooth" }); else location.href = "summary.html"; }
+    if(k === "group"){ location.href = "../group/index.html"; }
+    else if(k === "home"){ if(current === "SUMMARY") window.scrollTo({ top: 0, behavior: "smooth" }); else location.href = "summary.html"; }
     else if(k === "settings"){ if(current === "SETTINGS") window.scrollTo({ top: 0, behavior: "smooth" }); else location.href = "settings.html"; }
     else if(k === "currency"){ sbOpenCurrencySheet(b, current, ""); }
     else if(k === "quick"){
@@ -1923,6 +1926,7 @@ document.addEventListener("click", e => {
         <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/><path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/><path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/></svg>
         <span>Splitbill</span>
       </a>
+      ${link("../group/index.html", "group", sbIcon("users"), t("nav.group"))}
       <button type="button" class="sb-side-quick" title="${escapeHtml(t("summary.quickExpFabText"))} (N)"><span class="sb-side-ico">${sbIcon("plus")}</span><span class="sb-side-text">${escapeHtml(t("summary.quickExpFabText"))}</span><kbd>N</kbd></button>
       ${link("summary.html", "home", sbIcon("grid"), t("common.overview"), "<kbd>H</kbd>")}
       <p class="sb-side-label">${escapeHtml(t("nav.currencies"))}</p>

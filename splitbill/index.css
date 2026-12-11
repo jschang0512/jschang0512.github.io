@@ -294,3 +294,13 @@ html body .login-card{ border-radius:16px; }
 html body .login-card .login-remember{ display:flex; align-items:center; gap:10px; margin:14px 0 0; padding:4px 0; font-size:14px; font-weight:500; text-transform:none; letter-spacing:0; color:var(--ink); cursor:pointer; -webkit-tap-highlight-color:transparent; }
 html body .login-card .login-remember input{ flex:none; width:20px; height:20px; margin:0; accent-color:var(--btn-primary); cursor:pointer; }
 html body .login-card .login-remember + .btn{ margin-top:12px; }
+
+/* 從群組首頁或旅遊行程來登入時，標題下面的一句說明 */
+.login-shared-hint{
+  max-width:30em;
+  margin:10px auto 0;
+  font-size:13px;
+  line-height:1.6;
+  color:var(--ink-soft);
+  text-align:center;
+}

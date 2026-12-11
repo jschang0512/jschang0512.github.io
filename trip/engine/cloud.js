@@ -1,0 +1,287 @@
+/* ============================================================
+   cloud.js — the cloud copy of a trip (Supabase), loaded after data.js
+   and before the engine. It loads trip.js itself:
+     <script src="../engine/cloud.js" data-trip="fukuoka"></script>
+   · a saved copy on this device shows at once, a newer one is offered with a bar
+   · no saved copy: waits up to 2.5 s for the cloud, otherwise data.js shows
+   · an empty cloud copy ({}) means "not edited yet": data.js shows
+   · everything from the cloud is cleaned first (only a few harmless tags stay),
+     because the engine writes these strings into the page as HTML
+   · signed-in visitors (the Splitbill sign-in) get an edit button on each day;
+     the editor itself (edit.js) loads only when it is pressed
+   No data-trip (a new trip from _template): just loads the engine.
+   data-trip-param="t" (trip/shared/): the slug comes from ?t=, and there is no data.js
+   content to fall back on, so the page waits for the cloud (or says it can't).
+   Besides the days, the cloud copy may carry FLIGHTS, CONTACTS, LODGING, PACKING,
+   WEATHER_CITIES and TRIP (title, dests, dateRange, departISO); each replaces data.js's.
+   ============================================================ */
+(function(){
+  const me = document.currentScript;
+  // trips made on the group home share one page and name themselves in the address: shared/schedule.html?t=<slug>
+  const param = me && me.dataset.tripParam;
+  const shared = !!param;
+  const slug = shared ? ((new URLSearchParams(location.search).get(param) || "").match(/^[a-z0-9][a-z0-9-]{1,39}$/) || [""])[0] : (me && me.dataset.trip);
+  if(shared && slug){ TRIP.key = "trip-" + slug; TRIP.eyebrow = "trip"; }
+  const base = me ? me.src.replace(/cloud\.js(\?.*)?$/, "") : "../engine/";
+  const SB_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
+  const SB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
+  const CACHE = "trip-cloud-" + slug;
+  const cloud = window.TRIP_CLOUD = { slug, shared, url: SB_URL, key: SB_KEY, base, version: null, cacheKey: CACHE, source: "file", clean: cleanData, saveCache };
+
+  let started = false;
+  function start(){
+    if(started) return;
+    started = true;
+    const s = document.createElement("script");
+    s.src = base + "trip.js";
+    s.async = false;
+    s.onload = afterEngine;
+    document.body.appendChild(s);
+  }
+  function fail(msg){
+    const m = document.getElementById("main");
+    if(m) m.innerHTML = '<p class="cloud-missing"></p>';
+    if(m) m.firstChild.textContent = msg;
+  }
+  if(shared && !slug){ fail("網址裡沒有行程代號。請從群組首頁打開行程。"); return; }
+  if(!slug){ start(); return; }
+
+  /* ---------- cleaning ---------- */
+  const KEEP = { B: "b", STRONG: "strong", I: "i", EM: "em", U: "u", S: "s", SMALL: "small", BR: "br", A: "a" };
+  const DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, TEMPLATE: 1, NOSCRIPT: 1, SVG: 1, MATH: 1 };
+  const esc = (s)=> String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const safeUrl = (u)=> /^(https?:\/\/|mailto:|tel:)/i.test(String(u).trim()) ? String(u).trim() : "";
+  function cleanHtml(str){
+    const s = String(str);
+    if(!/[<>&"]/.test(s)) return s;
+    const doc = new DOMParser().parseFromString("<body>" + s, "text/html");
+    const walk = (node)=> Array.from(node.childNodes).map((n)=>{
+      if(n.nodeType === 3) return esc(n.nodeValue);
+      if(n.nodeType !== 1 || DROP[n.tagName]) return "";
+      const inner = walk(n), tag = KEEP[n.tagName];
+      if(!tag) return inner;
+      if(tag === "br") return "<br>";
+      if(tag === "a"){
+        const href = safeUrl(n.getAttribute("href") || "");
+        const cls = /\bpack-link\b/.test(n.getAttribute("class") || "") ? ' class="pack-link"' : "";
+        return href ? `<a href="${esc(href)}"${cls} target="_blank" rel="noopener">${inner}</a>` : inner;
+      }
+      return `<${tag}>${inner}</${tag}>`;
+    }).join("");
+    return walk(doc.body);
+  }
+  const str = (v)=> typeof v === "string" ? cleanHtml(v.slice(0, 4000)) : (typeof v === "number" ? String(v) : "");
+  // plain text (no tags at all), escaped: for names, numbers, addresses — some go into attributes
+  const plainOf = (v)=>{ const t = String(v).slice(0, 600); return /[<&]/.test(t) ? new DOMParser().parseFromString("<body>" + t, "text/html").body.textContent : t; };
+  const txt = (v)=> typeof v === "string" || typeof v === "number" ? esc(plainOf(v)) : "";
+  const arr = (v, max)=> Array.isArray(v) ? v.slice(0, max) : [];
+  const num = (v)=> typeof v === "number" && isFinite(v) ? v : (typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? Number(v) : 0);
+  const geo = (lat, lng)=> typeof lat === "number" && typeof lng === "number" && isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const ITEM = {
+    activity: ["tag", "text", "time", "map"],
+    transit: ["mode", "from", "ft", "to", "tt", "line", "price", "transfer"],
+    section: ["label"],
+    note: ["text"]
+  };
+  function cleanItem(it){
+    if(!it || typeof it !== "object" || !ITEM[it.type]) return null;
+    const out = { type: it.type };
+    ITEM[it.type].forEach((k)=>{ out[k] = str(it[k]); });
+    // the map name is a lookup key (and goes into URLs encoded): keep it as typed, minus tags
+    if(it.type === "activity") out.map = typeof it.map === "string" ? it.map.replace(/[<>"]/g, "").slice(0, 300) : "";
+    if(it.type === "transit"){ out.from = String(it.from || "").replace(/[<>"]/g, "").slice(0, 300); out.to = String(it.to || "").replace(/[<>"]/g, "").slice(0, 300); }
+    return out;
+  }
+  function cleanData(d){
+    const out = { days: [], INFO: {}, COORDS: {} };
+    (Array.isArray(d.days) ? d.days : []).slice(0, 60).forEach((day)=>{
+      if(!day || typeof day !== "object") return;
+      out.days.push({
+        date: str(day.date), theme: str(day.theme), route: str(day.route), hotel: str(day.hotel),
+        items: (Array.isArray(day.items) ? day.items : []).slice(0, 200).map(cleanItem).filter(Boolean)
+      });
+    });
+    const own = (o)=> o && typeof o === "object" && !Array.isArray(o) ? Object.keys(o).filter((k)=> k !== "__proto__" && k !== "constructor" && k !== "prototype") : [];
+    own(d.INFO).forEach((k)=>{
+      const v = d.INFO[k];
+      if(!v || typeof v !== "object") return;
+      const o = { intro: str(v.intro), tip: str(v.tip) };
+      if(v.souvenir) o.souvenir = str(v.souvenir);
+      if(v.coupon) o.coupon = str(v.coupon);
+      if(Array.isArray(v.links)) o.links = v.links.map((l)=> l && safeUrl(l.url) ? { label: str(l.label), url: esc(safeUrl(l.url)) } : null).filter(Boolean);
+      out.INFO[k] = o;
+    });
+    own(d.COORDS).forEach((k)=>{
+      const c = d.COORDS[k];
+      if(Array.isArray(c) && c.length === 2 && c.every((n)=> typeof n === "number" && isFinite(n)) && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180) out.COORDS[k] = [c[0], c[1]];
+    });
+    // the other pages: only when the cloud copy has them (otherwise data.js stays)
+    if(Array.isArray(d.FLIGHTS)) out.FLIGHTS = arr(d.FLIGHTS, 40).filter((x)=> x && typeof x === "object").map((x)=>{
+      const o = { date: txt(x.date), note: txt(x.note), entries: arr(x.entries, 30).filter((e)=> e && typeof e === "object").map((e)=>({
+        flight: txt(e.flight), airline: txt(e.airline), aircraft: txt(e.aircraft), from: txt(e.from), to: txt(e.to),
+        dep: txt(e.dep), depTz: txt(e.depTz), arr: txt(e.arr), arrTz: txt(e.arrTz), pax: num(e.pax), link: esc(safeUrl(e.link || "")) })) };
+      if(x.pending) o.pending = txt(x.pending);
+      return o;
+    });
+    if(Array.isArray(d.CONTACTS)) out.CONTACTS = arr(d.CONTACTS, 60).filter((x)=> x && typeof x === "object")
+      .map((x)=>({ name: txt(x.name), phone: txt(x.phone), fb: esc(safeUrl(x.fb || "")) }));
+    if(Array.isArray(d.LODGING)) out.LODGING = arr(d.LODGING, 40).filter((x)=> x && typeof x === "object").map((x)=>{
+      const o = { city: txt(x.city), name: txt(x.name), addr: txt(x.addr) };
+      ["addrJa", "checkin", "checkout", "tel"].forEach((k)=>{ if(x[k]) o[k] = txt(x[k]); });
+      return o;
+    });
+    if(Array.isArray(d.PACKING)) out.PACKING = arr(d.PACKING, 40).filter((x)=> x && typeof x === "object")
+      .map((x)=>({ cat: str(x.cat), items: arr(x.items, 120).filter((i)=> typeof i === "string" && i.trim()).map(str) }));
+    if(Array.isArray(d.WEATHER_CITIES)) out.WEATHER_CITIES = arr(d.WEATHER_CITIES, 12).filter((c)=> c && geo(c.lat, c.lng))
+      .map((c, i)=>({ key: /^[a-z0-9-]{1,30}$/.test(c.key || "") ? c.key : "c" + i, name: txt(c.name), lat: c.lat, lng: c.lng }));
+    if(d.TRIP && typeof d.TRIP === "object"){
+      const t = d.TRIP, o = {};
+      if(typeof t.title === "string" && t.title.trim()) o.title = plainOf(t.title).slice(0, 120);   // set with textContent only
+      if(Array.isArray(t.dests)) o.dests = arr(t.dests, 20).filter((x)=> typeof x === "string").map(txt);
+      if(typeof t.dateRange === "string") o.dateRange = txt(t.dateRange);
+      if(/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?([+-]\d\d:\d\d|Z)$/.test(t.departISO || "")) o.departISO = t.departISO;
+      out.TRIP = o;
+    }
+    return out;
+  }
+  const hasDays = (rec)=> rec && rec.data && Array.isArray(rec.data.days) && rec.data.days.length > 0;
+  function replaceObj(target, src){
+    Object.keys(target).forEach((k)=>{ delete target[k]; });
+    Object.assign(target, src);
+  }
+  function apply(rec){
+    if(!hasDays(rec)) return false;
+    const d = cleanData(rec.data);
+    if(!d.days.length) return false;
+    days.splice(0, days.length, ...d.days);
+    replaceObj(INFO, d.INFO);
+    replaceObj(COORDS, d.COORDS);
+    const put = (target, v)=>{ if(v && target) target.splice(0, target.length, ...v); };
+    put(typeof FLIGHTS !== "undefined" && FLIGHTS, d.FLIGHTS);
+    put(typeof CONTACTS !== "undefined" && CONTACTS, d.CONTACTS);
+    put(typeof LODGING !== "undefined" && LODGING, d.LODGING);
+    put(typeof PACKING !== "undefined" && PACKING, d.PACKING);
+    put(typeof WEATHER_CITIES !== "undefined" && WEATHER_CITIES, d.WEATHER_CITIES);
+    if(d.TRIP){
+      ["dests", "dateRange", "departISO"].forEach((k)=>{ if(d.TRIP[k] !== undefined) TRIP[k] = d.TRIP[k]; });
+      if(d.TRIP.title) cloud.title = d.TRIP.title;
+    }
+    if(!cloud.title && shared && rec.title) cloud.title = String(rec.title);
+    if(cloud.title){
+      const h = document.querySelector("h1.title");
+      if(h) h.textContent = cloud.title;
+      document.title = cloud.title + (TRIP.dests && TRIP.dests.length ? "｜" + plainOf(TRIP.dests.join("・")) : "");
+    }
+    cloud.version = rec.version; cloud.updatedAt = rec.updated_at; cloud.source = "cloud";
+    return true;
+  }
+  function saveCache(rec){
+    try{
+      // an empty copy is kept too, so the next visit doesn't wait for the network
+      localStorage.setItem(CACHE, JSON.stringify({ version: rec.version, updated_at: rec.updated_at, data: hasDays(rec) ? rec.data : {} }));
+    }catch(e){}
+  }
+
+  /* ---------- loading ---------- */
+  async function fetchTrip(){
+    const res = await fetch(SB_URL + "/rest/v1/rpc/get_trip", {
+      method: "POST",
+      headers: { apikey: SB_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_slug: slug })
+    });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    return rows && rows[0] || null;
+  }
+
+  let cached = null;
+  try{ cached = JSON.parse(localStorage.getItem(CACHE) || "null"); }catch(e){}
+  if(cached && typeof cached.version === "number" && (!shared || hasDays(cached))){
+    apply(cached);
+    start();
+    fetchTrip().then((rec)=>{
+      if(!rec) return;
+      cloud.latest = rec.version;
+      if(rec.version !== cached.version){ saveCache(rec); if(hasDays(rec) || hasDays(cached)) offerUpdate(); }
+    }).catch(()=>{});
+  } else if(shared){
+    const wait = setTimeout(()=> fail("讀不到這個行程，請檢查網路後重新整理。"), 15000);
+    fetchTrip().then((rec)=>{
+      clearTimeout(wait);
+      if(!rec || !apply(rec)){ fail(rec ? "這個行程還沒有內容。" : "找不到這個行程，可能已經被刪除。"); return; }
+      cloud.latest = rec.version;
+      saveCache(rec);
+      start();
+    }).catch(()=>{ clearTimeout(wait); fail("讀不到這個行程，請檢查網路後重新整理。"); });
+  } else {
+    const wait = setTimeout(start, 2500);
+    fetchTrip().then((rec)=>{
+      if(!rec) return;
+      cloud.latest = rec.version;
+      saveCache(rec);
+      if(!started) apply(rec); else if(hasDays(rec)) offerUpdate();
+    }).catch(()=>{}).finally(()=>{ clearTimeout(wait); start(); });
+  }
+
+  function offerUpdate(){
+    const show = ()=>{
+      if(document.getElementById("cloudUpdate")) return;
+      const bar = document.createElement("div");
+      bar.id = "cloudUpdate";
+      bar.className = "cloud-update";
+      bar.setAttribute("role", "status");
+      bar.innerHTML = `<span>行程有新的修改</span><button type="button">更新</button>`;
+      bar.querySelector("button").onclick = ()=> location.reload();
+      document.body.appendChild(bar);
+    };
+    if(document.getElementById("main")) show(); else setTimeout(show, 500);
+  }
+
+  /* ---------- edit buttons ---------- */
+  function signedIn(){
+    try{
+      for(let i = 0; i < localStorage.length; i++){ if(/^sb-ofevarwtqzvzrvhbanmf-auth-token$/.test(localStorage.key(i) || "")) return true; }
+    }catch(e){}
+    return false;
+  }
+  const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  function afterEngine(){
+    if(!slug || !signedIn()) return;
+    document.querySelectorAll('.day-page[id^="day-"] .day-head').forEach((head)=>{
+      const idx = Number(head.parentElement.id.slice(4));
+      head.classList.add("has-edit");
+      head.insertAdjacentHTML("beforeend", `<button type="button" class="day-edit" data-edit-day="${idx}" aria-label="編輯 DAY ${String(idx + 1).padStart(2, "0")}">${PENCIL}編輯</button>`);
+    });
+    const PAGE_NAMES = { flights: "航班", contacts: "住宿與聯絡", packing: "待辦清單" };
+    Object.keys(PAGE_NAMES).forEach((p)=>{
+      const head = document.querySelector("#page-" + p + " .day-head");
+      if(!head) return;
+      head.classList.add("has-edit");
+      head.insertAdjacentHTML("beforeend", `<button type="button" class="day-edit" data-edit-page="${p}" aria-label="編輯${PAGE_NAMES[p]}">${PENCIL}編輯</button>`);
+    });
+    document.getElementById("main").addEventListener("click", (e)=>{
+      const b = e.target.closest("[data-edit-day], [data-edit-page]");
+      if(!b) return;
+      e.stopPropagation();
+      openEditor(b.dataset.editPage || Number(b.dataset.editDay), b);
+    }, true);
+    const again = sessionStorage.getItem("trip-edit-reopen");
+    if(again){ sessionStorage.removeItem("trip-edit-reopen"); openEditor(/^\d+$/.test(again) ? Number(again) : again); }
+  }
+  let loading = null;
+  function openEditor(idx, btn){   // idx: a day number, or a page name (flights, contacts, packing, settings)
+    if(window.TripEditor){ window.TripEditor.open(idx); return; }
+    if(btn) btn.classList.add("busy");
+    loading = loading || new Promise((resolve, reject)=>{
+      const css = document.createElement("link");
+      css.rel = "stylesheet"; css.href = base + "edit.css";
+      document.head.appendChild(css);
+      const s = document.createElement("script");
+      s.src = base + "edit.js"; s.onload = resolve; s.onerror = reject;
+      document.body.appendChild(s);
+    });
+    loading.then(()=> window.TripEditor.open(idx))
+      .catch(()=>{ loading = null; if(typeof showToast === "function") showToast("編輯工具載入失敗，請檢查網路"); })
+      .finally(()=>{ if(btn) btn.classList.remove("busy"); });
+  }
+})();

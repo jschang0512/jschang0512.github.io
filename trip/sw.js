@@ -7,12 +7,12 @@
    · weather, exchange rate, sunrise, quakes: network first, last answer offline
    Bump VERSION when the list below changes.
    ============================================================ */
-const VERSION = "trip-v1";
+const VERSION = "trip-v2";
 const PAGES = `${VERSION}-pages`, STATIC = `${VERSION}-static`, TILES = "trip-tiles", API = "trip-api";
 const MAX_TILES = 1500;
 const CORE = [
   "./", "./index.html", "./sw.js",
-  "./engine/trip.css", "./engine/modern.css", "./engine/trip-core.js", "./engine/icons.js", "./engine/trip.js",
+  "./engine/trip.css", "./engine/modern.css", "./engine/trip-core.js", "./engine/icons.js", "./engine/trip.js", "./engine/cloud.js",
   "./icons/favicon.svg", "./icons/apple-touch-icon.png",
 ];
 

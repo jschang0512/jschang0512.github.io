@@ -1068,6 +1068,10 @@ const I18N = {
     "common.save": "儲存",
 
     "login.welcomeTitle": "歡迎登入",
+    "nav.group": "群組",
+    "login.sharedEyebrow": "群組・分帳・旅遊行程",
+    "login.sharedTitle": "登入",
+    "login.sharedHint": "群組首頁、分帳和旅遊行程用同一個帳號，登入後會回到剛才的頁面。",
     "login.createAccountTitle": "建立帳號",
     "login.accountLabel": "登入帳號或電子信箱",
     "login.emailLabel": "電子信箱",
@@ -2372,7 +2376,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "627c64aa91", "ja": "606609f7d0"};
+const SB_LANG_V = {"en": "123bf9f528", "ja": "873bc6618c"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

@@ -54,3 +54,13 @@
 ## 修改共用的版面或功能
 
 改 `trip/engine/trip.css` 或 `trip/engine/trip.js`，所有行程頁會一起更新。
+
+## 放上雲端、在網頁上編輯
+
+`schedule.html` 最後載入的是 `../engine/cloud.js`（它會再載入 `trip.js`）。範本沒有 `data-trip`，所以只用 `data.js`。
+要讓群組成員在網頁上編輯，需要兩步：
+
+1. 在 Supabase 的 `trips` 表新增一筆：`slug`（例如 `tokyo`）、所屬群組、標題、`path`（`/trip/tokyo/schedule.html`）、出發和回程日期，`data` 填 `{}`。
+2. 把這行改成 `<script src="../engine/cloud.js" data-trip="tokyo"></script>`。
+
+`data` 是 `{}` 時頁面用 `data.js`；第一次有人在網頁上儲存後，就以雲端的內容為準，之後再改 `data.js` 的每日行程不會生效（航班、聯絡人等其他資料仍然讀 `data.js`）。

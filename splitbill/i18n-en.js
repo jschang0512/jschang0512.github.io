@@ -1043,6 +1043,10 @@ I18N["en"] = {
     "common.save": "Save",
 
     "login.welcomeTitle": "Welcome Back",
+    "nav.group": "Group",
+    "login.sharedEyebrow": "Groups · Split bills · Trips",
+    "login.sharedTitle": "Sign in",
+    "login.sharedHint": "One account for your group home, shared bills and trips. You'll go back to the page you came from after signing in.",
     "login.createAccountTitle": "Create Account",
     "login.accountLabel": "Account or Email",
     "login.emailLabel": "Email",

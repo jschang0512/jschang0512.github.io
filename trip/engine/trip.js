@@ -325,14 +325,18 @@ function buildPage(day, idx){
 }
 
 // ---- Packing checklist ----
+const packWords = (s)=> String(s || "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 function buildPackingPage(){
   const groups = PACKING.map((g, gi)=>`
     <div class="pack-group">
       <div class="pack-cat">${g.cat}</div>
       ${g.items.map((it,ii)=>{
         const id = "p-"+gi+"-"+ii;
+        // ticks are kept by the item's words (items can be added, moved or renamed on the web); data-old is the
+        // position key used before 2026-12, moved over once by initPacking
+        const key = ("t:" + packWords(g.cat) + "|" + packWords(it)).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
         return `<label class="pack-item" for="${id}">
-          <input type="checkbox" id="${id}" data-key="${id}">
+          <input type="checkbox" id="${id}" data-key="${key}" data-old="${id}">
           <span class="pack-text">${it}</span>
         </label>`;
       }).join("")}
@@ -1566,6 +1570,12 @@ function packUncelebrate(){ packCelebrated = false; }
 })();
 (function initPacking(){
   const state = loadPackState();
+  if(!state.__v2){
+    document.querySelectorAll("#page-packing input[type=checkbox]").forEach(box=>{ if(state[box.dataset.old]) state[box.dataset.key] = true; });
+    Object.keys(state).forEach(k=>{ if(/^p-\d+-\d+$/.test(k)) delete state[k]; });
+    state.__v2 = 1;
+    savePackState(state);
+  }
   document.querySelectorAll("#page-packing input[type=checkbox]").forEach(box=>{
     const key = box.dataset.key;
     if(state[key]) box.checked = true;
@@ -1625,7 +1635,7 @@ function packUncelebrate(){ packCelebrated = false; }
       });
       refreshPackProgress();
     });
-    savePackState({});
+    savePackState({ __v2: 1 });
     document.querySelectorAll("#page-packing input[type=checkbox]").forEach(box=>{
       box.checked = false;
       box.closest(".pack-item").classList.remove("done");

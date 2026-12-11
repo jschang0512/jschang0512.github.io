@@ -574,3 +574,24 @@ nav#dayNav .daytab.active .num { color: var(--m-on-ink) !important; opacity: .7 
   }
   .menu-open body::after { background: rgba(15, 18, 24, .12); }
 }
+
+/* ---------- cloud copy: edit button on each day, "newer version" bar (cloud.js) ---------- */
+.day-head.has-edit { grid-template-columns: minmax(0, 1fr) auto auto; }
+.day-head.has-edit .dmeta { grid-column: 1 / -1; }
+.day-head .day-edit {
+  grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 0 12px; border: 1px solid var(--m-line); border-radius: 999px;
+  background: var(--m-card); color: var(--m-ink-soft); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.day-head .day-edit svg { width: 15px; height: 15px; }
+.day-head .day-edit:hover { color: var(--m-ink); border-color: var(--m-check); }
+.day-head .day-edit:focus-visible { outline: 2px solid var(--m-acc); outline-offset: 1px; }
+.day-head .day-edit.busy { opacity: .55; cursor: progress; }
+.cloud-update {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; border-radius: 999px;
+  background: var(--m-ink); color: var(--m-on-ink); font-size: 14px; white-space: nowrap; box-shadow: var(--m-shadow-up);
+}
+.cloud-update button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--m-card); color: var(--m-ink); font: inherit; font-weight: 600; cursor: pointer; }
+@media print { .day-edit, .cloud-update { display: none !important; } }
+.cloud-missing { max-width: 34ch; margin: 48px auto; padding: 0 16px; text-align: center; font-size: 15px; line-height: 1.6; color: var(--m-ink-soft); }

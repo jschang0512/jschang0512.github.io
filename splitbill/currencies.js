@@ -180,6 +180,8 @@ function renderSplitbillNav(container, currentCode, shownCodes){
   // 篩選出勾選顯示的幣別；如果當前在特定幣別頁，確保該幣別出現在清單中
   const activeCurrencies = CURRENCIES.filter(c => shownCodes.includes(c.code) || c.code === currentCode);
   const isSummary = !currentCode || currentCode === "SUMMARY";
+  // 回群組首頁（手機上首頁和設定頁的底部導覽已經有「群組」，那裡由 CSS 收起來）
+  const groupLinkHtml = `<a href="../group/index.html" class="nav-group-link">‹ ${t("nav.group")}</a>`;
   const overviewTabHtml = `<a href="summary.html"${isSummary ? ' class="current"' : ''}>${isSummary ? t("common.overview") : t("common.backToOverview")}</a>`;
 
   function currencyTabHtml(c){
@@ -213,7 +215,7 @@ function renderSplitbillNav(container, currentCode, shownCodes){
   function buildHtml(n){
     const direct = activeCurrencies.slice(0, n);
     const overflowList = activeCurrencies.slice(n);
-    let html = overviewTabHtml + direct.map(currencyTabHtml).join("");
+    let html = groupLinkHtml + overviewTabHtml + direct.map(currencyTabHtml).join("");
     if(overflowList.length) html += dropdownHtml(overflowList);
     return html;
   }

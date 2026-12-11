@@ -47,7 +47,9 @@
     if (!isExpired && hasToken && !special && Date.now() - lastFast > 15000) {
       sessionStorage.setItem("sb_fast_redirect", String(Date.now()));
       var want = localStorage.getItem("splitbill-post-login-redirect");
-      var target = (want && /^[a-zA-Z0-9_.\-]+\.html(\?[^\s]*)?$/.test(want)) ? want : "summary.html";
+      // 同資料夾的頁面，或群組首頁、旅遊行程（../group/、../trip/，路徑裡不能有點，免得跳出去）；
+      // 沒指定的話先到群組首頁（2026-12 起分帳是群組裡的一個功能，大家都從群組首頁進出）
+      var target = (want && (/^[a-zA-Z0-9_.\-]+\.html(\?[^\s]*)?$/.test(want) || /^\.\.\/(group|trip)\/[a-zA-Z0-9_\-\/]*\.html([?#][^\s]*)?$/.test(want))) ? want : "../group/index.html";
       localStorage.removeItem("splitbill-post-login-redirect");
       document.documentElement.style.visibility = "hidden";
       location.replace(target);
@@ -124,17 +126,17 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=f776995c18">
-<link rel="stylesheet" href="index.css?v=7873efb88a">
+<link rel="stylesheet" href="shared.css?v=f3c426efd1">
+<link rel="stylesheet" href="index.css?v=b771fcd7dc">
 <script src="holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
-<script src="i18n.js?v=3ef3f86542"></script>
-<script src="currencies.js?v=7c67460b0e"></script>
+<script src="i18n.js?v=ae7396d12c"></script>
+<script src="currencies.js?v=c27fd3c1f8"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=21a827c6d6"></script>
+<script src="version.js?v=7cc16beec9"></script>
 <script src="notif-text.js?v=aa30591492"></script>
-<script src="shared-ui.js?v=a248017783"></script>
+<script src="shared-ui.js?v=22fdd964c3"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
 <script src="app-banner.js?v=c400decf5d" defer></script>
 <script>
@@ -218,16 +220,31 @@ if("serviceWorker" in navigator){
   <div id="loginScreen">
     <div class="login-form-panel">
     <div class="app-header">
-      <div class="eyebrow">SPLIT BILL</div>
+      <div class="eyebrow" id="loginEyebrow">SPLIT BILL</div>
       <div class="title-row">
         <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
           <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
           <path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/>
           <path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>
         </svg>
-        <h1 data-i18n="app.title">帳務系統</h1>
+        <h1 id="loginAppTitle" data-i18n="app.title">帳務系統</h1>
       </div>
+      <p class="login-shared-hint hidden" id="loginSharedHint" data-i18n="login.sharedHint">群組首頁、分帳和旅遊行程用同一個帳號，登入後會回到剛才的頁面。</p>
     </div>
+    <script>
+      // 從群組首頁或旅遊行程來登入的人：標題換成不分哪個功能的字樣（這一頁就是大家共用的登入頁）
+      (function(){
+        try{
+          var r = localStorage.getItem("splitbill-post-login-redirect") || "";
+          if(!/^\.\.\/(group|trip)\//.test(r)) return;
+          document.getElementById("loginEyebrow").setAttribute("data-i18n", "login.sharedEyebrow");
+          document.getElementById("loginEyebrow").textContent = "群組・分帳・旅遊行程";
+          document.getElementById("loginAppTitle").setAttribute("data-i18n", "login.sharedTitle");
+          document.getElementById("loginAppTitle").textContent = "登入";
+          document.getElementById("loginSharedHint").classList.remove("hidden");
+        }catch(e){}
+      })();
+    </script>
     <div class="login-mode-switcher">
       <button type="button" class="login-mode-switch-btn active" id="authModeSigninBtn" data-i18n="common.login">登入</button>
       <button type="button" class="login-mode-switch-btn" id="authModeSignupBtn" data-i18n="common.signup">註冊</button>
@@ -410,12 +427,12 @@ const TURNSTILE_SITE_KEY = "0x4AAAAAAEQE4y-bR0R3tBgk";
 const REDIRECT_KEY = "splitbill-post-login-redirect";
 // 登入完成後要去哪裡：優先用 <head> 存下來的原始目的地（例如分享的
 // currency.html?c=JPY 連結），格式不合法（防止被塞外部網址做開放式重導向）
-// 或根本沒有的話，預設回總覽頁。
+// 或根本沒有的話，先到群組首頁（分帳、旅遊行程都從那裡進）。
 function resolveRedirectTarget(){
   const r = localStorage.getItem(REDIRECT_KEY);
   localStorage.removeItem(REDIRECT_KEY);
-  if(r && /^[a-zA-Z0-9_.\-]+\.html(\?[^\s]*)?$/.test(r)) return r;
-  return "summary.html";
+  if(r && (/^[a-zA-Z0-9_.\-]+\.html(\?[^\s]*)?$/.test(r) || /^\.\.\/(group|trip)\/[a-zA-Z0-9_\-\/]*\.html([?#][^\s]*)?$/.test(r))) return r;
+  return "../group/index.html";
 }
 // 「記住我」勾選框：選擇存在這台裝置，帳密登入跟 Google／Discord 登入都照這個
 (function(){

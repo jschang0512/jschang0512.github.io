@@ -1,0 +1,792 @@
+/* ============================================================
+   edit.js — the trip editor, loaded by cloud.js when a signed-in visitor
+   presses 編輯 on a day (or on the flights, contacts or packing page; 行程設定
+   holds the name, dates and weather cities). Only members of the trip's group can save
+   (checked again by the database). Every change is saved on its own
+   (save_trip, with the version it started from); 完成 reloads the page,
+   which then shows the saved copy at once. Others editing the same trip show
+   at the top (Realtime presence), and their saves load in (postgres_changes).
+   Strings shown here go in with textContent or form values, never as HTML.
+   ============================================================ */
+(function(){
+  const C = window.TRIP_CLOUD;
+  const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0";
+  const TAG_LABEL = { meal: "用餐", sight: "景點", shop: "購物", view: "風景", onsen: "溫泉", hotel: "住宿", fire: "花火" };
+  const TYPE_LABEL = { activity: "行程", transit: "交通", section: "小標", note: "備註" };
+  const clone = (o)=> JSON.parse(JSON.stringify(o));
+  const pad = (n)=> String(n).padStart(2, "0");
+  const plain = (s)=> s ? new DOMParser().parseFromString("<body>" + s, "text/html").body.textContent : "";
+  function h(tag, attrs, ...kids){
+    const el = document.createElement(tag);
+    if(attrs) Object.entries(attrs).forEach(([k, v])=>{
+      if(v == null || v === false) return;
+      if(k === "text") el.textContent = v;
+      else if(k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    kids.flat().forEach((k)=>{ if(k != null && k !== false) el.append(k); });
+    return el;
+  }
+  const loadScript = (src)=> new Promise((ok, fail)=>{ const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+
+  // view: a day number, or "flights", "contacts", "packing", "settings"
+  let sb = null, rec = null, data = null, version = 0, dayIdx = 0, view = 0, uid = null;
+  let dlg, timer = null, saving = false, again = false, everSaved = false, state = "saved", metaDirty = false;
+  const PAGES = { flights: "航班", contacts: "住宿與聯絡", packing: "待辦清單", settings: "行程設定" };
+  const LISTS = ["FLIGHTS", "CONTACTS", "LODGING", "PACKING", "WEATHER_CITIES"];
+
+  async function client(){
+    if(sb) return sb;
+    if(!window.supabase) await loadScript(SUPABASE_JS);
+    sb = window.supabase.createClient(C.url, C.key);
+    return sb;
+  }
+  const hasDays = (d)=> d && Array.isArray(d.days) && d.days.length > 0;
+  async function fetchLatest(){
+    const { data: rows, error } = await sb.rpc("get_trip", { p_slug: C.slug });
+    if(error) throw error;
+    return rows && rows[0];
+  }
+  // what the page itself holds for the other pages (data.js's, unless the cloud copy already had them)
+  const pageLists = ()=>({
+    FLIGHTS: typeof FLIGHTS !== "undefined" ? FLIGHTS : [], CONTACTS: typeof CONTACTS !== "undefined" ? CONTACTS : [],
+    LODGING: typeof LODGING !== "undefined" ? LODGING : [], PACKING: typeof PACKING !== "undefined" ? PACKING : [],
+    WEATHER_CITIES: typeof WEATHER_CITIES !== "undefined" ? WEATHER_CITIES : []
+  });
+  const g = (name)=> clone(pageLists()[name] || []);
+  // the trip as written in data.js (the page itself may already show the cloud copy)
+  async function originalData(){
+    try{
+      const src = await (await fetch("data.js", { cache: "no-cache" })).text();
+      const make = new Function("T", "A", "N", "S", src + "\n;return { days, INFO, COORDS, " +
+        LISTS.map((k)=> `${k}: typeof ${k} !== "undefined" ? ${k} : []`).join(", ") + " };");
+      return clone(make(T, A, N, S));
+    }catch(e){ return Object.assign({ days: clone(days), INFO: clone(INFO), COORDS: clone(COORDS) }, ...LISTS.map((k)=> ({ [k]: g(k) }))); }
+  }
+  async function useRecord(r){
+    rec = r;
+    version = r.version;
+    data = hasDays(r.data) ? clone(r.data) : await originalData();
+    if(!data.INFO || typeof data.INFO !== "object") data.INFO = {};
+    if(!data.COORDS || typeof data.COORDS !== "object") data.COORDS = {};
+    LISTS.forEach((k)=>{ if(!Array.isArray(data[k])) data[k] = g(k); });
+    dayIdx = Math.max(0, Math.min(dayIdx, data.days.length - 1));
+  }
+
+  async function open(target){
+    if(typeof target === "number"){ dayIdx = target; view = target; } else view = PAGES[target] ? target : 0;
+    try{ await client(); }catch(e){ pageToast("編輯工具載入失敗，請檢查網路"); return; }
+    const { data: { session } } = await sb.auth.getSession();
+    if(!session){ askSignIn(); return; }
+    uid = session.user.id;
+    let r;
+    try{ r = await fetchLatest(); }catch(e){ pageToast("讀不到雲端行程，請稍後再試"); return; }
+    if(!r){ pageToast("這個行程還沒放上雲端"); return; }
+    if(!r.can_edit){ pageToast("你不在這個行程的群組裡，只能看不能改"); return; }
+    await useRecord(r);
+    if(typeof view === "number") view = dayIdx;
+    build();
+    render();
+    setState("saved");
+    dlg.showModal();
+    listen(r.my_name);
+  }
+  function pageToast(msg){ if(typeof showToast === "function") showToast(msg); else alert(msg); }
+  const hashFor = (v)=> typeof v === "number" ? "#day-" + v : (v === "settings" ? "#day-0" : "#" + v);
+  function askSignIn(){
+    const back = "../trip/" + location.pathname.split("/trip/")[1] + location.search + hashFor(view);
+    const d = h("dialog", { class: "te-ask" },
+      h("p", { class: "te-ask-t", text: "登入後才能編輯" }),
+      h("p", { class: "te-ask-d", text: "用 Splitbill 的帳號登入，登入後會回到這一頁。" }),
+      h("div", { class: "te-ask-b" },
+        h("button", { type: "button", class: "te-btn", text: "取消", onclick: ()=>{ d.close(); d.remove(); } }),
+        h("button", { type: "button", class: "te-btn primary", text: "去登入", onclick: ()=>{
+          try{ localStorage.setItem("splitbill-post-login-redirect", back); }catch(e){}
+          location.href = "/splitbill/index.html?stay=1";
+        } })));
+    document.body.appendChild(d);
+    d.addEventListener("close", ()=> d.remove());
+    d.showModal();
+  }
+
+  /* ---------- saving ---------- */
+  function setState(s, msg){
+    state = s;
+    if(!dlg) return;
+    const el = dlg.querySelector(".te-status");
+    el.dataset.s = s;
+    el.textContent = msg || { saved: "已儲存", pending: "未儲存", saving: "儲存中…", error: "沒存到 · 重試" }[s];
+    el.disabled = s !== "error";
+  }
+  function changed(){
+    setState("pending");
+    clearTimeout(timer);
+    timer = setTimeout(save, 700);
+  }
+  async function save(){
+    clearTimeout(timer); timer = null;
+    if(saving){ again = true; return; }
+    saving = true;
+    setState("saving");
+    const sent = clone(data);
+    const { data: rows, error } = await sb.rpc("save_trip", { p_slug: C.slug, p_data: sent, p_version: version });
+    if(!error && metaDirty){
+      // the name and dates the group home shows
+      const t = sent.TRIP || {};
+      const meta = await sb.rpc("update_trip_meta", { p_slug: C.slug, p_title: t.title || rec.title, p_start: t.start || rec.start_date || null, p_end: t.end || rec.end_date || null });
+      if(!meta.error) metaDirty = false;
+    }
+    saving = false;
+    if(error){
+      if(/version_conflict/.test(error.message || "")) return conflict();
+      setState("error");
+      toast(/not_member/.test(error.message || "") ? "你已經不在這個群組，不能再修改" : "沒存到，請檢查網路後按右上角重試");
+      return;
+    }
+    const r = rows && rows[0];
+    version = r.version;
+    everSaved = true;
+    C.saveCache({ version, updated_at: r.updated_at, data: sent });
+    if(again){ again = false; return save(); }
+    if(!timer) setState("saved");
+  }
+  async function reloadLatest(){
+    const r = await fetchLatest();
+    await useRecord(r);
+    if(typeof view === "number") view = dayIdx;
+    closePanel();
+    render();
+    setState("saved");
+    return r;
+  }
+  async function conflict(){
+    try{
+      const r = await reloadLatest();
+      toast((r.updated_by_name ? r.updated_by_name + " " : "有人") + "剛改了行程，已換成最新的內容。你最後一個修改沒存到，請再改一次。", 9000);
+    }catch(e){ setState("error"); }
+  }
+  async function done(){
+    if(timer || state === "error") await save();
+    if(state === "error" && !confirm("還有修改沒存到，仍要關閉嗎？")) return;
+    dlg.close();
+    stopListening();
+    if(everSaved){
+      location.hash = hashFor(view);
+      location.reload();
+    }
+  }
+
+  /* ---------- others editing at the same time (Supabase Realtime) ---------- */
+  let channel = null;
+  function listen(myName){
+    if(channel || !sb.channel) return;
+    channel = sb.channel("trip-edit-" + C.slug, { config: { presence: { key: uid } } });
+    channel.on("postgres_changes", { event: "UPDATE", schema: "public", table: "trips", filter: "slug=eq." + C.slug }, (p)=>{
+      const n = p.new || {};
+      if(n.updated_by === uid || !(n.version > version)) return;
+      const who = (n.updated_by_name || "有人") + " ";
+      // a change of ours still waiting: its save meets the version check, which loads theirs
+      if(timer || saving || !dlg.querySelector(".te-panel").hidden){ toast(who + "剛更新了行程。你下一次儲存時會換成最新的內容。", 7000); return; }
+      reloadLatest().then(()=> toast(who + "剛更新了行程，已換成最新的內容", 6000)).catch(()=>{});
+    });
+    channel.on("presence", { event: "sync" }, ()=>{
+      const st = channel.presenceState();
+      const names = Object.keys(st).filter((k)=> k !== uid).map((k)=> (st[k][0] && st[k][0].name) || "有人");
+      const el = dlg.querySelector(".te-who");
+      el.textContent = names.length ? names.slice(0, 3).join("、") + (names.length > 3 ? " 等 " + names.length + " 人" : "") + " 也在編輯" : "";
+      el.hidden = !names.length;
+    });
+    channel.subscribe((s)=>{ if(s === "SUBSCRIBED") channel.track({ name: myName || "有人" }); });
+  }
+  function stopListening(){ if(channel){ sb.removeChannel(channel); channel = null; } }
+
+  /* ---------- the sheet ---------- */
+  function build(){
+    if(dlg) return;
+    dlg = h("dialog", { class: "te", "aria-label": "編輯行程" },
+      h("div", { class: "te-top" },
+        h("button", { type: "button", class: "te-btn primary te-done", text: "完成", onclick: done }),
+        h("div", { class: "te-h" },
+          h("button", { type: "button", class: "te-step", "data-step": "-1", "aria-label": "前一天", text: "‹" }),
+          h("b", { class: "te-dayname" }),
+          h("button", { type: "button", class: "te-step", "data-step": "1", "aria-label": "後一天", text: "›" })),
+        h("button", { type: "button", class: "te-status", onclick: ()=> save() }),
+        h("p", { class: "te-who", hidden: true, role: "status" })),
+      h("nav", { class: "te-views", "aria-label": "要編輯的頁面" }),
+      h("div", { class: "te-scroll" }),
+      h("div", { class: "te-panel", hidden: true }),
+      h("div", { class: "te-toast", role: "status" }));
+    dlg.addEventListener("cancel", (e)=>{ e.preventDefault(); if(!dlg.querySelector(".te-panel").hidden) closePanel(); else done(); });
+    dlg.querySelectorAll(".te-step").forEach((b)=> b.addEventListener("click", ()=>{
+      const n = dayIdx + Number(b.dataset.step);
+      if(n < 0 || n >= data.days.length) return;
+      dayIdx = view = n; render();
+      dlg.querySelector(".te-scroll").scrollTop = 0;
+    }));
+    document.body.appendChild(dlg);
+  }
+  let toastTimer;
+  function toast(msg, ms, undo){
+    const el = dlg.querySelector(".te-toast");
+    el.replaceChildren(h("span", { text: msg }));
+    if(undo) el.append(h("button", { type: "button", text: "復原", onclick: ()=>{ undo(); el.classList.remove("show"); } }));
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=> el.classList.remove("show"), ms || 5000);
+  }
+
+  function field(label, name, value, opts = {}){
+    const id = "te-f-" + name + "-" + Math.random().toString(36).slice(2, 7);
+    let input;
+    if(opts.options){
+      input = h("select", { id, name },
+        opts.options.map(([v, l])=> h("option", { value: v, selected: v === value, text: l })));
+    } else if(opts.area){
+      input = h("textarea", { id, name, rows: opts.rows || 3, placeholder: opts.placeholder || "" });
+      input.value = value || "";
+    } else {
+      input = h("input", { id, name, type: opts.type || "text", placeholder: opts.placeholder || "", inputmode: opts.inputmode, autocomplete: "off" });
+      input.value = value == null ? "" : value;
+    }
+    return h("div", { class: "te-field" + (opts.wide ? " wide" : "") },
+      h("label", { for: id, text: label }), input,
+      opts.hint ? h("p", { class: "te-hint", text: opts.hint }) : null);
+  }
+
+  function render(){
+    const nav = dlg.querySelector(".te-views");
+    const views = [["days", "每日行程"]].concat(Object.entries(PAGES));
+    nav.replaceChildren(...views.map(([k, l])=> h("button", { type: "button", class: "te-view", "aria-current": (k === "days" ? typeof view === "number" : view === k) ? "page" : null,
+      text: l, onclick: ()=>{ closePanel(); view = k === "days" ? dayIdx : k; render(); dlg.querySelector(".te-scroll").scrollTop = 0; } })));
+    const isDay = typeof view === "number";
+    dlg.querySelectorAll(".te-step").forEach((b)=>{ b.hidden = !isDay; });
+    if(!isDay){
+      dlg.querySelector(".te-dayname").textContent = PAGES[view];
+      dlg.querySelector(".te-scroll").replaceChildren(...({ flights: flightsView, contacts: contactsView, packing: packingView, settings: settingsView })[view]());
+      return;
+    }
+    renderDay();
+  }
+  function renderDay(){
+    const day = data.days[dayIdx];
+    dlg.querySelector(".te-dayname").textContent = "DAY " + pad(dayIdx + 1);
+    dlg.querySelector('[data-step="-1"]').disabled = dayIdx <= 0;
+    dlg.querySelector('[data-step="1"]').disabled = dayIdx >= data.days.length - 1;
+    const info = h("section", { class: "te-card te-dayinfo" },
+      field("日期", "date", day.date, { placeholder: "8/18（二）" }),
+      field("標題", "theme", day.theme, { placeholder: "福岡市區" }),
+      field("路線", "route", day.route, { placeholder: "博多 → 天神", wide: true }),
+      field("住宿", "hotel", day.hotel, { placeholder: "飯店名稱", wide: true }));
+    info.addEventListener("input", (e)=>{
+      if(!e.target.name) return;
+      day[e.target.name] = e.target.value;
+      changed();
+    });
+    const list = h("ol", { class: "te-list" });
+    day.items.forEach((it, i)=> list.append(rowFor(it, i)));
+    if(!day.items.length) list.append(h("li", { class: "te-empty", text: "這一天還沒有行程，從下面新增。" }));
+    const add = h("div", { class: "te-add" },
+      ["activity", "transit", "section", "note"].map((t)=> h("button", { type: "button", class: "te-chip", onclick: ()=> addItem(t) }, "＋ " + TYPE_LABEL[t])));
+    const ops = h("section", { class: "te-ops" },
+      h("p", { class: "te-sub", text: "這一天" }),
+      h("div", { class: "te-ops-b" },
+        h("button", { type: "button", class: "te-btn", text: "前面加一天", onclick: ()=> addDay(0) }),
+        h("button", { type: "button", class: "te-btn", text: "後面加一天", onclick: ()=> addDay(1) }),
+        h("button", { type: "button", class: "te-btn", text: "往前移", disabled: dayIdx <= 0, onclick: ()=> moveDay(-1) }),
+        h("button", { type: "button", class: "te-btn", text: "往後移", disabled: dayIdx >= data.days.length - 1, onclick: ()=> moveDay(1) }),
+        h("button", { type: "button", class: "te-btn danger", text: "刪除這一天", onclick: (e)=> deleteDay(e.currentTarget) })),
+      h("button", { type: "button", class: "te-btn te-hist", text: "修改紀錄", onclick: openHistory }));
+    dlg.querySelector(".te-scroll").replaceChildren(info, h("p", { class: "te-sub", text: "行程" }), list, add, ops);
+  }
+
+  function summary(it){
+    if(it.type === "activity"){
+      const missing = it.map && !data.COORDS[it.map];
+      return [h("span", { class: "te-r-k" }, it.time ? h("b", { text: it.time }) : null, (TAG_LABEL[it.tag] || "行程") + (missing ? " · 地圖沒有位置" : "")),
+        h("span", { class: "te-r-t", text: plain(it.text) || "（還沒有名稱）" })];
+    }
+    if(it.type === "transit"){
+      const m = (typeof MODE !== "undefined" && MODE[it.mode]) ? MODE[it.mode].label : "交通";
+      return [h("span", { class: "te-r-k", text: [m, plain(it.line), plain(it.price)].filter(Boolean).join(" · ") }),
+        h("span", { class: "te-r-t", text: `${plain(it.from) || "？"} ${it.ft || ""} → ${plain(it.to) || "？"} ${it.tt || ""}`.replace(/\s+/g, " ").trim() })];
+    }
+    if(it.type === "section") return [h("span", { class: "te-r-k", text: "小標" }), h("span", { class: "te-r-t strong", text: plain(it.label) || "（空白）" })];
+    return [h("span", { class: "te-r-k", text: "備註" }), h("span", { class: "te-r-t", text: plain(it.text) || "（空白）" })];
+  }
+  function rowFor(it, i){
+    const grip = h("button", { type: "button", class: "te-grip", "aria-label": "拖曳排序" },
+      h("span", { "aria-hidden": "true", text: "⋮⋮" }));
+    const li = h("li", { class: "te-row t-" + it.type, "data-i": i },
+      grip,
+      h("button", { type: "button", class: "te-r-body", onclick: ()=> openItem(i) }, summary(it)),
+      h("button", { type: "button", class: "te-r-edit", "aria-label": "編輯", onclick: ()=> openItem(i) },
+        h("span", { "aria-hidden": "true", text: "✎" })));
+    dragHandle(grip, li);
+    return li;
+  }
+
+  /* drag to reorder: the grip follows the pointer, rows move out of the way */
+  function dragHandle(grip, li){
+    grip.addEventListener("pointerdown", (e)=>{
+      if(e.button !== 0) return;
+      e.preventDefault();
+      const list = li.parentElement, scroller = dlg.querySelector(".te-scroll");
+      const before = Array.from(list.children).map((x)=> x.dataset.i).join(",");
+      grip.setPointerCapture(e.pointerId);
+      li.classList.add("dragging");
+      let lastY = e.clientY, raf = 0;
+      const place = ()=>{
+        let next = null;
+        for(const s of list.children){
+          if(s === li) continue;
+          const r = s.getBoundingClientRect();
+          if(lastY < r.top + r.height / 2){ next = s; break; }
+        }
+        if(next !== li.nextElementSibling) list.insertBefore(li, next);
+        const sr = scroller.getBoundingClientRect();
+        if(lastY < sr.top + 60) scroller.scrollTop -= 12;
+        else if(lastY > sr.bottom - 60) scroller.scrollTop += 12;
+        raf = 0;
+      };
+      const move = (ev)=>{ lastY = ev.clientY; if(!raf) raf = requestAnimationFrame(place); };
+      const up = ()=>{
+        grip.removeEventListener("pointermove", move);
+        grip.removeEventListener("pointerup", up);
+        grip.removeEventListener("pointercancel", up);
+        li.classList.remove("dragging");
+        const order = Array.from(list.children).map((x)=> x.dataset.i);
+        if(order.join(",") === before) return;
+        const items = data.days[dayIdx].items;
+        data.days[dayIdx].items = order.map((k)=> items[Number(k)]);
+        render();
+        changed();
+      };
+      grip.addEventListener("pointermove", move);
+      grip.addEventListener("pointerup", up);
+      grip.addEventListener("pointercancel", up);
+    });
+    grip.addEventListener("keydown", (e)=>{
+      if(e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const i = Number(li.dataset.i), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if(moveItem(i, j)) dlg.querySelector(`.te-row[data-i="${j}"] .te-grip`)?.focus();
+    });
+  }
+  function moveItem(i, j){
+    const items = data.days[dayIdx].items;
+    if(j < 0 || j >= items.length) return false;
+    [items[i], items[j]] = [items[j], items[i]];
+    render(); changed();
+    return true;
+  }
+
+  /* ---------- one item ---------- */
+  function addItem(type){
+    const blank = { activity: { type, tag: "sight", text: "", time: "", map: "" },
+      transit: { type, mode: "rail", from: "", ft: "", to: "", tt: "", line: "", price: "", transfer: "" },
+      section: { type, label: "" }, note: { type, text: "" } }[type];
+    openItem(-1, blank);
+  }
+  function closePanel(){
+    const p = dlg.querySelector(".te-panel");
+    p.hidden = true; p.replaceChildren();
+    dlg.querySelector(".te-scroll").hidden = false;
+  }
+  function openItem(i, fresh){
+    const items = data.days[dayIdx].items;
+    const it = fresh || items[i];
+    const p = dlg.querySelector(".te-panel");
+    const form = h("form", { class: "te-form", novalidate: true });
+    const locs = [];
+    if(it.type === "activity"){
+      const inf = (it.map && data.INFO[it.map]) || {};
+      const tags = Object.keys(typeof TAG !== "undefined" ? TAG : TAG_LABEL).map((k)=> [k, TAG_LABEL[k] || k]);
+      form.append(
+        h("div", { class: "te-grid" },
+          field("時間", "time", it.time, { placeholder: "09:30", inputmode: "numeric" }),
+          field("類型", "tag", it.tag, { options: tags })),
+        field("名稱", "text", it.text, { area: true, rows: 2, placeholder: "博多車站 寄放行李＋吃午餐" }),
+        field("地圖地點", "map", it.map, { placeholder: "博多駅", hint: "按地圖時用這個名稱搜尋，也用來畫路線。同名稱的行程共用下面的位置和介紹。" }));
+      locs.push(locWidget(form, "map"));
+      form.append(
+        h("p", { class: "te-sub", text: "點開卡片時的介紹（可留空）" }),
+        field("介紹", "intro", inf.intro, { area: true, rows: 4 }),
+        field("推薦", "tip", inf.tip, { area: true, rows: 3 }),
+        field("伴手禮", "souvenir", inf.souvenir, { area: true, rows: 2 }));
+    } else if(it.type === "transit"){
+      const modes = Object.keys(typeof MODE !== "undefined" ? MODE : { rail: 1 }).map((k)=> [k, MODE[k].label]);
+      form.append(
+        field("交通方式", "mode", it.mode, { options: modes }),
+        h("div", { class: "te-grid" },
+          field("出發站", "from", it.from, { placeholder: "博多車站" }),
+          field("出發時間", "ft", it.ft, { placeholder: "08:08", inputmode: "numeric" })));
+      locs.push(locWidget(form, "from"));
+      form.append(
+        h("div", { class: "te-grid" },
+          field("到達站", "to", it.to, { placeholder: "福工大前" }),
+          field("到達時間", "tt", it.tt, { placeholder: "08:26", inputmode: "numeric" })));
+      locs.push(locWidget(form, "to"));
+      form.append(
+        field("路線", "line", it.line, { placeholder: "JR 鹿兒島本線 區間快速" }),
+        h("div", { class: "te-grid" },
+          field("票價", "price", it.price, { placeholder: "¥340" }),
+          field("轉乘或月台", "transfer", it.transfer, { placeholder: "月台 3→1" })));
+    } else if(it.type === "section"){
+      form.append(field("小標", "label", it.label, { placeholder: "移動：佐賀機場 → 博多" }));
+    } else {
+      form.append(field("備註", "text", it.text, { area: true, rows: 4 }));
+    }
+    const isNew = i < 0;
+    const foot = h("div", { class: "te-foot" },
+      isNew ? null : h("button", { type: "button", class: "te-btn danger", text: "刪除", onclick: ()=> removeItem(i) }),
+      isNew ? null : h("button", { type: "button", class: "te-btn icon", "aria-label": "往上移", disabled: i <= 0, text: "↑", onclick: ()=>{ moveItem(i, i - 1); closePanel(); } }),
+      isNew ? null : h("button", { type: "button", class: "te-btn icon", "aria-label": "往下移", disabled: i >= items.length - 1, text: "↓", onclick: ()=>{ moveItem(i, i + 1); closePanel(); } }),
+      h("span", { class: "te-gap" }),
+      h("button", { type: "submit", class: "te-btn primary", text: isNew ? "加入" : "完成" }));
+    form.append(foot);
+    form.addEventListener("submit", (e)=>{
+      e.preventDefault();
+      const v = (n)=> (form.elements[n] ? form.elements[n].value.trim() : "");
+      const out = { type: it.type };
+      ({ activity: ["tag", "text", "time", "map"], transit: ["mode", "from", "ft", "to", "tt", "line", "price", "transfer"], section: ["label"], note: ["text"] })[it.type]
+        .forEach((k)=>{ out[k] = v(k); });
+      if(it.type === "activity"){
+        const extra = { intro: v("intro"), tip: v("tip"), souvenir: v("souvenir") };
+        if(out.map && (extra.intro || extra.tip || extra.souvenir)){
+          const keep = data.INFO[out.map] || (it.map && data.INFO[it.map]) || {};
+          const o = Object.assign({}, keep, { intro: extra.intro, tip: extra.tip });
+          if(extra.souvenir) o.souvenir = extra.souvenir; else delete o.souvenir;
+          data.INFO[out.map] = o;
+        } else if(out.map && data.INFO[out.map] && !extra.intro && !extra.tip && !extra.souvenir){
+          delete data.INFO[out.map];
+        }
+      }
+      locs.forEach((l)=> l.commit());
+      if(isNew){
+        if(!Object.keys(out).some((k)=> k !== "type" && k !== "tag" && k !== "mode" && out[k])){ closePanel(); return; }
+        items.push(out);
+      } else items[i] = Object.assign({}, it, out);
+      closePanel(); render(); changed();
+      if(isNew) dlg.querySelector(".te-list li:last-child")?.scrollIntoView({ block: "nearest" });
+    });
+    p.replaceChildren(
+      h("div", { class: "te-panel-top" },
+        h("button", { type: "button", class: "te-back", onclick: closePanel }, "‹ 返回"),
+        h("b", { text: (isNew ? "新增" : "編輯") + TYPE_LABEL[it.type] })),
+      form);
+    dlg.querySelector(".te-scroll").hidden = true;
+    p.hidden = false;
+    p.scrollTop = 0;
+    const first = form.querySelector("input, textarea");
+    if(isNew && first) first.focus();
+  }
+  function removeItem(i){
+    const items = data.days[dayIdx].items;
+    const [gone] = items.splice(i, 1);
+    closePanel(); render(); changed();
+    toast("已刪除「" + (plain(gone.text || gone.label || gone.from) || TYPE_LABEL[gone.type]) + "」", 7000, ()=>{
+      items.splice(i, 0, gone); render(); changed();
+    });
+  }
+
+  /* where a place is: search by name (OpenStreetMap) or drag the pin */
+  function locWidget(form, name){
+    const input = () => form.elements[name];
+    let pos = null, map = null, marker = null;
+    const status = h("span", { class: "te-loc-s" });
+    const results = h("div", { class: "te-loc-res" });
+    const mapEl = h("div", { class: "te-loc-map", hidden: true });
+    const refresh = ()=>{
+      const key = input().value.trim();
+      const p = pos || data.COORDS[key];
+      status.textContent = !key ? "填了名稱才能設定位置" : p ? "📍 已有位置" : "地圖上沒有這個地點的位置";
+      status.dataset.ok = p ? "1" : "";
+    };
+    const showMap = (p)=>{
+      mapEl.hidden = false;
+      const center = p || data.COORDS[input().value.trim()] || firstCoord();
+      if(!map){
+        map = L.map(mapEl, { zoomControl: true, attributionControl: false }).setView(center, p ? 16 : 12);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 19, crossOrigin: "" }).addTo(map);
+        marker = L.marker(center, { draggable: true }).addTo(map);
+        marker.on("dragend", ()=>{ const ll = marker.getLatLng(); pos = [round(ll.lat), round(ll.lng)]; refresh(); });
+        map.on("click", (e)=>{ marker.setLatLng(e.latlng); pos = [round(e.latlng.lat), round(e.latlng.lng)]; refresh(); });
+      } else { map.setView(center, 16); marker.setLatLng(center); }
+      setTimeout(()=> map.invalidateSize(), 50);
+    };
+    const search = async ()=>{
+      const q = input().value.trim();
+      if(!q){ input().focus(); return; }
+      results.replaceChildren(h("p", { class: "te-hint", text: "搜尋中…" }));
+      try{
+        const res = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW,ja,en&q=" + encodeURIComponent(q));
+        const list = await res.json();
+        if(!list.length){ results.replaceChildren(h("p", { class: "te-hint", text: "找不到，換個寫法（例如日文名稱），或直接在地圖上點位置。" })); return; }
+        results.replaceChildren(...list.map((r)=> h("button", { type: "button", class: "te-loc-pick", text: r.display_name, onclick: ()=>{
+          pos = [round(Number(r.lat)), round(Number(r.lon))];
+          results.replaceChildren(); refresh(); showMap(pos);
+        } })));
+      }catch(e){ results.replaceChildren(h("p", { class: "te-hint", text: "搜尋失敗，請檢查網路，或直接在地圖上點位置。" })); }
+    };
+    const box = h("div", { class: "te-loc" },
+      h("div", { class: "te-loc-row" }, status,
+        h("button", { type: "button", class: "te-btn small", text: "搜尋位置", onclick: search }),
+        h("button", { type: "button", class: "te-btn small", text: "在地圖上選", onclick: ()=> showMap(pos) })),
+      results, mapEl);
+    form.append(box);
+    setTimeout(()=>{ input().addEventListener("input", refresh); refresh(); });
+    return { commit(){ const key = input().value.trim(); if(key && pos) data.COORDS[key] = pos; } };
+  }
+  const round = (n)=> Math.round(n * 1e6) / 1e6;
+  function firstCoord(){
+    const day = data.days[dayIdx];
+    for(const it of day.items){
+      const k = it.type === "activity" ? it.map : it.from;
+      if(k && data.COORDS[k]) return data.COORDS[k];
+    }
+    const any = Object.values(data.COORDS)[0];
+    return any || [35.68, 139.76];
+  }
+
+  /* ---------- whole days ---------- */
+  function addDay(after){
+    const at = dayIdx + after;
+    data.days.splice(at, 0, { date: "", theme: "新的一天", route: "", hotel: "", items: [] });
+    dayIdx = view = at; render(); changed();
+    dlg.querySelector('.te-dayinfo [name="date"]').focus();
+  }
+  function moveDay(step){
+    const j = dayIdx + step;
+    if(j < 0 || j >= data.days.length) return;
+    [data.days[dayIdx], data.days[j]] = [data.days[j], data.days[dayIdx]];
+    dayIdx = view = j; render(); changed();
+    toast("已移到 DAY " + pad(j + 1) + "，記得確認日期");
+  }
+  function deleteDay(btn){
+    if(data.days.length <= 1){ toast("至少要留一天"); return; }
+    if(!btn.dataset.armed){
+      btn.dataset.armed = "1"; btn.textContent = "再按一次刪除";
+      setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.armed; btn.textContent = "刪除這一天"; } }, 4000);
+      return;
+    }
+    const at = dayIdx, [gone] = data.days.splice(at, 1);
+    dayIdx = view = Math.min(at, data.days.length - 1);
+    render(); changed();
+    toast("已刪除 DAY " + pad(at + 1) + "「" + plain(gone.theme) + "」", 8000, ()=>{
+      data.days.splice(at, 0, gone); dayIdx = view = at; render(); changed();
+    });
+  }
+
+  /* ---------- history ---------- */
+  async function openHistory(){
+    const p = dlg.querySelector(".te-panel");
+    const body = h("div", { class: "te-hist-list" }, h("p", { class: "te-hint", text: "讀取中…" }));
+    p.replaceChildren(
+      h("div", { class: "te-panel-top" }, h("button", { type: "button", class: "te-back", onclick: closePanel }, "‹ 返回"), h("b", { text: "修改紀錄" })),
+      h("p", { class: "te-hint", text: "每次有人儲存前會留一份舊版（同一個人 10 分鐘內連續的修改只留一份），最多 100 份。還原也會先留一份現在的版本。" }),
+      body);
+    dlg.querySelector(".te-scroll").hidden = true;
+    p.hidden = false;
+    const { data: trip } = await sb.from("trips").select("id").eq("slug", C.slug).maybeSingle();
+    const { data: rows, error } = trip ? await sb.from("trip_history").select("id,version,saved_by_name,saved_at").eq("trip_id", trip.id).order("id", { ascending: false }).limit(100) : { data: [] };
+    if(error){ body.replaceChildren(h("p", { class: "te-hint", text: "讀不到修改紀錄" })); return; }
+    const fmt = (t)=> new Date(t).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+    const items = (rows || []).map((r)=> h("li", { class: "te-hist-row" },
+      h("span", {}, h("b", { text: fmt(r.saved_at) }), h("span", { class: "te-hint", text: " " + (r.saved_by_name || (r.version === 1 ? "原本的行程" : "")) + " · 第 " + r.version + " 版" })),
+      h("button", { type: "button", class: "te-btn small", text: "還原", onclick: (e)=> restore(r, e.currentTarget) })));
+    body.replaceChildren(items.length ? h("ol", { class: "te-hist-ol" }, items) : h("p", { class: "te-hint", text: "還沒有舊版本。" }));
+  }
+  async function restore(r, btn){
+    if(!btn.dataset.armed){ btn.dataset.armed = "1"; btn.textContent = "確定還原"; return; }
+    btn.disabled = true;
+    const { data: row, error } = await sb.from("trip_history").select("data").eq("id", r.id).maybeSingle();
+    if(error || !row){ toast("讀不到這個版本"); btn.disabled = false; return; }
+    if(!hasDays(row.data)){
+      if(r.version !== 1){ toast("這個版本是空的，不能還原"); btn.disabled = false; return; }
+      row.data = await originalData();
+    }
+    data = clone(row.data);
+    if(!data.INFO) data.INFO = {};
+    if(!data.COORDS) data.COORDS = {};
+    LISTS.forEach((k)=>{ if(!Array.isArray(data[k])) data[k] = g(k); });
+    if(typeof view === "number") view = Math.min(view, data.days.length - 1);
+    dayIdx = Math.min(dayIdx, data.days.length - 1);
+    closePanel(); render();
+    await save();
+    toast("已還原到 " + new Date(r.saved_at).toLocaleString("zh-TW", { hour12: false }) + " 的版本");
+  }
+
+  /* ---------- the other pages: cards edited in place ---------- */
+  // spec: { item, blank(), fields: [[key, label, placeholder, opts]], title(obj), children: {key, spec}, strings: {key, label, placeholder} }
+  function listEditor(list, spec){
+    const box = h("div", { class: "te-cards" });
+    const draw = ()=>{
+      box.replaceChildren(...list.map((obj, i)=> cardFor(obj, i)),
+        list.length ? null : h("p", { class: "te-empty", text: "還沒有" + spec.item + "。" }),
+        h("button", { type: "button", class: "te-chip", onclick: ()=>{
+          list.push(spec.blank()); draw(); changed();
+          const last = box.querySelectorAll(":scope > .te-card");
+          const inp = last[last.length - 1]?.querySelector("input, textarea");
+          if(inp){ inp.scrollIntoView({ block: "center" }); inp.focus(); }
+        } }, "＋ " + spec.item));
+    };
+    const cardFor = (obj, i)=>{
+      const title = h("b", { class: "te-card-t", text: spec.title(obj) || spec.item });
+      const head = h("div", { class: "te-card-head" }, title,
+        h("button", { type: "button", class: "te-btn icon small", "aria-label": "往上移", disabled: i <= 0, text: "↑", onclick: ()=>{ [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); changed(); } }),
+        h("button", { type: "button", class: "te-btn icon small", "aria-label": "往下移", disabled: i >= list.length - 1, text: "↓", onclick: ()=>{ [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(); changed(); } }),
+        h("button", { type: "button", class: "te-btn small danger", text: "刪除", onclick: ()=>{
+          const [gone] = list.splice(i, 1); draw(); changed();
+          toast("已刪除" + (spec.title(gone) ? "「" + spec.title(gone) + "」" : spec.item), 7000, ()=>{ list.splice(i, 0, gone); draw(); changed(); });
+        } }));
+      const grid = h("div", { class: "te-grid" }, spec.fields.map(([k, label, ph, o = {}])=> field(label, k, obj[k], Object.assign({ placeholder: ph }, o))));
+      grid.addEventListener("input", (e)=>{
+        const k = e.target.name, f = spec.fields.find((x)=> x[0] === k);
+        if(!f) return;
+        const v = e.target.value;
+        if(f[3] && f[3].num){ if(v.trim() === "") delete obj[k]; else if(/^\d+$/.test(v.trim())) obj[k] = Number(v); else return; }
+        else if(f[3] && f[3].optional && !v.trim()) delete obj[k];
+        else obj[k] = v;
+        title.textContent = spec.title(obj) || spec.item;
+        changed();
+      });
+      const card = h("section", { class: "te-card" }, head, grid);
+      if(spec.children){
+        if(!Array.isArray(obj[spec.children.key])) obj[spec.children.key] = [];
+        card.append(h("div", { class: "te-nested" }, listEditor(obj[spec.children.key], spec.children.spec)));
+      }
+      if(spec.strings) card.append(stringsEditor(obj, spec.strings));
+      return card;
+    };
+    draw();
+    return box;
+  }
+  // a plain list of words (packing items): one input each, remove, add
+  function stringsEditor(obj, sp){
+    if(!Array.isArray(obj[sp.key])) obj[sp.key] = [];
+    const items = obj[sp.key];
+    const ol = h("ol", { class: "te-strings" });
+    const draw = (focusLast)=>{
+      ol.replaceChildren(...items.map((v, i)=>{
+        const inp = h("input", { type: "text", value: v, "aria-label": sp.label + " " + (i + 1), autocomplete: "off" });
+        inp.value = v;
+        inp.addEventListener("input", ()=>{ items[i] = inp.value; changed(); });
+        inp.addEventListener("keydown", (e)=>{ if(e.key === "Enter"){ e.preventDefault(); items.splice(i + 1, 0, ""); draw(); changed(); ol.children[i + 1]?.querySelector("input").focus(); } });
+        return h("li", {}, inp, h("button", { type: "button", class: "te-x", "aria-label": "刪除 " + (plain(v) || sp.label), text: "✕", onclick: ()=>{
+          const [gone] = items.splice(i, 1); draw(); changed();
+          toast("已刪除「" + (plain(gone) || sp.label) + "」", 6000, ()=>{ items.splice(i, 0, gone); draw(); changed(); });
+        } }));
+      }));
+      if(focusLast) ol.lastElementChild?.querySelector("input").focus();
+    };
+    draw();
+    return h("div", { class: "te-strings-wrap" }, ol,
+      h("button", { type: "button", class: "te-chip small", onclick: ()=>{ items.push(""); draw(true); changed(); } }, "＋ " + sp.label));
+  }
+  const note = (t)=> h("p", { class: "te-hint te-page-hint", text: t });
+
+  function flightsView(){
+    const entry = { item: "航班", blank: ()=> ({ flight: "", airline: "", aircraft: "", from: "", to: "", dep: "", depTz: "UTC+8", arr: "", arrTz: "UTC+9", link: "" }),
+      title: (e)=> [plain(e.flight), plain(e.from) && plain(e.to) ? plain(e.from).split(/[・\s]/)[0] + " → " + plain(e.to).split(/[・\s]/)[0] : ""].filter(Boolean).join("　"),
+      fields: [["flight", "航班號碼", "IT246"], ["airline", "航空公司", "台灣虎航"], ["aircraft", "機型", "Airbus A320"], ["pax", "人數", "4", { num: true, inputmode: "numeric", optional: true }],
+        ["from", "出發機場", "桃園國際機場 TPE"], ["to", "抵達機場", "佐賀國際機場 HSG"],
+        ["dep", "起飛", "06:55", { inputmode: "numeric" }], ["depTz", "起飛時區", "UTC+8"], ["arr", "抵達", "10:35", { inputmode: "numeric" }], ["arrTz", "抵達時區", "UTC+9"],
+        ["link", "航班動態網址", "https://…", { wide: true, type: "url" }]] };
+    return [note("每天一張卡片，裡面放那天的航班。還沒訂票時，空著航班、在「還沒訂時顯示」寫說明。"),
+      listEditor(data.FLIGHTS, { item: "日期", blank: ()=> ({ date: "", note: "", entries: [] }),
+        title: (d)=> [plain(d.date), plain(d.note)].filter(Boolean).join("　"),
+        fields: [["date", "日期", "8/18（二）"], ["note", "說明", "抵達日"], ["pending", "還沒訂時顯示", "尚未訂票", { wide: true, optional: true }]],
+        children: { key: "entries", spec: entry } })];
+  }
+  function contactsView(){
+    return [h("p", { class: "te-sub", text: "團員聯絡方式" }),
+      listEditor(data.CONTACTS, { item: "聯絡人", blank: ()=> ({ name: "", phone: "", fb: "" }), title: (c)=> plain(c.name),
+        fields: [["name", "名字", "王小明"], ["phone", "電話", "0912-345-678", { inputmode: "tel" }], ["fb", "Facebook 網址", "https://www.facebook.com/…", { wide: true, type: "url" }]] }),
+      note("聯絡方式跟行程一樣，有連結的人都看得到" + (TRIP.contactsGate ? "（頁面上有一道問答擋著，但不是密碼保護）" : "") + "。"),
+      h("p", { class: "te-sub", text: "住宿" }),
+      listEditor(data.LODGING, { item: "住宿", blank: ()=> ({ city: "", name: "", addr: "" }), title: (l)=> plain(l.name) || plain(l.city),
+        fields: [["city", "地點", "福岡住宿地"], ["name", "名稱", "Elif Hakata"], ["addr", "地址", "地址（用來開地圖）", { wide: true }],
+          ["addrJa", "給司機看的日文地址", "可留空", { wide: true, optional: true }], ["checkin", "入住", "15:00", { optional: true }], ["checkout", "退房", "10:00", { optional: true }],
+          ["tel", "電話", "+81 …", { optional: true, inputmode: "tel" }]] })];
+  }
+  function packingView(){
+    return [note("每個分類一張卡片，在項目上按 Enter 可以接著加下一項。大家打的勾只存在自己的手機裡，改名或搬移項目不會影響別人的勾。"),
+      listEditor(data.PACKING, { item: "分類", blank: ()=> ({ cat: "", items: [""] }), title: (c)=> plain(c.cat),
+        fields: [["cat", "分類名稱", "證件與金錢", { wide: true }]], strings: { key: "items", label: "項目" } })];
+  }
+
+  /* trip name, dates and weather cities */
+  function settingsView(){
+    const t = data.TRIP || {};
+    const title = t.title || rec.title || (document.querySelector("h1.title")?.textContent || "").trim();
+    const dests = Array.isArray(t.dests) ? t.dests : TRIP.dests;
+    const start = t.start || rec.start_date || "", end = t.end || rec.end_date || "";
+    const iso = t.departISO || TRIP.departISO || "";
+    const time = (iso.match(/T(\d\d:\d\d)/) || [])[1] || "08:00";
+    const card = h("section", { class: "te-card te-grid" },
+      field("行程名稱", "title", title, { wide: true, placeholder: "九州行程表" }),
+      field("目的地（用、分開）", "dests", (dests || []).map(plain).join("、"), { wide: true, placeholder: "福岡、北九州、太宰府" }),
+      field("出發日", "start", start, { type: "date" }),
+      field("回程日", "end", end, { type: "date" }),
+      field("起飛時間（台灣時間，倒數用）", "time", time, { type: "time" }));
+    card.addEventListener("input", ()=>{
+      const v = (n)=> card.querySelector(`[name="${n}"]`).value.trim();
+      const s = v("start"), e = v("end");
+      const o = Object.assign({}, data.TRIP || {});
+      o.title = v("title") || rec.title;
+      o.dests = v("dests").split(/[、,，]/).map((x)=> x.trim()).filter(Boolean);
+      if(/^\d{4}-\d\d-\d\d$/.test(s)){
+        o.start = s;
+        o.departISO = s + "T" + (v("time") || "08:00") + ":00+08:00";
+      }
+      if(/^\d{4}-\d\d-\d\d$/.test(e)) o.end = e;
+      if(o.start && o.end && o.end < o.start){ toast("回程日比出發日早，請再確認"); return; }
+      const ymd = (d)=> d.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$1年$2月$3日");
+      if(o.start) o.dateRange = ymd(o.start) + (o.end && o.end !== o.start ? "～" + ymd(o.end) : "");
+      data.TRIP = o;
+      metaDirty = true;
+      changed();
+    });
+    return [note("名稱和日期也會更新群組首頁上的行程。改日期不會自動增減天數，請到「每日行程」調整。"), card,
+      h("p", { class: "te-sub", text: "天氣預報的城市" }),
+      weatherEditor()];
+  }
+  function weatherEditor(){
+    const list = data.WEATHER_CITIES;
+    const box = h("div", { class: "te-cards" });
+    const draw = ()=>{
+      box.replaceChildren(...list.map((c, i)=>{
+        const status = h("span", { class: "te-loc-s", "data-ok": c.lat ? "1" : "", text: c.lat ? "📍 " + c.lat.toFixed(3) + ", " + c.lng.toFixed(3) : "還沒有位置，天氣不會顯示" });
+        const results = h("div", { class: "te-loc-res" });
+        const name = h("input", { type: "text", "aria-label": "城市名稱", placeholder: "福岡", autocomplete: "off" });
+        name.value = c.name || "";
+        name.addEventListener("input", ()=>{ c.name = name.value; changed(); });
+        const search = async ()=>{
+          const q = name.value.trim();
+          if(!q){ name.focus(); return; }
+          results.replaceChildren(h("p", { class: "te-hint", text: "搜尋中…" }));
+          try{
+            const res = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW,ja,en&q=" + encodeURIComponent(q));
+            const found = await res.json();
+            results.replaceChildren(...(found.length ? found.map((r)=> h("button", { type: "button", class: "te-loc-pick", text: r.display_name, onclick: ()=>{
+              c.lat = round(Number(r.lat)); c.lng = round(Number(r.lon)); if(!c.key) c.key = "c" + Date.now().toString(36);
+              draw(); changed();
+            } })) : [h("p", { class: "te-hint", text: "找不到，換個寫法試試。" })]));
+          }catch(e){ results.replaceChildren(h("p", { class: "te-hint", text: "搜尋失敗，請檢查網路。" })); }
+        };
+        return h("section", { class: "te-card" },
+          h("div", { class: "te-loc-row" }, name,
+            h("button", { type: "button", class: "te-btn small", text: "搜尋位置", onclick: search }),
+            h("button", { type: "button", class: "te-btn small danger", text: "刪除", onclick: ()=>{
+              const [gone] = list.splice(i, 1); draw(); changed();
+              toast("已刪除「" + (gone.name || "城市") + "」", 6000, ()=>{ list.splice(i, 0, gone); draw(); changed(); });
+            } })),
+          status, results);
+      }), h("button", { type: "button", class: "te-chip", onclick: ()=>{ list.push({ key: "c" + Date.now().toString(36), name: "" }); draw(); box.querySelector(".te-card:last-of-type input")?.focus(); } }, "＋ 城市"));
+    };
+    draw();
+    return box;
+  }
+
+  window.TripEditor = { open };
+})();

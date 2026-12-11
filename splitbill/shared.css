@@ -342,6 +342,17 @@ body::after{
   border-color:var(--accent-text);
   box-shadow:0 3px 8px rgba(0,0,0,.08);
 }
+/* 回群組首頁：比分頁淡一階，跟右邊的分頁隔開一點 */
+.app-header .nav-links a.nav-group-link{
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+  color:var(--ink-soft);
+  padding-inline:10px 12px;
+  margin-right:4px;
+}
+.app-header .nav-links a.nav-group-link:hover{ color:var(--ink); border-color:var(--line); box-shadow:none; }
+.app-header .nav-links a.nav-group-link:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 .app-header .nav-links a.current,
 .nav-dropdown-btn.current{
   color:var(--btn-primary-fg) !important;
@@ -4666,7 +4677,8 @@ html body *:not(.calc-modal):not(.modal):not(.sb-dialog-backdrop):not(.sb-record
 
 /* 首頁、設定頁的底部導覽（四格）；手機上浮動「記一筆」收進導覽列，App 橫幅移到導覽列上方 */
 @media (max-width: 767px){
-  .sb-bottom-nav.is-page-nav{ grid-template-columns:repeat(4, minmax(0, 1fr)); }
+  .sb-bottom-nav.is-page-nav{ grid-template-columns:repeat(5, minmax(0, 1fr)); }
+  body:has(.sb-bottom-nav.is-page-nav) .nav-links .nav-group-link{ display:none; }
   body.has-bottom-nav #openQuickExpenseBtn{ display:none !important; }
   body.has-bottom-nav .sb-app-banner{ bottom:calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
