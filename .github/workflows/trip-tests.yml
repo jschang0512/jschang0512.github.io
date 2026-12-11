@@ -1,0 +1,46 @@
+# Opens every day of each trip schedule page on a phone and a computer after a push that touches the trip pages,
+# and fails (GitHub emails the owner) on script errors, a day that does not show on its own, a page that scrolls
+# sideways, or a day summary that does not add up. It does not hold back the site: GitHub Pages publishes regardless.
+name: Trip page tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "trip/**"
+      - ".github/scripts/trip-test.mjs"
+      - ".github/workflows/trip-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trip-tests
+  cancel-in-progress: true
+
+jobs:
+  trip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install Playwright with Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1 http-server@14.1.1
+          npx playwright install --with-deps chromium
+
+      - name: Serve the site
+        run: |
+          npx http-server . -p 8765 -c-1 --silent &
+          for i in $(seq 1 30); do curl -sf http://localhost:8765/trip/ > /dev/null && break; sleep 1; done
+
+      - name: Trip pages
+        env:
+          BASE: http://localhost:8765
+        run: node .github/scripts/trip-test.mjs

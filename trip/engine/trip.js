@@ -132,6 +132,7 @@ function todayIndex(){
         const rate = sources[i].parse(data);
         if(!rate) throw new Error("no rate");
         const twd1 = rate.toFixed(3);
+        window.tripJpyTwd = rate; if(window.fillDayTwd) window.fillDayTwd();
         el.innerHTML = '<span class="cd-forex-jpy">¥1</span><span class="cd-forex-eq">=</span><span class="cd-forex-twd">NT$' + twd1 + '</span>';
       })
       .catch(()=> tryFetch(i+1));
@@ -225,15 +226,15 @@ function renderRow(item){
         ${info.links ? `<p class="info-links">${info.links.map(l=>`<a href="${l.url}" target="_blank" rel="noopener" class="pack-link">🔗 ${l.label} →</a>`).join("")}</p>` : ""}
       </div>` : "";
     const clickable = info ? " clickable" : "";
-    const chevron = info ? `<span class="chevron">▾</span>` : "";
-    return `<div class="row">
+    const chevron = info ? `<span class="chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>` : "";
+    return `<div class="row${item.time ? " has-time" : ""}">
       <span class="dot" style="background:var(--accent)"></span>
-      <div class="activity${clickable}">
+      <div class="activity${clickable}"${item.map ? ` data-map="${String(item.map).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : ""}>
         <div class="activity-head">
           <span class="ic">${ic}</span>
-          <div class="txt">${item.text}${item.time? `<span class="time">${item.time}</span>`:""}${mapLink}</div>
-          ${chevron}
+          <div class="txt">${item.time? `<span class="time">${item.time}</span>`:""}<span class="tt">${item.text}</span></div>
         </div>
+        ${mapLink || chevron ? `<div class="act-foot">${mapLink}${chevron}</div>` : ""}
         ${detail}
       </div>
     </div>`;
@@ -263,6 +264,40 @@ function renderRow(item){
     </div>
   </div>`;
 }
+// yen in a fare: "¥600", "850円", "410-470円", "約¥6,000-8,000/趟"; nothing else counts
+function fareYen(s){
+  s = String(s || "").replace(/,/g, "");
+  if(!/[¥円]/.test(s)) return null;
+  const r = s.match(/(\d+)\s*[-–~〜]\s*(\d+)/);
+  if(r) return [Number(r[1]), Number(r[2])];
+  const m = s.match(/\d+/);
+  return m ? [Number(m[0]), Number(m[0])] : null;
+}
+const fmtNum = (n)=> Math.round(n).toLocaleString("en-US");
+function daySummary(day){
+  let lo = 0, hi = 0, fares = 0, stops = 0;
+  const times = [];
+  day.items.forEach(it=>{
+    if(it.type === "activity"){ stops++; (String(it.time || "").match(/\d{1,2}:\d{2}/g) || []).forEach(t=> times.push(t)); }
+    else if(it.type === "transit"){
+      [it.ft, it.tt].forEach(t=>{ if(t) times.push(t); });
+      const y = fareYen(it.price);
+      if(y){ lo += y[0]; hi += y[1]; fares++; }
+    }
+  });
+  const parts = [];
+  if(stops) parts.push(`<span><b>${stops}</b> 個行程</span>`);
+  if(times.length > 1 && times[0] !== times[times.length - 1]) parts.push(`<span class="tnum">${times[0]}–${times[times.length - 1]}</span>`);
+  if(fares) parts.push(`<span class="ds-yen" data-lo="${lo}" data-hi="${hi}">交通 <b class="tnum">¥${fmtNum(lo)}${hi > lo ? "–" + fmtNum(hi) : ""}</b><em class="ds-twd tnum"></em></span>`);
+  return parts.length ? `<div class="day-sum">${parts.join("")}</div>` : "";
+}
+window.fillDayTwd = ()=>{
+  const r = window.tripJpyTwd; if(!r) return;
+  document.querySelectorAll(".ds-yen").forEach(el=>{
+    const lo = Number(el.dataset.lo) * r, hi = Number(el.dataset.hi) * r;
+    el.querySelector(".ds-twd").textContent = `≈ NT$${fmtNum(lo)}${hi - lo >= 1 ? "–" + fmtNum(hi) : ""}`;
+  });
+};
 function buildPage(day, idx){
   const rows = day.items.map(renderRow).join("");
   const hotelChip = day.hotel ? `<button type="button" class="hotel-info" data-goto="contacts">住宿：${day.hotel} ›</button>` : "";
@@ -279,8 +314,13 @@ function buildPage(day, idx){
     <div class="daymap-wrap">
       <div class="daymap-label">今日移動路線</div>
       <div class="daymap" id="daymap-${idx}"></div>
+      ${daySummary(day)}
     </div>
     <div class="timeline">${rows}</div>
+    <div class="day-end">
+      ${day.hotel && !String((day.items[day.items.length - 1] || {}).text || "").includes(day.hotel) ? `<button type="button" class="de-hotel" data-goto="contacts"><span class="de-k">今晚住</span><b>${day.hotel}</b></button>` : ""}
+      ${days[idx + 1] ? `<button type="button" class="de-next" data-goto="${idx + 1}"><span class="de-k">下一天 · DAY ${String(idx + 2).padStart(2, "0")}</span><b>${days[idx + 1].theme}</b><span class="de-arr" aria-hidden="true">›</span></button>` : `<p class="de-last">行程最後一天</p>`}
+    </div>
   </section>`;
 }
 
@@ -513,8 +553,7 @@ function buildUtilBar(){
 function refreshMenuStatus(){
   const set = (page, text)=>{ const el = document.querySelector(`[data-sub="${page}"]`); if(el) el.textContent = text || ""; };
   const t = todayIndex(), d = Number(lastDayPage);
-  set("days", document.documentElement.classList.contains("all-days") ? `全部 ${days.length} 天並排`
-    : t >= 0 ? `今天 DAY ${String(t + 1).padStart(2, "0")}・${days[t].theme}` : `DAY ${String(d + 1).padStart(2, "0")}・${days[d] ? days[d].theme : ""}`);
+  set("days", t >= 0 ? `今天 DAY ${String(t + 1).padStart(2, "0")}・${days[t].theme}` : `DAY ${String(d + 1).padStart(2, "0")}・${days[d] ? days[d].theme : ""}`);
   // next flight still ahead (dates come from the labels, times are local)
   let flight = "";
   if(typeof FLIGHTS !== "undefined"){
@@ -841,7 +880,7 @@ document.getElementById("utilBar").innerHTML = buildUtilBar();
   const nav = document.getElementById("dayNav"), util = document.getElementById("utilBar"), home = document.querySelector(".home-link");
   const bar = document.createElement("div");
   bar.className = "sb-top";
-  bar.innerHTML = `<button type="button" class="sb-menu-btn" aria-expanded="false" aria-controls="utilBar"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sb-menu-lbl">選單</span></button><div class="sb-daypick"><button type="button" class="sb-step" data-step="-1" aria-label="前一天">‹</button><button type="button" class="sb-day-cur" aria-expanded="false" aria-controls="dayNav"><span class="sb-day-num"></span><span class="sb-day-lbl"></span></button><button type="button" class="sb-step" data-step="1" aria-label="後一天">›</button></div><div class="sb-title"><b>${document.querySelector("h1.title")?.textContent.trim() || ""}</b><span>${TRIP.dateRange || ""}</span></div><div class="sb-strip" role="tablist" aria-label="跳到某一天">${days.map((d,i)=>`<button type="button" data-day="${i}"><span class="n">DAY ${String(i+1).padStart(2,"0")}</span><span class="t">${d.theme}</span></button>`).join("")}</div><button type="button" class="sb-back" hidden></button><button type="button" class="sb-view" hidden></button>`;
+  bar.innerHTML = `<button type="button" class="sb-menu-btn" aria-expanded="false" aria-controls="utilBar"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sb-menu-lbl">選單</span></button><div class="sb-daypick"><button type="button" class="sb-step" data-step="-1" aria-label="前一天">‹</button><button type="button" class="sb-day-cur" aria-expanded="false" aria-controls="dayNav"><span class="sb-day-num"></span><span class="sb-day-lbl"></span></button><button type="button" class="sb-step" data-step="1" aria-label="後一天">›</button></div><button type="button" class="sb-back" hidden></button>`;
   document.body.prepend(bar);
   bar.after(util);
   util.after(nav);
@@ -883,12 +922,6 @@ document.getElementById("utilBar").innerHTML = buildUtilBar();
     if(open){ setOpen(null); open[1].focus(); }
   });
   bar.querySelector(".sb-back").addEventListener("click", ()=> activatePage(lastDayPage));
-  bar.querySelector(".sb-strip").addEventListener("click", (e)=>{ const b = e.target.closest("[data-day]"); if(b) activatePage(b.dataset.day); });
-  bar.querySelector(".sb-view").addEventListener("click", ()=>{
-    viewPref = viewPref === "all" ? "one" : "all";
-    try{ localStorage.setItem(VIEW_KEY, viewPref); }catch(e){}
-    activatePage(lastDayPage, {jump:false});
-  });
 })();
 
 // ---- Scroll reveal for cards ----
@@ -922,6 +955,13 @@ main.querySelectorAll(".timeline > .section-label").forEach(label=>{
   label.before(move); move.appendChild(label);
   while(move.nextElementSibling && move.nextElementSibling.classList.contains("row-transit")) move.appendChild(move.nextElementSibling);
 });
+main.querySelectorAll(".timeline > .row-transit").forEach(row=>{
+  if(row.parentElement.classList.contains("move")) return;
+  const move = document.createElement("div");
+  move.className = "move";
+  row.before(move); move.appendChild(row);
+  while(move.nextElementSibling && move.nextElementSibling.classList.contains("row-transit")) move.appendChild(move.nextElementSibling);
+});
 main.querySelectorAll(".activity.clickable").forEach(card=>{
   card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-expanded", "false");
 });
@@ -932,6 +972,8 @@ main.addEventListener("click", (e)=>{
   const drv = e.target.closest(".show-driver");
   if(drv){ showDriver(drv.dataset.name, drv.dataset.addr); return; }
   if(e.target.closest(".maplink")) return; // let the Google Maps link navigate normally
+  const placed = e.target.closest(".activity[data-pin]");
+  if(placed) showPinFor(placed);
   const card = e.target.closest(".activity.clickable");
   if(!card) return;
   toggleCard(card);
@@ -1021,6 +1063,25 @@ async function loadSunTimes(idx){
   }
 }
 const dayMaps = {}; // idx -> leaflet map instance
+const dayPins = {};
+// a card was tapped: light its pin and bring it into the middle of the map
+function showPinFor(card){
+  const page = card.closest('.day-page'), idx = page ? Number(page.id.replace("day-", "")) : -1, pins = dayPins[idx];
+  if(!pins || card.dataset.pin == null) return;
+  const mk = pins[Number(card.dataset.pin)];
+  pins.forEach(p=> p.getElement()?.querySelector(".daypin")?.classList.remove("hot"));
+  mk.getElement()?.querySelector(".daypin")?.classList.add("hot");
+  const map = dayMaps[idx], r = map.getContainer().getBoundingClientRect();
+  if(r.bottom > 0 && r.top < innerHeight) map.panTo(mk.getLatLng(), {animate: !REDUCED_EARLY});
+}
+// a pin was tapped: scroll to its card and mark it for a moment
+function showCardFor(idx, i){
+  const card = document.querySelector(`#day-${idx} .activity[data-pin="${i}"]`);
+  if(!card) return;
+  card.scrollIntoView({block: "center", behavior: REDUCED_EARLY ? "auto" : "smooth"});
+  card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
+  dayPins[idx].forEach((p, j)=> p.getElement()?.querySelector(".daypin")?.classList.toggle("hot", j === i));
+}
 function buildDayMap(idx){
   if(dayMaps[idx]) { dayMaps[idx].invalidateSize(); return; }
   const el = document.getElementById("daymap-"+idx);
@@ -1046,6 +1107,8 @@ function buildDayMap(idx){
   const isBranch = !!TRIP.branch && idx >= TRIP.branch.fromDay;
   const color = isBranch ? TRIP.colors.branch : TRIP.colors.route;
 
+  // each stop's own place, before the nudge above, to match the cards against
+  const orig = stops.map(s=> COORDS[s.name] || [s.lat, s.lng]);
   const map = L.map(el, {
     scrollWheelZoom:true,
     doubleClickZoom:true,
@@ -1060,6 +1123,7 @@ function buildDayMap(idx){
   }).addTo(map);
 
   const latlngs = stops.map(s=>[s.lat,s.lng]);
+  const pins = [];
 
   // arrival pins — all drawn immediately
   stops.forEach((s,i)=>{
@@ -1072,8 +1136,19 @@ function buildDayMap(idx){
       iconSize:[size,size], iconAnchor:[size/2,size/2]
     });
     const label = isStart ? `起點：${s.name}` : isEnd ? `終點：${s.name}` : `${i+1}. ${s.name}`;
-    L.marker([s.lat,s.lng], {icon}).addTo(map).bindPopup(`<span class="day-popup">${label}</span>`);
+    const mk = L.marker([s.lat,s.lng], {icon, title: label}).addTo(map).bindPopup(`<span class="day-popup">${label}</span>`);
+    mk.on("click", ()=> showCardFor(idx, i));
+    pins.push(mk);
   });
+
+  // a card belongs to the nearest pin to its place
+  document.querySelectorAll(`#day-${idx} .activity[data-map]`).forEach(card=>{
+    const c = COORDS[card.dataset.map]; if(!c) return;
+    let best = -1, bd = Infinity;
+    orig.forEach((o, j)=>{ const d = (o[0] - c[0]) ** 2 + (o[1] - c[1]) ** 2; if(d < bd){ bd = d; best = j; } });
+    if(best >= 0 && bd < 0.0004) card.dataset.pin = best;
+  });
+  dayPins[idx] = pins;
 
   // direction arrows at each leg's midpoint — all drawn immediately
   for(let i=0;i<stops.length-1;i++){
@@ -1283,13 +1358,8 @@ document.getElementById("moreSheet").addEventListener("click", (e)=>{
 });
 const REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 let lastDayPage = "0";   // where "每日行程" in the top menu returns to
-// computers show every day side by side (全部天數); 單日 keeps the one-day page with its map
+// computers: the menu opens as a panel under its button
 const BOARD_MQ = window.matchMedia ? matchMedia("(min-width: 1024px)") : { matches:false, addEventListener(){} };
-const VIEW_KEY = TRIP.key + "-view";
-let viewPref = "all";
-try{ viewPref = localStorage.getItem(VIEW_KEY) || "all"; }catch(e){}
-let boardSunLoaded = false;
-function inBoard(){ return document.documentElement.classList.contains("all-days"); }
 // on today's page: fade what is over, mark what comes next
 function markNext(idx){
   const page = document.getElementById("day-" + idx);
@@ -1340,27 +1410,11 @@ function activatePage(page, {jump=true, dir=null}={}){
     pick.querySelector('[data-step="1"]').disabled = d >= days.length - 1;
   }
   try{ history.replaceState(null, "", "#" + (isExtra ? page : "day-" + page)); }catch(e){}
+  document.documentElement.classList.toggle("hero-off", String(page) !== "0");
   const lbl = document.querySelector(".sb-menu-lbl");
   if(lbl) lbl.textContent = isExtra ? (btn.querySelector(".u-l")?.textContent || btn.textContent).trim() : "選單";
   const back = document.querySelector(".sb-back");
   if(back){ back.hidden = !isExtra; back.textContent = "‹ 回到 DAY " + String(Number(lastDayPage) + 1).padStart(2, "0"); }
-  // computers: every day at once, or one day with its map
-  const board = BOARD_MQ.matches && viewPref === "all" && !isExtra;
-  document.documentElement.classList.toggle("all-days", board);
-  const view = document.querySelector(".sb-view");
-  if(view){ view.hidden = isExtra; view.innerHTML = viewPref === "all" ? `${SB_ICON.single}單日＋地圖` : `${SB_ICON.grid}全部天數`; }
-  document.querySelectorAll(".sb-strip [data-day]").forEach(b=>{ const on = b.dataset.day === String(lastDayPage); b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on)); });
-  if(board){
-    const t = todayIndex();
-    if(t >= 0) markNext(t);
-    main.querySelectorAll('.day-page[id^="day-"] .reveal:not(.revealed)').forEach(r=>r.classList.add("revealed"));
-    if(TRIP.sun && !boardSunLoaded){ boardSunLoaded = true; days.forEach((_, i)=> loadSunTimes(i)); }
-    // bring the chosen day's column into view, and its chip in the strip
-    main.scrollTo({left: Math.max(0, el.offsetLeft - main.offsetLeft - 24), behavior: jump && !REDUCED ? "smooth" : "auto"});
-    document.querySelector(`.sb-strip [data-day="${lastDayPage}"]`)?.scrollIntoView({inline:"nearest", block:"nearest"});
-    if(jump) window.scrollTo({top: 0, behavior: "auto"});
-    return;
-  }
   if(!isExtra) markNext(Number(page));
   el.querySelectorAll(".reveal:not(.revealed)").forEach(r=>r.classList.add("revealed"));
   if(dir === "next") el.classList.add("slide-next");
@@ -1602,25 +1656,6 @@ function pageFromHash(){
   if(t >= 0) setInterval(()=>{ if(document.getElementById("day-" + t)?.classList.contains("active")) markNext(t); }, 60000);
 })();
 window.addEventListener("hashchange", ()=> activatePage(pageFromHash()));
-// crossing 1024px switches between the board and the one-day page
-BOARD_MQ.addEventListener?.("change", ()=>{ const cur = pageFromHash(); activatePage(EXTRA_PAGES.includes(cur) ? cur : lastDayPage, {jump:false}); });
-// in the board, the strip follows the column you scroll to
-main.addEventListener("scroll", ()=>{
-  if(!inBoard()) return;
-  clearTimeout(main._spy);
-  main._spy = setTimeout(()=>{
-    const cols = [...main.querySelectorAll('.day-page[id^="day-"]')];
-    const left = main.scrollLeft + 40;
-    const hit = cols.find(c=> c.offsetLeft - main.offsetLeft + c.offsetWidth > left) || cols[0];
-    const idx = hit ? hit.id.replace("day-", "") : lastDayPage;
-    if(idx === lastDayPage) return;
-    lastDayPage = idx;
-    cols.forEach(c=> c.classList.toggle("active", c === hit));
-    document.querySelectorAll(".sb-strip [data-day]").forEach(b=>{ const on = b.dataset.day === idx; b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on)); });
-    document.querySelector(`.sb-strip [data-day="${idx}"]`)?.scrollIntoView({inline:"nearest", block:"nearest"});
-    try{ history.replaceState(null, "", "#day-" + idx); }catch(e){}
-  }, 120);
-}, {passive:true});
 
 /* ---------- menu tools: print, calendar file, dark mode ---------- */
 document.getElementById("utilBar").addEventListener("click", (e)=>{
@@ -1719,7 +1754,6 @@ if("serviceWorker" in navigator && (location.protocol === "https:" || location.h
 
   target.addEventListener("touchend", (e)=>{
     if(!tracking) return;
-    if(inBoard()){ tracking = false; return; }
     tracking = false;
     const touch = e.changedTouches[0];
     const dx = touch.clientX - startX;
