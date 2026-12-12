@@ -776,7 +776,6 @@ renderNavLinks();
       });
       const expReq = sb.from("expenses").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false });
       repaymentsReq = sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false });
-      loadOpenEvents();
       loadFeedback().catch(e => console.error("loadFeedback error:", e));
       // 派派的大小事要用到固定支出和支出，兩個都讀完再講
       const recurringReq = renderRecurringOverview().catch(e => console.error("renderRecurringOverview error:", e));
@@ -796,7 +795,6 @@ renderNavLinks();
       renderNag();
       renderHomeDash();
       renderOnboarding();
-      renderEventsEntry();
       if(window.sbClaim) window.sbClaim.prompt().catch(e => console.error("claim prompt error:", e)); // 剛加入群組：你是誰？
       sbEnablePullToRefresh(refreshSummary);
 
@@ -849,29 +847,26 @@ renderNavLinks();
     renderNag();
     renderHomeDash();
     renderOnboarding();
-    renderEventsEntry();
     renderPaiMoments();
   }
 
-  // 派派的大小事（paipai.js）：有人還你錢、活動、明天的固定支出、月初、節日、很久沒記帳、打招呼。
+  // 派派的大小事（paipai.js）：有人還你錢、明天的固定支出、月初、節日、很久沒記帳、打招呼。
   // 一次開頁最多講一件，同一件事不重複講。
   let paiMomentsDone = false;
   async function renderPaiMoments(){
     if(paiMomentsDone || !window.sbPai || !myMember) return;
     paiMomentsDone = true;
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
-    const [evRes, nRes] = await Promise.all([
-      loadOpenEvents(),
+    const [nRes] = await Promise.all([
       sb.from("notifications").select("id,type,params,created_at").eq("member_id", myMember.id)
         .eq("type", "repayments_insert").eq("is_read", false).gt("created_at", since).order("created_at", { ascending: false }).limit(5)
-    ]).catch(() => [{}, {}]);
+    ]).catch(() => [{}]);
     const expenses = window.allGroupExpenses || [];
     const mine = expenses.filter(e => (e.shares || []).some(x => x.member_id === myMember.id));
     const ym = sbIsoDay(new Date()).slice(0, 7);
     window.__sbPaiStats = Object.assign(window.__sbPaiStats || {}, { monthCount: mine.filter(e => String(e.expense_date || "").startsWith(ym)).length });
     window.sbPai.moments({
       myId: myMember.id, expenses,
-      events: (evRes && evRes.data) || [],
       recurring: window.__sbMyRecurring || [],
       notifications: (nRes && nRes.data) || []
     });
@@ -900,33 +895,11 @@ renderNavLinks();
     });
   }
 
-  // 活動入口：右上角的數字是別人開的、還沒看過的進行中活動。看過的時間記在這台手機上，
-  // 進活動頁就清掉。活動資料表讀不到時入口保持隱藏。
-  // 首頁的「活動」捷徑和「今天」卡片都要進行中的活動，同一次載入共用一個請求
-  let openEventsReq = null, openEventsAt = 0;
   // 首頁這次載入的整份還款紀錄（「今天」卡片的待確認還款從這裡挑，不用再查一次）
   let repaymentsReq = null;
-  function loadOpenEvents(){
-    if(!openEventsReq || Date.now() - openEventsAt > 3000){
-      openEventsAt = Date.now();
-      openEventsReq = sb.from("events").select("id,title,event_date,deadline,location,created_by,created_at")
-        .eq("group_id", myMember.group_id).eq("status", "open");
-    }
-    return openEventsReq;
-  }
 
-  async function renderEventsEntry(){
-    const { data, error } = await loadOpenEvents();
-    if(error) return;
-    document.getElementById("homeEventsLink").classList.remove("hidden");
-    let seenAt = 0;
-    try{ seenAt = Date.parse(localStorage.getItem("splitbill-events-seen-" + myMember.group_id)) || 0; }catch(e){}
-    const unseen = (data || []).filter(e => e.created_by !== myMember.id && Date.parse(e.created_at) > seenAt).length;
-    const badge = document.getElementById("homeEventsBadge");
-    badge.textContent = unseen > 9 ? "9+" : String(unseen);
-    badge.classList.toggle("hidden", !unseen);
-    document.getElementById("homeEventsLink").setAttribute("aria-label", unseen ? t("events.titleUnseen", { n: unseen }) : t("events.title"));
-  }
+
+
 
   // 去年的今天：找以前同月同日、我有參與的帳，年份越近越優先，同一天挑最多人一起的那筆。
   // 自動產生的週期性支出（房租之類）和跨幣別轉移不算回憶，跳過。關掉後當天不再出現。
@@ -1018,21 +991,7 @@ renderNavLinks();
     (myRecurring || []).filter(x => !x.variable_amount && x.next_due_date === today).forEach(x => {
       rows.push(row("recurring.html?show=" + encodeURIComponent(x.id), "repeat", x.description || "", t("summary.todayAutoRecord", { amount: money(x.currency, sbRecurAmount(x)) }), t("summary.todayView"), false));
     });
-    try{
-      const { data: allOpen, error } = await loadOpenEvents();
-      const evs = (allOpen || []).filter(e => e.event_date === today || e.deadline === today);
-      if(!error && evs && evs.length){
-        const { data: regs } = await sb.from("event_registrations").select("event_id,status")
-          .eq("member_id", myMember.id).in("event_id", evs.map(e => e.id));
-        const goingIds = new Set((regs || []).filter(r => r.status === "going").map(r => r.event_id));
-        evs.filter(e => e.event_date === today).forEach(e => {
-          rows.push(row("events.html", "calendar", e.title, [goingIds.has(e.id) ? t("events.youreIn") : "", e.location || ""].filter(Boolean).join("・"), t("summary.todayEvent"), false));
-        });
-        evs.filter(e => e.event_date !== today && e.deadline === today && !goingIds.has(e.id)).forEach(e => {
-          rows.push(row("events.html", "clock", e.title, t("events.deadlineToday"), t("events.join"), true));
-        });
-      }
-    }catch(e){}
+    // 今天的活動、今天截止報名：在群組首頁的「活動與投票」
     // 別人替我記的還款，等我確認收到（資料庫還沒有這個欄位時查不到，略過）
     try{
       const { data: allRep, error: pendErr } = await (repaymentsReq || sb.from("repayments").select("*").eq("group_id", myMember.group_id));

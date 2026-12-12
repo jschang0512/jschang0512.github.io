@@ -119,6 +119,8 @@ async function openStubbed(path, mobile, server, { signedIn = false, time = null
     const u = new URL(r.request().url()), body = r.request().postDataJSON?.() || null;
     server.calls.push(u.pathname + u.search);
     const rpcName = (u.pathname.match(/\/rpc\/(\w+)$/) || [])[1];
+    const restName = (u.pathname.match(/\/rest\/v1\/(\w+)$/) || [])[1];
+    if (restName && server.rest && server.rest[restName]) return json(r, server.rest[restName](u, body));
     if (rpcName && server.rpc && server.rpc[rpcName]) { const out = server.rpc[rpcName](body || {}); return out && out.__error ? json(r, { message: out.__error, code: 'P0001' }, 400) : json(r, out === undefined ? null : out); }
     const t = server.trip;
     if (u.pathname.endsWith('/rpc/get_trip')) return json(r, t ? [{ slug: body.p_slug, title: 'T', data: t.data, version: t.version + (server.bump || 0), updated_at: '2026-12-01T00:00:00Z', updated_by_name: t.by || null, can_edit: !!t.can_edit && signedIn, contacts_locked: !!t.locked }] : []);
@@ -636,25 +638,29 @@ function pollEngine(me = 'm1') {
   const elig = () => db.members.map((m) => m.id);
   const opts = (pid) => db.options.filter((o) => o.poll_id === pid);
   const tally = (p) => opts(p.id).map((o) => { const v = db.votes.filter((x) => x.option_id === o.id);
-    return { o: o.id, yes: v.filter((x) => x.value === 2 || (p.kind === 'choice' && x.value === 1)).length, maybe: p.kind === 'date' ? v.filter((x) => x.value === 1).length : 0, no: v.filter((x) => x.value === 0).length }; });
+    return { o: o.id, yes: v.filter((x) => x.value === 2 || (p.kind !== 'date' && x.value === 1)).length, maybe: p.kind === 'date' ? v.filter((x) => x.value === 1).length : 0, no: v.filter((x) => x.value === 0).length }; });
   const voters = (pid) => [...new Set(db.votes.filter((v) => v.poll_id === pid).map((v) => v.member_id))];
   db.vote = (pid, member, picks) => { db.votes = db.votes.filter((v) => !(v.poll_id === pid && v.member_id === member)); picks.forEach(([o, v]) => db.votes.push({ poll_id: pid, option_id: o, member_id: member, value: v }));
     const p = db.polls.find((x) => x.id === pid); if (p.blind && elig().every((m) => voters(pid).includes(m))) p.closed_at = new Date().toISOString(); };
   db.rpc = {
     my_group_id: () => 'g1',
-    create_poll: (b) => { db.calls.push(['create', b]); const p = { id: id('p'), group_id: b.p_group_id, created_by: db.me, kind: b.p_kind, title: b.p_title, note: b.p_note, multi: b.p_multi, blind: b.p_blind, anonymous: b.p_anonymous, allow_add: b.p_allow_add, closes_at: b.p_closes_at, closed_at: null, reminded_at: null, created_at: new Date().toISOString() };
+    create_poll: (b) => { db.calls.push(['create', b]); const p = { id: id('p'), group_id: b.p_group_id, created_by: db.me, kind: b.p_kind, title: b.p_title, note: b.p_note, multi: b.p_multi, blind: b.p_blind, anonymous: b.p_anonymous, allow_add: b.p_allow_add, closes_at: b.p_closes_at, closed_at: null, reminded_at: null, tiebreak: null, event_id: null, created_at: new Date().toISOString() };
       db.polls.push(p); b.p_options.forEach((x, i) => db.options.push(b.p_kind === 'date' ? { id: id('o'), poll_id: p.id, day: x, label: null, sort: i } : { id: id('o'), poll_id: p.id, label: x, day: null, sort: i })); return p.id; },
     cast_vote: (b) => { db.calls.push(['vote', b]); const p = db.polls.find((x) => x.id === b.p_poll); if (!isOpen(p)) return 'CLOSED'; db.vote(p.id, db.me, b.p_votes.map((x) => [x.o, x.v])); return 'OK'; },
     remind_poll: (b) => { db.calls.push(['remind', b]); return elig().filter((m) => m !== db.me && !voters(b.p_poll).includes(m)).length; },
     close_poll: (b) => { db.polls.find((x) => x.id === b.p_poll).closed_at = new Date().toISOString(); return 'OK'; },
     delete_poll: (b) => { db.polls = db.polls.filter((x) => x.id !== b.p_poll); return 'OK'; },
+    // 平手擲骰子：測試裡固定挑並列的最後一個，看得出不是「本來就第一個」
+    roll_tiebreak: (b) => { db.calls.push(['dice', b]); const p = db.polls.find((x) => x.id === b.p_poll); if (p.created_by !== db.me) return 'FORBIDDEN'; if (isOpen(p)) return 'OPEN'; if (p.tiebreak) return 'DONE';
+      const t = tally(p), max = Math.max(...t.map((x) => x.yes)), tied = t.filter((x) => x.yes === max && max > 0); if (tied.length < 2) return 'NO_TIE'; p.tiebreak = tied[tied.length - 1].o; return 'OK'; },
+    link_poll_event: (b) => { const p = db.polls.find((x) => x.id === b.p_poll); p.event_id = b.p_event; return 'OK'; },
     add_poll_option: (b) => { const o = { id: id('o'), poll_id: b.p_poll, label: b.p_label, day: null, sort: 99 }; db.options.push(o); return o.id; },
     poll_detail: (b) => { const p = db.polls.find((x) => x.id === b.p_poll); if (!p) return null; const rev = revealed(p);
       return { ...p, me: db.me, open: isOpen(p), revealed: rev, options: opts(p.id).map((o) => ({ id: o.id, label: o.label, day: o.day, by: db.me })), members: db.members, eligible: elig(), voters: voters(p.id),
         mine: db.votes.filter((v) => v.poll_id === p.id && v.member_id === db.me).map((v) => ({ o: v.option_id, v: v.value })), tally: rev ? tally(p) : null,
         ballots: rev && !p.anonymous ? db.votes.filter((v) => v.poll_id === p.id).map((v) => ({ o: v.option_id, m: v.member_id, v: v.value })) : null }; },
     group_polls: (b) => db.polls.map((p) => ({ id: p.id, kind: p.kind, title: p.title, blind: p.blind, anonymous: p.anonymous, multi: p.multi, closes_at: p.closes_at, closed_at: p.closed_at, created_at: p.created_at,
-      creator: '甲', open: isOpen(p), revealed: revealed(p), eligible: elig().length, voted: voters(p.id).length, i_voted: voters(p.id).includes(db.me),
+      creator: '甲', open: isOpen(p), event_id: p.event_id, tiebreak: p.tiebreak ? (({ label, day }) => ({ label, day }))(opts(p.id).find((o) => o.id === p.tiebreak)) : null, revealed: revealed(p), eligible: elig().length, voted: voters(p.id).length, i_voted: voters(p.id).includes(db.me),
       top: revealed(p) ? tally(p).map((t) => ({ ...t, label: opts(p.id).find((o) => o.id === t.o).label, day: opts(p.id).find((o) => o.id === t.o).day })).sort((a, c) => c.yes - a.yes || c.maybe - a.maybe) : null }))
   };
   return db;
@@ -668,6 +674,56 @@ function pollServer() {
   server.rpc = db.rpc; server.db = db;
   return server;
 }
+
+await test('events: the group home lists events with polls — join first, then yours; the old Splitbill address moves over', async () => {
+  const server = pollServer();
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  server.rest = { events: () => [
+    { id: 'e2', title: '夜景', event_date: day(9), location: '擎天崗', capacity: null, deadline: null, status: 'open', event_registrations: [{ member_id: 'm1', status: 'going' }, { member_id: 'm2', status: 'going' }] },
+    { id: 'e1', title: '燒肉', event_date: day(12), location: '中山', capacity: 8, deadline: day(5), status: 'open', event_registrations: [{ member_id: 'm2', status: 'going' }] }] };
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#polls .p-row', { timeout: 15000 });
+    const st = await p.evaluate(() => ({
+      rows: [...document.querySelectorAll('#polls .p-row')].map((a) => [a.querySelector('.sbs-title').textContent, a.getAttribute('href'), (a.querySelector('.p-go, .g-ev-n, .p-ring') || {}).textContent]),
+      badge: document.getElementById('pollTodo').textContent, add: document.getElementById('newEventBtn').getAttribute('href'), empty: !document.getElementById('pollEmpty').hidden }));
+    ok(st.rows.length === 2 && st.rows[0][0] === '燒肉' && st.rows[0][1] === '/group/events.html?open=e1' && st.rows[0][2] === '報名', 'the event waiting for me comes first: ' + JSON.stringify(st.rows));
+    ok(st.rows[1][0] === '夜景' && st.rows[1][2] === '2 人', 'the event I joined shows how many go: ' + JSON.stringify(st.rows[1]));
+    ok(st.badge === '1 件等你' && st.add === '/group/events.html?new=1' && !st.empty, 'badge and buttons: ' + JSON.stringify(st));
+    await p.goto(BASE + '/splitbill/events.html?open=e1');
+    await p.waitForURL(/\/group\/events\.html\?open=e1$/, { timeout: 15000 });
+  } finally { await p.close(); }
+});
+
+await test('polls: a place poll ties, the starter rolls the dice, the result opens an event filled in, and the poll links to it', async () => {
+  const server = pollServer(), db = server.db;
+  const pid = db.rpc.create_poll({ p_group_id: 'g1', p_kind: 'place', p_title: '晚餐去哪家？', p_note: null, p_multi: false, p_blind: false, p_anonymous: false, p_allow_add: false, p_closes_at: null, p_options: ['一蘭', '屋台'] });
+  const [o1, o2] = db.options.filter((o) => o.poll_id === pid);
+  db.vote(pid, 'm2', [[o1.id, 1]]); db.vote(pid, 'm3', [[o2.id, 1]]); db.rpc.close_poll({ p_poll: pid });
+  let insertedEvent = null;
+  server.rest = { events: (u, body) => { if (body) { insertedEvent = Array.isArray(body) ? body[0] : body; return { id: 'e9' }; } return []; }, event_registrations: () => [] };
+  const p = await openStubbed('/group/poll.html?id=' + pid, true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('.p-dice-btn', { timeout: 15000 });
+    ok(await p.locator('.p-map').count() === 2, 'each place has a map button');
+    ok(await p.locator('.p-evlink').count() === 0, 'no event button while it is still a tie');
+    await p.click('.p-dice-btn');
+    await p.waitForSelector('.p-result.is-dice', { timeout: 15000 });
+    const st = await p.evaluate(() => ({ v: document.querySelector('.p-result-v').textContent, lead: document.querySelector('.p-opt.is-lead .p-opt-label').textContent, ev: document.querySelector('.p-evlink').getAttribute('href') }));
+    ok(st.v === '屋台' && st.lead === '屋台', 'the dice result is shown and marked: ' + JSON.stringify(st));
+    const q = new URLSearchParams(st.ev.split('?')[1]);
+    ok(st.ev.startsWith('/group/events.html?') && q.get('location') === '屋台' && q.get('title') === '晚餐去哪家' && q.get('poll') === pid, 'make-an-event carries the place: ' + st.ev);
+    await p.click('.p-evlink');
+    await p.waitForSelector('#eventFormModal.show', { timeout: 15000 });
+    const f = await p.evaluate(() => ({ t: document.getElementById('evTitle').value, l: document.getElementById('evLocation').value }));
+    ok(f.t === '晚餐去哪家' && f.l === '屋台', 'the event form is filled in: ' + JSON.stringify(f));
+    await p.fill('#evAmount', '500');
+    await p.click('#eventFormSubmit');
+    await p.waitForFunction(() => !document.querySelector('#eventFormModal.show'), null, { timeout: 15000 }).catch(async () => { throw new Error('form: ' + await p.textContent('#eventFormMsg') + ' / ' + server.calls.slice(-4).join(' ') + ' / ' + (p.errs || []).join(';')); });
+    ok(insertedEvent && insertedEvent.location === '屋台', 'the event is saved with the place');
+    ok(db.polls.find((x) => x.id === pid).event_id === 'e9', 'the poll now points at the event');
+  } finally { await p.close(); }
+});
 
 await test('polls: start a blind poll, vote, the rest vote, and the result is revealed; the group home lists it', async () => {
   const server = pollServer(), db = server.db;

@@ -245,17 +245,7 @@
       if(n.type === "repayments_insert" && p.role === "to" && once("repaid-" + n.id))
         list.push({ key: "repaid-" + n.id, mood: "joy", text: t("pai.repaid", { name: p.from || p.actor || "?", amount: sbNagMoney(p.amount, p.currency) }), strong: true, buzz: true });
     });
-    // 2. 自己開的活動已經過了日期還沒結算 → 問要不要結算（三天問一次）
-    (ctx.events || []).forEach(ev => {
-      if(ev.created_by === ctx.myId && ev.event_date && ev.event_date < T && once("evdone-" + ev.id, 3))
-        list.push({ key: "evdone-" + ev.id, mood: "smirk", text: t("pai.eventDone", { title: ev.title }), strong: true,
-          action: { label: t("pai.eventDoneGo"), fn: () => { location.href = "events.html#" + encodeURIComponent(ev.id); } } });
-    });
-    // 3. 明天有活動
-    (ctx.events || []).forEach(ev => {
-      if(ev.event_date === tomorrow && once("evtmr-" + ev.id))
-        list.push({ key: "evtmr-" + ev.id, mood: "sweet", text: t("pai.eventTomorrow", { title: ev.title }) });
-    });
+    // 活動的提醒（活動結束去結算、明天有活動）在 v1022 跟著活動搬到群組首頁，派派不再講
     // 4. 明天要繳的固定支出
     (ctx.recurring || []).forEach(r => {
       if(r.active !== false && r.next_due_date === tomorrow && once("rec-" + r.id + "-" + r.next_due_date))

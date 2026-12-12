@@ -40,14 +40,14 @@
 <link rel="stylesheet" href="../splitbill/shared.css?v=e4b8e48921">
 <link rel="stylesheet" href="../splitbill/index.css?v=b771fcd7dc">
 <link rel="stylesheet" href="../splitbill/settings.css?v=6924c85405">
-<link rel="stylesheet" href="group.css?v=e9d5fdcb00">
+<link rel="stylesheet" href="group.css?v=fe9b8d3cef">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
-<script src="../splitbill/i18n.js?v=10eff906ae"></script>
+<script src="../splitbill/i18n.js?v=52403a0d36"></script>
 <script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
 <script src="../splitbill/motion.js?v=c960fb49b3"></script>
-<script src="../splitbill/version.js?v=2f003e3254"></script>
-<script src="../splitbill/shared-ui.js?v=d1c2301711"></script>
+<script src="../splitbill/version.js?v=7295909e78"></script>
+<script src="../splitbill/shared-ui.js?v=3cdee73138"></script>
 <script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
 <body class="g-page">
@@ -62,6 +62,8 @@
 <script>window.hidePwaSplash = function(){};</script>
 
 <div class="wrap">
+  <!-- 通知鈴鐺（投票、活動、記帳的通知都在這裡；跟 Splitbill 同一份），放在深色模式按鈕左邊 -->
+  <div class="g-bell" id="notificationBellContainer"></div>
   <div class="lang-switcher" id="langSwitcher">
     <button type="button" class="lang-switch-toggle" id="langSwitchToggle" aria-haspopup="true" aria-expanded="false">
       <span id="langSwitchCurrentLabel">中</span>
@@ -116,15 +118,21 @@
 
       <section class="g-polls" aria-labelledby="pollsTitle">
         <div class="g-sec">
-          <h2 class="sbs-label" id="pollsTitle"><span data-i18n="poll.homeTitle">投票</span><span class="g-todo" id="pollTodo" hidden></span></h2>
-          <a class="sbs-btn" id="newPollBtn" href="/group/poll.html?new=1"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="poll.new">發起投票</span></a>
+          <h2 class="sbs-label" id="pollsTitle"><span data-i18n="evp.title">活動與投票</span><span class="g-todo" id="pollTodo" hidden></span></h2>
+          <div class="g-sec-btns">
+            <a class="sbs-btn" id="newEventBtn" href="/group/events.html?new=1" data-i18n-title="events.add" title="開新活動" aria-label="開新活動"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="evp.addEvent">活動</span></a>
+            <a class="sbs-btn" id="newPollBtn" href="/group/poll.html?new=1" data-i18n-title="poll.new" title="發起投票" aria-label="發起投票"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="evp.addPoll">投票</span></a>
+          </div>
         </div>
         <div class="sbs-list" id="pollBox" hidden><ol class="p-list" id="polls" aria-labelledby="pollsTitle"></ol></div>
-        <a class="g-poll-empty" id="pollEmpty" href="/group/poll.html?new=1" hidden>
-          <span class="g-poll-empty-ico" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-list)"></span></span>
-          <span><b data-i18n="poll.emptyHomeTitle">有事要大家決定？</b><small data-i18n="poll.emptyHomeText">晚餐吃哪間、哪天有空，發起一個投票</small></span>
-        </a>
-        <a class="g-poll-all" id="pollsAll" href="/group/poll.html" hidden></a>
+        <div class="g-poll-empty" id="pollEmpty" hidden>
+          <span class="g-poll-empty-ico" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-calendar)"></span></span>
+          <span><b data-i18n="evp.emptyTitle">揪活動、做決定</b><small data-i18n="evp.emptyText">開活動讓大家報名，或發起投票決定吃哪、哪天有空</small></span>
+        </div>
+        <div class="g-poll-foot">
+          <a class="g-poll-all" id="eventsAll" href="/group/events.html" data-i18n="evp.allEvents">全部活動</a>
+          <a class="g-poll-all" id="pollsAll" href="/group/poll.html" hidden></a>
+        </div>
       </section>
 
       <section class="g-trips" aria-labelledby="tripsTitle">
@@ -166,8 +174,9 @@
   </main>
 </div>
 
-<script src="poll-common.js?v=e76adb372a"></script>
-<script src="group.js?v=c638d0096b"></script>
+<script src="../splitbill/notif-text.js?v=4c87d4ebb9"></script>
+<script src="poll-common.js?v=2bc9fecda3"></script>
+<script src="group.js?v=d500f02139"></script>
 <script src="../splitbill/app-banner.js?v=09ab82a837" defer></script>
 <script src="../splitbill/auth.js?v=018a8202a2"></script>
 <script>

@@ -360,14 +360,41 @@ html body .p-row .sbs-hint{ white-space:nowrap; overflow:hidden; text-overflow:e
 /* 還沒有投票：一列虛線的邀請 */
 .g-poll-empty{ display:flex; align-items:center; gap:12px; padding:12px 14px; border:1.5px dashed var(--card-border); border-radius:16px;
   color:var(--ink); text-decoration:none; transition:border-color .15s ease, background-color .15s ease; }
-.g-poll-empty:hover{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 5%, transparent); }
-.g-poll-empty:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 .g-poll-empty-ico{ flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:9px; font-size:16px;
   background:color-mix(in srgb, var(--btn-primary) 11%, transparent); color:var(--btn-primary); }
 .g-poll-empty b{ display:block; font-size:15px; font-weight:600; }
 .g-poll-empty small{ display:block; margin-top:2px; font-size:12.5px; color:var(--ink-soft); }
-.g-poll-all{ display:block; width:max-content; margin:8px 6px 0 auto; padding:4px 6px; border-radius:8px; color:var(--ink-soft); font-size:13px; font-weight:600; text-decoration:none; }
+.g-poll-foot{ display:flex; justify-content:flex-end; gap:4px; margin:8px 6px 0 0; }
+.g-poll-all{ display:block; width:max-content; margin:0; padding:4px 6px; border-radius:8px; color:var(--ink-soft); font-size:13px; font-weight:600; text-decoration:none; }
 .g-poll-all::after{ content:" ›"; }
 .g-poll-all:hover{ color:var(--btn-primary); }
 .g-poll-all:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 .g-poll-all[hidden], .g-poll-empty[hidden], #pollBox[hidden]{ display:none; }
+
+/* 活動與投票：小標旁兩顆按鈕（+ 活動、+ 投票）；活動列右邊的人數 */
+.g-sec-btns{ display:flex; gap:8px; flex:none; }
+html body .g-sec-btns .sbs-btn{ margin-left:0; margin-right:0; }
+.g-ev-n{ flex:none; padding:3px 9px; border-radius:999px; background:color-mix(in srgb, var(--line) 70%, transparent); color:var(--ink-soft); font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+@media (max-width: 380px){ .g-sec-btns{ gap:6px; } html body .g-sec-btns .sbs-btn{ padding-left:10px; padding-right:12px; } }
+
+/* 通知鈴鐺：跟深色模式按鈕同樣大小，排在它左邊；沒登入不顯示 */
+.g-bell{ position:absolute; top:14px; right:58px; z-index:300; }
+.g-bell:empty, .g-out .g-bell{ display:none; }
+html body .g-bell .notif-bell-btn{ width:36px; height:36px; min-height:0; padding:0; border-radius:50%; display:grid; place-items:center;
+  background:rgba(0,0,0,0.05); border:1px solid rgba(0,0,0,0.12); color:var(--ink); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
+html body .g-bell .notif-bell-btn:hover{ background:rgba(0,0,0,0.1); }
+:root[data-theme="dark"] .g-bell .notif-bell-btn{ background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.22); }
+@media (min-width: 900px){ .g-bell{ top:22px; right:calc(max(14px, calc(50% - 490px + 6px)) + 44px); } }
+
+/* 「活動與投票」上方的分頁（活動｜投票） */
+.g-tabs{ display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:4px 0 16px; padding:4px; border-radius:14px; background:color-mix(in srgb, var(--line) 55%, transparent); }
+.g-tabs a{ display:grid; place-items:center; min-height:38px; border-radius:10px; color:var(--ink-soft); font-size:15px; font-weight:700; text-decoration:none; }
+.g-tabs a:hover{ color:var(--ink); }
+.g-tabs a[aria-current="page"]{ background:var(--card); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.g-tabs a:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+
+/* 活動表單裡「日期／地點還沒定？先讓大家投」 */
+.ev-pollfirst{ display:inline-block; margin:6px 2px 2px; color:var(--btn-primary); font-size:13.5px; font-weight:700; text-decoration:none; }
+.ev-pollfirst::after{ content:" ›"; }
+.ev-pollfirst:hover{ text-decoration:underline; }
+.ev-pollfirst:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:4px; }

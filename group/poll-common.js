@@ -36,6 +36,7 @@
     if(!top.length) return T("poll.noVotes");
     const name = (x)=> x.day ? dayLabel(x.day) : x.label;
     const ties = top.filter((x)=> x.yes === top[0].yes && x.maybe === top[0].maybe);
+    if(ties.length > 1 && p.tiebreak) return T("poll.diceWin", { o: name(p.tiebreak) });
     if(ties.length > 1) return T("poll.tie", { list: ties.slice(0, 3).map(name).join("、") + (ties.length > 3 ? "…" : "") });
     return p.kind === "date" ? T("poll.dateWin", { d: name(top[0]), n: top[0].yes }) : T("poll.choiceWin", { o: name(top[0]), n: top[0].yes });
   }
@@ -52,7 +53,7 @@
   // 一列：左邊圖示、中間標題和一句說明、右邊「去投票」或進度圈
   function row(p, href){
     const st = state(p);
-    const icon = st === "done" ? "check" : p.blind && !p.revealed ? "eyeoff" : p.kind === "date" ? "calendar" : "list";
+    const icon = st === "done" ? "check" : p.blind && !p.revealed ? "eyeoff" : p.kind === "date" ? "calendar" : p.kind === "place" ? "pin" : "list";
     const color = st === "todo" ? "blue" : st === "done" ? "green" : "gray";
     let meta;
     if(st === "todo") meta = [p.creator ? T("poll.byWho", { name: p.creator }) : "", closesText(p.closes_at)].filter(Boolean).join(" · ");
@@ -91,5 +92,18 @@
       url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-hidden": "true", text: /\bxs\b/.test(cls || "") ? Array.from(initials(nm))[0] : initials(nm) }));
   }
 
-  window.GPoll = { h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring };
+  // 「活動與投票」兩頁上方的分頁：活動｜投票（換分頁用 replace，返回鍵還是回群組首頁）
+  function tabs(cur, gid){
+    const a = (key, href, on)=> h("a", { href, "aria-current": on ? "page" : null, text: T(key) });
+    const nav = h("nav", { class: "g-tabs", "aria-label": T("evp.title") },
+      a("evp.addEvent", "/group/events.html", cur === "ev"), a("evp.addPoll", "/group/poll.html" + (gid ? "?g=" + encodeURIComponent(gid) : ""), cur === "poll"));
+    return nav;
+  }
+  document.addEventListener("click", (e)=>{
+    const a = e.target.closest && e.target.closest(".g-tabs a:not([aria-current])");
+    if(!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); location.replace(a.href);
+  });
+
+  window.GPoll = { tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring };
 })();

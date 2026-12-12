@@ -1117,6 +1117,35 @@ const I18N = {
     "group.addExpense": "記一筆",
     "group.settingsAll": "群組與帳號設定",
     "poll.homeTitle": "投票",
+    "poll.kindPlace": "挑地點",
+    "poll.kindPlaceHint": "去哪家、在哪集合",
+    "poll.suggestPlace": "晚餐去哪家？,在哪集合？,週末去哪玩？",
+    "poll.questionPhPlace": "例如 晚餐去哪家？",
+    "poll.placePh": "地點 {n}（店名或地址）",
+    "poll.openMap": "在地圖上看 {o}",
+    "poll.diceRoll": "擲骰子決定",
+    "poll.diceWait": "平手了，等發起人擲骰子決定",
+    "poll.diceTitle": "骰子決定",
+    "poll.diceFrom": "{list} 平手（各 {n} 票），擲骰子選出",
+    "poll.diceWin": "骰子決定：{o}",
+    "poll.makeEvent": "用這個結果開活動",
+    "poll.makeEventHint": "日期、地點先幫你填好，接著讓大家報名",
+    "poll.eventMade": "已經開成活動",
+    "poll.eventMadeHint": "去看誰報名了",
+    "events.pollDate": "日期還沒定？先讓大家投",
+    "events.pollPlace": "地點還沒定？先讓大家投",
+    "events.pollDateQ": "{t}哪天好？",
+    "events.pollPlaceQ": "{t}去哪裡？",
+    "evp.title": "活動與投票",
+    "evp.addEvent": "活動",
+    "evp.addPoll": "投票",
+    "evp.todo": "{n} 件等你",
+    "evp.signUp": "報名",
+    "evp.deadline": "報名到 {d}",
+    "evp.people": "{n} 人",
+    "evp.allEvents": "全部活動",
+    "evp.emptyTitle": "揪活動、做決定",
+    "evp.emptyText": "開活動讓大家報名，或發起投票決定吃哪、哪天有空",
     "poll.new": "發起投票",
     "poll.title": "投票",
     "poll.newTitle": "發起投票",
@@ -2569,7 +2598,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "0a106c1ca8", "ja": "9b8026ae6a"};
+const SB_LANG_V = {"en": "4c05c0ee98", "ja": "e5002f8f63"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

@@ -29,13 +29,13 @@
   }
   function writeCache(){
     if(!state.uid) return;
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], live: false };
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], live: false };
   let sb = null;
 
   /* ---------- 畫面 ---------- */
@@ -52,23 +52,56 @@
     fitTitles();
   }
 
-  /* 投票：最多 3 個——要你投的、等別人的、剛揭曉的（24 小時內）；其他在「全部投票」 */
+  /* 活動與投票：同一張清單，最多 4 列。
+     先放等你回的（還沒投的投票、還沒報名的活動，快截止的在前）→ 等別人的投票、你要去的活動（近的在前）→ 剛揭曉的投票。
+     活動只列還沒到、還開著報名的（已結算、取消、過了日子的在「全部活動」裡）。 */
+  const todayISO = ()=>{ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  function eventItem(e, meId){
+    const G = window.GPoll, h = G.h;
+    const regs = e.event_registrations || [];
+    const going = regs.filter((r)=> r.status === "going").length;
+    const mine = regs.find((r)=> r.member_id === meId);
+    const full = e.capacity && going >= e.capacity;
+    const expired = e.deadline && e.deadline < todayISO();
+    const st = mine && mine.status === "going" ? "in" : !mine && !full && !expired ? "todo" : "other";
+    // 還沒報名：日期和報名截止（最要緊）；已報名：日期和地點
+    const meta = (st === "todo" ? [G.dayLabel(e.event_date), e.deadline ? T("evp.deadline", { d: G.dayLabel(e.deadline, false) }) : e.location || ""]
+      : [st === "in" ? T("events.youreIn") : "", G.dayLabel(e.event_date), e.location || ""]).filter(Boolean).join(" · ");
+    const side = st === "todo" ? h("span", { class: "p-go", text: T("evp.signUp") })
+      : e.capacity ? G.ring(going, e.capacity)
+      : h("span", { class: "g-ev-n", text: T("evp.people", { n: going }) });
+    const el = h("li", { class: "p-row-li" },
+      h("a", { class: "sbs-row sbs-nav p-row is-" + (st === "todo" ? "todo" : "wait"), href: "/group/events.html?open=" + encodeURIComponent(e.id), "aria-label": e.title + "，" + meta },
+        h("span", { class: "sbs-ico", "data-c": "orange", "aria-hidden": "true" }, G.ico("calendar")),
+        h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: e.title }), h("span", { class: "sbs-hint", text: meta })),
+        side));
+    const at = Date.parse((st === "todo" && e.deadline ? e.deadline : e.event_date) + "T23:59:00");
+    return { rank: st === "todo" ? 0 : 1, at, el, todo: st === "todo" };
+  }
   function renderPolls(){
     const G = window.GPoll;
     const gq = state.active ? "&g=" + encodeURIComponent(state.active) : "";
     $("newPollBtn").href = "/group/poll.html?new=1" + gq;
-    $("pollEmpty").href = "/group/poll.html?new=1" + gq;
     $("pollsAll").href = "/group/poll.html" + (state.active ? "?g=" + encodeURIComponent(state.active) : "");
-    const list = G ? G.sort(state.polls || []) : [];
-    const shown = list.slice(0, 3);
-    $("polls").replaceChildren(...shown.map((p)=> G.row(p, "/group/poll.html?id=" + encodeURIComponent(p.id))));
+    if(!G) return;
+    const me = state.mine.find((m)=> m.group_id === state.active);
+    const today = todayISO();
+    const evs = (state.events || []).filter((e)=> e.status === "open" && e.event_date >= today).map((e)=> eventItem(e, me && me.id));
+    const polls = (state.polls || []).map((p)=>{
+      const st = G.state(p);
+      const at = st === "done" ? -Date.parse(p.closed_at || p.created_at) : p.closes_at ? Date.parse(p.closes_at) : Infinity;
+      return { rank: st === "todo" ? 0 : st === "wait" ? 1 : 2, at, el: G.row(p, "/group/poll.html?id=" + encodeURIComponent(p.id)), todo: st === "todo" };
+    });
+    const all = evs.concat(polls).sort((a, b)=> a.rank - b.rank || a.at - b.at);
+    const shown = all.slice(0, 4);
+    $("polls").replaceChildren(...shown.map((x)=> x.el));
     $("pollBox").hidden = !shown.length;
     $("pollEmpty").hidden = !!shown.length || !state.live;
-    const todo = list.filter((p)=> G && G.state(p) === "todo").length;
+    const todo = all.filter((x)=> x.todo).length;
     $("pollTodo").hidden = !todo;
-    $("pollTodo").textContent = todo ? T("poll.todoBadge", { n: todo }) : "";
-    $("pollsAll").hidden = !list.length;
-    $("pollsAll").textContent = list.length > shown.length ? T("poll.allMore", { n: list.length - shown.length }) : T("poll.all");
+    $("pollTodo").textContent = todo ? T("evp.todo", { n: todo }) : "";
+    $("pollsAll").hidden = !(state.polls || []).length;
+    $("pollsAll").textContent = T("poll.all");
   }
 
   // 標題不換行：放不下時先把字縮小（最小到原本的 62%），還是放不下才用「…」
@@ -279,15 +312,18 @@
 
   /* ---------- 讀資料 ---------- */
   async function loadGroup(gid){
-    const [people, trips, polls] = await Promise.all([
+    const [people, trips, polls, events] = await Promise.all([
       sb.from("members").select("name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
       sb.from("trips").select("slug, title, path, start_date, end_date, archived_at").eq("group_id", gid),
       sb.rpc("group_polls", { p_group_id: gid, p_closed: false }),
+      sb.from("events").select("id, title, event_date, location, capacity, deadline, status, event_registrations(member_id, status)")
+        .eq("group_id", gid).eq("status", "open").gte("event_date", todayISO()).order("event_date", { ascending: true }).limit(20),
       loadBalance(gid)
     ]);
     state.people = people.data || [];
     state.trips = trips.error ? null : (trips.data || []);
     state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
+    state.events = events.error || !Array.isArray(events.data) ? [] : events.data;
   }
   async function loadBalance(gid){
     const me = state.mine.find((m)=> m.group_id === gid);
@@ -308,7 +344,8 @@
     if(liveCh){ sb.removeChannel(liveCh); liveCh = null; }
     const poke = ()=>{ clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 500); };
     const on = (table)=> ["postgres_changes", { event: "*", schema: "public", table, filter: "group_id=eq." + gid }, poke];
-    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).on(...on("polls")).subscribe();
+    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).on(...on("polls")).on(...on("events"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "event_registrations" }, poke).subscribe();   // 報名表沒有 group_id；看得到的只有自己群組的（RLS）
   }
   async function liveRefresh(){
     if(!state.live || !state.active) return;
@@ -346,6 +383,14 @@
     renderAll();
     liveGroup(gid);
     quickPrepare();
+    bell();
+  }
+  // 通知鈴鐺：通知是跟著「這個群組裡的你」的，換群組就換一份
+  function bell(){
+    const me = state.mine.find((m)=> m.group_id === state.active);
+    if(!me || typeof initNotificationBell !== "function") return;
+    window.myMember = Object.assign({}, window.myMember || {}, { id: me.id, group_id: me.group_id });
+    initNotificationBell(sb, window.myMember).catch(()=>{});
   }
 
   async function onSignedIn(user, ctx){
@@ -366,6 +411,7 @@
       state.live = true;
       writeCache();
       renderAll();
+      bell();
       $("home").setAttribute("aria-busy", "false");
       lastLive = Date.now();
       liveGroup(state.active);

@@ -8,10 +8,7 @@
   let events = [], regs = [];
   let closingEvent = null;
 
-  $("backBtn").addEventListener("click", () => {
-    if(history.length > 1) history.back();
-    else location.href = "summary.html";
-  });
+  // 活動在群組首頁底下（/group/events.html）；返回就是回群組首頁的連結
 
   const money = (code, amount) => {
     const c = CURRENCIES.find(x => x.code === code);
@@ -102,7 +99,7 @@
       <div class="ev-extra">
         ${open ? `<button type="button" class="ev-link-btn" data-act="calendar"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span>${escapeHtml(t("events.addToCalendar"))}</button>` : `<button type="button" class="ev-link-btn" data-act="again">${escapeHtml(t("events.runAgain"))}</button>`}
       </div>
-      ${e.expense_id ? `<a class="ev-view" href="currency.html?c=${encodeURIComponent(e.currency)}&openExpense=${encodeURIComponent(e.expense_id)}">${escapeHtml(t("events.viewExpense"))} ›</a>` : ""}
+      ${e.expense_id ? `<a class="ev-view" href="/splitbill/currency.html?c=${encodeURIComponent(e.currency)}&openExpense=${encodeURIComponent(e.expense_id)}">${escapeHtml(t("events.viewExpense"))} ›</a>` : ""}
       <div class="msg" data-msg></div>
     </article>`;
   }
@@ -522,7 +519,18 @@
     refreshForm();
     showModal($("eventFormModal"));
   }
-  $("eventAddBtn").addEventListener("click", () => openForm(null));
+  // 從投票結果開的活動（?new=1&poll=…）：建好之後記到那個投票上
+  let fromPoll = null;
+  $("eventAddBtn").addEventListener("click", () => { fromPoll = null; openForm(null); });
+  // 「日期／地點還沒定？」：先去發起投票，問題用活動名稱帶過去
+  function pollFirst(kind){
+    const name = $("evTitle").value.trim();
+    const q = new URLSearchParams({ new: "1", kind, g: myMember.group_id });
+    if(name) q.set("title", t(kind === "date" ? "events.pollDateQ" : "events.pollPlaceQ", { t: name }));
+    location.href = "/group/poll.html?" + q.toString();
+  }
+  $("evDatePoll")?.addEventListener("click", (ev) => { ev.preventDefault(); pollFirst("date"); });
+  $("evPlacePoll")?.addEventListener("click", (ev) => { ev.preventDefault(); pollFirst("place"); });
   $("eventFormClose").addEventListener("click", () => hideModal($("eventFormModal")));
   $("eventFormSubmit").addEventListener("click", async () => {
     const msg = $("eventFormMsg");
@@ -543,11 +551,15 @@
     };
     const btn = $("eventFormSubmit");
     btn.disabled = true;
-    const { error } = editingEventId
+    const { data: saved, error } = editingEventId
       ? await sb.from("events").update(fields).eq("id", editingEventId)
-      : await sb.from("events").insert({ ...fields, group_id: myMember.group_id, created_by: myMember.id });
+      : await sb.from("events").insert({ ...fields, group_id: myMember.group_id, created_by: myMember.id }).select("id").single();
     btn.disabled = false;
     if(error) return fail(t("settings.msg.saveFailedRetry"));
+    if(!editingEventId && fromPoll && saved && saved.id){
+      try{ await sb.rpc("link_poll_event", { p_poll: fromPoll, p_event: saved.id }); }catch(e){}
+      fromPoll = null;
+    }
     hideModal($("eventFormModal"));
     await load();
   });
@@ -632,7 +644,8 @@
   (async function boot(){
     const { data:{ session } } = await sb.auth.getSession();
     if(!session || !session.user){
-      location.href = "index.html?redirect=events.html";
+      try{ localStorage.setItem("splitbill-post-login-redirect", location.pathname + location.search); }catch(e){}
+      location.href = "/group/index.html";
       return;
     }
     const result = await loadGroupMembers(sb, session.user, false);
@@ -641,7 +654,7 @@
     memberById = result.memberById;
     window.myMember = myMember;
     window.memberRows = memberRows;
-    if(!myMember){ location.href = "summary.html"; return; }
+    if(!myMember){ location.href = "/group/index.html"; return; }
     // 通知鈴鐺：這頁原本有位子但沒開，現在跟首頁一樣可以看通知
     if(typeof initNotificationBell === "function") initNotificationBell(sb, myMember).catch(() => {});
     try{
@@ -658,6 +671,18 @@
     try{ localStorage.setItem("splitbill-events-seen-" + myMember.group_id, new Date().toISOString()); }catch(e){}
     sbEnablePullToRefresh(load);
     // 從通知點進來的（?open=活動id）：捲到那張活動卡、閃一下；已結束的活動先把「過去的活動」展開
+    // 從群組首頁的「＋ 活動」來的（?new=1）：直接打開開活動的表單
+    // 從投票結果來的會帶 title、date、location、poll：先填好
+    const qs = new URLSearchParams(location.search);
+    if(qs.get("new") === "1"){
+      openForm(null);
+      if(qs.get("title")) $("evTitle").value = qs.get("title").slice(0, 80);
+      if(/^\d{4}-\d\d-\d\d$/.test(qs.get("date") || "") && qs.get("date") >= today()) $("evDate").value = qs.get("date");
+      if(qs.get("location")) $("evLocation").value = qs.get("location").slice(0, 120);
+      fromPoll = qs.get("poll") || null;
+      refreshForm();
+      history.replaceState(null, "", location.pathname);
+    }
     const openId = new URLSearchParams(location.search).get("open");
     if(openId){
       const card = document.querySelector('.ev-card[data-id="' + CSS.escape(openId) + '"]');

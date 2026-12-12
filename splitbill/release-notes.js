@@ -8,6 +8,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1022",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "活動搬到群組首頁了：跟投票放在同一區「活動與投票」，還沒報名的活動和還沒投的投票排最前面，按「報名」直接到那個活動",
+      "首頁可以直接開活動或發起投票；有人報名、改活動時首頁會馬上更新。Splitbill 裡的活動入口拿掉了，活動的通知點了會到群組首頁的活動",
+      "新的「挑地點」投票，每個選項旁邊可以直接開地圖；投票平手時，發起人可以擲骰子決定，大家看到同一個結果",
+      "投票結束後可以「用這個結果開活動」，日期、地點先填好；開活動時日期或地點還沒定，也可以先讓大家投",
+      "群組首頁右上角有通知鈴鐺了；「全部活動」和「全部投票」放在同一頁，上面切換"
+    ],
+    "ja": [
+      "イベントがグループのホームに移りました。投票と同じ「イベントと投票」にまとまり、まだ返事していないイベントと投票がいちばん上に並びます",
+      "ホームから直接イベントや投票を作成できます。誰かが参加・変更するとホームがすぐ更新されます。Splitbill からイベントの入口はなくなり、イベントの通知はグループのイベントページで開きます",
+      "新しく「場所を決める」投票が使えます。選択肢の横から地図を開けます。同点のときは作成者がサイコロで決められ、全員に同じ結果が表示されます",
+      "投票が終わったら「この結果でイベントを作る」で日にちや場所を入れた状態で作成できます。イベント作成時に日にちや場所が未定なら、先に投票もできます",
+      "グループのホーム右上に通知ベルが付きました。「すべてのイベント」と「すべての投票」は同じページで切り替えられます"
+    ],
+    "en": [
+      "Events moved to the group home: they sit with polls under “Events & polls”, with events you haven’t answered and polls you haven’t voted on first — tap Join to go straight to the event",
+      "Start an event or a poll right from the home; it updates the moment someone joins or edits an event. Splitbill no longer has its own Events entry; event notifications open the group’s events page",
+      "New “Pick a place” polls with a map button next to each option; when a poll ties, the person who started it can roll the dice and everyone sees the same result",
+      "When a poll ends, “Make an event from this” fills in the date or place; while creating an event you can also put the date or place to a vote first",
+      "The group home has a notification bell, and all events and all polls now share one page with tabs"
+    ]
+  },
+  {
     version: "1021",
     date: "2026-12-12",
     "zh-Hant": [

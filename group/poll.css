@@ -261,3 +261,33 @@ html body .p-submit{ display:flex; align-items:center; justify-content:center; g
 /* 「只放週末」：勾選框跟字同一行 */
 html body .p-field > label.p-check{ display:inline-flex; align-items:center; gap:8px; margin:12px 6px 0; font-size:14px; font-weight:600; color:var(--ink); }
 html body .p-check input[type="checkbox"]{ flex:none; width:20px; height:20px; min-height:0; margin:0; padding:0; accent-color:var(--p-acc); }
+
+/* ---------- 三種投票（選項、日期、地點）：手機一種一列，寬一點才三張並排 ---------- */
+.p-kinds{ grid-template-columns:minmax(0, 1fr); gap:8px; }
+html body .p-kind{ padding:12px 14px; }
+@media (min-width: 560px){ .p-kinds{ grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; } html body .p-kind{ padding:14px; } }
+
+/* ---------- 地點投票：選項旁的地圖鈕 ---------- */
+.p-opt-wrap{ display:flex; gap:8px; align-items:stretch; }
+.p-opt-wrap > .p-opt{ flex:1; min-width:0; }
+.p-map{ flex:none; display:grid; place-items:center; width:48px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); color:var(--p-acc); font-size:18px; text-decoration:none; }
+.p-map:hover{ border-color:color-mix(in srgb, var(--p-acc) 45%, var(--card-border)); }
+.p-map:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
+
+/* ---------- 平手擲骰子 ---------- */
+html body .p-dice-btn{ display:inline-flex; align-items:center; gap:6px; width:auto; min-height:40px; margin:10px 0 0; padding:0 16px; border-radius:999px; font-size:14.5px; }
+html body .p-opt.is-dice{ border-color:var(--p-acc); background:color-mix(in srgb, var(--p-acc) 14%, var(--card)); }
+.p-result.is-dice{ border-color:color-mix(in srgb, var(--p-acc) 30%, var(--card-border)); background:color-mix(in srgb, var(--p-acc) 8%, var(--card)); }
+.p-result.is-dice .p-trophy{ background:var(--p-acc); }
+.p-result.is-dice .p-result-k{ color:var(--p-acc); }
+@media (prefers-reduced-motion: no-preference){
+  .p-result.is-dice-landed .p-trophy{ animation:p-dice-land .9s cubic-bezier(0.16, 1, 0.3, 1); }
+  .p-result.is-dice-landed .p-result-v{ animation:p-dice-word .6s .35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+}
+@keyframes p-dice-land{ 0%{ transform:rotate(-200deg) scale(.6); } 100%{ transform:none; } }
+@keyframes p-dice-word{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+
+/* ---------- 用結果開活動／已開成活動 ---------- */
+html body .p-evlink{ border:1px solid var(--card-border); border-radius:16px; background:var(--card); text-decoration:none; }
+html body .p-evlink:not(.is-done){ border-style:dashed; border-color:color-mix(in srgb, var(--g-orange, #E8833A) 55%, var(--card-border)); }
+html body .p-evlink{ margin-bottom:12px; }

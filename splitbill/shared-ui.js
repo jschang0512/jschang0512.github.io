@@ -745,7 +745,7 @@ async function initNotificationBell(sb, myMember){
   const NOTIF_KIND = { expenses_insert: "add", expenses_update: "edit", recurring_generated: "repeat",
     repayments_insert: "repay", repayments_update: "repay", debt_reminder: "remind", event_created: "add",
     recurring_upcoming: "repeat", recurring_need_amount: "repeat", expense_comment: "comment", repayment_disputed: "remind",
-    member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", poll_created: "poll", poll_reminder: "remind" };
+    member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", poll_created: "poll", poll_reminder: "remind", poll_dice: "poll" };
   const NOTIF_ICON = { poll: "list", add: "receipt", edit: "pencil", repeat: "repeat", repay: "swap", remind: "bell", comment: "message", claim: "users", other: "bell" };
   // 別人替我記的還款，通知上直接放「收到了／還沒收到」（還款 id → 目前狀態）
   let notifRepayStatus = {};
@@ -756,22 +756,22 @@ async function initNotificationBell(sb, myMember){
     const enc = encodeURIComponent;
     if(table === "expenses" && id){
       const { data: exp } = await sb.from("expenses").select("currency").eq("id", id).maybeSingle();
-      if(exp && exp.currency) location.href = `currency.html?c=${enc(exp.currency)}&openExpense=${enc(id)}${n.type === "expense_comment" ? "&comments=1" : ""}`;
+      if(exp && exp.currency) location.href = `/splitbill/currency.html?c=${enc(exp.currency)}&openExpense=${enc(id)}${n.type === "expense_comment" ? "&comments=1" : ""}`;
       else if(window.showToast) showToast(t("shared.notifTargetGone"));
     } else if(table === "repayments" && id){
       const { data: rep } = await sb.from("repayments").select("currency").eq("id", id).maybeSingle();
-      if(rep && rep.currency) location.href = `currency.html?c=${enc(rep.currency)}&openRepayment=${enc(id)}`;
+      if(rep && rep.currency) location.href = `/splitbill/currency.html?c=${enc(rep.currency)}&openRepayment=${enc(id)}`;
       else if(window.showToast) showToast(t("shared.notifTargetGone"));
     } else if(table === "recurring_expenses" && id){
-      location.href = `recurring.html?${n.type === "recurring_need_amount" ? "fill" : "show"}=${enc(id)}`;
+      location.href = `/splitbill/recurring.html?${n.type === "recurring_need_amount" ? "fill" : "show"}=${enc(id)}`;
     } else if(table === "member_claims"){
-      location.href = "settings.html#claim";
+      location.href = "/splitbill/settings.html#claim";
     } else if(table === "polls" && id){
       location.href = "/group/poll.html?id=" + enc(id);
     } else if(table === "events"){
-      location.href = "events.html" + (id ? "?open=" + enc(id) : "");
+      location.href = "/group/events.html" + (id ? "?open=" + enc(id) : "");
     } else if(n.type === "debt_reminder" && id && n.params && n.params.currency){
-      location.href = `currency.html?c=${enc(n.params.currency)}&pay=${enc(id)}`;
+      location.href = `/splitbill/currency.html?c=${enc(n.params.currency)}&pay=${enc(id)}`;
     }
   }
   async function markRead(id){
@@ -1689,7 +1689,7 @@ window.sbRenderLatestNotes = sbRenderLatestNotes;
 (function initWhatsNew(){
   if(typeof APP_VERSION === "undefined") return;
   const page = location.pathname.split("/").pop() || "index.html";
-  if(!["summary.html", "currency.html", "settings.html", "events.html", "recurring.html", "recap.html"].includes(page)) return;
+  if(!["summary.html", "currency.html", "settings.html", "recurring.html", "recap.html"].includes(page) || !/\/splitbill\//.test(location.pathname)) return;
   let seen = null;
   try { seen = localStorage.getItem(SB_SEEN_VERSION_KEY); } catch(e){ return; }
   if(seen === APP_VERSION) return;
@@ -1937,7 +1937,6 @@ document.addEventListener("click", e => {
           (typeof currencyFlagImgHTML === "function" && currencyFlagImgHTML(c.code)) || sbIcon("globe"), c.label, `<span class="sb-side-bal" data-bal="${c.code}"></span>`) + (c.code === curCode ? subHTML : "")).join("")}
       <p class="sb-side-label">${escapeHtml(t("nav.tools"))}</p>
       ${link("recurring.html", "recurring", sbIcon("repeat"), t("recurring.title"))}
-      ${link("events.html", "events", sbIcon("calendar"), t("events.title"))}
       ${typeof recapYearFor === "function" && recapYearFor(new Date()) ? link("recap.html", "recap", sbIcon("sparkle"), t("nav.recap")) : ""}
       <div class="sb-side-profile"><div class="sb-side-profile-me"></div></div>
       <button type="button" class="sb-side-notif" hidden><span class="sb-side-ico">${sbIcon("bell")}</span><span class="sb-side-text">${escapeHtml(t("shared.notifLabel"))}</span><span class="sb-side-badge" hidden></span></button>
@@ -2002,7 +2001,7 @@ document.addEventListener("click", e => {
     });
     // 首頁上「活動」捷徑的未看數字，選單上也顯示一份
     const src = document.getElementById("homeEventsBadge");
-    const evLink = nav.querySelector('a[href="events.html"]');
+    const evLink = nav.querySelector('a[href="/group/events.html"]');
     if(src && evLink){
       const badge = document.createElement("span");
       badge.className = "sb-side-badge";
