@@ -96,6 +96,7 @@
           <button type="button" class="ev-link-btn is-quiet" data-act="cancel">${escapeHtml(t("events.cancel"))}</button>
         </div>` : ""}
       </div>` : ""}
+      ${open ? `<div class="ev-list-slot" data-list="${e.id}"></div>` : ""}
       <div class="ev-extra">
         ${open ? `<button type="button" class="ev-link-btn" data-act="calendar"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span>${escapeHtml(t("events.addToCalendar"))}</button>` : `<button type="button" class="ev-link-btn" data-act="again">${escapeHtml(t("events.runAgain"))}</button>`}
       </div>
@@ -136,6 +137,30 @@
     $("eventEmpty").classList.toggle("hidden", !!active.length);
     $("eventPast").classList.toggle("hidden", !past.length);
     $("eventPastTitle").textContent = t("events.pastCount", { n: past.length });
+    mountLists();
+  }
+  // 「要帶什麼」：每張還開著的活動卡一份共用清單（../group/lists.js）。重畫卡片時把同一份搬回去，不重讀、不閃
+  const listBoxes = {};
+  function mountLists(){
+    if(!window.GList) return;
+    document.querySelectorAll(".ev-list-slot[data-list]").forEach(slot => {
+      const id = slot.dataset.list;
+      let box = listBoxes[id];
+      if(!box){
+        box = listBoxes[id] = document.createElement("details");
+        box.className = "ev-listbox";
+        const sum = document.createElement("summary");
+        const lab = document.createElement("span");
+        lab.textContent = t("events.listTitle");
+        const cnt = document.createElement("span");
+        cnt.className = "ev-listbox-n";
+        sum.append(lab, cnt);
+        const inner = document.createElement("div");
+        box.append(sum, inner);
+        GList.mount(inner, { kind: "event", target: id, compact: true, onCount: (n, d) => { cnt.textContent = n ? d + " / " + n : ""; } });
+      }
+      slot.replaceChildren(box);
+    });
   }
 
   async function load(){

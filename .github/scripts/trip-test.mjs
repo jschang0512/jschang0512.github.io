@@ -725,6 +725,80 @@ await test('polls: a place poll ties, the starter rolls the dice, the result ope
   } finally { await p.close(); }
 });
 
+// 共用清單的假資料庫：list_items / list_add / list_update
+function listEngine(me = 'm1') {
+  const items = [];
+  let n = 0;
+  return { items, rpc: {
+    list_items: () => ({ me, members: [{ id: 'm1', name: '甲' }, { id: 'm2', name: '乙' }, { id: 'm3', name: '丙' }], items: items.map((x) => ({ ...x })) }),
+    list_add: (b) => { const id = 'c' + (++n); items.push({ id, label: b.p_label, claimed_by: b.p_claim ? me : null, done: false, by: me, kind: b.p_kind, target: b.p_target }); return id; },
+    list_update: (b) => { const i = items.find((x) => x.id === b.p_item); if (!i) return 'GONE';
+      if (b.p_action === 'claim') { if (i.claimed_by && i.claimed_by !== me) return 'TAKEN'; i.claimed_by = me; }
+      else if (b.p_action === 'unclaim') i.claimed_by = null; else if (b.p_action === 'done') i.done = true; else if (b.p_action === 'undone') i.done = false;
+      else if (b.p_action === 'remove') items.splice(items.indexOf(i), 1); return 'OK'; } } };
+}
+const dayAhead = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+await test('group home: recent activity lists who did what', async () => {
+  const server = pollServer();
+  const now = Date.now();
+  server.rpc.group_activity = () => [
+    { t: 'expense', at: new Date(now - 5 * 60000).toISOString(), who: 'm2', title: '晚餐', amount: 1200, currency: 'TWD', id: 'x1' },
+    { t: 'join', at: new Date(now - 3 * 3600000).toISOString(), who: 'm3', title: '燒肉', id: 'e1' },
+    { t: 'poll', at: new Date(now - 2 * 86400000).toISOString(), who: 'm1', title: '吃哪家', id: 'p1' }];
+  server.rest = { events: () => [] };
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#actList .g-act-row', { timeout: 15000 });
+    const st = await p.evaluate(() => ({
+      act: [...document.querySelectorAll('#actList .g-act-row')].map((a) => [a.querySelector('.g-act-txt').textContent, a.getAttribute('href'), a.querySelector('time').textContent]),
+      amt: (document.querySelector('#actList .g-act-amt') || {}).textContent, more: document.getElementById('actMore').hidden, sec: document.getElementById('actSec').hidden }));
+    ok(!st.sec && st.act.length === 3 && st.act[0][0] === '乙 記了「晚餐」' && st.act[0][1] === '/splitbill/currency.html?c=TWD&openExpense=x1' && st.act[0][2] === '5 分鐘前', 'expense line: ' + JSON.stringify(st.act[0]));
+    ok(st.act[1][0] === '丙 報名「燒肉」' && st.act[1][2] === '3 小時前' && st.act[2][0] === '甲 發起投票「吃哪家」' && st.act[2][1] === '/group/poll.html?id=p1' && st.act[2][2] === '2 天前', 'join and poll lines: ' + JSON.stringify(st.act));
+    ok(/1,200/.test(st.amt || '') && st.more, 'amount shown, no "more" for three: ' + JSON.stringify(st));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.close(); }
+});
+
+await test('events: each open event has a shared bring-list — add, claim, and the count shows on the card', async () => {
+  const server = pollServer(), L = listEngine();
+  Object.assign(server.rpc, L.rpc);
+  server.rest = {
+    events: () => [{ id: 'e5', group_id: 'g1', title: '烤肉', event_date: dayAhead(3), location: null, note: null, currency: 'TWD', fee_mode: 'per_person', fee_amount: 300, capacity: null, deadline: null, status: 'open', created_by: 'm1' }],
+    event_registrations: () => [{ event_id: 'e5', member_id: 'm1', status: 'going' }] };
+  const p = await openStubbed('/group/events.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('.ev-card[data-id="e5"] .ev-listbox', { timeout: 15000 });
+    await p.click('.ev-card[data-id="e5"] .ev-listbox > summary');
+    await p.fill('.ev-card[data-id="e5"] .gl-in', '木炭');
+    await p.press('.ev-card[data-id="e5"] .gl-in', 'Enter');
+    await p.waitForSelector('.ev-card[data-id="e5"] .gl-item', { timeout: 8000 });
+    await p.click('.ev-card[data-id="e5"] .gl-btn.is-claim');
+    await p.waitForFunction(() => document.querySelector('.ev-card[data-id="e5"] .gl-who'), null, { timeout: 8000 });
+    ok(L.items.length === 1 && L.items[0].label === '木炭' && L.items[0].kind === 'event' && L.items[0].target === 'e5' && L.items[0].claimed_by === 'm1', 'item added and claimed: ' + JSON.stringify(L.items));
+    ok(/0 \/ 1/.test(await p.textContent('.ev-card[data-id="e5"] .ev-listbox-n')), 'count on the summary');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.close(); }
+});
+
+await test('trip page: signed-in members get a shared bring-list under the packing list', async () => {
+  const server = fresh(), L = listEngine();
+  server.trip = { version: 3, data: {}, can_edit: true };
+  server.rpc = L.rpc;
+  const p = await openStubbed('/trip/' + TRIPS[0] + '/schedule.html#packing', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#page-packing .gl', { timeout: 15000 });
+    await p.fill('#page-packing .gl-in', '延長線');
+    await p.click('#page-packing .gl-add .gl-btn');
+    await p.waitForSelector('#page-packing .gl-item', { timeout: 8000 });
+    await p.click('#page-packing .gl-check');
+    await p.waitForSelector('#page-packing .gl-item.is-done', { timeout: 8000 });
+    ok(L.items[0].kind === 'trip' && L.items[0].target === TRIPS[0] && L.items[0].done, 'trip item: ' + JSON.stringify(L.items));
+    ok(/1 \/ 1/.test(await p.textContent('#page-packing .gl-prog')), 'progress');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
 await test('polls: start a blind poll, vote, the rest vote, and the result is revealed; the group home lists it', async () => {
   const server = pollServer(), db = server.db;
   const p = await openStubbed('/group/index.html', true, server, { signedIn: true });

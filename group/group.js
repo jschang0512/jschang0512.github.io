@@ -29,13 +29,13 @@
   }
   function writeCache(){
     if(!state.uid) return;
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], live: false };
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], live: false };
   let sb = null;
 
   /* ---------- 畫面 ---------- */
@@ -49,6 +49,7 @@
     renderBalance();
     renderTrips();
     renderPolls();
+    renderActivity();
     fitTitles();
   }
 
@@ -103,6 +104,57 @@
     $("pollsAll").hidden = !(state.polls || []).length;
     $("pollsAll").textContent = T("poll.all");
   }
+
+  /* 最近動態：30 天內誰記帳、還款、開活動、報名、發起投票（group_activity；改行程太瑣碎，不列），先顯示 5 筆 */
+  let actOpen = false;
+  function ago(iso){
+    const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    return m < 1 ? T("act.now") : m < 60 ? T("act.min", { n: m }) : m < 1440 ? T("act.hour", { n: Math.floor(m / 60) }) : T("act.day", { n: Math.floor(m / 1440) });
+  }
+  function actMoney(amount, code){
+    const c = typeof CURRENCIES !== "undefined" ? CURRENCIES.find((x)=> x.code === code) : null;
+    return (c ? c.symbol : (code || "") + " ") + (typeof formatAmt === "function" ? formatAmt(Number(amount) || 0) : String(amount));
+  }
+  function actLine(text, vars){
+    // 名字和標題加粗：先把模板切開，再放進去（全部用 textContent）
+    const out = [];
+    String(text).split(/(\{\w+\})/).forEach((part)=>{
+      const k = part.match(/^\{(\w+)\}$/);
+      if(k && k[1] in vars) out.push(k[1] === "x" ? vars.x : h("b", { text: vars[k[1]] })); else if(part) out.push(part);
+    });
+    return out;
+  }
+  function renderActivity(){
+    const list = state.act || [];
+    const sec = $("actSec");
+    if(!sec) return;
+    sec.hidden = !state.live && !list.length;
+    const people = new Map((state.people || []).map((p)=> [p.id, p]));
+    const nameOf = (id)=>{ const p = people.get(id); return p ? (p.nickname || p.name || "?") : "?"; };
+    const enc = encodeURIComponent;
+    const rows = list.slice(0, actOpen ? 12 : 5).map((a)=>{
+      const who = nameOf(a.who);
+      const p = people.get(a.who);
+      const vars = { who, x: a.title || "", to: nameOf(a.to) };
+      const key = { expense: "act.expense", repay: "act.repay", event: "act.event", join: "act.join", poll: "act.poll" }[a.t];
+      if(!key) return null;
+      const href = a.t === "expense" ? "/splitbill/currency.html?c=" + enc(a.currency || "TWD") + "&openExpense=" + enc(a.id)
+        : a.t === "repay" ? "/splitbill/currency.html?c=" + enc(a.currency || "TWD") + "&openRepayment=" + enc(a.id)
+        : a.t === "event" || a.t === "join" ? "/group/events.html?open=" + enc(a.id)
+        : a.t === "poll" ? "/group/poll.html?id=" + enc(a.id) : null;
+      const url = p && typeof p.avatar_url === "string" && /^https:\/\//.test(p.avatar_url) ? p.avatar_url : "";
+      const av = h("span", { class: "g-act-av", "data-c": tintOf(who), "aria-hidden": "true" }, url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : initials(who));
+      const side = h("span", { class: "g-act-side" }, a.amount != null ? h("span", { class: "g-act-amt", text: actMoney(a.amount, a.currency) }) : null, h("time", { datetime: a.at, text: ago(a.at) }));
+      const body = [av, h("span", { class: "g-act-txt" }, ...actLine(T(key), vars)), side];
+      return h("li", null, href ? h("a", { class: "g-act-row", href }, ...body) : h("div", { class: "g-act-row" }, ...body));
+    }).filter(Boolean);
+    $("actList").replaceChildren(...(rows.length ? rows : [h("li", null, h("div", { class: "g-act-row sbs-hint", text: T("act.empty") }))]));
+    const more = $("actMore");
+    more.hidden = list.length <= 5;
+    more.textContent = actOpen ? T("act.less") : T("act.more");
+    more.setAttribute("aria-expanded", actOpen ? "true" : "false");
+  }
+  document.addEventListener("click", (e)=>{ if(e.target.closest && e.target.closest("#actMore")){ actOpen = !actOpen; renderActivity(); } });
 
   // 標題不換行：放不下時先把字縮小（最小到原本的 62%），還是放不下才用「…」
   function fit(el){
@@ -312,18 +364,20 @@
 
   /* ---------- 讀資料 ---------- */
   async function loadGroup(gid){
-    const [people, trips, polls, events] = await Promise.all([
-      sb.from("members").select("name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
+    const [people, trips, polls, events, act] = await Promise.all([
+      sb.from("members").select("id, name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
       sb.from("trips").select("slug, title, path, start_date, end_date, archived_at").eq("group_id", gid),
       sb.rpc("group_polls", { p_group_id: gid, p_closed: false }),
       sb.from("events").select("id, title, event_date, location, capacity, deadline, status, event_registrations(member_id, status)")
         .eq("group_id", gid).eq("status", "open").gte("event_date", todayISO()).order("event_date", { ascending: true }).limit(20),
+      sb.rpc("group_activity", { p_group_id: gid, p_limit: 12 }),
       loadBalance(gid)
     ]);
     state.people = people.data || [];
     state.trips = trips.error ? null : (trips.data || []);
     state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
     state.events = events.error || !Array.isArray(events.data) ? [] : events.data;
+    state.act = act.error || !Array.isArray(act.data) ? [] : act.data;
   }
   async function loadBalance(gid){
     const me = state.mine.find((m)=> m.group_id === gid);

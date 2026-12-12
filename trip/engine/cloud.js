@@ -351,12 +351,35 @@
     return false;
   }
   const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  /* 「大家一起帶」：群組成員共用的清單（誰帶什麼、認領），放在行李清單頁最下面。
+     元件在 /group/lists.js，資料在群組的資料庫，不是群組成員就不顯示。
+     頁面被重畫（別人改了行程）時，把同一份搬回去，不重讀 */
+  function groupList(){
+    if(shared && !slug) return;
+    const holder = document.createElement("div");
+    holder.className = "trip-glist";
+    const place = ()=>{ const pg = document.getElementById("page-packing"); if(pg && holder.parentNode !== pg) pg.append(holder); };
+    const go = ()=>{
+      if(!window.GList) return;
+      place();
+      window.GList.mount(holder, { kind: "trip", target: slug, title: "大家一起帶", hint: "共用的東西（帳篷、延長線、藥）誰帶，認領了大家都看得到" });
+      const main = document.getElementById("main");
+      if(main && "MutationObserver" in window) new MutationObserver(()=>{ if(!holder.isConnected) place(); }).observe(main, { childList: true, subtree: true });
+    };
+    if(window.GList){ go(); return; }
+    const sc = document.createElement("script");
+    sc.src = "/group/lists.js";
+    sc.async = true;
+    sc.onload = go;
+    document.head.appendChild(sc);
+  }
   function afterEngine(){
     const unlock = document.getElementById("contactsUnlock");
     if(unlock) unlock.addEventListener("click", ()=> unlockContacts(unlock));
     liveNote();
     if(!slug || !signedIn()) return;
     if("requestIdleCallback" in window) requestIdleCallback(listenLive, { timeout: 5000 }); else setTimeout(listenLive, 2000);
+    groupList();
     document.querySelectorAll('.day-page[id^="day-"] .day-head').forEach((head)=>{
       const idx = Number(head.parentElement.id.slice(4));
       head.classList.add("has-edit");

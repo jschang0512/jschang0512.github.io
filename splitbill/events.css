@@ -58,3 +58,14 @@ html body .ev-faces .is-new{ animation:sbFaceIn .35s cubic-bezier(.16,1,.3,1) bo
   html body .ev-bar i{ transition:none; }
   html body .ev-faces .is-new{ animation:none; }
 }
+
+/* 活動卡上的「要帶什麼」（../group/lists.js），收合起來，點開才看清單 */
+html body .ev-listbox{ margin:12px 0 0; border-top:1px solid var(--card-border); }
+html body .ev-listbox > summary{ display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; list-style:none; font-size:14px; font-weight:700; color:var(--ink); }
+html body .ev-listbox > summary::-webkit-details-marker{ display:none; }
+html body .ev-listbox > summary::after{ content:"›"; margin-left:auto; color:var(--ink-soft); font-size:18px; line-height:1; transform:rotate(90deg); transition:transform .18s ease; }
+html body .ev-listbox[open] > summary::after{ transform:rotate(-90deg); }
+html body .ev-listbox > summary:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:8px; }
+html body .ev-listbox-n{ font-size:12.5px; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+
+@media (prefers-reduced-motion: reduce){ html body .ev-listbox > summary::after{ transition:none; } }

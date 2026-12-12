@@ -745,7 +745,7 @@ async function initNotificationBell(sb, myMember){
   const NOTIF_KIND = { expenses_insert: "add", expenses_update: "edit", recurring_generated: "repeat",
     repayments_insert: "repay", repayments_update: "repay", debt_reminder: "remind", event_created: "add",
     recurring_upcoming: "repeat", recurring_need_amount: "repeat", expense_comment: "comment", repayment_disputed: "remind",
-    member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", poll_created: "poll", poll_reminder: "remind", poll_dice: "poll" };
+    member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", poll_created: "poll", poll_reminder: "remind", poll_dice: "poll", event_tomorrow: "add", event_deadline: "remind" };
   const NOTIF_ICON = { poll: "list", add: "receipt", edit: "pencil", repeat: "repeat", repay: "swap", remind: "bell", comment: "message", claim: "users", other: "bell" };
   // 別人替我記的還款，通知上直接放「收到了／還沒收到」（還款 id → 目前狀態）
   let notifRepayStatus = {};

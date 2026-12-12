@@ -8,6 +8,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1023",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "活動卡片下面多了「要帶什麼」：大家一起列清單，按「我來」就認領，準備好打勾。旅遊行程的行李清單頁最下面也有一份「大家一起帶」",
+      "群組首頁多了「最近動態」：誰記了帳、還款、報名、發起投票，一眼看完",
+      "活動前一天會提醒有報名的人；報名截止當天，會提醒還沒回覆的人"
+    ],
+    "ja": [
+      "イベントのカードに「持ち物」リストができました。「担当する」で引き受け、準備できたらチェック。旅程の持ち物ページの一番下にも、みんなで使うリストがあります",
+      "グループのホームに「最近のできごと」：誰が記録・返済・参加・投票作成したかが一目でわかります",
+      "イベントの前日に参加者へ、申込締切の当日にまだ返事していない人へお知らせします"
+    ],
+    "en": [
+      "Events now have a “Who brings what” list: tap “I’ll do it” to claim something and tick it when it’s ready. Trip packing pages have a shared list at the bottom too",
+      "The group home shows recent activity: who added expenses, paid back, signed up or started polls",
+      "People who signed up get a reminder the day before an event, and anyone who hasn’t answered gets one on the sign-up deadline"
+    ]
+  },
+  {
     version: "1022",
     date: "2026-12-12",
     "zh-Hant": [

@@ -120,7 +120,8 @@
       claimNo: "建群人沒有同意你認領「{ph}」", claimNoBody: "可以先跟建群人確認一下",
       claimDone: "{actor}認領了「{ph}」", claimDoneBody: "之前記在「{ph}」的帳都算到{actor}身上了・72 小時內可以取消",
       claimUndo: "{actor}取消認領「{ph}」", claimUndoBody: "「{ph}」的帳已經還原",
-      pollNew: "{actor}發起了投票", pollRemind: "{actor}提醒你投票", pollDice: "{actor}擲骰子決定了：{winner}"
+      pollNew: "{actor}發起了投票", pollRemind: "{actor}提醒你投票", pollDice: "{actor}擲骰子決定了：{winner}",
+      evTmr: "明天：{title}", evTmrBody: "你有報名，別忘了", evDl: "今天截止報名：{title}", evDlBody: "要去的話記得報名"
     },
     "ja": {
       someone: "誰か", item: "支出",
@@ -142,7 +143,8 @@
       claimNo: "「{ph}」の引き継ぎは承認されませんでした", claimNoBody: "グループの作成者に確認してみてください",
       claimDone: "{actor}さんが「{ph}」を引き継ぎました", claimDoneBody: "「{ph}」の記録は{actor}さんのものになりました・72 時間以内なら取り消せます",
       claimUndo: "{actor}さんが「{ph}」の引き継ぎを取り消しました", claimUndoBody: "「{ph}」の記録を元に戻しました",
-      pollNew: "{actor}さんが投票を作成しました", pollRemind: "{actor}さんから投票のリマインドが届きました", pollDice: "{actor}さんがサイコロで決めました：{winner}"
+      pollNew: "{actor}さんが投票を作成しました", pollRemind: "{actor}さんから投票のリマインドが届きました", pollDice: "{actor}さんがサイコロで決めました：{winner}",
+      evTmr: "明日：{title}", evTmrBody: "参加予定です。お忘れなく", evDl: "今日が申込締切：{title}", evDlBody: "参加するなら申し込みを"
     },
     "en": {
       someone: "Someone", item: "Expense",
@@ -164,7 +166,8 @@
       claimNo: "Your claim to \"{ph}\" wasn't approved", claimNoBody: "Check with the group creator",
       claimDone: "{actor} claimed \"{ph}\"", claimDoneBody: "Everything recorded for \"{ph}\" now belongs to {actor} · can be undone within 72 hours",
       claimUndo: "{actor} undid the claim on \"{ph}\"", claimUndoBody: "\"{ph}\" is back as it was",
-      pollNew: "{actor} started a poll", pollRemind: "{actor} reminded you to vote", pollDice: "{actor} rolled the dice: {winner}"
+      pollNew: "{actor} started a poll", pollRemind: "{actor} reminded you to vote", pollDice: "{actor} rolled the dice: {winner}",
+      evTmr: "Tomorrow: {title}", evTmrBody: "You signed up — don’t forget", evDl: "Sign-up closes today: {title}", evDlBody: "Sign up if you’re going"
     }
   };
 
@@ -179,7 +182,8 @@
       amount: money(p.amount, cur), old: p.old_amount != null ? money(p.old_amount, cur) : "",
       share: money(round(p.share || 0), cur), paid: money(round(p.paid || 0), cur),
       diff: money(Math.abs(round((p.paid || 0) - (p.share || 0))), cur),
-      text: p.text || "", ph: p.ph || "?", winner: p.winner || ""
+      text: p.text || "", ph: p.ph || "?", winner: p.winner || "",
+      title: p.title || ""
     };
     const f = (tpl) => tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vals ? vals[k] : m));
 
@@ -230,6 +234,8 @@
       case "poll_created": return { title: f(L.pollNew), body: String(p.title || "") };
       case "poll_reminder": return { title: f(L.pollRemind), body: String(p.title || "") };
       case "poll_dice": return { title: f(L.pollDice), body: String(p.title || "") };
+      case "event_tomorrow": return { title: f(L.evTmr), body: p.location ? String(p.location) : f(L.evTmrBody) };
+      case "event_deadline": return { title: f(L.evDl), body: f(L.evDlBody) };
     }
     return null;
   }

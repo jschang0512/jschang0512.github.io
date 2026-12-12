@@ -398,3 +398,29 @@ html body .g-bell .notif-bell-btn:hover{ background:rgba(0,0,0,0.1); }
 .ev-pollfirst::after{ content:" ›"; }
 .ev-pollfirst:hover{ text-decoration:underline; }
 .ev-pollfirst:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:4px; }
+
+
+/* 最近動態：手機在行程下面；寬螢幕放右欄（分帳和設定中間） */
+.g-act{ grid-area:act; }
+.g-act[hidden], .g-act-more[hidden]{ display:none; }
+.g-grid{ grid-template-areas:"feat" "bill" "polls" "trips" "act" "set"; }
+@media (min-width: 900px){
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto auto auto 1fr; grid-template-areas:"feat feat" "polls bill" "polls act" "trips act" "trips set"; }
+  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto auto 1fr; grid-template-areas:"polls bill" "polls act" "trips act" "trips set"; }
+}
+.g-act-list{ list-style:none; margin:0; padding:0; }
+.g-act-row{ display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 16px; color:inherit; text-decoration:none; }
+.g-act-list li + li .g-act-row{ border-top:1px solid var(--card-border); }
+a.g-act-row:hover{ background:color-mix(in srgb, var(--btn-primary) 5%, transparent); }
+a.g-act-row:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:-2px; border-radius:12px; }
+.g-act-av{ flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; overflow:hidden; font-size:12px; font-weight:800; }
+.g-act-av img{ width:100%; height:100%; object-fit:cover; }
+.g-act-txt{ flex:1; min-width:0; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+.g-act-txt b{ font-weight:700; }
+.g-act-side{ flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:2px; font-size:12px; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.g-act-side .g-act-amt{ font-size:13px; font-weight:700; color:var(--ink); }
+.g-act-av[data-c="indigo"]{ --g-c:var(--g-indigo); } .g-act-av[data-c="blue"]{ --g-c:var(--g-blue); } .g-act-av[data-c="teal"]{ --g-c:var(--g-teal); }
+.g-act-av[data-c="green"]{ --g-c:var(--g-green); } .g-act-av[data-c="orange"]{ --g-c:var(--g-orange); } .g-act-av[data-c="pink"]{ --g-c:var(--g-pink); }
+.g-act-av{ background:color-mix(in srgb, var(--g-c, var(--g-gray)) 18%, var(--card)); color:color-mix(in srgb, var(--g-c, var(--g-gray)) 72%, var(--ink)); }
+
+button.g-act-more{ border:0; background:none; font-family:inherit; cursor:pointer; }
