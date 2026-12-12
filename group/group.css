@@ -325,3 +325,49 @@ html body .g-set-head .g-set-title{ text-align:center; }
   .g-bill-amt.g-flash > span{ animation:gFlash 1.2s var(--g-ease); }
   @keyframes gFlash{ 0%{ transform:scale(1.06); box-shadow:0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); } 100%{ transform:none; box-shadow:none; } }
 }
+
+/* ---------- 投票清單的一列（群組首頁、全部投票頁共用，poll-common.js 畫的） ---------- */
+.p-list{ margin:0; padding:0; list-style:none; }
+.p-list > .p-row-li + .p-row-li > .p-row::before{ display:block; }
+.p-list > .p-row-li:first-child > .p-row{ border-radius:15px 15px 0 0; }
+.p-list > .p-row-li:last-child > .p-row{ border-radius:0 0 15px 15px; }
+.p-list > .p-row-li:only-child > .p-row{ border-radius:15px; }
+.p-list > .p-row-li:first-child > .p-row::before{ display:none; }
+html body .p-row{ grid-template-columns:32px minmax(0, 1fr) auto; }
+html body .p-row .sbs-title{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body .p-row .sbs-hint{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.p-go{ padding:6px 12px; border-radius:999px; background:var(--p-acc, var(--btn-primary)); color:var(--btn-primary-fg, #fff); font-size:13px; font-weight:700; white-space:nowrap; }
+.p-ring{ --p:0; position:relative; display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
+  background:conic-gradient(var(--g-green) calc(var(--p) * 360deg), color-mix(in srgb, var(--line) 90%, transparent) 0); }
+.p-ring::before{ content:""; position:absolute; inset:4px; border-radius:50%; background:var(--card); }
+.p-ring b{ position:relative; font-size:10.5px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+
+/* ---------- 群組首頁的投票區：手機在分帳和行程中間；
+   電腦：寬的左欄放投票、底下行程（常常在動的東西），右欄放分帳和設定（摘要），兩欄各自往下排 ---------- */
+.g-polls{ grid-area:polls; }
+.g-grid{ grid-template-areas:"feat" "bill" "polls" "trips" "set"; }
+@media (min-width: 900px){
+  /* 投票跨第 1–2 列、設定跨第 2–3 列：右欄的設定緊接在分帳下面，左欄的行程緊接在投票下面 */
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto auto 1fr; grid-template-areas:"feat feat" "polls bill" "polls set" "trips set"; }
+  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto 1fr; grid-template-areas:"polls bill" "polls set" "trips set"; }
+  .g-polls > .g-sec .sbs-btn{ margin-top:14px; }
+  .g-trips > .g-sec .sbs-btn{ margin-top:22px; }
+  .g-set{ align-self:start; }
+}
+@media (prefers-reduced-motion: no-preference){ .g-body > :nth-child(5){ animation-delay:.3s; } }
+.g-polls .sbs-label{ display:flex; align-items:center; gap:8px; }
+.g-todo{ padding:1px 8px; border-radius:999px; background:var(--btn-primary); color:var(--btn-primary-fg, #fff); font-size:11.5px; font-weight:700; line-height:1.6; letter-spacing:0; }
+/* 還沒有投票：一列虛線的邀請 */
+.g-poll-empty{ display:flex; align-items:center; gap:12px; padding:12px 14px; border:1.5px dashed var(--card-border); border-radius:16px;
+  color:var(--ink); text-decoration:none; transition:border-color .15s ease, background-color .15s ease; }
+.g-poll-empty:hover{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 5%, transparent); }
+.g-poll-empty:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+.g-poll-empty-ico{ flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:9px; font-size:16px;
+  background:color-mix(in srgb, var(--btn-primary) 11%, transparent); color:var(--btn-primary); }
+.g-poll-empty b{ display:block; font-size:15px; font-weight:600; }
+.g-poll-empty small{ display:block; margin-top:2px; font-size:12.5px; color:var(--ink-soft); }
+.g-poll-all{ display:block; width:max-content; margin:8px 6px 0 auto; padding:4px 6px; border-radius:8px; color:var(--ink-soft); font-size:13px; font-weight:600; text-decoration:none; }
+.g-poll-all::after{ content:" ›"; }
+.g-poll-all:hover{ color:var(--btn-primary); }
+.g-poll-all:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+.g-poll-all[hidden], .g-poll-empty[hidden], #pollBox[hidden]{ display:none; }

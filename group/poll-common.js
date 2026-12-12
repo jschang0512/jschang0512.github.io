@@ -1,0 +1,95 @@
+/* poll-common.js — 群組首頁和投票頁共用：投票清單的一列、截止時間怎麼說、日期怎麼寫、頭像。
+   資料來自資料庫的 group_polls（每個投票一行摘要；揭曉了才帶前幾名）。顯示的文字一律用 textContent。 */
+(function(){
+  const T = (k, v)=> (typeof t === "function" ? t(k, v) : k);
+  function h(tag, attrs, ...kids){
+    const el = document.createElement(tag);
+    if(attrs) Object.entries(attrs).forEach(([k, v])=>{
+      if(v == null || v === false) return;
+      if(k === "text") el.textContent = v; else el.setAttribute(k, v);
+    });
+    kids.flat().forEach((k)=>{ if(k != null && k !== false) el.append(k); });
+    return el;
+  }
+  const ico = (name)=> h("span", { class: "sb-ico", style: "--ico:var(--ico-" + name + ")", "aria-hidden": "true" });
+
+  // 日期（資料庫的 date，"2026-12-06"）→「12/6（六）」；英文、日文用各自的星期
+  function dayLabel(iso, withWeek = true){
+    if(!iso) return "";
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    const w = withWeek ? T("poll.week").split(",")[dt.getDay()] : "";
+    return m + "/" + d + (w ? T("poll.weekWrap", { w }) : "");
+  }
+  // 截止時間 → 「3 小時後截止」「12/14 21:00 截止」
+  function closesText(iso){
+    if(!iso) return "";
+    const at = new Date(iso), ms = at - Date.now();
+    if(ms <= 0) return T("poll.ended");
+    if(ms < 3600e3) return T("poll.closesMin", { n: Math.max(1, Math.round(ms / 60e3)) });
+    if(ms < 86400e3) return T("poll.closesHour", { n: Math.round(ms / 3600e3) });
+    return T("poll.closesAt", { d: (at.getMonth() + 1) + "/" + at.getDate() + " " + String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0") });
+  }
+  // 揭曉後的結果一句話：「拉麵（4 票）」「平手：拉麵、烏龍麵」「12/6（六）· 5 人可以」
+  function resultText(p){
+    const top = (p.top || []).filter((x)=> x.yes > 0 || x.maybe > 0);
+    if(!top.length) return T("poll.noVotes");
+    const name = (x)=> x.day ? dayLabel(x.day) : x.label;
+    const ties = top.filter((x)=> x.yes === top[0].yes && x.maybe === top[0].maybe);
+    if(ties.length > 1) return T("poll.tie", { list: ties.slice(0, 3).map(name).join("、") + (ties.length > 3 ? "…" : "") });
+    return p.kind === "date" ? T("poll.dateWin", { d: name(top[0]), n: top[0].yes }) : T("poll.choiceWin", { o: name(top[0]), n: top[0].yes });
+  }
+  // 這個投票現在的狀態：要你投、等別人、已揭曉
+  function state(p){
+    if(p.open && !p.i_voted) return "todo";
+    if(p.open) return "wait";
+    return "done";
+  }
+  function ring(voted, of){
+    const r = h("span", { class: "p-ring", style: "--p:" + (of ? Math.min(1, voted / of) : 0).toFixed(3), "aria-hidden": "true" }, h("b", { text: voted + "/" + of }));
+    return r;
+  }
+  // 一列：左邊圖示、中間標題和一句說明、右邊「去投票」或進度圈
+  function row(p, href){
+    const st = state(p);
+    const icon = st === "done" ? "check" : p.blind && !p.revealed ? "eyeoff" : p.kind === "date" ? "calendar" : "list";
+    const color = st === "todo" ? "blue" : st === "done" ? "green" : "gray";
+    let meta;
+    if(st === "todo") meta = [p.creator ? T("poll.byWho", { name: p.creator }) : "", closesText(p.closes_at)].filter(Boolean).join(" · ");
+    else if(st === "wait") meta = [T("poll.youVoted"), p.blind ? T("poll.blindWait") : p.voted ? T("poll.leading", { r: resultText(p) }) : ""].filter(Boolean).join(" · ");
+    else meta = T("poll.result", { r: resultText(p) });
+    const side = st === "todo" ? h("span", { class: "p-go", text: T("poll.goVote") })
+      : st === "wait" ? ring(p.voted, p.eligible)
+      : h("span", { class: "g-go", "aria-hidden": "true", text: "›" });
+    const label = p.title + "，" + meta + (st === "wait" ? "，" + T("poll.votedOf", { n: p.voted, m: p.eligible }) : "");
+    return h("li", { class: "p-row-li" },
+      h("a", { class: "sbs-row sbs-nav p-row is-" + st, href, "aria-label": label },
+        h("span", { class: "sbs-ico", "data-c": color, "aria-hidden": "true" }, ico(icon)),
+        h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: p.title }), h("span", { class: "sbs-hint", text: meta })),
+        side));
+  }
+  // 排序：要你投的（快截止的在前）→ 等別人的 → 已揭曉的（新的在前）
+  function sort(list){
+    const rank = { todo: 0, wait: 1, done: 2 };
+    const far = (x)=> x.closes_at ? Date.parse(x.closes_at) : Infinity;
+    return list.slice().sort((a, b)=> rank[state(a)] - rank[state(b)]
+      || (state(a) === "done" ? Date.parse(b.closed_at || b.created_at) - Date.parse(a.closed_at || a.created_at) : far(a) - far(b) || Date.parse(b.created_at) - Date.parse(a.created_at)));
+  }
+
+  // 頭像：有照片用照片；沒有的話中文名取前兩個字、英文名取兩個字母，顏色依名字固定（跟群組首頁一樣）
+  const TINTS = ["indigo", "blue", "teal", "green", "orange", "pink"];
+  function initials(nm){
+    const s = String(nm || "?").trim();
+    if(/^[A-Za-z]/.test(s)){ const w = s.split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : s.slice(0, 2)).toUpperCase(); }
+    return Array.from(s).slice(0, 2).join("");
+  }
+  function tintOf(nm){ let n = 0; for(const c of String(nm || "")) n = (n * 31 + c.codePointAt(0)) >>> 0; return TINTS[n % TINTS.length]; }
+  function avatar(m, cls){
+    const nm = (m && m.name) || "?";
+    const url = m && typeof m.avatar === "string" && /^https:\/\//.test(m.avatar) ? m.avatar : "";
+    return h("span", { class: "p-av" + (cls ? " " + cls : ""), "data-c": tintOf(nm), title: nm },
+      url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-hidden": "true", text: /\bxs\b/.test(cls || "") ? Array.from(initials(nm))[0] : initials(nm) }));
+  }
+
+  window.GPoll = { h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring };
+})();

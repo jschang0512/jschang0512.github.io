@@ -118,6 +118,8 @@ async function openStubbed(path, mobile, server, { signedIn = false, time = null
   await ctx.route(SB, async (r) => {
     const u = new URL(r.request().url()), body = r.request().postDataJSON?.() || null;
     server.calls.push(u.pathname + u.search);
+    const rpcName = (u.pathname.match(/\/rpc\/(\w+)$/) || [])[1];
+    if (rpcName && server.rpc && server.rpc[rpcName]) { const out = server.rpc[rpcName](body || {}); return out && out.__error ? json(r, { message: out.__error, code: 'P0001' }, 400) : json(r, out === undefined ? null : out); }
     const t = server.trip;
     if (u.pathname.endsWith('/rpc/get_trip')) return json(r, t ? [{ slug: body.p_slug, title: 'T', data: t.data, version: t.version + (server.bump || 0), updated_at: '2026-12-01T00:00:00Z', updated_by_name: t.by || null, can_edit: !!t.can_edit && signedIn, contacts_locked: !!t.locked }] : []);
     if (u.pathname.endsWith('/rpc/trip_version')) return json(r, t ? t.version + (server.bump || 0) : null);
@@ -621,6 +623,147 @@ await test('on the day: moves fold to one line, now is marked, stops get times, 
     await p.waitForSelector('#day-0.active .move-sum', { timeout: 15000 });
     st = await p.evaluate(() => ({ home: document.querySelector('.sb-home-lbl').textContent, now: document.querySelector('#day-0 .now-line')?.textContent, lang: document.querySelector('[data-act="lang"] .lbl').textContent, menu: document.querySelector('.sb-menu-lbl').textContent }));
     ok(st.home === 'Group' && st.now === 'Now 10:00' && st.lang === 'English' && st.menu === 'Menu', 'English: ' + JSON.stringify(st));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+/* ---------- group polls: a small stand-in for the poll RPCs (blind and anonymous are kept back the same way the database does) ---------- */
+function pollEngine(me = 'm1') {
+  const db = { me, polls: [], options: [], votes: [], members: [{ id: 'm1', name: '甲' }, { id: 'm2', name: '乙' }, { id: 'm3', name: '丙' }], seq: 0, calls: [] };
+  const id = (p) => (p === 'p' ? 'a' : 'b') + '0000000-0000-4000-8000-' + String(++db.seq).padStart(12, '0');
+  const isOpen = (p) => !p.closed_at && (!p.closes_at || Date.parse(p.closes_at) > Date.now());
+  const revealed = (p) => !p.blind || !isOpen(p);
+  const elig = () => db.members.map((m) => m.id);
+  const opts = (pid) => db.options.filter((o) => o.poll_id === pid);
+  const tally = (p) => opts(p.id).map((o) => { const v = db.votes.filter((x) => x.option_id === o.id);
+    return { o: o.id, yes: v.filter((x) => x.value === 2 || (p.kind === 'choice' && x.value === 1)).length, maybe: p.kind === 'date' ? v.filter((x) => x.value === 1).length : 0, no: v.filter((x) => x.value === 0).length }; });
+  const voters = (pid) => [...new Set(db.votes.filter((v) => v.poll_id === pid).map((v) => v.member_id))];
+  db.vote = (pid, member, picks) => { db.votes = db.votes.filter((v) => !(v.poll_id === pid && v.member_id === member)); picks.forEach(([o, v]) => db.votes.push({ poll_id: pid, option_id: o, member_id: member, value: v }));
+    const p = db.polls.find((x) => x.id === pid); if (p.blind && elig().every((m) => voters(pid).includes(m))) p.closed_at = new Date().toISOString(); };
+  db.rpc = {
+    my_group_id: () => 'g1',
+    create_poll: (b) => { db.calls.push(['create', b]); const p = { id: id('p'), group_id: b.p_group_id, created_by: db.me, kind: b.p_kind, title: b.p_title, note: b.p_note, multi: b.p_multi, blind: b.p_blind, anonymous: b.p_anonymous, allow_add: b.p_allow_add, closes_at: b.p_closes_at, closed_at: null, reminded_at: null, created_at: new Date().toISOString() };
+      db.polls.push(p); b.p_options.forEach((x, i) => db.options.push(b.p_kind === 'date' ? { id: id('o'), poll_id: p.id, day: x, label: null, sort: i } : { id: id('o'), poll_id: p.id, label: x, day: null, sort: i })); return p.id; },
+    cast_vote: (b) => { db.calls.push(['vote', b]); const p = db.polls.find((x) => x.id === b.p_poll); if (!isOpen(p)) return 'CLOSED'; db.vote(p.id, db.me, b.p_votes.map((x) => [x.o, x.v])); return 'OK'; },
+    remind_poll: (b) => { db.calls.push(['remind', b]); return elig().filter((m) => m !== db.me && !voters(b.p_poll).includes(m)).length; },
+    close_poll: (b) => { db.polls.find((x) => x.id === b.p_poll).closed_at = new Date().toISOString(); return 'OK'; },
+    delete_poll: (b) => { db.polls = db.polls.filter((x) => x.id !== b.p_poll); return 'OK'; },
+    add_poll_option: (b) => { const o = { id: id('o'), poll_id: b.p_poll, label: b.p_label, day: null, sort: 99 }; db.options.push(o); return o.id; },
+    poll_detail: (b) => { const p = db.polls.find((x) => x.id === b.p_poll); if (!p) return null; const rev = revealed(p);
+      return { ...p, me: db.me, open: isOpen(p), revealed: rev, options: opts(p.id).map((o) => ({ id: o.id, label: o.label, day: o.day, by: db.me })), members: db.members, eligible: elig(), voters: voters(p.id),
+        mine: db.votes.filter((v) => v.poll_id === p.id && v.member_id === db.me).map((v) => ({ o: v.option_id, v: v.value })), tally: rev ? tally(p) : null,
+        ballots: rev && !p.anonymous ? db.votes.filter((v) => v.poll_id === p.id).map((v) => ({ o: v.option_id, m: v.member_id, v: v.value })) : null }; },
+    group_polls: (b) => db.polls.map((p) => ({ id: p.id, kind: p.kind, title: p.title, blind: p.blind, anonymous: p.anonymous, multi: p.multi, closes_at: p.closes_at, closed_at: p.closed_at, created_at: p.created_at,
+      creator: '甲', open: isOpen(p), revealed: revealed(p), eligible: elig().length, voted: voters(p.id).length, i_voted: voters(p.id).includes(db.me),
+      top: revealed(p) ? tally(p).map((t) => ({ ...t, label: opts(p.id).find((o) => o.id === t.o).label, day: opts(p.id).find((o) => o.id === t.o).day })).sort((a, c) => c.yes - a.yes || c.maybe - a.maybe) : null }))
+  };
+  return db;
+}
+function pollServer() {
+  const server = fresh(), db = pollEngine();
+  server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];
+  server.active = 'g1';
+  server.people = { g1: [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }, { id: 'm2', group_id: 'g1', name: '乙', user_id: 'u2' }, { id: 'm3', group_id: 'g1', name: '丙', user_id: 'u3' }] };
+  server.trips = { g1: [] };
+  server.rpc = db.rpc; server.db = db;
+  return server;
+}
+
+await test('polls: start a blind poll, vote, the rest vote, and the result is revealed; the group home lists it', async () => {
+  const server = pollServer(), db = server.db;
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false', null, { timeout: 15000 });
+    let st = await p.evaluate(() => ({ empty: !document.getElementById('pollEmpty').hidden, list: document.getElementById('pollBox').hidden, href: document.getElementById('newPollBtn').getAttribute('href') }));
+    ok(st.empty && st.list && st.href === '/group/poll.html?new=1&g=g1', 'no polls yet: ' + JSON.stringify(st));
+    await p.click('#newPollBtn');
+    await p.waitForSelector('.p-form', { timeout: 15000 });
+    // empty question and one option are caught on the page
+    await p.click('.p-submit');
+    ok(/先寫要問大家什麼/.test(await p.textContent('.p-form-err')), 'needs a question');
+    await p.click('.p-sugg-b');
+    ok((await p.inputValue('#pTitle')) === '晚餐吃哪間？', 'a suggestion fills the question');
+    await p.fill('#pTitle', '<b>晚餐</b>吃哪間');
+    const ins = p.locator('.p-optin input');
+    await ins.nth(0).fill('拉麵'); await ins.nth(0).press('Enter'); await ins.nth(1).fill('烏龍麵'); await ins.nth(1).press('Enter');
+    ok((await ins.count()) === 3, 'Enter on the last option adds another');
+    await ins.nth(2).fill('屋台');
+    await p.click('label[for="pBlind"]');
+    await p.click('.p-close[data-k="1d"]');
+    ok(/截止，到時自動揭曉/.test(await p.textContent('.p-closes + .p-sub')), 'the deadline is spelled out');
+    await p.click('.p-submit');
+    await p.waitForSelector('.p-opt', { timeout: 15000 });
+    const made = db.calls.find((c) => c[0] === 'create')[1];
+    ok(made.p_kind === 'choice' && made.p_blind && !made.p_multi && made.p_options.join() === '拉麵,烏龍麵,屋台' && made.p_closes_at && made.p_group_id === 'g1', 'created: ' + JSON.stringify(made));
+    st = await p.evaluate(() => ({ q: document.querySelector('.p-q').textContent, html: document.querySelector('.p-q').innerHTML, chips: [...document.querySelectorAll('.p-chip')].map((c) => c.textContent).join('|'),
+      counts: document.querySelectorAll('.p-count').length, people: document.querySelector('.p-people-t').textContent }));
+    ok(st.q === '<b>晚餐</b>吃哪間' && !/<b>/.test(st.html.replace(/&lt;b&gt;/g, '')), 'the question is shown as text: ' + st.html);
+    ok(/選一個/.test(st.chips) && /盲投/.test(st.chips) && /小時後截止/.test(st.chips) && st.counts === 0 && st.people === '已投 0 / 3 人', 'before voting: ' + JSON.stringify(st));
+    // vote, then change the vote: one at a time
+    await p.click('.p-opt >> nth=0');
+    await p.waitForFunction(() => /已存好/.test(document.getElementById('saved').textContent), null, { timeout: 5000 });
+    await p.click('.p-opt >> nth=1');
+    await p.waitForFunction(() => /已存好/.test(document.getElementById('saved').textContent) && document.querySelectorAll('.p-opt.is-on').length === 1, null, { timeout: 5000 });
+    const pid = db.polls[0].id, o = db.options.filter((x) => x.poll_id === pid);
+    ok(db.votes.length === 1 && db.votes[0].option_id === o[1].id, 'changed vote: ' + JSON.stringify(db.votes));
+    st = await p.evaluate(() => ({ counts: document.querySelectorAll('.p-count').length, people: document.querySelector('.p-people-t').textContent, remind: !!document.querySelector('.p-remind') }));
+    ok(st.counts === 0 && st.people === '已投 1 / 3 人' && st.remind, 'blind: no counts yet: ' + JSON.stringify(st));
+    await p.click('.p-remind');
+    await p.waitForFunction(() => /已提醒 2 人/.test(document.querySelector('.p-remind').textContent), null, { timeout: 5000 });
+    // the group home: waiting for the others
+    await p.goto(BASE + '/group/index.html', { waitUntil: 'load' });
+    await p.waitForFunction(() => document.querySelector('#polls .p-row'), null, { timeout: 15000 });
+    st = await p.evaluate(() => ({ row: document.querySelector('#polls .p-row').textContent, ring: document.querySelector('#polls .p-ring')?.textContent, todo: document.getElementById('pollTodo').hidden }));
+    ok(/你投了 · 投完才揭曉/.test(st.row) && st.ring === '1/3' && st.todo, 'home waits: ' + JSON.stringify(st));
+    // the others vote: everyone has voted, so the blind poll closes and shows the result
+    db.vote(pid, 'm2', [[o[1].id, 1]]); db.vote(pid, 'm3', [[o[0].id, 1]]);
+    await p.goto(BASE + '/group/poll.html?id=' + pid, { waitUntil: 'load' });
+    await p.waitForSelector('.p-result', { timeout: 15000 });
+    st = await p.evaluate(() => ({ k: document.querySelector('.p-result-k').textContent, v: document.querySelector('.p-result-v').textContent, s: document.querySelector('.p-result-s').textContent,
+      reveal: document.getElementById('main').classList.contains('is-revealing'), counts: [...document.querySelectorAll('.p-count')].map((c) => c.textContent).join(), faces: document.querySelectorAll('.p-opt .p-av').length,
+      lead: document.querySelector('.p-opt.is-lead .p-opt-label')?.textContent, disabled: document.querySelector('.p-opt').disabled, chip: [...document.querySelectorAll('.p-chip')].map((c) => c.textContent).join('|') }));
+    ok(st.k === '結果揭曉' && st.v === '烏龍麵' && st.s === '2 / 3 人選這個' && st.reveal && st.counts === '1 票,2 票,0 票' && st.faces === 3 && st.lead === '烏龍麵' && st.disabled && /已結束/.test(st.chip), 'revealed: ' + JSON.stringify(st));
+    // the reveal plays once
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForSelector('.p-result', { timeout: 15000 });
+    ok(!(await p.evaluate(() => document.getElementById('main').classList.contains('is-revealing'))), 'the reveal plays only once');
+    await p.goto(BASE + '/group/index.html', { waitUntil: 'load' });
+    await p.waitForFunction(() => document.querySelector('#polls .p-row.is-done'), null, { timeout: 15000 });
+    ok(/結果：烏龍麵（2 票）/.test(await p.textContent('#polls .p-row')), 'home shows the result');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('polls: pick dates — tap cycles yes, maybe, no; the best days are found; anonymous hides who', async () => {
+  const server = pollServer(), db = server.db;
+  const p = await openStubbed('/group/poll.html?new=1&g=g1&kind=date', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('.p-form', { timeout: 15000 });
+    ok(await p.isHidden('.p-optin') && await p.isVisible('#pFrom'), 'date poll shows the date range');
+    const iso = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    await p.fill('#pTitle', '哪天聚餐');
+    await p.fill('#pFrom', iso(10)); await p.dispatchEvent('#pFrom', 'change');
+    await p.fill('#pTo', iso(14)); await p.dispatchEvent('#pTo', 'change');
+    ok(/共 5 天/.test(await p.textContent('.p-daterange .p-sub')), 'counts the days');
+    await p.click('label[for="pAnon"]');
+    await p.click('.p-submit');
+    await p.waitForSelector('.p-day[data-o]', { timeout: 15000 });
+    const pid = db.polls[0].id, o = db.options.filter((x) => x.poll_id === pid);
+    ok(db.polls[0].anonymous && o.length === 5 && o[0].day === iso(10), 'made: ' + JSON.stringify(db.polls[0]));
+    const day = p.locator('.p-day[data-o]').first();
+    await day.click(); await day.click();
+    ok(await day.evaluate((b) => b.classList.contains('v-maybe')), 'two taps = maybe');
+    await p.waitForFunction(() => /已存好/.test(document.getElementById('saved').textContent), null, { timeout: 6000 });
+    ok(db.votes.length === 1 && db.votes[0].value === 1 && db.votes[0].option_id === o[0].id, 'saved maybe: ' + JSON.stringify(db.votes));
+    await p.click('.p-quick .sbs-btn >> nth=0');
+    await p.waitForFunction(() => /已存好/.test(document.getElementById('saved').textContent) && document.querySelectorAll('.p-day.v-yes').length === 5, null, { timeout: 6000 });
+    // the others: days 2–4 suit everyone; not blind, so the heat and the best run show as votes come in
+    db.vote(pid, 'm2', [[o[1].id, 2], [o[2].id, 2], [o[3].id, 1], [o[4].id, 0]]); db.vote(pid, 'm3', [[o[0].id, 0], [o[1].id, 2], [o[2].id, 2], [o[3].id, 2]]);
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForSelector('.p-result', { timeout: 15000 });
+    const st = await p.evaluate(() => ({ k: document.querySelector('.p-result-k').textContent, v: document.querySelector('.p-result-v').textContent, s: document.querySelector('.p-result-s').textContent,
+      best: document.querySelectorAll('.p-day.is-best').length, heat: [...document.querySelectorAll('.p-dheat')].map((x) => x.textContent).join(), faces: document.querySelectorAll('.p-opt .p-av, .p-day .p-av').length }));
+    ok(st.k === '目前最多人可以' && /–/.test(st.v) && st.s === '3 / 3 人可以（有人勉強）' && st.best === 3 && st.heat === '1,3,3,3,1' && st.faces === 0, 'dates: ' + JSON.stringify(st));
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
 });

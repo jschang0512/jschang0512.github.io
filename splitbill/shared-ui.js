@@ -745,8 +745,8 @@ async function initNotificationBell(sb, myMember){
   const NOTIF_KIND = { expenses_insert: "add", expenses_update: "edit", recurring_generated: "repeat",
     repayments_insert: "repay", repayments_update: "repay", debt_reminder: "remind", event_created: "add",
     recurring_upcoming: "repeat", recurring_need_amount: "repeat", expense_comment: "comment", repayment_disputed: "remind",
-    member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim" };
-  const NOTIF_ICON = { add: "receipt", edit: "pencil", repeat: "repeat", repay: "swap", remind: "bell", comment: "message", claim: "users", other: "bell" };
+    member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", poll_created: "poll", poll_reminder: "remind" };
+  const NOTIF_ICON = { poll: "list", add: "receipt", edit: "pencil", repeat: "repeat", repay: "swap", remind: "bell", comment: "message", claim: "users", other: "bell" };
   // 別人替我記的還款，通知上直接放「收到了／還沒收到」（還款 id → 目前狀態）
   let notifRepayStatus = {};
 
@@ -766,6 +766,8 @@ async function initNotificationBell(sb, myMember){
       location.href = `recurring.html?${n.type === "recurring_need_amount" ? "fill" : "show"}=${enc(id)}`;
     } else if(table === "member_claims"){
       location.href = "settings.html#claim";
+    } else if(table === "polls" && id){
+      location.href = "/group/poll.html?id=" + enc(id);
     } else if(table === "events"){
       location.href = "events.html" + (id ? "?open=" + enc(id) : "");
     } else if(n.type === "debt_reminder" && id && n.params && n.params.currency){

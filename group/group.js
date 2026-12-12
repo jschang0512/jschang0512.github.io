@@ -29,13 +29,13 @@
   }
   function writeCache(){
     if(!state.uid) return;
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, live: false };
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], live: false };
   let sb = null;
 
   /* ---------- 畫面 ---------- */
@@ -48,7 +48,27 @@
     renderPeople();
     renderBalance();
     renderTrips();
+    renderPolls();
     fitTitles();
+  }
+
+  /* 投票：最多 3 個——要你投的、等別人的、剛揭曉的（24 小時內）；其他在「全部投票」 */
+  function renderPolls(){
+    const G = window.GPoll;
+    const gq = state.active ? "&g=" + encodeURIComponent(state.active) : "";
+    $("newPollBtn").href = "/group/poll.html?new=1" + gq;
+    $("pollEmpty").href = "/group/poll.html?new=1" + gq;
+    $("pollsAll").href = "/group/poll.html" + (state.active ? "?g=" + encodeURIComponent(state.active) : "");
+    const list = G ? G.sort(state.polls || []) : [];
+    const shown = list.slice(0, 3);
+    $("polls").replaceChildren(...shown.map((p)=> G.row(p, "/group/poll.html?id=" + encodeURIComponent(p.id))));
+    $("pollBox").hidden = !shown.length;
+    $("pollEmpty").hidden = !!shown.length || !state.live;
+    const todo = list.filter((p)=> G && G.state(p) === "todo").length;
+    $("pollTodo").hidden = !todo;
+    $("pollTodo").textContent = todo ? T("poll.todoBadge", { n: todo }) : "";
+    $("pollsAll").hidden = !list.length;
+    $("pollsAll").textContent = list.length > shown.length ? T("poll.allMore", { n: list.length - shown.length }) : T("poll.all");
   }
 
   // 標題不換行：放不下時先把字縮小（最小到原本的 62%），還是放不下才用「…」
@@ -259,13 +279,15 @@
 
   /* ---------- 讀資料 ---------- */
   async function loadGroup(gid){
-    const [people, trips] = await Promise.all([
+    const [people, trips, polls] = await Promise.all([
       sb.from("members").select("name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
       sb.from("trips").select("slug, title, path, start_date, end_date, archived_at").eq("group_id", gid),
+      sb.rpc("group_polls", { p_group_id: gid, p_closed: false }),
       loadBalance(gid)
     ]);
     state.people = people.data || [];
     state.trips = trips.error ? null : (trips.data || []);
+    state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
   }
   async function loadBalance(gid){
     const me = state.mine.find((m)=> m.group_id === gid);
@@ -277,8 +299,8 @@
     }catch(e){}
   }
 
-  /* ---------- 即時更新：有人記帳、還款、改行程，這裡馬上跟著變 ----------
-     用 Supabase Realtime 聽這個群組的 expenses、repayments、trips；收到就重新讀一次（半秒內的合在一起）。
+  /* ---------- 即時更新：有人記帳、還款、改行程、投票，這裡馬上跟著變 ----------
+     用 Supabase Realtime 聽這個群組的 expenses、repayments、trips、polls；收到就重新讀一次（半秒內的合在一起）。
      手機把 App 放到背景時連線可能斷掉，所以切回來時也重新讀一次。 */
   let liveCh = null, liveTimer = 0, lastLive = 0;
   function liveGroup(gid){
@@ -286,7 +308,7 @@
     if(liveCh){ sb.removeChannel(liveCh); liveCh = null; }
     const poke = ()=>{ clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 500); };
     const on = (table)=> ["postgres_changes", { event: "*", schema: "public", table, filter: "group_id=eq." + gid }, poke];
-    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).subscribe();
+    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).on(...on("polls")).subscribe();
   }
   async function liveRefresh(){
     if(!state.live || !state.active) return;
@@ -303,6 +325,11 @@
     if(el.textContent !== before){ el.classList.remove("g-flash"); void el.offsetWidth; el.classList.add("g-flash"); }
   }
   document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible" && Date.now() - lastLive > 20000) liveRefresh(); });
+  // 投票的截止時間到了：重讀一次（揭曉）；沒到就只把「還有幾小時」重畫
+  setInterval(()=>{
+    if(!state.live || document.visibilityState !== "visible") return;
+    if((state.polls || []).some((p)=> p.open && p.closes_at && Date.parse(p.closes_at) <= Date.now())) liveRefresh(); else renderPolls();
+  }, 60000);
 
   async function switchGroup(gid, btn){
     btn.disabled = true;

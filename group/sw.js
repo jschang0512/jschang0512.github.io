@@ -8,7 +8,7 @@
 importScripts("../splitbill/version.js");
 const CACHE_NAME = "groups-v" + APP_VERSION;
 const ASSET_CACHE = "groups-assets";
-const PAGES = ["index.html", "settings.html"];
+const PAGES = ["index.html", "settings.html", "poll.html"];
 const APP_SHELL = PAGES.concat(["manifest.json", "icon.svg", "icon-mono.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]);
 
 // 指紋 = 內容 SHA-256 的前 10 碼（跟 splitbill/scripts/stamp-assets.js 一樣）

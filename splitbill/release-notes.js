@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1021",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "群組投票：在群組首頁發起投票，可以從幾個選項裡挑，或在月曆上挑大家都有空的日子（點一下標可以、勉強、不行），會自動找出最多人可以的那幾天",
+      "可以設成盲投（投完或截止才揭曉，不會跟風）或完全匿名；看得到誰還沒投，一鍵提醒他們；大家投完時結果會一條一條長出來揭曉"
+    ],
+    "ja": [
+      "グループ投票：グループのホームから投票を作成できます。選択肢から選ぶ投票と、カレンダーで全員の空いている日を探す日程調整（タップで OK・微妙・NG）があり、いちばん都合のいい日を自動で見つけます",
+      "ブラインド投票（全員の投票後か締切後に公開）や完全匿名も選べます。未投票の人がわかり、まとめてリマインドできます。全員が投票すると結果が1本ずつ伸びて発表されます"
+    ],
+    "en": [
+      "Group polls: start a poll from the group home — pick from options, or find days everyone is free on a calendar (tap for yes, maybe, no), and the best days are found for you",
+      "Polls can be blind (results show once everyone votes or it closes) or fully anonymous; you can see who hasn't voted and remind them in one tap, and the result grows in bar by bar when it's revealed"
+    ]
+  },
+  {
     version: "1020",
     date: "2026-12-12",
     "zh-Hant": [

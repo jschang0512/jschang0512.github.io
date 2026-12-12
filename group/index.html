@@ -40,14 +40,14 @@
 <link rel="stylesheet" href="../splitbill/shared.css?v=e4b8e48921">
 <link rel="stylesheet" href="../splitbill/index.css?v=b771fcd7dc">
 <link rel="stylesheet" href="../splitbill/settings.css?v=6924c85405">
-<link rel="stylesheet" href="group.css?v=cde577599d">
+<link rel="stylesheet" href="group.css?v=e9d5fdcb00">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
-<script src="../splitbill/i18n.js?v=51099176c6"></script>
+<script src="../splitbill/i18n.js?v=10eff906ae"></script>
 <script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
 <script src="../splitbill/motion.js?v=c960fb49b3"></script>
-<script src="../splitbill/version.js?v=d5355c4f53"></script>
-<script src="../splitbill/shared-ui.js?v=2f72c63eac"></script>
+<script src="../splitbill/version.js?v=2f003e3254"></script>
+<script src="../splitbill/shared-ui.js?v=d1c2301711"></script>
 <script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
 <body class="g-page">
@@ -114,6 +114,19 @@
         </a>
       </div>
 
+      <section class="g-polls" aria-labelledby="pollsTitle">
+        <div class="g-sec">
+          <h2 class="sbs-label" id="pollsTitle"><span data-i18n="poll.homeTitle">投票</span><span class="g-todo" id="pollTodo" hidden></span></h2>
+          <a class="sbs-btn" id="newPollBtn" href="/group/poll.html?new=1"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="poll.new">發起投票</span></a>
+        </div>
+        <div class="sbs-list" id="pollBox" hidden><ol class="p-list" id="polls" aria-labelledby="pollsTitle"></ol></div>
+        <a class="g-poll-empty" id="pollEmpty" href="/group/poll.html?new=1" hidden>
+          <span class="g-poll-empty-ico" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-list)"></span></span>
+          <span><b data-i18n="poll.emptyHomeTitle">有事要大家決定？</b><small data-i18n="poll.emptyHomeText">晚餐吃哪間、哪天有空，發起一個投票</small></span>
+        </a>
+        <a class="g-poll-all" id="pollsAll" href="/group/poll.html" hidden></a>
+      </section>
+
       <section class="g-trips" aria-labelledby="tripsTitle">
         <div class="g-sec">
           <h2 class="sbs-label" id="tripsTitle" data-i18n="group.trips">旅遊行程</h2>
@@ -153,7 +166,8 @@
   </main>
 </div>
 
-<script src="group.js?v=3657c17370"></script>
+<script src="poll-common.js?v=e76adb372a"></script>
+<script src="group.js?v=c638d0096b"></script>
 <script src="../splitbill/app-banner.js?v=09ab82a837" defer></script>
 <script src="../splitbill/auth.js?v=018a8202a2"></script>
 <script>
