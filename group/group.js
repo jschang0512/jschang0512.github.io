@@ -485,6 +485,7 @@
     initNotificationBell(sb, window.myMember).catch(()=>{});
   }
 
+  let pullOn = false;
   async function onSignedIn(user, ctx){
     sb = ctx.sb;
     window.currentUser = user;
@@ -504,6 +505,8 @@
       writeCache();
       renderAll();
       bell();
+      // 手機上在最上面往下拉：重讀一次（餘額、活動、投票、行程、動態、通知）
+      if(!pullOn && typeof sbEnablePullToRefresh === "function"){ pullOn = true; sbEnablePullToRefresh(async ()=>{ await liveRefresh(); bell(); }); }
       $("home").setAttribute("aria-busy", "false");
       lastLive = Date.now();
       liveGroup(state.active);

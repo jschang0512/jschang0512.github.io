@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1026",
+    date: "2026-12-13",
+    "zh-Hant": [
+      "手機上「開新活動」「結算成帳目」改成整個畫面，往下捲時內容不會從標題上面露出來",
+      "「活動｜投票」切換更順：白色那塊會滑過去，清單先顯示上次的內容、再換成最新的，不再像整頁重新整理",
+      "報名、取消報名按下去馬上變（自己的頭像立刻出現），不用等網路",
+      "群組首頁在最上面往下拉可以重新整理",
+      "「活動｜投票」「群組｜帳號」可以左右滑來切換"
+    ],
+    "ja": [
+      "スマホでは「イベント作成」「精算」が全画面に。スクロールしても内容がタイトルの上にはみ出しません",
+      "「イベント｜投票」の切り替えがなめらかに：白い部分がスライドし、前回の一覧をすぐ表示してから最新に更新します",
+      "参加・参加取り消しはタップした瞬間に反映（自分のアイコンがすぐ表示）",
+      "グループのホームは一番上で下に引っ張ると更新",
+      "「イベント｜投票」「グループ｜アカウント」は左右スワイプで切り替え"
+    ],
+    "en": [
+      "On phones, New event and Settle now open full screen, and content no longer peeks above the title while scrolling",
+      "Switching Events/Polls is smoother: the highlight slides over, and the list shows what you saw last, then updates",
+      "Joining or leaving an event shows instantly (your avatar appears right away)",
+      "Pull down at the top of the group home to refresh",
+      "Swipe left or right to switch Events/Polls and Group/Account"
+    ]
+  },
+  {
     version: "1025",
     date: "2026-12-13",
     "zh-Hant": [

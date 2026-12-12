@@ -22,12 +22,13 @@
   let sayTimer = 0;
   function sayBriefly(text){ say(text); clearTimeout(sayTimer); sayTimer = setTimeout(()=> say(""), 2200); }
   function fail(msgKey){
-    main.setAttribute("aria-busy", "false");
+    main.setAttribute("aria-busy", "false"); main.inert = false; main.classList.remove("is-snap");
     main.replaceChildren(h("div", { class: "p-empty" }, h("p", { text: T(msgKey) }), h("a", { class: "btn secondary small", href: "/group/index.html", text: T("group.home") })));
   }
 
   /* ---------- 開始：確認登入，看要顯示哪一種畫面 ---------- */
   async function start(){
+    if(!qs.get("id") && !qs.get("new") && window.GPoll.snap) window.GPoll.snap.show("polls", main);
     if(!window.supabase){ fail("poll.loadFailed"); return; }
     sb = window.supabase.createClient(SB_URL, SB_KEY);
     const { data } = await sb.auth.getSession();
@@ -660,10 +661,13 @@
     const section = (key, list)=> list.length ? h("section", null, h("h2", { class: "sbs-label", text: T(key, { n: list.length }) }),
       h("div", { class: "sbs-list" }, h("ol", { class: "p-list" }, list.map((p)=> window.GPoll.row(p, href(p)))))) : null;
     const newBtn = h("a", { class: "btn p-submit", href: "/group/poll.html?new=1&g=" + encodeURIComponent(gid) }, ico("plus"), T("poll.new"));
+    const tabs = $("pTabs");
+    if(tabs){ tabs.hidden = false; }
     main.replaceChildren(...[
-      window.GPoll.tabs("poll", gid),
+      tabs ? null : window.GPoll.tabs("poll", gid),
       !sorted.length ? h("div", { class: "p-empty" }, h("p", { class: "p-empty-t", text: T("poll.emptyTitle") }), h("p", { text: T("poll.emptyText") })) : null,
       section("poll.openN", open), section("poll.doneN", done), newBtn].filter(Boolean));
+    window.GPoll.snap.save("polls", gid, main);
   }
 
   document.addEventListener("splitbill-lang-changed", ()=>{ if(P.d) render(); });

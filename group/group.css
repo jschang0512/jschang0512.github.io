@@ -557,3 +557,21 @@ html body .sb-del-input{ width:100%; min-height:46px; box-sizing:border-box; mar
 html body .sb-dialog-confirm.is-danger{ background:var(--negative-text) !important; border-color:var(--negative-text) !important; color:#fff !important; }
 html body .sb-dialog-confirm.is-danger:disabled{ opacity:.45; cursor:not-allowed; }
 :root[data-theme="dark"] body.g-page .tab-indicator{ background:color-mix(in srgb, var(--ink) 14%, var(--card)) !important; box-shadow:0 1px 3px rgba(0, 0, 0, .4) !important; }
+
+/* 「活動｜投票」分頁（2026-12）：白色那塊是獨立的一塊，換頁時從一邊滑到另一邊（瀏覽器支援換頁過場時）；
+   兩個字各自留在原地。另一個分頁會在背景先載好（speculation rules），點下去幾乎是立刻出現。 */
+.g-tabs{ position:relative; view-transition-name:none; }
+.g-tab-pill{ position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 6px); border-radius:10px; background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.08); view-transition-name:g-tab-pill; pointer-events:none; }
+.g-tabs:has(> a:last-child[aria-current]) .g-tab-pill{ left:calc(50% + 2px); }
+.g-tabs:not(:has(.g-tab-pill)) a[aria-current="page"]{ background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.g-tabs:has(.g-tab-pill) a[aria-current="page"]{ background:none; box-shadow:none; }
+.g-tabs a{ position:relative; z-index:1; }
+.g-tabs > a:first-of-type{ view-transition-name:g-tab-1; }
+.g-tabs > a:last-of-type{ view-transition-name:g-tab-2; }
+:root[data-theme="dark"] .g-tab-pill{ background:color-mix(in srgb, var(--ink) 14%, var(--card)); box-shadow:0 1px 3px rgba(0,0,0,.4); }
+@media (prefers-reduced-motion: no-preference){
+  ::view-transition-group(g-tab-pill){ animation-duration:.32s; animation-timing-function:cubic-bezier(.16, 1, .3, 1); }
+  ::view-transition-old(g-tab-1), ::view-transition-new(g-tab-1), ::view-transition-old(g-tab-2), ::view-transition-new(g-tab-2){ animation-duration:.2s; }
+}
+/* 換分頁時先顯示的上次畫面：看起來跟平常一樣（不淡出，免得一亮一暗像重新整理），只是還不能點 */
+.is-snap{ cursor:progress; }

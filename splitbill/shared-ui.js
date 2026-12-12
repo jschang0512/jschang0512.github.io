@@ -2837,3 +2837,48 @@ window.sbNagPeekHTML = sbNagPeekHTML;
   hook();
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook); else setTimeout(hook, 0);
 })();
+
+// ---------- 左右滑換分頁（群組頁：「活動｜投票」「群組｜帳號」）----------
+// 手指在頁面上明顯往左／往右滑（不是在捲動、不是在輸入框或能左右捲的一排東西上、沒有開著視窗）
+// 就切到隔壁的分頁。離螢幕左右邊緣太近的不算，留給手機系統的「返回」手勢。
+function sbInitTabSwipe(){
+  if(!document.body || !document.body.classList.contains("g-page")) return;
+  const EDGE = 24, MIN_X = 70, MAX_Y = 45, MAX_MS = 700;
+  let sx = 0, sy = 0, st = 0, on = false;
+  function tabsNow(){
+    const nav = [...document.querySelectorAll(".g-tabs, .app-tabs")].find((n)=> n.offsetParent !== null);
+    if(!nav) return null;
+    const items = [...nav.querySelectorAll(":scope > a, :scope > button")].filter((x)=> x.offsetParent !== null);
+    const cur = items.findIndex((x)=> x.getAttribute("aria-current") === "page" || x.classList.contains("active") || x.getAttribute("aria-selected") === "true");
+    return items.length > 1 && cur >= 0 ? { items, cur } : null;
+  }
+  function scrollsSideways(el){
+    for(let n = el; n && n !== document.body; n = n.parentElement){
+      if(n.scrollWidth > n.clientWidth + 2){ const o = getComputedStyle(n).overflowX; if(o === "auto" || o === "scroll") return true; }
+    }
+    return false;
+  }
+  document.addEventListener("touchstart", (e)=>{
+    on = false;
+    if(e.touches.length !== 1) return;
+    const t = e.touches[0], tg = e.target;
+    if(t.clientX < EDGE || t.clientX > innerWidth - EDGE) return;
+    if(tg.closest && tg.closest("input, textarea, select, [contenteditable], .calc-modal.show, .sb-sheet-backdrop, .g-menu, dialog")) return;
+    if(document.querySelector(".calc-modal.show, dialog[open]")) return;
+    if(scrollsSideways(tg)) return;
+    sx = t.clientX; sy = t.clientY; st = Date.now(); on = true;
+  }, { passive: true });
+  document.addEventListener("touchend", (e)=>{
+    if(!on) return;
+    on = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if(Date.now() - st > MAX_MS || Math.abs(dx) < MIN_X || Math.abs(dy) > MAX_Y || Math.abs(dx) < Math.abs(dy) * 2) return;
+    if(String(getSelection && getSelection()).length) return;
+    const tabs = tabsNow();
+    if(!tabs) return;
+    const next = tabs.items[tabs.cur + (dx < 0 ? 1 : -1)];
+    if(next) next.click();
+  }, { passive: true });
+  document.addEventListener("touchcancel", ()=>{ on = false; }, { passive: true });
+}
+if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", sbInitTabSwipe); else sbInitTabSwipe();

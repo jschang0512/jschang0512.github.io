@@ -25,12 +25,12 @@
 <link rel="stylesheet" href="../splitbill/theme.css?v=599a4d1bd5">
 <link rel="stylesheet" href="../splitbill/shared.css?v=b4c88aa307">
 <link rel="stylesheet" href="../splitbill/settings.css?v=6924c85405">
-<link rel="stylesheet" href="group.css?v=356e6436ca">
+<link rel="stylesheet" href="group.css?v=edaf5167e6">
 <link rel="stylesheet" href="poll.css?v=6d14211004">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="../splitbill/i18n.js?v=ac05d810f6"></script>
-<script src="../splitbill/version.js?v=c24b0b5e65"></script>
-<script src="../splitbill/shared-ui.js?v=400753e42f"></script>
+<script src="../splitbill/version.js?v=51d2d68586"></script>
+<script src="../splitbill/shared-ui.js?v=628302bda4"></script>
 <script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
 <body class="g-page p-page">
@@ -46,18 +46,32 @@
     </div>
   </div>
 
+  <nav class="g-tabs" id="pTabs" aria-label="活動與投票" data-i18n-title="evp.title" hidden>
+    <i class="g-tab-pill" aria-hidden="true"></i>
+    <a href="/group/events.html" data-i18n="evp.addEvent">活動</a>
+    <a href="/group/poll.html" aria-current="page" data-i18n="evp.addPoll">投票</a>
+  </nav>
+  <script>
+  /* 投票清單（不是單一投票、也不是發起投票）：分頁和標題一開始就在，從「活動」切過來時不會整頁閃一下 */
+  if(!/[?&](id|new)=/.test(location.search)){
+    document.getElementById("pTabs").hidden = false;
+    document.getElementById("pageTitle").setAttribute("data-i18n", "evp.title");
+    document.getElementById("pageTitle").textContent = "活動與投票";
+  }
+  </script>
   <main class="sbs p-main" id="main" aria-busy="true" aria-live="polite">
     <div class="p-loading" aria-hidden="true"><span class="p-skel"></span><span class="p-skel"></span><span class="p-skel short"></span></div>
   </main>
   <p class="p-saved" id="saved" role="status" aria-live="polite"></p>
 </div>
 
-<script src="poll-common.js?v=3e54f8f931"></script>
-<script src="poll.js?v=5a76e0b54e"></script>
+<script src="poll-common.js?v=1bd2db5cb3"></script>
+<script src="poll.js?v=c572f7b091"></script>
 <script>
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>{ navigator.serviceWorker.register("/group/sw.js", { scope: "/group/" }).catch(()=>{}); });
 }
 </script>
+<script type="speculationrules">{"prerender":[{"where":{"selector_matches":".g-tabs a:not([aria-current])"},"eagerness":"eager"}]}</script>
 </body>
 </html>

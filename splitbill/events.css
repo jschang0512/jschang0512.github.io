@@ -137,3 +137,17 @@ html body.ev-page .sbf-card > .sbf-sec:first-of-type h3{ margin-top:4px; }
 html body.ev-page .ev-empty-add{ margin-top:10px; border-radius:999px; padding:0 20px; }
 html body.ev-page .ev-empty-add[hidden]{ display:none; }
 html body.ev-page .sbf-empty .ev-empty-add .sb-ico{ width:18px; height:18px; color:currentColor; }
+/* 開活動、結算（2026-12 修）：
+   - 卡片上方不留內距，往下捲時內容不會從標題列上面露出來
+   - 分段標題跟欄位名稱對齊
+   - 手機上整個畫面都是表單（跟「發起投票」那頁一樣），不再是浮在中間的一張卡 */
+html body.ev-page .calc-modal .sbf-card{ padding-top:0 !important; }
+html body.ev-page .sbf-sec h3{ margin-left:0; margin-right:0; }
+@media (max-width: 519px){
+  /* 選擇器故意加強：shared.css 手機版彈窗那條規則帶了好幾個 :not(#id)，不夠強會被它蓋掉 */
+  html body.ev-page .calc-modal:is(#eventFormModal, #eventCloseModal):not(#_a):not(#_b):not(#_c){ padding:0 !important; align-items:stretch !important; }
+  html body.ev-page .calc-modal:is(#eventFormModal, #eventCloseModal):not(#_a):not(#_b):not(#_c) > .calc-card{
+    max-width:none !important; width:100% !important; height:100dvh; padding:0 20px 0 !important; max-height:100dvh !important; margin:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+  html body.ev-page .sbf-card .calc-header{ padding-top:calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom:8px; margin-bottom:0; }
+  html body.ev-page .sbf-card .sbf-actions{ bottom:0; margin-bottom:0; padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 12px); }
+}

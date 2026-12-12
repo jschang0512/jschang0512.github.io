@@ -96,14 +96,38 @@
   function tabs(cur, gid){
     const a = (key, href, on)=> h("a", { href, "aria-current": on ? "page" : null, text: T(key) });
     const nav = h("nav", { class: "g-tabs", "aria-label": T("evp.title") },
-      a("evp.addEvent", "/group/events.html", cur === "ev"), a("evp.addPoll", "/group/poll.html" + (gid ? "?g=" + encodeURIComponent(gid) : ""), cur === "poll"));
+      h("i", { class: "g-tab-pill", "aria-hidden": "true" }), a("evp.addEvent", "/group/events.html", cur === "ev"), a("evp.addPoll", "/group/poll.html" + (gid ? "?g=" + encodeURIComponent(gid) : ""), cur === "poll"));
     return nav;
   }
   document.addEventListener("click", (e)=>{
     const a = e.target.closest && e.target.closest(".g-tabs a:not([aria-current])");
     if(!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault(); location.replace(a.href);
+    e.preventDefault();
+    try{ if(snapGid) sessionStorage.setItem("g-tab-go", JSON.stringify({ t: Date.now(), gid: snapGid })); }catch(err){}
+    location.replace(a.href);
   });
 
-  window.GPoll = { tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring };
+  // 「活動｜投票」換分頁時先顯示上次看到的清單（同一個群組才用），資料回來再換成最新的；
+  // 舊畫面在換掉之前不能點（inert），免得按到過時的按鈕。只存在這個分頁的 sessionStorage。
+  let snapGid = null;
+  const snap = {
+    show(page, el){
+      try{
+        const go = JSON.parse(sessionStorage.getItem("g-tab-go") || "null");
+        sessionStorage.removeItem("g-tab-go");
+        const s = JSON.parse(sessionStorage.getItem("g-snap:" + page) || "null");
+        if(!el || !go || !s || Date.now() - go.t > 8000 || s.gid !== go.gid || !s.html) return false;
+        el.innerHTML = s.html; el.inert = true; el.classList.add("is-snap"); snapGid = s.gid;
+        return true;
+      }catch(err){ return false; }
+    },
+    save(page, gid, el){
+      snapGid = gid || snapGid;
+      if(!el) return;
+      el.inert = false; el.classList.remove("is-snap");
+      try{ const html = el.innerHTML; if(html.length < 300000) sessionStorage.setItem("g-snap:" + page, JSON.stringify({ gid, html })); }catch(err){}
+    }
+  };
+
+  window.GPoll = { snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring };
 })();

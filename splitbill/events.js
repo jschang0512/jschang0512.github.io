@@ -174,18 +174,39 @@
       regs = res.data || [];
     }
     render();
+    if(window.GPoll && window.GPoll.snap) window.GPoll.snap.save("events", myMember.group_id, $("eventList"));
   }
 
+  // 報名／取消報名：畫面先改好（自己的頭像馬上出現或消失），再送出；失敗就改回來並顯示原因
+  let statusBusy = false;
   async function setStatus(card, e, status){
+    if(statusBusy) return;
+    statusBusy = true;
+    const before = regs.slice();
+    const i = regs.findIndex(r => r.event_id === e.id && r.member_id === myMember.id);
+    const row = Object.assign({}, i >= 0 ? regs[i] : { created_at: new Date().toISOString() }, { event_id: e.id, member_id: myMember.id, status });
+    if(i >= 0) regs[i] = row; else regs.push(row);
+    const refocus = ()=>{
+      const c = document.querySelector(`.ev-card[data-id="${CSS.escape(e.id)}"]`);
+      const b = c && c.querySelector(`[data-act="${status === "going" ? "leave" : "join"}"]`);
+      if(b) b.focus();
+      return c;
+    };
+    const hadFocus = card.contains(document.activeElement);
+    render();
+    if(hadFocus) refocus();
     const { error } = await sb.from("event_registrations").upsert(
       { event_id: e.id, member_id: myMember.id, status }, { onConflict: "event_id,member_id" });
+    statusBusy = false;
     if(error){
-      const msg = card.querySelector("[data-msg]");
-      msg.textContent = friendlyError(error);
-      msg.className = "msg error";
+      regs = before;
+      render();
+      const c = document.querySelector(`.ev-card[data-id="${CSS.escape(e.id)}"]`);
+      const msg = c && c.querySelector("[data-msg]");
+      if(msg){ msg.textContent = friendlyError(error); msg.className = "msg error"; }
       return;
     }
-    await load();
+    load().catch(()=>{});
   }
 
   // ---------- 加入行事曆 ----------
@@ -668,6 +689,7 @@
   });
 
   (async function boot(){
+    if(window.GPoll && window.GPoll.snap) window.GPoll.snap.show("events", $("eventList"));
     const { data:{ session } } = await sb.auth.getSession();
     if(!session || !session.user){
       try{ localStorage.setItem("splitbill-post-login-redirect", location.pathname + location.search); }catch(e){}
@@ -687,7 +709,7 @@
       await load();
     }catch(e){
       console.error("讀取活動失敗：", e);
-      $("eventList").innerHTML = "";
+      $("eventList").innerHTML = ""; $("eventList").inert = false;
       $("eventEmptyTitle").textContent = t("recap.loadFailTitle");
       $("eventEmptyText").textContent = t("events.loadFailed");
       $("eventEmpty").classList.remove("hidden");
@@ -695,7 +717,9 @@
       if($("eventEmptyAdd")) $("eventEmptyAdd").hidden = true;
       return;
     }
-    try{ localStorage.setItem("splitbill-events-seen-" + myMember.group_id, new Date().toISOString()); }catch(e){}
+    // 「看過活動了」要等真的打開這頁才算：從「投票」分頁預先在背景載入時（prerender）先不記
+    const markSeen = ()=>{ try{ localStorage.setItem("splitbill-events-seen-" + myMember.group_id, new Date().toISOString()); }catch(e){} };
+    if(document.prerendering) document.addEventListener("prerenderingchange", markSeen, { once: true }); else markSeen();
     sbEnablePullToRefresh(load);
     // 從通知點進來的（?open=活動id）：捲到那張活動卡、閃一下；已結束的活動先把「過去的活動」展開
     // 從群組首頁的「＋ 活動」來的（?new=1）：直接打開開活動的表單
