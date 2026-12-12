@@ -5033,12 +5033,6 @@ html body .sb-today-text small{ display:block; font-size:13px; color:var(--ink-s
 html body .sb-today-row:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:8px; }
 
 /* ---------- v961 更新公告 ---------- */
-html body .sb-whatsnew-card{ max-width:420px; }
-html body .sb-whatsnew-sec + .sb-whatsnew-sec{ margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
-html body .sb-whatsnew-ver{ margin:0 0 6px; font-size:13px; font-weight:600; color:var(--ink-soft); }
-html body .sb-whatsnew-sec ul{ margin:0; padding-left:1.2em; }
-html body .sb-whatsnew-sec li{ margin:0 0 8px; font-size:15px; line-height:1.55; color:var(--ink); }
-html body .sb-whatsnew-card .sbf-actions{ margin-top:16px; }
 
 /* ---------- v963 通知清單改成彈出視窗 ---------- */
 html body .notif-card{ max-width:440px; display:flex; flex-direction:column; max-height:min(640px, calc(100dvh - 40px)); padding:18px 14px 14px; }

@@ -291,3 +291,10 @@ html body .p-opt.is-dice{ border-color:var(--p-acc); background:color-mix(in srg
 html body .p-evlink{ border:1px solid var(--card-border); border-radius:16px; background:var(--card); text-decoration:none; }
 html body .p-evlink:not(.is-done){ border-style:dashed; border-color:color-mix(in srgb, var(--g-orange, #E8833A) 55%, var(--card-border)); }
 html body .p-evlink{ margin-bottom:12px; }
+
+/* 剛投的人：頭像從小彈進來；票數條、進度條從舊的長度滑到新的（poll.js settle()） */
+@media (prefers-reduced-motion: no-preference){
+  .p-av.is-new{ animation:pFace .42s var(--p-ease) both; }
+  @keyframes pFace{ from{ opacity:0; transform:scale(.4) translateX(-6px); } }
+  .p-count{ transition:color .2s ease; }
+}

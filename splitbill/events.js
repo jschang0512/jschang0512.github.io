@@ -557,6 +557,7 @@
   $("evDatePoll")?.addEventListener("click", (ev) => { ev.preventDefault(); pollFirst("date"); });
   $("evPlacePoll")?.addEventListener("click", (ev) => { ev.preventDefault(); pollFirst("place"); });
   $("eventFormClose").addEventListener("click", () => hideModal($("eventFormModal")));
+  if($("eventEmptyAdd")) $("eventEmptyAdd").addEventListener("click", () => $("eventAddBtn").click());
   $("eventFormSubmit").addEventListener("click", async () => {
     const msg = $("eventFormMsg");
     const fail = text => { msg.textContent = text; msg.className = "msg error"; };
@@ -691,6 +692,7 @@
       $("eventEmptyText").textContent = t("events.loadFailed");
       $("eventEmpty").classList.remove("hidden");
       $("eventAddBtn").classList.add("hidden");
+      if($("eventEmptyAdd")) $("eventEmptyAdd").hidden = true;
       return;
     }
     try{ localStorage.setItem("splitbill-events-seen-" + myMember.group_id, new Date().toISOString()); }catch(e){}

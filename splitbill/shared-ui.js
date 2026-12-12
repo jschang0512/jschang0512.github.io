@@ -1655,13 +1655,8 @@ window.sbRecurAdvance = sbRecurAdvance;
 })();
 
 // ============================================================
-// 更新公告（2026-11）
-// 每台裝置記住看過的版本（localStorage）。APP_VERSION 變了，就去讀 release-notes.js，
-// 有比上次看過的版本更新的公告才跳一次；跳出來的當下就記成看過，之後不再出現。
-// 只在登入後的頁面跳（登入頁、條款、關於不跳）；別的彈窗開著就等它關掉再跳。
-// 不管跳過幾版，都只顯示最新那一則（中間版本的公告不合在一起）。
+// 更新內容（2026-12）：只在設定頁「最新更新項目」顯示，不再跳出通知（使用者要求）。
 // ============================================================
-const SB_SEEN_VERSION_KEY = "splitbill-seen-version";
 function sbLoadReleaseNotes(){
   if(window.SB_RELEASE_NOTES) return Promise.resolve(window.SB_RELEASE_NOTES);
   return new Promise(resolve => {
@@ -1685,56 +1680,6 @@ async function sbRenderLatestNotes(headerEl, listEl){
   listEl.innerHTML = sbNoteItems(latest).map(x => `<li>${escapeHtml(x)}</li>`).join("");
 }
 window.sbRenderLatestNotes = sbRenderLatestNotes;
-
-(function initWhatsNew(){
-  if(typeof APP_VERSION === "undefined") return;
-  const page = location.pathname.split("/").pop() || "index.html";
-  if(!["summary.html", "currency.html", "settings.html", "recurring.html", "recap.html"].includes(page) || !/\/splitbill\//.test(location.pathname)) return;
-  let seen = null;
-  try { seen = localStorage.getItem(SB_SEEN_VERSION_KEY); } catch(e){ return; }
-  if(seen === APP_VERSION) return;
-  if(document.documentElement.classList.contains("sb-embed")) return;   // 嵌在群組首頁的快速記帳不跳更新內容
-  const markSeen = () => { try { localStorage.setItem(SB_SEEN_VERSION_KEY, APP_VERSION); } catch(e){} };
-
-  const busy = () => document.visibilityState !== "visible"
-    || document.querySelector(".calc-modal.show, .calc-modal.open, .sb-record-overlay, .sb-sheet-backdrop, .sb-moment");
-
-  function show(notes){
-    const modal = document.createElement("div");
-    modal.className = "calc-modal sb-whatsnew-modal";
-    modal.id = "sbWhatsNewModal";
-    modal.innerHTML = `<div class="calc-card card sb-whatsnew-card" role="dialog" aria-modal="true" aria-labelledby="sbWhatsNewTitle">
-      <div class="calc-header">
-        <span class="calc-header-name" id="sbWhatsNewTitle">${escapeHtml(t("shared.whatsNewTitle"))}</span>
-        <button type="button" class="calc-close" id="sbWhatsNewClose" aria-label="${escapeHtml(t("common.close"))}">✕</button>
-      </div>
-      ${notes.map(n => `<section class="sb-whatsnew-sec">
-        <p class="sb-whatsnew-ver">v${escapeHtml(n.version)}${n.date ? "・" + escapeHtml(n.date) : ""}</p>
-        <ul>${sbNoteItems(n).map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
-      </section>`).join("")}
-      <div class="sbf-actions"><button type="button" class="sbf-primary sbf-wide" id="sbWhatsNewOk">${escapeHtml(t("shared.whatsNewOk"))}</button></div>
-    </div>`;
-    document.body.appendChild(modal);
-    const close = () => { modal.classList.remove("show"); setTimeout(() => modal.remove(), 250); };
-    modal.querySelector("#sbWhatsNewClose").addEventListener("click", close);
-    modal.querySelector("#sbWhatsNewOk").addEventListener("click", close);
-    modal.classList.add("show");
-    document.dispatchEvent(new Event("sb-modal-open")); // 派派正在講話的話先收起來，關掉後再講
-    markSeen();
-    modal.querySelector("#sbWhatsNewOk").focus({ preventScroll: true });
-  }
-
-  window.addEventListener("load", () => setTimeout(async () => {
-    const notes = (await sbLoadReleaseNotes()).filter(n => Number(n.version) <= Number(APP_VERSION));
-    const fresh = notes.slice(0, 1).filter(n => seen == null || Number(n.version) > Number(seen));
-    if(!fresh.length){ markSeen(); return; }
-    let tries = 0;
-    (function attempt(){
-      if(!busy()) return show(fresh);
-      if(++tries < 60) setTimeout(attempt, 1000);   // 最多等一分鐘，等不到就下次打開再說
-    })();
-  }, 1200));
-})();
 
 // App 裡按「下載 APK」：App 的 WebView 不會處理下載，交給 Chrome（Browser 外掛開 Custom Tab）去下載。
 // 一般瀏覽器照連結本身的 download 屬性下載，不用管。

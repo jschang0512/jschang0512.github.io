@@ -94,6 +94,8 @@
     const d = P.d;
     main.setAttribute("aria-busy", "false");
     const revealNow = d.revealed && d.blind && !P.seenReveal && (d.voters || []).length > 0;
+    // 重畫前記下：每個選項的票數條長度、投票進度條、每個選項上已經有的頭像（重畫後從舊的長到新的、新頭像彈進來）
+    const was = prev ? snapshot() : null;
     const kids = [hero(d), d.revealed ? resultCard(d) : null, d.revealed && !d.open ? eventLink(d) : null, d.kind === "date" ? dateBoard(d) : choiceBoard(d), people(d), ownerActions(d)];
     main.replaceChildren(...kids.filter(Boolean));
     // 骰子剛擲出來（自己擲的，或別人擲了、即時更新進來）：結果卡轉一下再停
@@ -104,8 +106,36 @@
       try{ localStorage.setItem("poll-revealed:" + P.id, "1"); }catch(e){}
       if(!REDUCED) setTimeout(()=> main.classList.remove("is-revealing"), 2600);
     }
-    // 非盲投：票數變了，長條從舊的長度長到新的長度
-    if(prev && !REDUCED) requestAnimationFrame(()=> main.querySelectorAll(".p-opt-bar").forEach((b)=> b.classList.add("is-live")));
+    // 票數變了：長條、進度條從舊的長度滑到新的長度；剛投的人頭像彈進來
+    if(was && !REDUCED) settle(was);
+  }
+  function snapshot(){
+    const bars = new Map(), faces = new Map();
+    main.querySelectorAll(".p-opt[data-o]").forEach((o)=>{
+      const bar = o.querySelector(".p-opt-bar");
+      if(bar) bars.set(o.dataset.o, bar.style.getPropertyValue("--w"));
+      faces.set(o.dataset.o, new Set([...o.querySelectorAll(".p-faces .p-av")].map((x)=> x.dataset.m)));
+    });
+    const pr = main.querySelector(".p-progress > span");
+    return { bars, faces, prog: pr ? pr.style.getPropertyValue("--p") : null };
+  }
+  function settle(was){
+    const moves = [];
+    main.querySelectorAll(".p-opt[data-o]").forEach((o)=>{
+      const id = o.dataset.o, bar = o.querySelector(".p-opt-bar");
+      if(bar && was.bars.has(id)){
+        const to = bar.style.getPropertyValue("--w"), from = was.bars.get(id);
+        if(from !== to){ bar.style.setProperty("--w", from); moves.push(()=>{ bar.classList.add("is-live"); bar.style.setProperty("--w", to); }); }
+      }
+      const seen = was.faces.get(id);
+      if(seen) o.querySelectorAll(".p-faces .p-av").forEach((x)=>{ if(x.dataset.m && !seen.has(x.dataset.m)) x.classList.add("is-new"); });
+    });
+    const pr = main.querySelector(".p-progress > span");
+    if(pr && was.prog != null){
+      const to = pr.style.getPropertyValue("--p");
+      if(to !== was.prog){ pr.style.setProperty("--p", was.prog); moves.push(()=> pr.style.setProperty("--p", to)); }
+    }
+    if(moves.length){ void main.offsetWidth; requestAnimationFrame(()=> moves.forEach((f)=> f())); }
   }
 
   // 最上面：種類、盲投、匿名、還有多久截止；標題、說明、誰發起的

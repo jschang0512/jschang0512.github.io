@@ -1092,6 +1092,12 @@ I18N["en"] = {
     "group.addExpense": "Add expense",
     "group.settingsAll": "Group & account settings",
     "poll.homeTitle": "Polls",
+    "empty.tripTitle": "No trips yet",
+    "empty.tripText": "Create one and everyone sees the daily plan, flights and packing list",
+    "empty.tripBtn": "Create the first trip",
+    "empty.firstEvent": "New event",
+    "empty.firstPoll": "New poll",
+    "empty.actText": "Expenses, repayments, sign-ups and polls will show up here",
     "act.title": "Recent activity",
     "act.expense": "{who} added “{x}”",
     "act.repay": "{who} paid back {to}",
@@ -1850,8 +1856,6 @@ I18N["en"] = {
     "banner.iosDesc": "Tap Share at the bottom of Safari ➔ \"Add to Home Screen\" to open groups, bills and trips full screen",
 
     "shared.themeToggleAria": "Toggle dark/light mode",
-    "shared.whatsNewTitle": "What’s new",
-    "shared.whatsNewOk": "Got it",
     "shared.discardChanges": "Your unsaved changes will be lost. Close anyway?",
 
     "cat.general": "General",

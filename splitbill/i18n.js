@@ -1117,6 +1117,12 @@ const I18N = {
     "group.addExpense": "記一筆",
     "group.settingsAll": "群組與帳號設定",
     "poll.homeTitle": "投票",
+    "empty.tripTitle": "還沒有旅遊行程",
+    "empty.tripText": "建一個行程，每天的安排、航班、行李清單大家都看得到",
+    "empty.tripBtn": "建立第一個行程",
+    "empty.firstEvent": "開活動",
+    "empty.firstPoll": "發起投票",
+    "empty.actText": "有人記帳、還款、報名或發起投票，會出現在這裡",
     "act.title": "最近動態",
     "act.expense": "{who} 記了「{x}」",
     "act.repay": "{who} 還款給 {to}",
@@ -1875,8 +1881,6 @@ const I18N = {
     "banner.iosDesc": "點 Safari 下方的分享 ➔「加入主畫面」，就能全螢幕打開群組、分帳和行程",
 
     "shared.themeToggleAria": "切換深色／淺色模式",
-    "shared.whatsNewTitle": "更新內容",
-    "shared.whatsNewOk": "知道了",
     "shared.discardChanges": "還沒儲存的內容會不見，確定要關閉嗎？",
 
     "cat.general": "一般支出",
@@ -2612,7 +2616,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "5ae2d18f51", "ja": "f6e1d034b6"};
+const SB_LANG_V = {"en": "a65602fbd0", "ja": "fdf3e3d648"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

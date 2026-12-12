@@ -1092,6 +1092,12 @@ I18N["ja"] = {
     "group.addExpense": "記録する",
     "group.settingsAll": "グループとアカウントの設定",
     "poll.homeTitle": "投票",
+    "empty.tripTitle": "旅行はまだありません",
+    "empty.tripText": "旅行を作ると、毎日の予定・フライト・持ち物をみんなで見られます",
+    "empty.tripBtn": "最初の旅行を作成",
+    "empty.firstEvent": "イベントを作成",
+    "empty.firstPoll": "投票を作成",
+    "empty.actText": "記録・返金・参加・投票がここに表示されます",
     "act.title": "最近のできごと",
     "act.expense": "{who}さんが「{x}」を記録",
     "act.repay": "{who}さんが{to}さんに返済",
@@ -1850,8 +1856,6 @@ I18N["ja"] = {
     "banner.iosDesc": "Safari 下部の共有ボタン ➔「ホーム画面に追加」で、グループ・割り勘・旅程を全画面で開けます",
 
     "shared.themeToggleAria": "ダーク/ライトモード切替",
-    "shared.whatsNewTitle": "アップデート内容",
-    "shared.whatsNewOk": "OK",
     "shared.discardChanges": "保存していない内容は消えます。閉じてもいいですか？",
 
     "cat.general": "一般",

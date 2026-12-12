@@ -44,6 +44,7 @@
     $("home").setAttribute("aria-busy", on && !state.live ? "true" : "false");
   }
   function renderAll(){
+    $("home").classList.remove("is-skel");
     renderSwitch();
     renderPeople();
     renderBalance();
@@ -83,6 +84,7 @@
     const G = window.GPoll;
     const gq = state.active ? "&g=" + encodeURIComponent(state.active) : "";
     $("newPollBtn").href = "/group/poll.html?new=1" + gq;
+    $("emptyPollBtn").href = "/group/poll.html?new=1" + gq;
     $("pollsAll").href = "/group/poll.html" + (state.active ? "?g=" + encodeURIComponent(state.active) : "");
     if(!G) return;
     const me = state.mine.find((m)=> m.group_id === state.active);
@@ -107,6 +109,8 @@
 
   /* 最近動態：30 天內誰記帳、還款、開活動、報名、發起投票（group_activity；改行程太瑣碎，不列），先顯示 5 筆 */
   let actOpen = false;
+  const WIDE = window.matchMedia("(min-width: 1180px)");
+  if(WIDE.addEventListener) WIDE.addEventListener("change", ()=> renderActivity());
   function ago(iso){
     const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
     return m < 1 ? T("act.now") : m < 60 ? T("act.min", { n: m }) : m < 1440 ? T("act.hour", { n: Math.floor(m / 60) }) : T("act.day", { n: Math.floor(m / 1440) });
@@ -132,7 +136,8 @@
     const people = new Map((state.people || []).map((p)=> [p.id, p]));
     const nameOf = (id)=>{ const p = people.get(id); return p ? (p.nickname || p.name || "?") : "?"; };
     const enc = encodeURIComponent;
-    const rows = list.slice(0, actOpen ? 12 : 5).map((a)=>{
+    const few = WIDE.matches ? 8 : 5;   // 寬螢幕放在右邊側欄，位子多，先顯示 8 筆
+    const rows = list.slice(0, actOpen ? 12 : few).map((a)=>{
       const who = nameOf(a.who);
       const p = people.get(a.who);
       const vars = { who, x: a.title || "", to: nameOf(a.to) };
@@ -148,9 +153,11 @@
       const body = [av, h("span", { class: "g-act-txt" }, ...actLine(T(key), vars)), side];
       return h("li", null, href ? h("a", { class: "g-act-row", href }, ...body) : h("div", { class: "g-act-row" }, ...body));
     }).filter(Boolean);
-    $("actList").replaceChildren(...(rows.length ? rows : [h("li", null, h("div", { class: "g-act-row sbs-hint", text: T("act.empty") }))]));
+    $("actList").replaceChildren(...(rows.length ? rows : [h("li", { class: "g-empty is-quiet" },
+      h("span", { class: "g-empty-ico", "aria-hidden": "true" }, ico("clock")),
+      h("span", { class: "g-empty-txt" }, h("b", { text: T("act.empty") }), h("small", { text: T("empty.actText") })))]));
     const more = $("actMore");
-    more.hidden = list.length <= 5;
+    more.hidden = list.length <= few;
     more.textContent = actOpen ? T("act.less") : T("act.more");
     more.setAttribute("aria-expanded", actOpen ? "true" : "false");
   }
@@ -229,6 +236,20 @@
     $("crew").hidden = !list.length;
   }
 
+  let shownBal = null;   // 畫面上現在顯示的餘額（幣別 → 數字），用來判斷要不要滾動
+  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function roll(node, from, to, fmt, dec){
+    if(REDUCED.matches) return;
+    const dur = 700, k = Math.pow(10, dec);
+    node.textContent = fmt(from);
+    let t0 = 0;
+    requestAnimationFrame(function step(now){
+      if(!t0) t0 = now;
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      node.textContent = fmt(p < 1 ? Math.round((from + (to - from) * e) * k) / k : to);
+      if(p < 1 && node.isConnected) requestAnimationFrame(step); else if(!node.isConnected) node.textContent = fmt(to);
+    });
+  }
   // 分帳餘額：跟 Splitbill 側欄同一個算法（member_balances，自己這一列，每個幣別一個數字）
   function renderBalance(){
     const el = $("balance"), hint = $("balanceHint");
@@ -238,13 +259,21 @@
       const c = cur.find((x)=> x.code === r.currency);
       const v = Number(r.balance) || 0;
       if(Math.abs(v) < (c && c.decimals === 0 ? 0.5 : 0.005)) return null;
-      const amt = (c ? c.symbol : r.currency + " ") + (typeof formatAmt === "function" ? formatAmt(Math.abs(v)) : Math.abs(v).toFixed(0));
-      return { v, amt };
+      const fmt = (x)=> (c ? c.symbol : r.currency + " ") + (typeof formatAmt === "function" ? formatAmt(x) : x.toFixed(0));
+      return { v, amt: fmt(Math.abs(v)), fmt, code: r.currency, dec: c && c.decimals === 0 ? 0 : 2 };
     }).filter(Boolean);
-    if(!parts.length){ el.textContent = T("group.settled"); hint.textContent = T("group.splitbillHint"); return; }
+    if(!parts.length){ shownBal = new Map(); el.textContent = T("group.settled"); hint.textContent = T("group.splitbillHint"); return; }
     const pos = parts.filter((p)=> p.v > 0), neg = parts.filter((p)=> p.v < 0);
     // 大字：每個幣別一個數字，前面寫「應收／應付」，應收綠色、應付紅色
-    el.replaceChildren(...pos.concat(neg).map((p)=> h("span", { class: p.v > 0 ? "is-pos" : "is-neg" }, h("small", { text: p.v > 0 ? T("group.youGet") : T("group.youOwe") }), p.amt)));
+    const last = shownBal;
+    shownBal = new Map(parts.map((p)=> [p.code, p.v]));
+    el.replaceChildren(...pos.concat(neg).map((p)=>{
+      const n = h("span", { class: "g-amt-n", text: p.amt });
+      // 金額變了（同一個幣別、同一邊）：數字從舊的值滾到新的值
+      const from = last && last.get(p.code);
+      if(from != null && from !== p.v && Math.sign(from) === Math.sign(p.v)) roll(n, Math.abs(from), Math.abs(p.v), p.fmt, p.dec);
+      return h("span", { class: p.v > 0 ? "is-pos" : "is-neg" }, h("small", { text: p.v > 0 ? T("group.youGet") : T("group.youOwe") }), n);
+    }));
     hint.textContent = T("group.splitbillHint");
   }
 
@@ -280,11 +309,20 @@
     const feat = open.find((x)=> x.s.rank <= 1 && SAFE_PATH.test(x.tr.path || ""));
     renderFeatured(feat);
     const rest = open.filter((x)=> x !== feat);
-    ol.replaceChildren(...(rest.length ? rest.map(tripRow) : feat ? [] : [h("li", { class: "g-none", text: T("group.noTrips") })]));
+    ol.replaceChildren(...(rest.length ? rest.map(tripRow) : feat ? [] : [tripsEmpty()]));
     $("tripBox").classList.toggle("is-empty", !rest.length && !!feat);
     $("archived").hidden = !shelved.length;
     $("archivedTitle").textContent = T("group.archived", { n: shelved.length });
     $("archivedTrips").replaceChildren(...shelved.map(tripRow));
+  }
+  // 還沒有行程：一句說明＋「建立第一個行程」（打開上面的新行程表單）
+  function tripsEmpty(){
+    const btn = h("button", { type: "button", class: "g-empty-btn is-main" }, ico("plus"), h("span", { text: T("empty.tripBtn") }));
+    btn.addEventListener("click", ()=> $("newTripBtn").click());
+    return h("li", { class: "g-empty" },
+      h("span", { class: "g-empty-ico", "data-c": "blue", "aria-hidden": "true" }, ico("plane")),
+      h("span", { class: "g-empty-txt" }, h("b", { text: T("empty.tripTitle") }), h("small", { text: T("empty.tripText") })),
+      h("span", { class: "g-empty-btns" }, btn));
   }
   function renderFeatured(x){
     const a = $("featured");
@@ -584,6 +622,21 @@
     document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && quick.layer && !quick.layer.hidden && !quick.layer.classList.contains("is-ready")){ quick.pending = false; quickHide(); } });
   }
 
+  /* ---------- 第一次打開、這台裝置還沒有存過內容：先放灰色的版面輪廓，資料回來再換掉 ---------- */
+  function skeleton(){
+    const bar = (w)=> h("span", { class: "g-skel-bar", style: "width:" + w + "%" });
+    const row = (w1, w2)=> h("li", { class: "g-skel-row", "aria-hidden": "true" }, h("span", { class: "g-skel-dot" }), h("span", { class: "g-skel-lines" }, bar(w1), bar(w2)));
+    $("groupSwitch").replaceChildren(h("h1", { class: "g-name" }, h("span", { class: "g-skel-bar is-name", "aria-hidden": "true" })));
+    $("balance").replaceChildren(h("span", { class: "g-skel-bar is-amt", "aria-hidden": "true" }));
+    $("polls").replaceChildren(row(62, 40), row(48, 55), row(70, 35));
+    $("pollBox").hidden = false;
+    $("trips").replaceChildren(row(55, 38), row(44, 30));
+    $("actList").replaceChildren(row(75, 0), row(60, 0), row(68, 0));
+    $("actSec").hidden = false;
+    $("people").replaceChildren(...[0, 1, 2, 3].map(()=> h("li", { class: "g-skel-av", "aria-hidden": "true" })));
+    $("home").classList.add("is-skel");
+  }
+
   /* ---------- 開始 ---------- */
   function start(){
     setupNewTrip();
@@ -604,7 +657,7 @@
       if(c && c.mine && c.mine.length && !state.live){
         Object.assign(state, c, { uid: tokenUid() });
         renderAll();
-      }
+      } else skeleton();
     }
   }
   // 這支放在 body 最後、auth.js 之前：畫面元素都在了，auth.js 確認登入之前先把上次的內容畫好

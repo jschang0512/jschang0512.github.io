@@ -88,7 +88,7 @@
   function avatar(m, cls){
     const nm = (m && m.name) || "?";
     const url = m && typeof m.avatar === "string" && /^https:\/\//.test(m.avatar) ? m.avatar : "";
-    return h("span", { class: "p-av" + (cls ? " " + cls : ""), "data-c": tintOf(nm), title: nm },
+    return h("span", { class: "p-av" + (cls ? " " + cls : ""), "data-c": tintOf(nm), "data-m": m && m.id ? m.id : null, title: nm },
       url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-hidden": "true", text: /\bxs\b/.test(cls || "") ? Array.from(initials(nm))[0] : initials(nm) }));
   }
 

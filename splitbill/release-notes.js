@@ -1,12 +1,36 @@
 // ============================================================
-// 更新公告：新版第一次打開時跳出來，設定頁的「最新更新項目」也讀這裡。
+// 更新內容：只顯示在設定頁的「最新更新項目」（2026-12-13 起不再跳出通知）。
 //
-// 要發公告就在最上面加一筆，version 填這次 version.js 的 APP_VERSION。
-// 只是小修、不用特別說的版本不必加——沒有新公告就不會跳。
-// 同一個人跳過好幾版時，也只顯示最新那一則。
+// 有使用者看得到的改動就在最上面加一筆，version 填這次 version.js 的 APP_VERSION。
+// 只是小修、不用特別說的版本不必加。
 // 三種語言都要寫；某種語言漏寫會改用中文。
 // ============================================================
 window.SB_RELEASE_NOTES = [
+  {
+    version: "1024",
+    date: "2026-12-13",
+    "zh-Hant": [
+      "開活動、結算的視窗換成跟發起投票一樣的樣子：費用怎麼算改成兩張卡片，主按鈕在最下面",
+      "群組首頁：第一次打開先出現版面輪廓；還沒有活動、行程、動態時，直接給「開活動」「發起投票」「建立第一個行程」的按鈕",
+      "寬螢幕上，最近動態固定在右邊的側欄",
+      "群組首頁、活動、投票、設定之間換頁會淡入淡出；認領、打勾、投票、餘額變動都有小動畫（手機開了「減少動態效果」就只淡入）",
+      "更新內容不再跳出通知，想看可以到設定的「最新更新項目」"
+    ],
+    "ja": [
+      "イベント作成と精算の画面を投票作成と同じデザインに。費用の決め方は2枚のカードから選べます",
+      "グループのホーム：初回は読み込み中のレイアウトを表示。イベント・旅行・できごとがまだない時は「イベントを作成」「投票を作成」「最初の旅行を作成」ボタンを表示",
+      "広い画面では、最近のできごとが右側に固定されます",
+      "ホーム・イベント・投票・設定の切り替えがなめらかに。担当・チェック・投票・残高の変化に小さなアニメーション（「視差効果を減らす」がオンならフェードのみ）",
+      "アップデート内容のお知らせは表示されなくなりました。設定の「最新アップデート内容」で確認できます"
+    ],
+    "en": [
+      "New event and settle-up windows now match the poll form: pick how the cost is split from two cards, with the main button at the bottom",
+      "Group home: a page outline shows while it first loads; with no events, trips or activity yet you get buttons to start one right there",
+      "On wide screens, recent activity stays pinned in a sidebar on the right",
+      "Moving between the group home, events, polls and settings fades smoothly; claiming, ticking, voting and balance changes animate (just a fade if Reduce Motion is on)",
+      "Update notes no longer pop up — find them under “What’s new” in Settings"
+    ]
+  },
   {
     version: "1023",
     date: "2026-12-12",

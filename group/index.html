@@ -37,17 +37,17 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../splitbill/theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="../splitbill/shared.css?v=e4b8e48921">
+<link rel="stylesheet" href="../splitbill/shared.css?v=cae121e1c9">
 <link rel="stylesheet" href="../splitbill/index.css?v=b771fcd7dc">
 <link rel="stylesheet" href="../splitbill/settings.css?v=6924c85405">
-<link rel="stylesheet" href="group.css?v=474621b1af">
+<link rel="stylesheet" href="group.css?v=73d97145a4">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
-<script src="../splitbill/i18n.js?v=2c496e5fdd"></script>
+<script src="../splitbill/i18n.js?v=4cff6bca4e"></script>
 <script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
 <script src="../splitbill/motion.js?v=c960fb49b3"></script>
-<script src="../splitbill/version.js?v=250b778de2"></script>
-<script src="../splitbill/shared-ui.js?v=e525cac0d0"></script>
+<script src="../splitbill/version.js?v=f5bafeb611"></script>
+<script src="../splitbill/shared-ui.js?v=400753e42f"></script>
 <script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
 <body class="g-page">
@@ -127,7 +127,11 @@
         <div class="sbs-list" id="pollBox" hidden><ol class="p-list" id="polls" aria-labelledby="pollsTitle"></ol></div>
         <div class="g-poll-empty" id="pollEmpty" hidden>
           <span class="g-poll-empty-ico" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-calendar)"></span></span>
-          <span><b data-i18n="evp.emptyTitle">揪活動、做決定</b><small data-i18n="evp.emptyText">開活動讓大家報名，或發起投票決定吃哪、哪天有空</small></span>
+          <span class="g-empty-txt"><b data-i18n="evp.emptyTitle">揪活動、做決定</b><small data-i18n="evp.emptyText">開活動讓大家報名，或發起投票決定吃哪、哪天有空</small></span>
+          <span class="g-empty-btns">
+            <a class="g-empty-btn is-main" id="emptyEventBtn" href="/group/events.html?new=1"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="empty.firstEvent">開活動</span></a>
+            <a class="g-empty-btn" id="emptyPollBtn" href="/group/poll.html?new=1"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="empty.firstPoll">發起投票</span></a>
+          </span>
         </div>
         <div class="g-poll-foot">
           <a class="g-poll-all" id="eventsAll" href="/group/events.html" data-i18n="evp.allEvents">全部活動</a>
@@ -181,8 +185,8 @@
 </div>
 
 <script src="../splitbill/notif-text.js?v=3c45327550"></script>
-<script src="poll-common.js?v=2bc9fecda3"></script>
-<script src="group.js?v=383e57de59"></script>
+<script src="poll-common.js?v=3e54f8f931"></script>
+<script src="group.js?v=a76b611b2d"></script>
 <script src="../splitbill/app-banner.js?v=09ab82a837" defer></script>
 <script src="../splitbill/auth.js?v=018a8202a2"></script>
 <script>

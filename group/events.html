@@ -23,16 +23,16 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../splitbill/theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="../splitbill/shared.css?v=e4b8e48921">
+<link rel="stylesheet" href="../splitbill/shared.css?v=cae121e1c9">
 <link rel="stylesheet" href="../splitbill/settings.css?v=6924c85405">
-<link rel="stylesheet" href="../splitbill/events.css?v=76c0439c84">
-<link rel="stylesheet" href="group.css?v=474621b1af">
+<link rel="stylesheet" href="../splitbill/events.css?v=bb9e7da943">
+<link rel="stylesheet" href="group.css?v=73d97145a4">
 <script src="../splitbill/holiday.js?v=6eb9208a44"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="../splitbill/i18n.js?v=2c496e5fdd"></script>
+<script src="../splitbill/i18n.js?v=4cff6bca4e"></script>
 <script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
-<script src="../splitbill/version.js?v=250b778de2"></script>
-<script src="../splitbill/shared-ui.js?v=e525cac0d0"></script>
+<script src="../splitbill/version.js?v=f5bafeb611"></script>
+<script src="../splitbill/shared-ui.js?v=400753e42f"></script>
 <script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
 <body class="g-page ev-page">
@@ -62,6 +62,7 @@
     <span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span>
     <b id="eventEmptyTitle" data-i18n="events.emptyTitle">還沒有活動</b>
     <p id="eventEmptyText" data-i18n="events.emptyText">開一個活動，看誰要來。</p>
+    <button type="button" class="sbf-primary ev-empty-add" id="eventEmptyAdd"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="events.add">開新活動</span></button>
   </div>
   <details class="ev-past hidden" id="eventPast">
     <summary id="eventPastTitle"></summary>
@@ -101,8 +102,8 @@
     <section class="sbf-sec">
       <h3 data-i18n="events.secFee">費用怎麼算</h3>
       <div class="sbf-choices" role="radiogroup">
-        <label class="sbf-choice"><input type="radio" name="evFee" value="per_person" checked><span><b data-i18n="events.feePerPerson">每人固定金額</b><small data-i18n="events.feePerPersonHint">例如門票，每人都付一樣</small></span></label>
-        <label class="sbf-choice"><input type="radio" name="evFee" value="split_total"><span><b data-i18n="events.feeSplitTotal">總額大家平分</b><small data-i18n="events.feeSplitTotalHint">例如包場，來的人越多越便宜</small></span></label>
+        <label class="sbf-choice"><input type="radio" name="evFee" value="per_person" checked><span><i class="ev-fee-ico" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-ticket)"></span></i><b data-i18n="events.feePerPerson">每人固定金額</b><small data-i18n="events.feePerPersonHint">例如門票，每人都付一樣</small></span></label>
+        <label class="sbf-choice"><input type="radio" name="evFee" value="split_total"><span><i class="ev-fee-ico" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-users)"></span></i><b data-i18n="events.feeSplitTotal">總額大家平分</b><small data-i18n="events.feeSplitTotalHint">例如包場，來的人越多越便宜</small></span></label>
       </div>
       <div class="sbf-row">
         <div>
@@ -116,7 +117,7 @@
       </div>
     </section>
 
-    <section class="sbf-sec">
+    <section class="sbf-sec ev-signup">
       <h3 data-i18n="events.secSignup">報名設定（選填）</h3>
       <label for="evCapacity" data-i18n="events.fieldCapacityShort">人數上限</label>
       <div class="sbf-stepper">
@@ -171,9 +172,9 @@
 const SUPABASE_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
 </script>
-<script src="poll-common.js?v=2bc9fecda3"></script>
-<script src="lists.js?v=52335c5fde"></script>
-<script src="../splitbill/events.js?v=ed51d12f9a"></script>
+<script src="poll-common.js?v=3e54f8f931"></script>
+<script src="lists.js?v=ecbff9e265"></script>
+<script src="../splitbill/events.js?v=60d40d5a30"></script>
 <script>
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>{ navigator.serviceWorker.register("/group/sw.js", { scope: "/group/" }).catch(()=>{}); });

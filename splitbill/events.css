@@ -69,3 +69,71 @@ html body .ev-listbox > summary:focus-visible{ outline:2px solid var(--btn-prima
 html body .ev-listbox-n{ font-size:12.5px; font-weight:600; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
 
 @media (prefers-reduced-motion: reduce){ html body .ev-listbox > summary::after{ transition:none; } }
+
+/* ---------- 開活動、結算：跟「發起投票」同一套樣子 ----------
+   頁面底色、灰色小標、白底大輸入框、卡片式選擇、圓角膠囊主按鈕；標題置中、關閉鈕在左邊（像返回鍵）。 */
+html body.ev-page .calc-modal .sbf-card{ background:var(--bg-canvas) !important; max-width:560px; padding:0 20px 20px; }
+html body.ev-page .sbf-card .calc-header{ position:sticky; top:0; z-index:3; display:grid; grid-template-columns:40px minmax(0, 1fr) 40px; align-items:center;
+  margin:0 -20px 2px; padding:14px 20px 10px; background:var(--bg-canvas); }
+html body.ev-page .sbf-card .calc-header-name{ grid-column:2; grid-row:1; text-align:center; font-size:19px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body.ev-page .sbf-card .calc-close{ grid-column:1; grid-row:1; width:40px; height:40px; border:1px solid var(--card-border); background:var(--card); color:var(--ink); font-size:15px; }
+html body.ev-page .sbf-card .calc-close:hover{ background:color-mix(in srgb, var(--line) 35%, var(--card)); border-color:var(--card-border); color:var(--ink); }
+html body.ev-page .sbf-card .calc-close:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body.ev-page .sbf-sec{ padding:8px 0 10px; border-top:0; }
+html body.ev-page .sbf-sec h3{ margin:10px 6px 8px; font-size:13px; font-weight:600; color:var(--ink-soft); letter-spacing:.02em; }
+html body.ev-page .sbf-sec label:not(.sbf-choice):not(.check-pill){ margin:14px 6px 7px; font-size:13px; font-weight:600; color:var(--ink-soft); }
+html body.ev-page .sbf-sec h3 + label{ margin-top:0; }
+html body.ev-page .sbf-sec :is(input[type="text"], input[type="number"], input[type="date"], textarea),
+html body.ev-page .sbf-sec .select-wrap select{ min-height:48px; margin:0; border:1px solid var(--card-border); border-radius:14px; background:var(--card); font-size:16px; box-shadow:none; }
+html body.ev-page .sbf-sec textarea{ min-height:88px; padding-top:12px; resize:vertical; }
+html body.ev-page .sbf-chips button{ min-height:34px; background:var(--card); color:var(--ink-soft); font-weight:600; }
+html body.ev-page .sbf-chips button:hover{ border-color:var(--btn-primary); color:var(--btn-primary); }
+html body.ev-page .sbf-hint{ margin:7px 6px 0; }
+html body.ev-page .ev-pollfirst{ margin:8px 6px 0; }
+/* 費用怎麼算：兩張卡片，左邊圖示、右邊名稱和說明（像投票種類） */
+html body.ev-page .sbf-choices{ grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+html body.ev-page .sbf-choice > span{ display:grid; grid-template-columns:auto minmax(0, 1fr); grid-template-rows:auto auto; column-gap:10px; align-items:center; height:100%; box-sizing:border-box;
+  padding:13px 14px; border:1.5px solid var(--card-border); border-radius:16px; background:var(--card); transition:border-color .15s ease, background-color .15s ease; }
+html body.ev-page .sbf-choice:hover > span{ border-color:color-mix(in srgb, var(--btn-primary) 45%, var(--card-border)); }
+html body.ev-page .sbf-choice input:checked + span{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 7%, var(--card)); }
+html body.ev-page .sbf-choice b{ font-size:15px; font-weight:700; }
+html body.ev-page .sbf-choice small{ grid-column:2; margin:0; }
+.ev-fee-ico{ grid-row:1 / 3; display:grid; place-items:center; width:38px; height:38px; border-radius:11px; font-style:normal;
+  background:color-mix(in srgb, var(--btn-primary) 12%, transparent); color:var(--btn-primary); transition:background-color .15s ease, color .15s ease; }
+.ev-fee-ico .sb-ico{ width:19px; height:19px; }
+html body.ev-page .sbf-choice input:checked + span .ev-fee-ico{ background:var(--btn-primary); color:var(--btn-primary-fg, #fff); }
+@media (max-width: 380px){ html body.ev-page .sbf-choices{ grid-template-columns:minmax(0, 1fr); } }
+html body.ev-page .sbf-row{ gap:10px; }
+html body.ev-page .sbf-row > div > label{ margin-top:0 !important; }
+/* 報名設定：人數上限、截止日放進同一張白卡 */
+html body.ev-page .ev-signup{ display:grid; }
+html body.ev-page .ev-signup > :not(h3){ margin-left:0; margin-right:0; }
+html body.ev-page .sbf-stepper > button:not(.sbf-mini){ border-radius:14px; width:48px; height:48px; }
+html body.ev-page .sbf-sec .sbf-stepper input[type="number"]{ width:100px; }
+/* 「大家會看到」的預覽 */
+html body.ev-page .ev-preview-sec h3{ margin-top:6px; }
+/* 主按鈕：圓角膠囊，跟「發起投票」一樣；底下那條固定列用頁面底色 */
+html body.ev-page .sbf-card .sbf-actions{ border-top:0; background:linear-gradient(to bottom, color-mix(in srgb, var(--bg-canvas) 0%, transparent), var(--bg-canvas) 14px) !important; }
+html body.ev-page .sbf-card .sbf-actions .sbf-primary{ min-height:52px; border-radius:999px; font-size:16px; }
+html body.ev-page .sbf-card .sbf-actions .msg:empty{ display:none; }
+/* 結算 */
+html body.ev-page #eventCloseModal .sbf-note{ margin:4px 6px 8px; padding:12px 14px; border:1px solid var(--card-border); border-radius:14px; background:var(--card); color:var(--ink); }
+html body.ev-page #eventCloseModal .checks{ margin-top:0; }
+html body.ev-page #eventCloseModal .check-pill{ background:var(--card); }
+html body.ev-page #eventCloseModal .check-pill.checked{ background:color-mix(in srgb, var(--btn-primary) 10%, var(--card)); }
+html body.ev-page .sbf-preview{ margin:10px 0 0; padding:12px 14px; border-radius:14px; background:color-mix(in srgb, var(--btn-primary) 8%, var(--card)); font-weight:600; }
+html body.ev-page #eventCloseModal .sbf-sec > label:first-child{ margin-top:4px; }
+@media (min-width: 768px){
+  html body.ev-page .calc-modal .sbf-card{ border-radius:24px; }
+  html body.ev-page .sbf-card .calc-header{ border-radius:24px 24px 0 0; }
+}
+@media (prefers-reduced-motion: reduce){ html body.ev-page .sbf-choice > span, .ev-fee-ico{ transition:none; } }
+/* 分段標題比欄位名稱大一級；第一個欄位緊貼標題；手機上費用兩張卡上下排（並排太擠） */
+html body.ev-page .sbf-sec h3{ margin:14px 6px 10px; font-size:15px; font-weight:700; color:var(--ink); letter-spacing:0; }
+html body.ev-page .sbf-sec h3 + label:not(.sbf-choice){ margin-top:0; }
+html body.ev-page .sbf-card > .sbf-sec:first-of-type h3{ margin-top:4px; }
+@media (max-width: 519px){ html body.ev-page .sbf-choices{ grid-template-columns:minmax(0, 1fr); gap:8px; } html body.ev-page .sbf-choice > span{ padding:12px 14px; } }
+/* 還沒有活動：底下直接一顆「開新活動」 */
+html body.ev-page .ev-empty-add{ margin-top:10px; border-radius:999px; padding:0 20px; }
+html body.ev-page .ev-empty-add[hidden]{ display:none; }
+html body.ev-page .sbf-empty .ev-empty-add .sb-ico{ width:18px; height:18px; color:currentColor; }

@@ -32,6 +32,7 @@ async function open(trip, mobile) {
 }
 
 async function test(name, fn) {
+  if (process.env.GREP && !name.includes(process.env.GREP)) return;   // 只跑名字含這段字的測試（本機除錯用）
   try { await fn(); console.log('✓ ' + name); } catch (e) { failed++; console.log('✗ ' + name + '\n    ' + String(e.message || e).split('\n')[0]); }
 }
 
@@ -116,6 +117,7 @@ async function openStubbed(path, mobile, server, { signedIn = false, time = null
   await ctx.route(/open\.er-api\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rates: { TWD: 0.2 } }) }));
   const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await ctx.route(SB, async (r) => {
+    if (server.delay) await new Promise((z) => setTimeout(z, server.delay));
     const u = new URL(r.request().url()), body = r.request().postDataJSON?.() || null;
     server.calls.push(u.pathname + u.search);
     const rpcName = (u.pathname.match(/\/rpc\/(\w+)$/) || [])[1];
@@ -739,6 +741,37 @@ function listEngine(me = 'm1') {
 }
 const dayAhead = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
+await test('group home: a first visit shows the page outline; an empty group gets buttons to start; the balance rolls to a new value', async () => {
+  const server = pollServer();
+  server.rest = { events: () => [] };
+  server.rpc.group_activity = () => [];
+  server.bal = [{ member_id: 'm1', currency: 'TWD', balance: 100 }];
+  server.delay = 1200;
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#home.is-skel .g-skel-row', { timeout: 8000 });
+    server.delay = 0;
+    await p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false', null, { timeout: 15000 });
+    const st = await p.evaluate(() => ({
+      skel: document.querySelectorAll('.g-skel-row, .g-skel-bar').length + (document.getElementById('home').classList.contains('is-skel') ? 100 : 0),
+      ev: document.getElementById('emptyEventBtn').offsetParent !== null, poll: document.getElementById('emptyPollBtn').getAttribute('href'),
+      trip: (document.querySelector('#trips .g-empty .g-empty-btn') || {}).textContent, act: (document.querySelector('#actList .g-empty b') || {}).textContent }));
+    ok(st.skel === 0, 'outline replaced by the real page: ' + st.skel);
+    ok(st.ev && st.poll === '/group/poll.html?new=1&g=g1', 'empty events and polls offer both buttons: ' + JSON.stringify(st));
+    ok(st.trip === '建立第一個行程' && /30 天/.test(st.act || ''), 'empty trips and activity explain themselves: ' + JSON.stringify(st));
+    await p.click('#trips .g-empty .g-empty-btn');
+    ok(!(await p.evaluate(() => document.getElementById('newTrip').hidden)), 'the trip button opens the new-trip form');
+    // 記一筆存好之後（快速記帳回報 saved）：餘額重讀，數字從舊的滾到新的
+    await p.waitForFunction(() => document.querySelector('.g-quick'), null, { timeout: 8000 });
+    server.bal = [{ member_id: 'm1', currency: 'TWD', balance: 900 }];
+    await p.evaluate(() => window.postMessage({ sbQuick: 'saved' }, location.origin));
+    const mid = await p.waitForFunction(() => { const n = document.querySelector('#balance .g-amt-n'); const v = n && Number(n.textContent.replace(/[^0-9]/g, '')); return v > 100 && v < 900 ? v : false; }, null, { timeout: 4000, polling: 16 }).then((h) => h.jsonValue()).catch(() => null);
+    await p.waitForFunction(() => /900/.test(document.getElementById('balance').textContent), null, { timeout: 4000 }).catch(async () => { throw new Error('balance: ' + await p.textContent('#balance') + ' mid=' + mid + ' calls=' + server.calls.filter((c) => /balances/.test(c)).length); });
+    ok(mid != null, 'the number passed through values in between');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.close(); }
+});
+
 await test('group home: recent activity lists who did what', async () => {
   const server = pollServer();
   const now = Date.now();
@@ -775,6 +808,7 @@ await test('events: each open event has a shared bring-list — add, claim, and 
     await p.waitForSelector('.ev-card[data-id="e5"] .gl-item', { timeout: 8000 });
     await p.click('.ev-card[data-id="e5"] .gl-btn.is-claim');
     await p.waitForFunction(() => document.querySelector('.ev-card[data-id="e5"] .gl-who'), null, { timeout: 8000 });
+    ok(await p.evaluate(() => !!document.querySelector('.ev-card[data-id="e5"] .gl-who.is-new') && document.activeElement && document.activeElement.textContent === '取消'), 'the claimer slides in and focus stays on the row');
     ok(L.items.length === 1 && L.items[0].label === '木炭' && L.items[0].kind === 'event' && L.items[0].target === 'e5' && L.items[0].claimed_by === 'm1', 'item added and claimed: ' + JSON.stringify(L.items));
     ok(/0 \/ 1/.test(await p.textContent('.ev-card[data-id="e5"] .ev-listbox-n')), 'count on the summary');
     ok(!p.errs.length, p.errs.join('; '));
@@ -792,7 +826,7 @@ await test('trip page: signed-in members get a shared bring-list under the packi
     await p.click('#page-packing .gl-add .gl-btn');
     await p.waitForSelector('#page-packing .gl-item', { timeout: 8000 });
     await p.click('#page-packing .gl-check');
-    await p.waitForSelector('#page-packing .gl-item.is-done', { timeout: 8000 });
+    await p.waitForSelector('#page-packing .gl-item.is-done.is-just-done', { timeout: 1000 });
     ok(L.items[0].kind === 'trip' && L.items[0].target === TRIPS[0] && L.items[0].done, 'trip item: ' + JSON.stringify(L.items));
     ok(/1 \/ 1/.test(await p.textContent('#page-packing .gl-prog')), 'progress');
     ok(!p.errs.length, p.errs.join('; '));

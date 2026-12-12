@@ -424,3 +424,86 @@ a.g-act-row:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:
 .g-act-av{ background:color-mix(in srgb, var(--g-c, var(--g-gray)) 18%, var(--card)); color:color-mix(in srgb, var(--g-c, var(--g-gray)) 72%, var(--ink)); }
 
 button.g-act-more{ border:0; background:none; font-family:inherit; cursor:pointer; }
+
+/* ---------- 空狀態：圖示＋一句標題＋說明＋直接能按的按鈕 ---------- */
+.g-poll-empty, .g-empty{ display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; column-gap:12px; row-gap:12px; }
+.g-poll-empty{ padding:16px; }
+.g-empty{ padding:18px 16px; list-style:none; }
+.g-empty-txt{ min-width:0; }
+.g-empty-txt b{ display:block; font-size:15px; font-weight:700; color:var(--ink); }
+.g-empty-txt small{ display:block; margin-top:3px; font-size:13px; line-height:1.5; color:var(--ink-soft); text-wrap:pretty; }
+.g-empty-ico{ --g-c:var(--g-gray); flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:12px;
+  background:color-mix(in srgb, var(--g-c) 13%, transparent); color:color-mix(in srgb, var(--g-c) 80%, var(--ink)); }
+.g-empty-ico[data-c="blue"]{ --g-c:var(--g-blue); }
+.g-empty-ico .sb-ico, .g-poll-empty-ico .sb-ico{ width:20px; height:20px; }
+.g-poll-empty-ico{ width:40px; height:40px; border-radius:12px; }
+.g-empty-btns{ grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; }
+html body .g-empty-btn{ display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:40px; margin:0; padding:0 16px 0 12px; border:1px solid var(--card-border); border-radius:999px;
+  background:var(--card); box-shadow:none; color:var(--ink); font:inherit; font-size:14px; font-weight:700; text-decoration:none; white-space:nowrap; cursor:pointer;
+  transition:background-color .15s ease, border-color .15s ease, transform .14s ease; }
+html body .g-empty-btn .sb-ico{ width:16px; height:16px; }
+html body .g-empty-btn:hover{ border-color:color-mix(in srgb, var(--btn-primary) 45%, var(--card-border)); }
+html body .g-empty-btn.is-main{ border-color:transparent; background:var(--btn-primary); color:var(--btn-primary-fg, #fff); }
+html body .g-empty-btn.is-main:hover{ background:color-mix(in srgb, var(--btn-primary) 88%, #000); }
+html body .g-empty-btn:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .g-empty-btn:active{ transform:scale(.97); }
+.g-empty.is-quiet{ padding:14px 16px; }
+.g-empty.is-quiet .g-empty-ico{ width:34px; height:34px; border-radius:50%; }
+.g-empty.is-quiet .g-empty-ico .sb-ico{ width:17px; height:17px; }
+.g-empty.is-quiet .g-empty-txt b{ font-size:14px; }
+/* 「旅遊行程」沒東西時：整個白卡就是空狀態（不要再多一層「沒有行程」的文字） */
+.g-trip-list > .g-empty{ border-radius:15px; }
+
+/* ---------- 第一次打開：灰色的版面輪廓，資料回來才換成真的 ---------- */
+.g-skel-row{ display:flex; align-items:center; gap:12px; min-height:58px; padding:10px 16px; list-style:none; box-sizing:border-box; }
+.g-skel-row + .g-skel-row{ border-top:1px solid var(--line); }
+.g-skel-dot{ flex:none; width:32px; height:32px; border-radius:10px; background:var(--g-skel); }
+.g-act-list .g-skel-dot{ border-radius:50%; width:30px; height:30px; }
+.g-skel-lines{ flex:1; display:grid; gap:7px; }
+.g-skel-bar{ display:block; height:11px; border-radius:6px; background:var(--g-skel); }
+.g-skel-bar[style="width:0%"]{ display:none; }
+.g-skel-bar.is-amt{ width:132px; height:26px; border-radius:8px; }
+.g-people .g-skel-av{ background:var(--g-skel); border-color:var(--bg-canvas, var(--paper)); }
+.g-page{ --g-skel:color-mix(in srgb, var(--line) 75%, transparent); }
+.g-home.is-skel[aria-busy="true"] .g-body{ opacity:1; }
+.g-home.is-skel .g-crew-n, .g-home.is-skel .g-poll-foot, .g-home.is-skel .g-act-more{ visibility:hidden; }
+@media (prefers-reduced-motion: no-preference){
+  .g-skel-dot, .g-skel-bar, .g-people .g-skel-av{ background:linear-gradient(90deg, var(--g-skel) 0%, color-mix(in srgb, var(--g-skel) 35%, transparent) 50%, var(--g-skel) 100%) 0 0 / 200% 100%;
+    animation:gShimmer 1.3s linear infinite; }
+  @keyframes gShimmer{ to{ background-position:-200% 0; } }
+}
+@media (prefers-reduced-motion: reduce){ html body .g-empty-btn{ transition:none; } }
+.g-skel-bar.is-name{ display:inline-block; width:150px; height:30px; border-radius:9px; vertical-align:middle; }
+
+/* ---------- 很寬的螢幕（1180px 以上）：三欄；最近動態變成右邊的側欄，往下捲時固定在畫面上 ---------- */
+@media (min-width: 1180px){
+  html body .sbs.g-home{ max-width:1240px; }
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))){
+    grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(300px, 340px); column-gap:28px;
+    grid-template-rows:auto auto auto 1fr; grid-template-areas:"feat feat act" "polls bill act" "polls set act" "trips set act"; }
+  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto 1fr; grid-template-areas:"polls bill act" "polls set act" "trips set act"; }
+  .g-act{ position:sticky; top:16px; align-self:start; max-height:calc(100dvh - 32px); display:flex; flex-direction:column; }
+  .g-act > .sbs-list{ min-height:0; overflow:auto; overscroll-behavior:contain; }
+  .g-act > .g-sec .sbs-label{ margin-top:22px; }
+  .g-grid:has(.g-feat:not([hidden])) .g-act > .g-sec .sbs-label{ margin-top:22px; }
+  .g-act-row{ padding:8px 14px; }
+  .g-page .lang-switcher{ left:max(14px, calc(50% - 620px + 6px)); }
+  .g-page .theme-toggle{ right:max(14px, calc(50% - 620px + 6px)); }
+  .g-bell{ right:calc(max(14px, calc(50% - 620px + 6px)) + 44px); }
+}
+
+/* ---------- 換頁過場（群組首頁、活動、投票、設定之間）：舊頁淡出、新頁淡入往上浮一點；
+   上方的「活動｜投票」分頁和返回列留在原地不跟著閃。瀏覽器不支援就照舊直接換頁。 ---------- */
+@view-transition{ navigation:auto; }
+.g-tabs{ view-transition-name:g-tabs; }
+.g-set-head{ view-transition-name:g-subhead; }
+@media (prefers-reduced-motion: no-preference){
+  ::view-transition-old(root){ animation:gVtOut .16s cubic-bezier(.7, 0, .84, 0) both; }
+  ::view-transition-new(root){ animation:gVtIn .34s cubic-bezier(.16, 1, .3, 1) both; }
+  ::view-transition-group(g-tabs), ::view-transition-group(g-subhead){ animation-duration:.3s; animation-timing-function:cubic-bezier(.16, 1, .3, 1); }
+  @keyframes gVtOut{ to{ opacity:0; } }
+  @keyframes gVtIn{ from{ opacity:0; transform:translateY(10px); } }
+}
+@media (prefers-reduced-motion: reduce){
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*){ animation-duration:.12s !important; }
+}

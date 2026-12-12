@@ -47,7 +47,21 @@
 .gl-item:first-child{ border-top:0; }
 .gl-check{ flex:none; width:22px; height:22px; margin:0; accent-color:var(--gl-acc); cursor:pointer; }
 .gl-label{ flex:1; min-width:0; font-size:15px; line-height:1.35; overflow-wrap:anywhere; }
-.gl-item.is-done .gl-label{ color:var(--ink-soft, #6b6b76); text-decoration:line-through; text-decoration-thickness:1px; }
+.gl-txt{ background:linear-gradient(currentColor, currentColor) 0 58% / 0 1.5px no-repeat; -webkit-box-decoration-break:clone; box-decoration-break:clone; transition:color .2s ease; }
+.gl-item.is-done .gl-label{ color:var(--ink-soft, #6b6b76); }
+.gl-item.is-done .gl-txt{ background-size:100% 1.5px; }
+@media (prefers-reduced-motion: no-preference){
+  .gl-item.is-just-done .gl-txt{ animation:glStrike .38s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes glStrike{ from{ background-size:0 1.5px; } }
+  .gl-who.is-new .gl-av{ animation:glAv .42s cubic-bezier(.16, 1, .3, 1) both; }
+  .gl-who.is-new > span:last-child, .gl-who.is-new > .gl-btn{ animation:glFade .3s ease .08s both; }
+  @keyframes glAv{ from{ opacity:0; transform:translateX(14px) scale(.6); } }
+  @keyframes glFade{ from{ opacity:0; } }
+  .gl-item.is-new{ animation:glIn .32s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes glIn{ from{ opacity:0; transform:translateY(-4px); } }
+  .gl-btn{ transition:background-color .15s ease, transform .12s ease; }
+  .gl-btn:active{ transform:scale(.95); }
+}
 .gl-who{ flex:none; display:inline-flex; align-items:center; gap:6px; max-width:44%; font-size:13px; font-weight:600; color:var(--ink-soft, #6b6b76); }
 .gl-who span:last-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gl-av{ flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; overflow:hidden; background:color-mix(in srgb, var(--gl-acc) 16%, transparent); color:var(--gl-acc); font-size:11px; font-weight:800; }
@@ -73,7 +87,7 @@
   function mount(box, opts){
     if(!box || !opts || !opts.kind || !opts.target || !token()) return null;
     style();
-    const S = { data: null, busy: false };
+    const S = { data: null, busy: false, drawn: null };
     const root = h("section", { class: "gl" + (opts.compact ? " gl-compact" : ""), "aria-label": opts.title || T("title") });
     const prog = h("span", { class: "gl-prog", "aria-live": "polite" });
     const list = h("ul", { class: "gl-list" });
@@ -99,6 +113,14 @@
       root.hidden = false;
       const mm = new Map((d.members || []).map((m)=> [m.id, m]));
       const items = d.items || [];
+      // 跟畫面上一模一樣（例如先改了畫面、伺服器回來的結果相同）：不要重畫，剛開始的動畫才不會被打斷
+      const sig = lang() + JSON.stringify([d.me, items.map((it)=> [it.id, it.label, it.claimed_by, !!it.done]), (d.members || []).map((m)=> [m.id, m.name, m.avatar])]);
+      if(sig === S.sig) return;
+      S.sig = sig;
+      const before = S.drawn;   // 上次畫的樣子：用來判斷哪一列是剛新增、剛認領、剛打勾（才播動畫）
+      const fe = document.activeElement, fli = fe && list.contains(fe) ? fe.closest("li") : null;
+      const keep = fli ? { id: fli.dataset.id, cls: fe.classList[0] } : null;   // 重畫後把焦點放回同一列的同一顆
+      S.drawn = new Map(items.map((it)=> [it.id, { c: it.claimed_by || null, d: !!it.done }]));
       list.replaceChildren(...items.map((it)=>{
         const who = it.claimed_by ? mm.get(it.claimed_by) : null;
         const mine = it.claimed_by === d.me;
@@ -109,10 +131,14 @@
         if(!it.claimed_by){ side = h("button", { type: "button", class: "gl-btn is-claim", text: T("claim") }); side.addEventListener("click", ()=> act(it.id, "claim")); }
         else if(mine){ side = h("span", { class: "gl-who" }, avatar(who), h("button", { type: "button", class: "gl-btn", text: T("unclaim"), "aria-label": T("unclaim") + "：" + it.label })); side.querySelector("button").addEventListener("click", ()=> act(it.id, "unclaim")); }
         else side = h("span", { class: "gl-who", title: who ? who.name : "" }, avatar(who), h("span", { text: who ? who.name : "?" }));
+        const was = before && before.get(it.id);
+        if(was && it.claimed_by && was.c !== it.claimed_by) side.classList.add("is-new");
         const x = h("button", { type: "button", class: "gl-x", "aria-label": T("remove", { x: it.label }), title: T("remove", { x: it.label }), text: "×" });
         x.addEventListener("click", ()=>{ if(x.dataset.armed){ act(it.id, "remove"); return; } x.dataset.armed = "1"; x.textContent = "?"; setTimeout(()=>{ if(x.isConnected){ delete x.dataset.armed; x.textContent = "×"; } }, 3000); });
-        return h("li", { class: "gl-item" + (it.done ? " is-done" : "") }, check, h("span", { class: "gl-label", text: it.label }), side, x);
+        const cls = "gl-item" + (it.done ? " is-done" : "") + (was && it.done && !was.d ? " is-just-done" : "") + (before && !was ? " is-new" : "");
+        return h("li", { class: cls, "data-id": it.id }, check, h("span", { class: "gl-label" }, h("span", { class: "gl-txt", text: it.label })), side, x);
       }));
+      if(keep){ const li = [...list.children].find((x)=> x.dataset.id === keep.id); const el = li && keep.cls && li.querySelector("." + keep.cls); if(el) el.focus({ preventScroll: true }); }
       empty.hidden = !!items.length;
       prog.textContent = items.length ? T("progress", { d: items.filter((x)=> x.done).length, n: items.length }) : "";
       if(opts.onCount) opts.onCount(items.length, items.filter((x)=> x.done).length);
@@ -124,6 +150,15 @@
     }
     async function act(id, action){
       msg.textContent = "";
+      // 先在畫面上改好（不用等伺服器），存不到再由 load() 換回來
+      const it = S.data && (S.data.items || []).find((x)=> x.id === id);
+      if(it){
+        if(action === "done" || action === "undone") it.done = action === "done";
+        else if(action === "claim" && !it.claimed_by) it.claimed_by = S.data.me;
+        else if(action === "unclaim") it.claimed_by = null;
+        else if(action === "remove") S.data.items = S.data.items.filter((x)=> x !== it);
+        draw();
+      }
       const { data, error } = await rpc("list_update", { p_item: id, p_action: action });
       if(error || (data !== "OK" && data !== "GONE")) msg.textContent = data === "TAKEN" ? T("takenMsg") : T("fail");
       await load();
