@@ -87,11 +87,11 @@ function todayIndex(){
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const start = new Date(TRIP.departISO); start.setHours(0, 0, 0, 0);
   const end = tripDayDate(days.length - 1) || start;
-  if(today > end) el.innerHTML = '<div class="cd-done">旅程已結束</div>';
-  else if(today >= start) el.innerHTML = `<div class="cd-done">旅行中・第 ${Math.round((today - start) / DAY) + 1} 天</div>`;
+  if(today > end) el.innerHTML = `<div class="cd-done">${tl("旅程已結束")}</div>`;
+  else if(today >= start) el.innerHTML = `<div class="cd-done">${tl("旅行中・第 {0} 天", Math.round((today - start) / DAY) + 1)}</div>`;
   else {
     const n = Math.round((start - today) / DAY);
-    el.innerHTML = n === 1 ? '<div class="cd-done">明天出發</div>' : `<div class="cd-done">還有 <b class="cd-big">${n}</b> 天出發</div>`;
+    el.innerHTML = n === 1 ? `<div class="cd-done">${tl("明天出發")}</div>` : `<div class="cd-done">${tl("還有 {0} 天出發", `<b class="cd-big">${n}</b>`)}</div>`;
   }
 })();
 
@@ -102,7 +102,7 @@ function todayIndex(){
 (function tripForex(){
   const el = document.getElementById("forexBadge");
   if(!el) return;
-  el.innerHTML = '<span class="spinner"></span>讀取中…';
+  el.innerHTML = '<span class="spinner"></span>' + tl("讀取中…");
 
   // three independent free, keyless providers, tried in order — different
   // response shapes, so each has its own parser
@@ -123,7 +123,7 @@ function todayIndex(){
 
   function tryFetch(i){
     if(i >= sources.length){
-      el.innerHTML = '匯率讀取失敗';
+      el.innerHTML = tl("匯率讀取失敗");
       return;
     }
     fetchWithTimeout(sources[i].url, 6000)
@@ -171,7 +171,8 @@ function todayIndex(){
 // floating button (top-right) to switch — no HTML markup needed on
 // either page, this creates it itself.
 (function themeToggle(){
-  const KEY = TRIP.key + "-theme";
+  // one light/dark setting for the whole system (Splitbill, the group home, every trip)
+  const KEY = "splitbill-theme";
 
   // the theme is already applied synchronously by an inline <script> at the
   // top of <head> (before first paint, to avoid a flash of the wrong theme)
@@ -188,13 +189,13 @@ function todayIndex(){
 
   let current = getPreferred();
   document.documentElement.setAttribute("data-theme", current);
-  const label = ()=> current === "dark" ? "淺色模式" : "深色模式";
+  const label = ()=> current === "dark" ? tl("淺色模式") : tl("深色模式");
   // the menu button (built later) calls this; a saved choice wins over the phone's setting from then on
   window.toggleTripTheme = ()=>{
     current = current === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", current);
     try{ localStorage.setItem(KEY, current); }catch(e){}
-    document.querySelectorAll('[data-act="theme"] .lbl').forEach(el=> el.textContent = label().replace("模式", ""));
+    document.querySelectorAll('[data-act="theme"] .lbl').forEach(el=> el.textContent = current === "dark" ? tl("淺色") : tl("深色"));
   };
   window.tripThemeLabel = label;
   // no saved choice: follow the phone when it switches
@@ -202,11 +203,17 @@ function todayIndex(){
     try{ if(localStorage.getItem(KEY)) return; }catch(err){}
     current = e.matches ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", current);
-    document.querySelectorAll('[data-act="theme"] .lbl').forEach(el=> el.textContent = label().replace("模式", ""));
+    document.querySelectorAll('[data-act="theme"] .lbl').forEach(el=> el.textContent = current === "dark" ? tl("淺色") : tl("深色"));
   });
 })();
 
-function renderRow(item){
+function hasInfo(info){
+  if(!info) return false;
+  const txt = (v)=> String(v || "").replace(/<[^>]*>/g, "").trim();
+  return !!(txt(info.intro) || txt(info.tip) || txt(info.souvenir) || txt(info.coupon) || (info.links && info.links.length));
+}
+const attr = (v)=> String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+function renderRow(item, est){
   if(item.type==="section"){
     return `<div class="section-label">${item.label}</div>`;
   }
@@ -216,23 +223,24 @@ function renderRow(item){
   if(item.type==="activity"){
     const ic = (TAG[item.tag]||{icon:"・"}).icon;
     const mapUrl = item.map ? (MAP_URL_OVERRIDE[item.map] || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`) : "";
-    const mapLink = mapUrl ? `<a class="maplink" href="${mapUrl}" target="_blank" rel="noopener">${SB_ICON.pin}地圖</a>` : "";
-    const info = item.map ? INFO[item.map] : null;
+    const mapLink = mapUrl ? `<a class="maplink" href="${mapUrl}" target="_blank" rel="noopener">${SB_ICON.pin}${tl("地圖")}</a>` : "";
+    const info = item.map && hasInfo(INFO[item.map]) ? INFO[item.map] : null;
     const detail = info ? `<div class="activity-detail">
-        <p>${info.intro}</p>
-        <p class="tip">${info.tip}</p>
+        ${info.intro ? `<p>${info.intro}</p>` : ""}
+        ${info.tip ? `<p class="tip">${info.tip}</p>` : ""}
         ${info.souvenir ? `<p class="souvenir">${info.souvenir}</p>` : ""}
-        ${info.coupon ? `<p class="souvenir">${info.coupon}　<a href="${TRIP.couponFile}" target="_blank" rel="noopener" download class="pack-link">下載優惠券PDF</a></p>` : ""}
+        ${info.coupon ? `<p class="souvenir">${info.coupon}　<a href="${TRIP.couponFile}" target="_blank" rel="noopener" download class="pack-link">${tl("下載優惠券PDF")}</a></p>` : ""}
         ${info.links ? `<p class="info-links">${info.links.map(l=>`<a href="${l.url}" target="_blank" rel="noopener" class="pack-link">🔗 ${l.label} →</a>`).join("")}</p>` : ""}
       </div>` : "";
     const clickable = info ? " clickable" : "";
     const chevron = info ? `<span class="chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>` : "";
-    return `<div class="row${item.time ? " has-time" : ""}">
+    const when = item.time ? `<span class="time">${item.time}</span>` : est ? `<span class="time est" title="${attr(tl("約 {0}", est))}">${tl("約 {0}", est)}</span>` : "";
+    return `<div class="row${item.time || est ? " has-time" : ""}">
       <span class="dot" style="background:var(--accent)"></span>
       <div class="activity${clickable}"${item.map ? ` data-map="${String(item.map).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : ""}>
         <div class="activity-head">
           <span class="ic">${ic}</span>
-          <div class="txt">${item.time? `<span class="time">${item.time}</span>`:""}<span class="tt">${item.text}</span></div>
+          <div class="txt">${when}<span class="tt">${item.text}</span></div>
         </div>
         ${mapLink || chevron ? `<div class="act-foot">${mapLink}${chevron}</div>` : ""}
         ${detail}
@@ -249,12 +257,13 @@ function renderRow(item){
   const gmapsUrl = (name)=> MAP_URL_OVERRIDE[name] || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
   const fromLink = `<a class="stop-link" href="${gmapsUrl(item.from)}" target="_blank" rel="noopener">${item.from}</a>`;
   const toLink = `<a class="stop-link" href="${gmapsUrl(item.to)}" target="_blank" rel="noopener">${item.to}</a>`;
-  return `<div class="row row-transit">
+  const yen = fareYen(item.price);
+  return `<div class="row row-transit" data-from="${attr(item.from)}" data-to="${attr(item.to)}" data-ft="${attr(item.ft)}" data-tt="${attr(item.tt)}" data-mode="${attr(tl(m.label))}" data-lo="${yen ? yen[0] : ""}" data-hi="${yen ? yen[1] : ""}">
     <span class="dot" style="border-color:${m.color}"></span>
     <div class="transit">
       <div class="leg">
         <span class="stop">${fromLink}${timeFrom? " "+timeFrom : ""}</span>
-        <span class="mid"><span class="mode-tag" style="--mc:${m.color}">${m.label}</span></span>
+        <span class="mid"><span class="mode-tag" style="--mc:${m.color}">${tl(m.label)}</span></span>
         <span class="stop right">${toLink}${timeTo? " "+timeTo : ""}</span>
       </div>
       <div class="meta">
@@ -286,9 +295,9 @@ function daySummary(day){
     }
   });
   const parts = [];
-  if(stops) parts.push(`<span><b>${stops}</b> 個行程</span>`);
+  if(stops) parts.push(`<span>${tl("{0} 個行程", `<b>${stops}</b>`)}</span>`);
   if(times.length > 1 && times[0] !== times[times.length - 1]) parts.push(`<span class="tnum">${times[0]}–${times[times.length - 1]}</span>`);
-  if(fares) parts.push(`<span class="ds-yen" data-lo="${lo}" data-hi="${hi}">交通 <b class="tnum">¥${fmtNum(lo)}${hi > lo ? "–" + fmtNum(hi) : ""}</b><em class="ds-twd tnum"></em></span>`);
+  if(fares) parts.push(`<span class="ds-yen" data-lo="${lo}" data-hi="${hi}">${tl("交通")} <b class="tnum">¥${fmtNum(lo)}${hi > lo ? "–" + fmtNum(hi) : ""}</b><em class="ds-twd tnum"></em></span>`);
   return parts.length ? `<div class="day-sum">${parts.join("")}</div>` : "";
 }
 window.fillDayTwd = ()=>{
@@ -299,8 +308,19 @@ window.fillDayTwd = ()=>{
   });
 };
 function buildPage(day, idx){
-  const rows = day.items.map(renderRow).join("");
-  const hotelChip = day.hotel ? `<button type="button" class="hotel-info" data-goto="contacts">住宿：${day.hotel} ›</button>` : "";
+  // a stop with no time of its own shows when the leg before it gets there
+  const rows = day.items.map((it, k)=>{
+    let est = "";
+    if(it.type === "activity" && !it.time){
+      for(let j = k - 1; j >= 0; j--){
+        const p = day.items[j];
+        if(p.type === "transit"){ est = p.tt || ""; break; }
+        if(p.type === "activity") break;
+      }
+    }
+    return renderRow(it, est);
+  }).join("");
+  const hotelChip = day.hotel ? `<button type="button" class="hotel-info" data-goto="contacts">${tl("住宿：{0}", day.hotel)} ›</button>` : "";
   return `<section class="day-page" id="day-${idx}">
     <div class="day-head">
       <div class="dnum mono">${String(idx+1).padStart(2,"0")}</div>
@@ -309,17 +329,17 @@ function buildPage(day, idx){
         <div class="dtitle">${day.theme}</div>
         ${hotelChip}
       </div>
-      ${TRIP.sun ? `<div class="sun-info" id="sun-${idx}">${SB_ICON.sun} 讀取中…</div>` : ""}
+      ${TRIP.sun ? `<div class="sun-info" id="sun-${idx}">${SB_ICON.sun} ${tl("讀取中…")}</div>` : ""}
     </div>
     ${dayStops(day).length >= 2 ? `<div class="daymap-wrap">
-      <div class="daymap-label">今日移動路線</div>
+      <div class="daymap-label">${tl("今日移動路線")}</div>
       <div class="daymap" id="daymap-${idx}"></div>
       ${daySummary(day)}
     </div>` : `<div class="daymap-wrap no-map">${daySummary(day)}</div>`}
-    <div class="timeline">${rows || `<p class="day-empty">這一天還沒有安排。</p>`}</div>
+    <div class="timeline">${rows || `<p class="day-empty">${tl("這一天還沒有安排。")}</p>`}</div>
     <div class="day-end">
-      ${day.hotel && !String((day.items[day.items.length - 1] || {}).text || "").includes(day.hotel) ? `<button type="button" class="de-hotel" data-goto="contacts"><span class="de-k">今晚住</span><b>${day.hotel}</b></button>` : ""}
-      ${days[idx + 1] ? `<button type="button" class="de-next" data-goto="${idx + 1}"><span class="de-k">下一天 · DAY ${String(idx + 2).padStart(2, "0")}</span><b>${days[idx + 1].theme}</b><span class="de-arr" aria-hidden="true">›</span></button>` : `<p class="de-last">行程最後一天</p>`}
+      ${day.hotel && !String((day.items[day.items.length - 1] || {}).text || "").includes(day.hotel) ? `<button type="button" class="de-hotel" data-goto="contacts"><span class="de-k">${tl("今晚住")}</span><b>${day.hotel}</b></button>` : ""}
+      ${days[idx + 1] ? `<button type="button" class="de-next" data-goto="${idx + 1}"><span class="de-k">${tl("下一天")} · DAY ${String(idx + 2).padStart(2, "0")}</span><b>${days[idx + 1].theme}</b><span class="de-arr" aria-hidden="true">›</span></button>` : `<p class="de-last">${tl("行程最後一天")}</p>`}
     </div>
   </section>`;
 }
@@ -347,13 +367,13 @@ function buildPackingPage(){
       <div class="dnum mono">🧳</div>
       <div class="dmeta">
         <div class="ddate">PACKING LIST</div>
-        <div class="dtitle">待辦清單</div>
+        <div class="dtitle">${tl("行李清單")}</div>
       </div>
     </div>
     <div class="pack-progress">
       <div class="pack-bar"><div class="pack-fill" id="packFill"></div></div>
       <div class="pack-count mono" id="packCount">0 / 0</div>
-      <button class="pack-reset" id="packReset">全部清空</button>
+      <button class="pack-reset" id="packReset">${tl("全部清空")}</button>
     </div>
     ${groups}
   </section>`;
@@ -386,7 +406,7 @@ function buildWeatherPage(){
     <div class="wx-city">
       <div class="wx-city-head">${c.name}</div>
       <div class="wx-body" id="wx-${c.key}">
-        <div class="wx-loading"><span class="spinner"></span>讀取天氣資料中…</div>
+        <div class="wx-loading"><span class="spinner"></span>${tl("讀取天氣資料中…")}</div>
       </div>
     </div>`).join("");
 
@@ -395,7 +415,7 @@ function buildWeatherPage(){
       <div class="dnum mono">🌤</div>
       <div class="dmeta">
         <div class="ddate">WEATHER</div>
-        <div class="dtitle">天氣預報</div>
+        <div class="dtitle">${tl("天氣預報")}</div>
       </div>
     </div>
     <p class="wx-note">${TRIP.weatherNote}</p>
@@ -403,9 +423,9 @@ function buildWeatherPage(){
   </section>`;
 }
 const WX_PERIODS = [
-  { key:"morning",   label:"上午", hours:[6,7,8,9,10,11] },
-  { key:"afternoon", label:"下午", hours:[12,13,14,15,16,17] },
-  { key:"evening",   label:"晚上", hours:[18,19,20,21,22,23] }
+  { key:"morning",   label:tl("上午"), hours:[6,7,8,9,10,11] },
+  { key:"afternoon", label:tl("下午"), hours:[12,13,14,15,16,17] },
+  { key:"evening",   label:tl("晚上"), hours:[18,19,20,21,22,23] }
 ];
 const wxState = {}; // { [cityKey]: { current, days: [...], idx } }
 function wxAggregatePeriod(hourly, dayIdx, hours){
@@ -463,7 +483,7 @@ function renderWeatherDay(key){
     <div class="wx-current">
       <span class="wx-icon ${wmoAnimClass(state.current.weather_code)}">${wmoInfo(state.current.weather_code)[0]}</span>
       <span class="wx-temp">${Math.round(state.current.temperature_2m)}°C</span>
-      <span class="wx-desc">${wmoInfo(state.current.weather_code)[1]}・濕度${state.current.relative_humidity_2m}%</span>
+      <span class="wx-desc">${wmoInfo(state.current.weather_code)[1]}・${tl("濕度")}${state.current.relative_humidity_2m}%</span>
     </div>
     <div class="wx-pager">
       <button type="button" class="wx-pager-btn" data-dir="prev" ${state.idx<=0?"disabled":""}>◀</button>
@@ -517,7 +537,7 @@ async function loadWeather(){
       wxState[c.key] = { current: data.current, days, idx: 0 };
       renderWeatherDay(c.key);
     }catch(err){
-      el.innerHTML = `<div class="wx-error">天氣資料載入失敗，請確認網路連線後重新整理頁面。</div>`;
+      el.innerHTML = `<div class="wx-error">${tl("天氣資料載入失敗，請確認網路連線後重新整理頁面。")}</div>`;
     }
   }
 }
@@ -534,30 +554,31 @@ function buildUtilBar(){
   const item = (page, icon, label, extra = "")=> `<button class="util-btn" data-page="${page}"${extra}><span class="u-ic">${SB_ICON[icon]}</span><span class="u-tx"><span class="u-l">${label}</span><span class="u-s" data-sub="${page}"></span></span></button>`;
   const tool = (act, icon, label)=> `<button class="util-btn util-act" data-act="${act}">${SB_ICON[icon]}<span class="lbl">${label}</span></button>`;
   return `
-    <div class="util-grp" role="presentation">行程</div>
-    ${item("days", "days", "每日行程", ' style="grid-column:1 / -1"')}
-    ${item("flights", "plane", "航班")}
-    ${item("contacts", "bed", "住宿與聯絡")}
-    <div class="util-grp" role="presentation">出發前</div>
-    ${item("packing", "checklist", "待辦清單")}
-    ${item("weather", "cloud", "天氣")}
-    <div class="util-grp" role="presentation">在當地</div>
-    ${TRIP.food ? item("food", "food", "美食地圖") : ""}
-    ${item("driving", "car", "租車自駕")}
-    ${item("quake", "quake", "地震")}
-    <a class="util-btn" href="https://jschang0512.github.io/splitbill/" target="_blank" rel="noopener"><span class="u-ic">${SB_ICON.coins}</span><span class="u-tx"><span class="u-l">旅費分帳 ${SB_ICON.arrowOut}</span><span class="u-s">開新分頁</span></span></a>
-    <div class="util-grp" role="presentation">工具</div>
+    <div class="util-grp" role="presentation">${tl("行程")}</div>
+    ${item("days", "days", tl("每日行程"), ' style="grid-column:1 / -1"')}
+    ${item("flights", "plane", tl("航班"))}
+    ${item("contacts", "bed", tl("住宿與聯絡"))}
+    <div class="util-grp" role="presentation">${tl("出發前")}</div>
+    ${item("packing", "checklist", tl("行李清單"))}
+    ${item("weather", "cloud", tl("天氣"))}
+    <div class="util-grp" role="presentation">${tl("在當地")}</div>
+    ${TRIP.food ? item("food", "food", tl("美食地圖")) : ""}
+    ${item("driving", "car", tl("租車自駕"))}
+    ${item("quake", "quake", tl("地震"))}
+    <a class="util-btn" href="/splitbill/summary.html"><span class="u-ic">${SB_ICON.coins}</span><span class="u-tx"><span class="u-l">${tl("旅費分帳")}</span></span></a>
+    <div class="util-grp" role="presentation">${tl("工具")}</div>
     <div class="util-tools">
-      ${tool("print", "print", "列印")}
-      ${tool("ics", "calendar", "行事曆")}
-      ${tool("theme", "moon", window.tripThemeLabel ? tripThemeLabel().replace("模式", "") : "深色")}
+      ${tool("print", "print", tl("列印"))}
+      ${tool("ics", "calendar", tl("行事曆"))}
+      ${tool("theme", "moon", document.documentElement.getAttribute("data-theme") === "dark" ? tl("淺色") : tl("深色"))}
+      <button class="util-btn util-act" data-act="lang" aria-label="${tl("語言")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="lbl">${{ "zh-Hant": "中文", ja: "日本語", en: "English" }[TRIP_LANG]}</span></button>
     </div>`;
 }
 // the status line under each menu item, read fresh every time the menu opens
 function refreshMenuStatus(){
   const set = (page, text)=>{ const el = document.querySelector(`[data-sub="${page}"]`); if(el) el.textContent = text || ""; };
   const t = todayIndex(), d = Number(lastDayPage);
-  set("days", t >= 0 ? `今天 DAY ${String(t + 1).padStart(2, "0")}・${days[t].theme}` : `DAY ${String(d + 1).padStart(2, "0")}・${days[d] ? days[d].theme : ""}`);
+  set("days", t >= 0 ? `${tl("今天")} DAY ${String(t + 1).padStart(2, "0")}・${days[t].theme}` : `DAY ${String(d + 1).padStart(2, "0")}・${days[d] ? days[d].theme : ""}`);
   // next flight still ahead (dates come from the labels, times are local)
   let flight = "";
   if(typeof FLIGHTS !== "undefined"){
@@ -569,14 +590,14 @@ function refreshMenuStatus(){
       return { at: new Date(y, Number(m[1]) - 1, Number(m[2]), Number(hm[1]), Number(hm[2])), f, label: `${m[1]}/${m[2]}` };
     })).filter(Boolean).sort((a, b)=> a.at - b.at);
     const next = list.find(x=> x.at > now);
-    flight = !list.length ? "尚未訂票" : next ? `下一班 ${next.label} ${next.f.flight} ${next.f.dep}` : "航班都已結束";
+    flight = !list.length ? tl("尚未訂票") : next ? tl("下一班 {0}", `${next.label} ${next.f.flight} ${next.f.dep}`) : tl("航班都已結束");
   }
   set("flights", flight);
   const tonight = t >= 0 && days[t].hotel ? days[t].hotel : "";
-  set("contacts", tonight ? `今晚：${tonight}` : (typeof LODGING !== "undefined" && LODGING.length ? `${LODGING.length} 間住宿` : ""));
+  set("contacts", tonight ? tl("今晚：{0}", tonight) : (typeof LODGING !== "undefined" && LODGING.length ? tl("{0} 間住宿", LODGING.length) : ""));
   const boxes = document.querySelectorAll("#page-packing input[type=checkbox]");
   const done = document.querySelectorAll("#page-packing input[type=checkbox]:checked").length;
-  set("packing", boxes.length ? `${done} / ${boxes.length} 完成` : "");
+  set("packing", boxes.length ? tl("{0} / {1} 完成", done, boxes.length) : "");
   const pk = document.querySelector('[data-page="packing"] .u-tx');
   if(pk && boxes.length){
     let bar = pk.querySelector(".u-bar");
@@ -585,9 +606,9 @@ function refreshMenuStatus(){
   }
   const c0 = typeof WEATHER_CITIES !== "undefined" ? WEATHER_CITIES[0] : null, w = c0 && wxState[c0.key];
   set("weather", w && w.current ? `${c0.name.split(/[／\/]/)[0]} ${Math.round(w.current.temperature_2m)}°・${wmoInfo(w.current.weather_code)[1]}` : (typeof WEATHER_CITIES !== "undefined" ? `${WEATHER_CITIES.length} 個城市` : ""));
-  set("food", TRIP.food ? `${TRIP.food.city || ""}美食・伴手禮` : "");
-  set("driving", "取還車・注意事項");
-  set("quake", "最近的地震");
+  set("food", TRIP.food ? tl("{0}美食・伴手禮", TRIP.food.city || "") : "");
+  set("driving", tl("取還車・注意事項"));
+  set("quake", tl("最近的地震"));
 }
 function buildFoodPage(){
   const areaBlocks = FOOD_AREAS.map((a,ai)=>{
@@ -632,12 +653,12 @@ function buildFoodPage(){
       <div class="dnum mono">🍜</div>
       <div class="dmeta">
         <div class="ddate">FOOD &amp; SHOPPING</div>
-        <div class="dtitle">美食・伴手禮</div>
+        <div class="dtitle">${tl("美食・伴手禮")}</div>
       </div>
     </div>
     <div class="food-tabs">
-      <button type="button" class="food-tab active" data-tab="eat">美食</button>
-      <button type="button" class="food-tab" data-tab="buy">伴手禮</button>
+      <button type="button" class="food-tab active" data-tab="eat">${tl("美食")}</button>
+      <button type="button" class="food-tab" data-tab="buy">${tl("伴手禮")}</button>
     </div>
     <div class="food-tab-panel active" id="foodTabEat">
       <p class="wx-note">依地區整理的美食口袋名單，人在附近時可以點開對應區域看看，點餐廳名字會直接開 Google Maps 導航／查詳細資訊。</p>
@@ -663,18 +684,18 @@ function buildContactsPage(){
       <div class="lodging-city">${l.city}</div>
       <div class="lodging-name">${l.name}</div>
       <div class="addr-line"><span class="addr-v">${l.addrJa || l.addr}</span><button type="button" class="addr-copy-mini" data-val="${l.addrJa || l.addr}" aria-label="複製 ${l.name} 的地址">${SB_ICON.copy}</button></div>
-      ${l.checkin || l.checkout ? `<div class="lodging-times">${l.checkin ? `入住 ${l.checkin}` : ""}${l.checkin && l.checkout ? "・" : ""}${l.checkout ? `退房 ${l.checkout}` : ""}</div>` : ""}
+      ${l.checkin || l.checkout ? `<div class="lodging-times">${l.checkin ? tl("入住 {0}", l.checkin) : ""}${l.checkin && l.checkout ? "・" : ""}${l.checkout ? tl("退房 {0}", l.checkout) : ""}</div>` : ""}
       ${l.tel ? `<a class="lodging-tel" href="tel:${l.tel.replace(/[^\d+]/g, "")}">${l.tel}</a>` : ""}
-      <button type="button" class="show-driver" data-name="${l.name}" data-addr="${l.addrJa || l.addr}">給司機看</button>
+      <button type="button" class="show-driver" data-name="${l.name}" data-addr="${l.addrJa || l.addr}">${tl("給司機看")}</button>
       <a class="maplink" href="${MAP_URL_OVERRIDE[l.addr] || ('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.addr))}" target="_blank" rel="noopener">${SB_ICON.pin}地圖</a>
     </div>`).join("");
 
   // trips in the cloud keep phone numbers for group members only (cloud.js says when they're held back)
   const locked = !contactRows && window.TRIP_CLOUD && window.TRIP_CLOUD.contactsLocked;
-  const people = `<div class="section-label">團員聯絡方式</div>
+  const people = `<div class="section-label">${tl("團員聯絡方式")}</div>
       ${contactRows ? `<div class="contact-block">${contactRows}</div>`
-        : locked ? `<div class="contacts-locked">${SB_ICON.lock}<p>團員的電話只有群組成員看得到。</p><button type="button" class="gate-btn" id="contactsUnlock">登入後查看</button></div>`
-        : `<div class="empty-note">還沒有團員聯絡資訊。</div>`}`;
+        : locked ? `<div class="contacts-locked">${SB_ICON.lock}<p>${tl("團員的電話只有群組成員看得到。")}</p><button type="button" class="gate-btn" id="contactsUnlock">登入後查看</button></div>`
+        : `<div class="empty-note">${tl("還沒有團員聯絡資訊。")}</div>`}`;
   const gate = TRIP.contactsGate;
 
   return `<section class="day-page" id="page-contacts">
@@ -682,15 +703,15 @@ function buildContactsPage(){
       <div class="dnum mono">📇</div>
       <div class="dmeta">
         <div class="ddate">CONTACTS</div>
-        <div class="dtitle">住宿與聯絡</div>
+        <div class="dtitle">${tl("住宿與聯絡")}</div>
       </div>
     </div>
     ${gate ? `
     <div class="gate-wrap" id="contactsGate">
       <div class="gate-q">${SB_ICON.lock}${gate.question.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "")}</div>
       <div class="gate-row">
-        <input type="text" id="gateInput" class="gate-input" placeholder="輸入答案" aria-label="答案" autocomplete="off">
-        <button type="button" id="gateSubmit" class="gate-btn">解鎖</button>
+        <input type="text" id="gateInput" class="gate-input" placeholder="${tl("輸入答案")}" aria-label="${tl("輸入答案")}" autocomplete="off">
+        <button type="button" id="gateSubmit" class="gate-btn">${tl("解鎖")}</button>
       </div>
       <div class="gate-msg" id="gateMsg"></div>
     </div>
@@ -699,8 +720,8 @@ function buildContactsPage(){
       ${people}
     </div>` : people}
 
-    <div class="section-label">住宿</div>
-    ${lodgingRows || `<div class="empty-note">住宿還沒訂好，訂好後會出現在這裡。</div>`}
+    <div class="section-label">${tl("住宿")}</div>
+    ${lodgingRows || `<div class="empty-note">${tl("住宿還沒訂好，訂好後會出現在這裡。")}</div>`}
   </section>`;
 }
 function buildFlightsPage(){
@@ -729,8 +750,8 @@ function buildFlightsPage(){
               <div class="flight-airport">${e.to}</div>
             </div>
           </div>
-          <a class="flight-link" href="${e.link}" target="_blank" rel="noopener">查詢航班動態／時刻表 →</a>
-        </div>`).join("") : `<div class="flight-pending">${d.pending || "尚未訂票"}</div>`}
+          <a class="flight-link" href="${e.link}" target="_blank" rel="noopener">${tl("查詢航班動態／時刻表 →")}</a>
+        </div>`).join("") : `<div class="flight-pending">${d.pending || tl("尚未訂票")}</div>`}
     </div>`).join("");
 
   return `<section class="day-page" id="page-flights">
@@ -738,7 +759,7 @@ function buildFlightsPage(){
       <div class="dnum mono">✈️</div>
       <div class="dmeta">
         <div class="ddate">FLIGHT INFO</div>
-        <div class="dtitle">航班資訊</div>
+        <div class="dtitle">${tl("航班資訊")}</div>
       </div>
     </div>
     <p class="wx-note">${typeof TRIP.flightsNote === "function" ? TRIP.flightsNote(totalPax) : TRIP.flightsNote}</p>
@@ -758,10 +779,10 @@ function buildQuakePage(){
     <div class="daymap-wrap">
       <div class="daymap-label">${TRIP.quake.mapLabel}</div>
       <div class="daymap" id="quake-map">
-        <div class="wx-loading"><span class="spinner"></span>讀取地震資訊中…</div>
+        <div class="wx-loading"><span class="spinner"></span>${tl("讀取地震資訊中…")}</div>
       </div>
     </div>
-    <div class="section-label">詳細列表（依時間近到遠）</div>
+    <div class="section-label">${tl("詳細列表（依時間近到遠）")}</div>
     <div id="quake-list"></div>
   </section>`;
 }
@@ -870,7 +891,7 @@ async function loadQuakes(){
       });
     }
   }catch(err){
-    mapEl.innerHTML = `<div class="wx-error">地震資料載入失敗，請確認網路連線後重新整理頁面。</div>`;
+    mapEl.innerHTML = `<div class="wx-error">${tl("地震資料載入失敗，請確認網路連線後重新整理頁面。")}</div>`;
   }
 }
 // a small line above the title: where and how long (TRIP.eyebrow overrides the key)
@@ -888,12 +909,13 @@ document.getElementById("utilBar").innerHTML = buildUtilBar();
   const nav = document.getElementById("dayNav"), util = document.getElementById("utilBar"), home = document.querySelector(".home-link");
   const bar = document.createElement("div");
   bar.className = "sb-top";
-  bar.innerHTML = `<button type="button" class="sb-menu-btn" aria-expanded="false" aria-controls="utilBar"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sb-menu-lbl">選單</span></button><div class="sb-daypick"><button type="button" class="sb-step" data-step="-1" aria-label="前一天">‹</button><button type="button" class="sb-day-cur" aria-expanded="false" aria-controls="dayNav"><span class="sb-day-num"></span><span class="sb-day-lbl"></span></button><button type="button" class="sb-step" data-step="1" aria-label="後一天">›</button></div><button type="button" class="sb-back" hidden></button>`;
+  bar.innerHTML = `<a class="sb-home" href="/group/index.html" aria-label="${tl("回群組首頁")}"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="sb-home-lbl">${tl("群組")}</span></a><button type="button" class="sb-menu-btn" aria-expanded="false" aria-controls="utilBar"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sb-menu-lbl">${tl("選單")}</span></button><div class="sb-daypick"><button type="button" class="sb-step" data-step="-1" aria-label="前一天">‹</button><button type="button" class="sb-day-cur" aria-expanded="false" aria-controls="dayNav"><span class="sb-day-num"></span><span class="sb-day-lbl"></span></button><button type="button" class="sb-step" data-step="1" aria-label="後一天">›</button></div><button type="button" class="sb-back" hidden></button>`;
   document.body.prepend(bar);
   bar.after(util);
   util.after(nav);
   util.hidden = true; nav.hidden = true;
-  if(home) (util.querySelector(".util-tools") || util).appendChild(home);
+  // 回群組首頁：放在頂列最左邊；選單裡那一顆也改成回群組首頁
+  if(home){ home.href = "/group/index.html"; home.textContent = tl("← 回群組首頁"); (util.querySelector(".util-tools") || util).appendChild(home); }
   const btn = bar.querySelector(".sb-menu-btn"), cur = bar.querySelector(".sb-day-cur");
   // two dropdowns share the space under the bar; opening one closes the other
   const panels = [[util, btn], [nav, cur]];
@@ -970,6 +992,46 @@ main.querySelectorAll(".timeline > .row-transit").forEach(row=>{
   row.before(move); move.appendChild(row);
   while(move.nextElementSibling && move.nextElementSibling.classList.contains("row-transit")) move.appendChild(move.nextElementSibling);
 });
+const fmtYenRange = (lo, hi)=> "¥" + fmtNum(lo) + (hi > lo ? "–" + fmtNum(hi) : "");
+let moveSeq = 0;
+main.querySelectorAll(".timeline .move").forEach(move=>{
+  const legs = [...move.querySelectorAll(":scope > .row-transit")];
+  if(!legs.length) return;
+  const a = legs[0].dataset, z = legs[legs.length - 1].dataset;
+  const label = move.querySelector(":scope > .section-label");
+  const title = label ? label.textContent.trim() : (a.from && z.to ? tl("移動：{0} → {1}", a.from, z.to) : "");
+  const modes = [...new Set(legs.map(r=> r.dataset.mode).filter(Boolean))].join("・");
+  let lo = 0, hi = 0, priced = 0;
+  legs.forEach(r=>{ if(r.dataset.lo){ lo += Number(r.dataset.lo); hi += Number(r.dataset.hi); priced++; } });
+  const when = a.ft || z.tt ? `${a.ft || ""}–${z.tt || ""}` : "";
+  const body = document.createElement("div");
+  body.className = "move-body";
+  body.id = "move-" + (++moveSeq);
+  if(label) label.classList.add("move-own-label");
+  [...move.children].forEach(c=> body.appendChild(c));
+  const sum = document.createElement("button");
+  sum.type = "button";
+  sum.className = "move-sum";
+  sum.setAttribute("aria-expanded", "false");
+  sum.setAttribute("aria-controls", body.id);
+  sum.innerHTML = `<span class="ms-main"><span class="ms-title">${title}</span><span class="ms-meta">${[
+      modes ? `<span>${modes}${legs.length > 1 ? " · " + tl("{0} 段", legs.length) : ""}</span>` : "",
+      when ? `<span class="tnum">${when}</span>` : "",
+      priced ? `<span class="tnum">${fmtYenRange(lo, hi)}${priced < legs.length ? "+" : ""}</span>` : ""].join("")}</span></span><span class="ms-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>`;
+  move.append(sum, body);
+  move.classList.add("is-folded");
+});
+const setMoveOpen = (move, open)=>{
+  move.classList.toggle("is-folded", !open);
+  move.querySelector(".move-sum")?.setAttribute("aria-expanded", String(open));
+};
+main.addEventListener("click", (e)=>{
+  const sum = e.target.closest(".move-sum");
+  if(!sum) return;
+  const move = sum.parentElement;
+  move.dataset.touched = "1";
+  setMoveOpen(move, move.classList.contains("is-folded"));
+});
 main.querySelectorAll(".activity.clickable").forEach(card=>{
   card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-expanded", "false");
 });
@@ -1006,7 +1068,7 @@ function showDriver(name, addr){
 document.querySelectorAll(".addr-copy-mini").forEach(b=>{
   if(b.querySelector(".sb-ic")) return;
   b.innerHTML = SB_ICON.copy;
-  if(!b.hasAttribute("aria-label")) b.setAttribute("aria-label", "複製 " + (b.dataset.val || ""));
+  if(!b.hasAttribute("aria-label")) b.setAttribute("aria-label", tl("複製 {0}", b.dataset.val || ""));
 });
 // strip emoji used as icons at the start of headings and notes written in data.js
 document.querySelectorAll(".drv-title, .section-label, .souvenir, .activity-detail p, .flight-note").forEach(el=>{
@@ -1217,7 +1279,7 @@ function buildMoreSheet(){
     </div>`).join("") + `
     <a class="more-sheet-item" href="https://jschang0512.github.io/splitbill/" target="_blank" rel="noopener">
       <span class="msi-icon">💰</span>
-      <span>旅費分帳</span>
+      <span>${tl("旅費分帳")}</span>
     </a>`;
   document.getElementById("moreSheetDays").innerHTML = dayGrid;
   document.getElementById("moreSheetGrid").innerHTML = itemGrid;
@@ -1373,7 +1435,7 @@ function markNext(idx){
   const page = document.getElementById("day-" + idx);
   if(!page) return;
   page.querySelectorAll(".is-past, .is-next").forEach(r=>r.classList.remove("is-past", "is-next"));
-  page.querySelectorAll(".next-pill").forEach(p=>p.remove());
+  page.querySelectorAll(".next-pill, .now-line").forEach(p=>p.remove());
   if(idx !== todayIndex()) return;
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
   // most rows carry no time; only legs do. Rows before the latest leg already under way are over,
@@ -1383,7 +1445,18 @@ function markNext(idx){
   let current = -1, next = -1;
   rows.forEach((r, i)=>{ const m = timeOf(r); if(m === null) return; if(m <= mins) current = i; else if(next < 0) next = i; });
   rows.forEach((r, i)=>{ if(i < current) r.classList.add("is-past"); });
-  if(next >= 0){ rows[next].classList.add("is-next"); rows[next].insertAdjacentHTML("afterbegin", '<span class="next-pill">下一站</span>'); }
+  page.querySelectorAll(".timeline .move").forEach(mv=>{
+    const legs = [...mv.querySelectorAll(".row")];
+    if(legs.length && legs.every(r=> r.classList.contains("is-past"))) mv.classList.add("is-past");
+  });
+  if(next < 0) return;
+  const row = rows[next], mv = row.closest(".move");
+  const at = mv || row;
+  at.classList.add("is-next");
+  (mv ? mv.querySelector(".move-sum .ms-main") : row).insertAdjacentHTML("afterbegin", `<span class="next-pill">${tl("下一站")}</span>`);
+  if(mv && !mv.dataset.touched) setMoveOpen(mv, true);
+  const hm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  if(next > 0) at.insertAdjacentHTML("beforebegin", `<div class="now-line" role="note"><span>${tl("現在 {0}", hm)}</span></div>`);
 }
 function activatePage(page, {jump=true, dir=null}={}){
   const isExtra = EXTRA_PAGES.includes(page);
@@ -1412,7 +1485,7 @@ function activatePage(page, {jump=true, dir=null}={}){
   if(pick){
     pick.hidden = isExtra;
     const d = Number(lastDayPage);
-    pick.querySelector(".sb-day-num").textContent = "DAY " + String(d + 1).padStart(2, "0") + (d === todayIndex() ? "・今天" : "");
+    pick.querySelector(".sb-day-num").textContent = "DAY " + String(d + 1).padStart(2, "0") + (d === todayIndex() ? "・" + tl("今天") : "");
     pick.querySelector(".sb-day-lbl").textContent = days[d] ? days[d].theme : "";
     pick.querySelector('[data-step="-1"]').disabled = d <= 0;
     pick.querySelector('[data-step="1"]').disabled = d >= days.length - 1;
@@ -1420,9 +1493,9 @@ function activatePage(page, {jump=true, dir=null}={}){
   try{ history.replaceState(null, "", "#" + (isExtra ? page : "day-" + page)); }catch(e){}
   document.documentElement.classList.toggle("hero-off", String(page) !== "0");
   const lbl = document.querySelector(".sb-menu-lbl");
-  if(lbl) lbl.textContent = isExtra ? (btn.querySelector(".u-l")?.textContent || btn.textContent).trim() : "選單";
+  if(lbl) lbl.textContent = isExtra ? (btn.querySelector(".u-l")?.textContent || btn.textContent).trim() : tl("選單");
   const back = document.querySelector(".sb-back");
-  if(back){ back.hidden = !isExtra; back.textContent = "‹ 回到 DAY " + String(Number(lastDayPage) + 1).padStart(2, "0"); }
+  if(back){ back.hidden = !isExtra; back.textContent = tl("‹ 回到 DAY {0}", String(Number(lastDayPage) + 1).padStart(2, "0")); }
   if(!isExtra) markNext(Number(page));
   el.querySelectorAll(".reveal:not(.revealed)").forEach(r=>r.classList.add("revealed"));
   if(dir === "next") el.classList.add("slide-next");
@@ -1496,7 +1569,7 @@ let toastTimer = null;
 function undoToast(msg, undo){
   let el = document.getElementById("undoToast");
   if(!el){ el = document.createElement("div"); el.id = "undoToast"; el.className = "app-toast undo-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
-  el.innerHTML = `<span>${msg}</span><button type="button">復原</button>`;
+  el.innerHTML = `<span>${msg}</span><button type="button">${tl("復原")}</button>`;
   el.classList.add("show");
   clearTimeout(el._t);
   el.querySelector("button").onclick = ()=>{ undo(); el.classList.remove("show"); };
@@ -1559,13 +1632,13 @@ function packUncelebrate(){ packCelebrated = false; }
   function tryAnswer(){
     const val = input.value.trim();
     if(val === ANSWER){
-      msg.textContent = "✓ 答對了！";
+      msg.textContent = "✓ " + tl("答對了！");
       msg.classList.add("ok");
       gate.classList.add("gate-success");
       fireConfetti(30);
       setTimeout(unlock, 650);
     } else {
-      msg.textContent = "不對喔，再想想～";
+      msg.textContent = tl("不對喔，再想想～");
       msg.classList.remove("ok");
     }
   }
@@ -1609,7 +1682,7 @@ function packUncelebrate(){ packCelebrated = false; }
       const done = ()=>{
         btn.innerHTML = SB_ICON.check;
         btn.classList.add("copied");
-        showToast("已複製");
+        showToast(tl("已複製"));
         setTimeout(()=>{ btn.innerHTML = SB_ICON.copy; btn.classList.remove("copied"); }, 1400);
       };
       if(navigator.clipboard && navigator.clipboard.writeText){
@@ -1631,7 +1704,7 @@ function packUncelebrate(){ packCelebrated = false; }
   const resetBtn = document.getElementById("packReset");
   if(resetBtn) resetBtn.addEventListener("click", ()=>{
     const before = loadPackState();
-    undoToast("已清空待辦清單", ()=>{
+    undoToast(tl("已清空行李清單"), ()=>{
       savePackState(before);
       document.querySelectorAll("#page-packing input[type=checkbox]").forEach(box=>{
         box.checked = !!before[box.dataset.key];
@@ -1664,9 +1737,14 @@ function pageFromHash(){
   if(t >= 0){
     document.documentElement.classList.add("trip-live");
     const tab = document.querySelector(`.daytab[data-page="${t}"] .num`);
-    if(tab) tab.insertAdjacentHTML("beforeend", '<span class="today-dot">今天</span>');
+    if(tab) tab.insertAdjacentHTML("beforeend", `<span class="today-dot">${tl("今天")}</span>`);
   }
-  activatePage(location.hash ? pageFromHash() : (t >= 0 ? String(t) : 0), {jump:false});
+  const asked = location.hash;
+  activatePage(asked ? pageFromHash() : (t >= 0 ? String(t) : 0), {jump:false});
+  if(t >= 0 && !asked){
+    const line = document.querySelector(`#day-${t} .now-line`);
+    if(line) requestAnimationFrame(()=> window.scrollTo({ top: Math.max(0, line.getBoundingClientRect().top + window.scrollY - 140), behavior: "auto" }));
+  }
   if(t >= 0) setInterval(()=>{ if(document.getElementById("day-" + t)?.classList.contains("active")) markNext(t); }, 60000);
 })();
 window.addEventListener("hashchange", ()=> activatePage(pageFromHash()));
@@ -1678,6 +1756,11 @@ document.getElementById("utilBar").addEventListener("click", (e)=>{
   if(b.dataset.act === "theme") toggleTripTheme();
   else if(b.dataset.act === "print") setTimeout(()=> window.print(), 50);
   else if(b.dataset.act === "ics") downloadICS();
+  else if(b.dataset.act === "lang"){
+    const order = ["zh-Hant", "ja", "en"];
+    try{ localStorage.setItem("splitbill-lang", order[(order.indexOf(TRIP_LANG) + 1) % order.length]); }catch(err){}
+    location.reload();
+  }
 });
 // print shows every day: make sure nothing is still waiting to fade in
 // and always prints in the light colours, whatever the screen uses
@@ -1734,7 +1817,7 @@ function downloadICS(){
   a.download = `${TRIP.key}-trip.ics`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=> URL.revokeObjectURL(a.href), 4000);
-  showToast(`已下載行事曆檔（${ev.length} 個事件），打開即可加入行事曆`);
+  showToast(tl("已下載行事曆檔（{0} 個事件），打開即可加入行事曆", ev.length));
 }
 
 /* ---------- offline: keep the pages, data and viewed map tiles on the phone ---------- */
@@ -1744,7 +1827,7 @@ if("serviceWorker" in navigator && (location.protocol === "https:" || location.h
 (function offlineBadge(){
   const b = document.createElement("div");
   b.className = "offline-badge"; b.hidden = navigator.onLine !== false; b.setAttribute("role", "status");
-  b.textContent = "離線中：顯示上次存下的行程";
+  b.textContent = tl("離線中：顯示上次存下的行程");
   document.body.appendChild(b);
   window.addEventListener("offline", ()=> b.hidden = false);
   window.addEventListener("online", ()=> b.hidden = true);

@@ -2164,9 +2164,17 @@ renderNavLinks();
       }).catch(() => {});
     }
 
+    const embedded = document.documentElement.classList.contains("sb-embed");
+    let quickSaved = false;
+    // 嵌在群組首頁時：關掉就通知群組首頁收起來；存好了等成功動畫播完再通知
+    const tellParent = (what) => { try{ window.parent.postMessage({ sbQuick: what }, location.origin); }catch(e){} };
     function closeModal(){
       modal.classList.remove("show");
       setTimeout(() => modal.classList.add("hidden"), 200);
+      if(embedded){
+        if(quickSaved) setTimeout(() => tellParent("saved"), 1300);
+        else setTimeout(() => tellParent("close"), 200);
+      }
     }
 
     fabBtn.addEventListener("click", openModal);
@@ -2174,7 +2182,7 @@ renderNavLinks();
     // 從設定頁底部的「記一筆」過來（summary.html?quick=1）：直接打開快速記帳
     if(new URLSearchParams(location.search).get("quick") === "1"){
       history.replaceState(null, "", location.pathname);
-      setTimeout(openModal, 300);
+      setTimeout(() => { openModal(); if(embedded) tellParent("ready"); }, embedded ? 50 : 300);
     }
     // 故意不加「點背景關閉」：快速記帳表單填到一半，手機上很容易不小心點到
     // 卡片外面的空白處就整筆消失，只留右上角 ✕ 這個明確的關閉方式。
@@ -2277,6 +2285,7 @@ renderNavLinks();
         if(error) throw error;
 
         localStorage.setItem("sb_last_active_currency", currency);
+        quickSaved = true;
         closeModal();
         const curObj = (typeof CURRENCIES !== "undefined") ? CURRENCIES.find(c => c.code === currency) : null;
         const sym = curObj ? curObj.symbol : "$";

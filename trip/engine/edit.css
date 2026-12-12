@@ -212,7 +212,7 @@
 .te-rich.empty::before { content: attr(data-placeholder); color: var(--m-ink-faint); opacity: .6; pointer-events: none; }
 .te-rich a { color: var(--m-acc); text-decoration: underline; text-underline-offset: 2px; }
 .te-rich-tools { display: none; gap: 6px; flex-wrap: wrap; }
-.te-rich-wrap:focus-within > .te-rich-tools, .te-rich-wrap:has(> .te-link-row:not([hidden])) > .te-rich-tools { display: flex; }
+.te-rich-wrap.is-active > .te-rich-tools, .te-rich-wrap:has(> .te-link-row:not([hidden])) > .te-rich-tools { display: flex; }
 .te-tool {
   min-height: 32px; padding: 0 12px; border: 1px solid var(--m-line); border-radius: 999px; background: var(--m-card);
   color: var(--m-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
@@ -243,3 +243,117 @@
 .te-di[open] .te-di-more { visibility: hidden; }
 .te-di[open] > summary { padding-bottom: 4px; }
 .te-di > .te-dayinfo { padding: 8px 16px 16px; box-shadow: none; border: 0; background: none; margin: 0; }
+
+/* ---------- 一筆行程在卡片裡原地展開編輯 ---------- */
+.te-chev { display: inline-block; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s ease; }
+.te-row.is-open .te-chev { transform: translateY(2px) rotate(-135deg); }
+.te-row.is-open { background: var(--m-card); border: 0; box-shadow: var(--m-pop); outline: 2px solid var(--m-acc-line, var(--m-acc)); }
+.te-row.is-open > .te-r-body .te-r-t { -webkit-line-clamp: 1; }
+.te-row.is-new { outline-color: var(--m-acc); }
+.te-row > .te-form { grid-column: 1 / -1; padding: 6px 14px 14px; border-top: 1px solid var(--m-hair); animation: te-open .22s cubic-bezier(.16, 1, .3, 1); }
+.te-row > .te-form .te-foot { margin-top: 4px; }
+.te-grip:disabled { cursor: default; opacity: .3; }
+@keyframes te-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .te-chev { transition: none; } .te-row > .te-form { animation: none; } }
+.te-more { border: 1px solid var(--m-hair); border-radius: var(--m-r-sm); padding: 0 12px; }
+.te-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--m-ink-soft); list-style: none; }
+.te-more > summary::-webkit-details-marker { display: none; }
+.te-more > summary::before { content: "›"; font-size: 16px; transition: transform .2s ease; }
+.te-more[open] > summary::before { transform: rotate(90deg); }
+.te-more > .te-form { padding-bottom: 12px; }
+
+/* 在這筆下面插入、分段標題的建議 */
+.te-ins { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--m-line, #E3E6EB); }
+.te-ins[hidden] { display: none; }
+.te-ins-b[aria-expanded="true"] { background: var(--m-fill, #F0F2F5); }
+.te-idea { justify-self: start; margin-top: -4px; }
+
+/* 編輯模式：按「編輯」後整個頁面變成編輯畫面（不是另開視窗），頁面照常捲動，上面一條固定的工具列 */
+html.te-editing body > :not(dialog):not(.app-toast):not(.offline-badge) { display: none !important; }
+html.te-editing body { padding-top: 0 !important; }
+html.te-editing .te {
+  position: relative; inset: auto; display: block; width: 100%; max-width: 760px; height: auto; min-height: 100dvh;
+  margin: 0 auto; border-radius: 0; box-shadow: none; overflow: visible; background: transparent;
+}
+html.te-editing .te-top {
+  position: sticky; top: 0; z-index: 20;
+  padding-top: calc(10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+}
+html.te-editing .te-scroll, html.te-editing .te-panel { overflow: visible; }
+html.te-editing .te-toast { position: fixed; }
+@media (prefers-reduced-motion: no-preference) {
+  html.te-editing .te { animation: teIn .24s var(--m-ease, ease-out); }
+  @keyframes teIn { from { opacity: 0; transform: translateY(8px); } }
+}
+
+/* ---------- 表單分區：每一區一個小標，欄位收在同一塊裡 ---------- */
+.te-group { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px 12px 12px; border: 1px solid var(--m-line); border-radius: var(--m-r-sm); background: var(--m-card); }
+.te-group-t { float: left; width: 100%; margin: 0 0 2px; padding: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--m-ink-soft); }
+.te-group-t + * { clear: both; }
+.te-grid-st { grid-template-columns: minmax(0, 1fr) 96px; }
+.te-group .te-loc { margin-top: 0; padding: 8px 10px; }
+.te-group .te-field label { font-size: 12.5px; }
+/* 建議的分段標題：說明＋標題＋「套用」，一眼看懂是一顆可以按的建議 */
+.te-chip.te-idea { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; height: auto; padding: 10px 12px; border-style: solid; border-radius: var(--m-r-sm); text-align: left; }
+.te-idea-k { grid-column: 1; font-size: 11.5px; font-weight: 600; color: var(--m-ink-soft); }
+.te-idea-v { grid-column: 1; font-size: 15px; font-weight: 600; color: var(--m-ink); overflow-wrap: anywhere; }
+.te-idea-go { grid-column: 2; grid-row: 1 / span 2; padding: 6px 12px; border-radius: 999px; background: var(--m-acc-soft); color: var(--m-acc); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.te-group .te-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.te-group .te-grid.te-grid-st { grid-template-columns: minmax(0, 1fr) 96px; }
+/* 位置：狀態和兩顆按鈕擠在同一行 */
+.te-group .te-loc { padding: 6px 8px 6px 12px; }
+.te-group .te-loc-row { flex-wrap: nowrap; gap: 6px; }
+.te-group .te-loc-s { flex: 1 1 auto; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.te-group .te-loc-row .te-btn, .te-group .te-loc-row button { flex: none; min-height: 32px; padding: 0 10px; font-size: 13px; }
+
+/* ---------- 分段＝一大塊：分段標題當這塊的標題，後面的行程收在同一塊淡色底板裡 ---------- */
+.te-list { isolation: isolate; padding-inline: 8px; margin-inline: -8px; }
+.te-row.seg-head, .te-row.in-seg { position: relative; }
+.te-row.seg-head::before, .te-row.in-seg::before {
+  content: ""; position: absolute; z-index: -1; inset: -4px -8px; background: var(--m-acc-soft); pointer-events: none;
+}
+.te-row.seg-head { margin-top: 10px; }
+.te-list > .te-row.seg-head:first-child { margin-top: 0; }
+.te-row.seg-head::before { top: -8px; border-radius: 16px 16px 0 0; }
+.te-row.seg-end::before { bottom: -8px; border-radius: 0 0 16px 16px; }
+.te-row.seg-head.seg-end::before { border-radius: 16px; }
+.te-row.seg-end { margin-bottom: 10px; }
+.te-row.dragging::before { display: none; }
+/* 分段標題這一列：不像一張卡，像這一大段的標題 */
+.te-row.t-section.seg-head:not(.is-open) { border: 0; background: transparent; min-height: 52px; }
+.te-row.t-section.seg-head .te-r-k { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--m-acc); }
+.te-row.t-section.seg-head .te-r-t { font-size: 18px; font-weight: 700; color: var(--m-ink); }
+.te-row.seg-head::before, .te-row.in-seg::before { inset: -5px -8px; }
+.te-row.seg-head::before { top: -8px; }
+.te-row.seg-end::before { bottom: -8px; }
+.te-row.in-seg.t-transit:not(.is-open) { background: color-mix(in srgb, var(--m-card) 55%, transparent); }
+/* 有虛線框的列（備註、展開中的分段），底板從框內算起，往外多補 1px，才不會比旁邊窄一點 */
+.te-row.t-note.in-seg::before, .te-row.t-section.seg-head.is-open::before { left: -9px; right: -9px; }
+
+/* 分段的顏色：每一段輪流一個顏色，標題那條比下面深，一眼分得出哪幾筆是同一段 */
+.te-row[data-seg="0"] { --seg-c: #2F7BEA; } .te-row[data-seg="1"] { --seg-c: #2E9D63; } .te-row[data-seg="2"] { --seg-c: #EE7D24; }
+.te-row[data-seg="3"] { --seg-c: #DB4C82; } .te-row[data-seg="4"] { --seg-c: #1497A8; }
+.te-row.in-seg::before { background: color-mix(in srgb, var(--seg-c) 13%, var(--m-paper)); }
+.te-row.seg-head::before { background: color-mix(in srgb, var(--seg-c) 26%, var(--m-paper)); }
+html[data-theme="dark"] .te-row.in-seg::before { background: color-mix(in srgb, var(--seg-c) 18%, var(--m-paper)); }
+html[data-theme="dark"] .te-row.seg-head::before { background: color-mix(in srgb, var(--seg-c) 34%, var(--m-paper)); }
+.te-row.t-section.seg-head .te-r-k { color: color-mix(in srgb, var(--seg-c) 70%, #000); }
+html[data-theme="dark"] .te-row.t-section.seg-head .te-r-k { color: color-mix(in srgb, var(--seg-c) 60%, #fff); }
+/* 標題條和下面的內容之間留一點距離，讓標題像一條色帶 */
+.te-row.seg-head:not(.seg-end) { margin-bottom: 6px; }
+.te-row.seg-head:not(.seg-end)::before { bottom: -9px; }
+
+/* ---------- 每一段底部的「加到這一段」：在底板裡面，跟這一段同一個顏色 ---------- */
+.te-seg-add { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 4px 0; list-style: none; }
+.te-seg-add-k { margin-right: 2px; font-size: 12px; font-weight: 700; color: var(--m-ink-soft); white-space: nowrap; }
+.te-seg-add .te-chip { min-height: 34px; padding: 0 12px; font-size: 13.5px; background: var(--m-card); border-style: solid; }
+.te-seg-add[data-seg="0"] { --seg-c: #2F7BEA; } .te-seg-add[data-seg="1"] { --seg-c: #2E9D63; } .te-seg-add[data-seg="2"] { --seg-c: #EE7D24; }
+.te-seg-add[data-seg="3"] { --seg-c: #DB4C82; } .te-seg-add[data-seg="4"] { --seg-c: #1497A8; }
+.te-seg-add.in-seg::before { content: ""; position: absolute; z-index: -1; inset: -5px -8px; pointer-events: none; background: color-mix(in srgb, var(--seg-c) 13%, var(--m-paper)); }
+html[data-theme="dark"] .te-seg-add.in-seg::before { background: color-mix(in srgb, var(--seg-c) 18%, var(--m-paper)); }
+.te-seg-add.seg-end::before { bottom: -10px; border-radius: 0 0 16px 16px; }
+.te-seg-add.seg-end { margin-bottom: 12px; }
+.te-seg-add.in-seg .te-seg-add-k { color: color-mix(in srgb, var(--seg-c) 70%, #000); }
+html[data-theme="dark"] .te-seg-add.in-seg .te-seg-add-k { color: color-mix(in srgb, var(--seg-c) 60%, #fff); }
+/* 最下面的「新增分段」：一整條，最主要的新增方式 */
+.te-add-seg .te-new-seg { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; font-weight: 700; }

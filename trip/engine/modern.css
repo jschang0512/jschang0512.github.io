@@ -29,7 +29,8 @@
   --m-shadow-up: 0 2px 4px rgba(16, 24, 40, .05), 0 10px 28px rgba(16, 24, 40, .08);
   --m-r: 16px;
   --m-r-sm: 10px;
-  --m-top: 60px;               /* height of the fixed top bar */
+  --m-sat: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));   /* status bar / camera (Groups app, or a home-screen page) */
+  --m-top: calc(60px + var(--m-sat));   /* height of the fixed top bar */
   --m-wrap: 640px;             /* content column: phones and small tablets */
   --m-font: "Inter", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   --m-ease: cubic-bezier(.16, 1, .3, 1);
@@ -60,13 +61,13 @@ body { font-feature-settings: "cv11", "ss01"; }
   border: 1px solid var(--m-line) !important; border-radius: 999px !important; background: var(--m-card) !important;
   color: var(--m-ink) !important; font-size: 14px !important; font-weight: 500; box-shadow: none !important; backdrop-filter: none !important;
 }
-header.hero { text-align: left !important; padding: 20px 16px 8px !important; background: none !important; }
+header.hero { text-align: center !important; padding: 20px 16px 8px !important; background: none !important; }
 header.hero::after { display: none !important; }
 header.hero > :not(#heroBg) { max-width: var(--m-wrap); margin-inline: auto; }
 .hero-art { display: none !important; }   /* the drawn scenes belong to the storybook look */
 .cd-big { font-size: 20px; font-weight: 700; color: var(--m-ink); }
 .today-dot { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; background: var(--m-acc); color: var(--m-on-acc); font-weight: 600; }
-h1.title, .subtitle, .draft-note { text-align: left !important; }
+h1.title, .subtitle, .draft-note { text-align: center !important; }
 header.hero::before {
   content: attr(data-eyebrow); display: block; max-width: var(--m-wrap); margin: 0 auto 6px;
   color: var(--m-acc); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
@@ -81,7 +82,7 @@ h1.title { font-size: clamp(30px, 8vw, 42px) !important; font-weight: 700 !impor
   display: inline-flex; align-items: center; margin: 0 !important; padding: 0 12px; border: 1px solid var(--m-warn-line); border-radius: 999px;
   background: var(--m-warn-bg); color: var(--m-warn-ink) !important; font-size: 13px !important; font-weight: 500;
 }
-.header-badges { display: flex !important; flex-wrap: wrap; align-items: center; justify-content: flex-start !important; margin-top: 14px !important; gap: 8px !important; }
+.header-badges { display: flex !important; flex-wrap: wrap; align-items: center; justify-content: center !important; margin-top: 14px !important; gap: 8px !important; }
 .header-badges .draft-note, .countdown-wrap.compact { display: inline-flex !important; align-items: center; height: 34px; margin: 0 !important; padding: 0 14px !important; font-size: 14px !important; }
 .countdown-wrap.compact {
   border: 1px solid var(--m-line) !important; border-radius: 999px !important; background: var(--m-card) !important; box-shadow: none !important;
@@ -229,6 +230,41 @@ main { max-width: var(--m-wrap) !important; padding: 8px 16px 48px !important; m
 .chip { border: 0 !important; border-radius: 0 !important; background: none !important; padding: 0 !important; color: var(--m-ink-soft) !important; font-size: 12.5px !important; }
 .chip + .chip::before { content: '・'; }
 
+/* a move folds into one line: title, how, when, fare; tap to see every leg */
+.move.is-folded { padding-bottom: 6px; }
+.move-sum {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 6px 0 2px; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--m-r-sm);
+}
+.move-sum:focus-visible { outline: 2px solid var(--m-acc); outline-offset: 3px; }
+.ms-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.ms-title { color: var(--m-ink); font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.ms-meta { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--m-ink-soft); font-size: 13px; line-height: 1.45; }
+.ms-meta .tnum:first-of-type { color: var(--m-ink); font-weight: 600; }
+.ms-chev { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--m-card); color: var(--m-ink-soft); box-shadow: 0 0 0 1px var(--m-line); }
+.ms-chev svg { width: 16px; height: 16px; }
+.move-sum:hover .ms-chev { color: var(--m-ink); }
+.move:not(.is-folded) .ms-chev svg { transform: rotate(180deg); }
+.move.is-folded .move-body { display: none; }
+.move-body { margin-top: 4px; border-top: 1px solid var(--m-line); }
+.move-own-label { display: none !important; }
+.move .ms-main .next-pill { margin: 0 0 4px; }
+.move.is-next { box-shadow: 0 0 0 2px var(--m-acc-line); }
+.move.is-past { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .ms-chev svg { transition: transform .2s var(--m-ease); }
+  .move:not(.is-folded) .move-body { animation: msOpen .22s var(--m-ease); }
+  @keyframes msOpen { from { opacity: 0; transform: translateY(-4px); } }
+}
+
+/* today: a thin line where "now" is */
+.now-line { position: relative; display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; color: var(--m-acc); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.now-line::before { content: ""; position: absolute; left: -26px; width: 10px; height: 10px; border-radius: 50%; background: var(--m-acc); box-shadow: 0 0 0 3px var(--m-acc-soft); }
+.now-line::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: var(--m-acc); opacity: .5; }
+
+/* a stop without its own time shows when the leg before arrives */
+.activity .txt .time.est { color: var(--m-ink-soft) !important; font-weight: 500; }
+
 /* ---------- flights ---------- */
 .flight-day-head { align-items: center; }
 .flight-date { font-size: 17px !important; font-weight: 700; color: var(--m-ink) !important; }
@@ -305,8 +341,8 @@ dialog.driver-card::backdrop { background: rgba(15, 18, 24, .5); backdrop-filter
 
 /* ---------- top bar: menu, ‹ current day ›, frosted ---------- */
 .sb-top {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 80; height: var(--m-top);
-  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 80; height: var(--m-top); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; padding: var(--m-sat) 12px 0;
   background: var(--m-bar); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
   border-bottom: 1px solid var(--m-line);
 }
@@ -316,6 +352,14 @@ dialog.driver-card::backdrop { background: rgba(15, 18, 24, .5); backdrop-filter
   font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; position: relative;
   transition: background-color .15s ease-out, border-color .15s ease-out;
 }
+.sb-home {
+  flex: none; display: inline-flex; align-items: center; gap: 2px; height: 40px; padding: 0 12px 0 8px; position: relative;
+  border: 1px solid var(--m-line); border-radius: 999px; background: var(--m-card); color: var(--m-ink);
+  font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background-color .15s ease-out;
+}
+.sb-home::after { content: ""; position: absolute; inset: -4px; }
+.sb-home:hover { background: var(--m-hair); }
+.sb-home .sb-ic { width: 18px; height: 18px; }
 .sb-back { padding: 0 14px; }
 .sb-back[hidden] { display: none; }
 .sb-menu-btn::after, .sb-back::after { content: ""; position: absolute; inset: -4px; }
@@ -427,7 +471,7 @@ nav#dayNav .daytab.active .num { color: var(--m-on-ink) !important; opacity: .7 
 /* computers: a wide column; a day is two columns — heading and map stay in view on the left,
    the timeline scrolls on the right. Lists (packing, lodging, flights, weather) go two across. */
 @media (min-width: 1024px) {
-  :root { --m-wrap: 1120px; --m-top: 64px; }
+  :root { --m-wrap: 1120px; --m-top: calc(64px + var(--m-sat)); }
   main { padding: 8px 24px 64px !important; }
   header.hero { padding: 36px 24px 8px !important; }
   header.hero > :not(#heroBg), header.hero::before { max-width: calc(var(--m-wrap) - 48px) !important; }
@@ -510,7 +554,7 @@ nav#dayNav .daytab.active .num { color: var(--m-on-ink) !important; opacity: .7 
   html, body { background: #FFFFFF !important; }
   body { padding: 0 !important; font-size: 11pt; }
   .sb-top, .util-bar, nav#dayNav, .bottom-nav, .more-sheet, .theme-toggle, .home-link, .offline-badge, .app-toast,
-  .maplink, .chevron, .act-foot, .day-end, .daymap, .daymap-label, .header-badges, .addr-copy-mini, .show-driver, .next-pill, .leaflet-control-container { display: none !important; }
+  .maplink, .chevron, .act-foot, .move-sum, .now-line, .day-end, .daymap, .daymap-label, .header-badges, .addr-copy-mini, .show-driver, .next-pill, .leaflet-control-container { display: none !important; }
   header.hero { display: block !important; padding: 0 0 6mm !important; }
   h1.title { font-size: 22pt !important; }
   main { display: block !important; max-width: none !important; height: auto !important; overflow: visible !important; padding: 0 !important; min-height: 0 !important; }
@@ -529,6 +573,9 @@ nav#dayNav .daytab.active .num { color: var(--m-on-ink) !important; opacity: .7 
   .activity { border-color: #CCCCCC !important; }
   .activity-detail { display: block !important; }
   .move { background: #F3F3F3 !important; }
+  .move.is-folded .move-body { display: block !important; }
+  .move-own-label { display: block !important; }
+  .move-body { border-top: 0 !important; }
   a { color: inherit !important; text-decoration: none !important; }
 }
 
@@ -603,3 +650,22 @@ nav#dayNav .daytab.active .num { color: var(--m-on-ink) !important; opacity: .7 
 .contacts-locked { display: grid; justify-items: center; gap: 10px; margin: 4px 0 20px; padding: 22px 16px; border: 1px dashed var(--m-line); border-radius: var(--m-r); text-align: center; color: var(--m-ink-soft); }
 .contacts-locked > svg { width: 22px; height: 22px; }
 .contacts-locked p { margin: 0; font-size: 14px; }
+
+
+/* 換頁時淡入淡出（Splitbill、群組頁、旅遊行程都一樣；系統設定要減少動態時不做） */
+@view-transition{ navigation:auto; }
+@media (prefers-reduced-motion: no-preference){
+  ::view-transition-old(root){ animation:sbVtOut .16s ease-in both; }
+  ::view-transition-new(root){ animation:sbVtIn .3s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes sbVtOut{ to{ opacity:0; } }
+  @keyframes sbVtIn{ from{ opacity:0; transform:translateY(6px); } }
+}
+@media (prefers-reduced-motion: reduce){ @view-transition{ navigation:none; } }
+
+/* ---------- 標題下的標籤收成一行：「尚未定案」改成一行小字，倒數和匯率做小一點 ---------- */
+.header-badges { margin-top: 10px !important; margin-bottom: 4px !important; gap: 6px !important; }
+.header-badges .draft-note { flex-basis: 100%; justify-content: center; height: auto !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: 12.5px !important; }
+.header-badges .draft-note::before { content: ""; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+.countdown-wrap.compact { height: 30px !important; padding: 0 12px !important; }
+.countdown-wrap.compact *, .countdown-wrap.compact .cd-done, .countdown-wrap.compact .cd-forex-eq { font-size: 13px !important; }
+.countdown-wrap.compact .cd-big { font-size: 14px !important; }

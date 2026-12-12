@@ -1,0 +1,35 @@
+{
+  "id": "/group/",
+  "name": "Groups",
+  "short_name": "Groups",
+  "description": "群組管理：分帳、旅遊行程，同一個群組一起用",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "categories": ["travel", "finance", "utilities"],
+  "orientation": "portrait",
+  "start_url": "/group/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#F4F5F7",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-mono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "monochrome" }
+  ],
+  "shortcuts": [
+    {
+      "name": "分帳",
+      "short_name": "分帳",
+      "url": "/splitbill/summary.html",
+      "icons": [{ "src": "/splitbill/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "記一筆",
+      "short_name": "記一筆",
+      "url": "/splitbill/currency.html?c=TWD&tab=expense",
+      "icons": [{ "src": "/splitbill/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

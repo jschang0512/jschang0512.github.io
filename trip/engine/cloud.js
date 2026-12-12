@@ -301,7 +301,7 @@
       head.classList.add("has-edit");
       head.insertAdjacentHTML("beforeend", `<button type="button" class="day-edit" data-edit-day="${idx}" aria-label="編輯 DAY ${String(idx + 1).padStart(2, "0")}">${PENCIL}編輯</button>`);
     });
-    const PAGE_NAMES = { flights: "航班", contacts: "住宿與聯絡", packing: "待辦清單" };
+    const PAGE_NAMES = { flights: "航班", contacts: "住宿與聯絡", packing: "行李清單" };
     Object.keys(PAGE_NAMES).forEach((p)=>{
       const head = document.querySelector("#page-" + p + " .day-head");
       if(!head) return;

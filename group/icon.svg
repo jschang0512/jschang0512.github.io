@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="90" y1="90" x2="430" y2="430" gradientUnits="userSpaceOnUse">
+      <stop class="a" offset="0%"/>
+      <stop class="b" offset="100%"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .a{stop-color:#636AB1}
+    .b{stop-color:#9298D2}
+    .k{stroke:#FFFFFF}
+    @media (prefers-color-scheme: dark){
+      .a{stop-color:#AEB3E4}
+      .b{stop-color:#636AB1}
+      .k{stroke:#222226}
+    }
+  </style>
+  <circle class="k" cx="256" cy="172" r="76" fill="url(#g)" stroke-width="14"/>
+  <circle class="k" cx="337.4" cy="313" r="76" fill="url(#g)" stroke-width="14"/>
+  <circle class="k" cx="174.6" cy="313" r="76" fill="url(#g)" stroke-width="14"/>
+</svg>

@@ -48,38 +48,86 @@
     renderPeople();
     renderBalance();
     renderTrips();
+    fitTitles();
   }
+
+  // 標題不換行：放不下時先把字縮小（最小到原本的 62%），還是放不下才用「…」
+  function fit(el){
+    if(!el || !el.isConnected) return;
+    el.style.fontSize = "";
+    const base = parseFloat(getComputedStyle(el).fontSize) || 16;
+    let size = base;
+    while(el.scrollWidth > el.clientWidth + 1 && size > base * 0.62){ size -= 1; el.style.fontSize = size + "px"; }
+  }
+  function fitTitles(){ document.querySelectorAll(".g-name, .g-feat-title").forEach(fit); }
+  let fitTimer = 0;
+  window.addEventListener("resize", ()=>{ clearTimeout(fitTimer); fitTimer = setTimeout(fitTitles, 120); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles);
 
   const groupName = (m)=> (m && m.groups && m.groups.name) || T("group.unnamed");
   function renderSwitch(){
     const box = $("groupSwitch");
     const cur = state.mine.find((m)=> m.group_id === state.active) || state.mine[0];
     if(state.mine.length < 2){ box.replaceChildren(h("h1", { class: "g-name", text: groupName(cur) })); return; }
-    const sel = h("select", { "aria-label": T("group.switch") },
-      state.mine.map((m)=>{ const o = h("option", { value: m.group_id, text: groupName(m) }); if(m.group_id === state.active) o.selected = true; return o; }));
-    box.replaceChildren(h("label", { class: "g-pick" }, h("h1", { class: "g-name", text: groupName(cur) }), h("span", { class: "g-chev", "aria-hidden": "true", text: "▾" }), sel));
-    sel.disabled = !state.live;
-    sel.addEventListener("change", ()=> switchGroup(sel.value, sel));
+    // 自己畫的選單（不用瀏覽器原生的下拉）：每個群組一列，目前這個打勾，最下面可以建立或加入群組
+    const btn = h("button", { type: "button", class: "g-pick", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": T("group.switch") + "：" + groupName(cur) },
+      h("h1", { class: "g-name", text: groupName(cur) }), h("span", { class: "g-chev", "aria-hidden": "true" }));
+    const list = h("div", { class: "g-gmenu", role: "listbox", "aria-label": T("group.switch"), hidden: true },
+      state.mine.map((m)=>{
+        const on = m.group_id === state.active;
+        const o = h("button", { type: "button", role: "option", class: "g-gopt" + (on ? " is-on" : ""), "aria-selected": String(on), "data-gid": m.group_id },
+          h("span", { class: "g-gdot", "data-c": TINTS[[...groupName(m)].reduce((a, ch)=> a + ch.codePointAt(0), 0) % TINTS.length], text: initials(groupName(m)) }),
+          h("span", { class: "g-gname", text: groupName(m) }),
+          h("span", { class: "g-gcheck", "aria-hidden": "true" }));
+        o.addEventListener("click", ()=>{ close(); if(!on) switchGroup(m.group_id, btn); });
+        return o;
+      }),
+      h("a", { class: "g-gopt g-gadd", href: "/group/settings.html?tab=group" }, h("span", { class: "g-gdot g-gplus", "aria-hidden": "true", text: "+" }), h("span", { class: "g-gname", text: T("group.joinOrCreate") })));
+    const close = ()=>{ list.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+    btn.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      const open = list.hidden;
+      list.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+      if(open) (list.querySelector(".is-on") || list.querySelector(".g-gopt"))?.focus();
+    });
+    list.addEventListener("keydown", (e)=>{
+      const opts = [...list.querySelectorAll(".g-gopt")], i = opts.indexOf(document.activeElement);
+      if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); opts[(i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length].focus(); }
+      else if(e.key === "Escape"){ close(); btn.focus(); }
+    });
+    document.addEventListener("click", (e)=>{ if(!box.contains(e.target)) close(); });
+    btn.disabled = !state.live;
+    box.replaceChildren(btn, list);
   }
 
+  // 頭像：有照片用照片；沒有的話中文名取前兩個字、英文名取兩個字母，顏色依名字固定
+  const TINTS = ["indigo", "blue", "teal", "green", "orange", "pink"];
+  function initials(nm){
+    const ch = Array.from(nm.trim());
+    if(/^[A-Za-z]/.test(nm.trim())){ const w = nm.trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : nm.trim().slice(0, 2)).toUpperCase(); }
+    return ch.slice(0, 2).join("");
+  }
+  function tintOf(nm){ let n = 0; for(const c of nm) n = (n * 31 + c.codePointAt(0)) >>> 0; return TINTS[n % TINTS.length]; }
   function renderPeople(){
     const ul = $("people");
     const real = state.people.filter((p)=> p.user_id);
     const list = real.length ? real : state.people;
-    const shown = list.slice(0, 6), more = list.length - shown.length;
-    ul.setAttribute("aria-label", T("group.members"));
+    const shown = list.slice(0, 5), more = list.length - shown.length;
     ul.replaceChildren(...shown.map((p)=>{
       const nm = p.nickname || p.name || "?";
       const url = typeof p.avatar_url === "string" && /^https:\/\//.test(p.avatar_url) ? p.avatar_url : "";
-      return h("li", { title: nm }, url ? h("img", { src: url, alt: nm, loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-label": nm, text: Array.from(nm)[0] }));
-    }), ...(more > 0 ? [h("li", { class: "more", text: "+" + more, "aria-label": T("group.moreMembers", { n: more }) })] : []));
+      return h("li", { title: nm, "data-c": tintOf(nm) }, url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { "aria-hidden": "true", text: initials(nm) }));
+    }), ...(more > 0 ? [h("li", { class: "more", "aria-hidden": "true", text: "+" + more })] : []));
+    const names = list.map((p)=> p.nickname || p.name).filter(Boolean);
+    $("peopleCount").textContent = list.length ? T("group.memberCount", { n: list.length }) : "";
+    $("crew").setAttribute("aria-label", T("group.members") + "：" + names.join("、"));
+    $("crew").hidden = !list.length;
   }
 
   // 分帳餘額：跟 Splitbill 側欄同一個算法（member_balances，自己這一列，每個幣別一個數字）
   function renderBalance(){
     const el = $("balance"), hint = $("balanceHint");
-    el.classList.remove("is-pos", "is-neg");
-    if(!state.bal){ el.textContent = ""; hint.textContent = T("group.splitbillHint"); return; }
+    if(!state.bal){ el.textContent = T("group.splitbill"); hint.textContent = T("group.splitbillHint"); return; }
     const cur = typeof CURRENCIES !== "undefined" ? CURRENCIES : [];
     const parts = state.bal.map((r)=>{
       const c = cur.find((x)=> x.code === r.currency);
@@ -90,10 +138,9 @@
     }).filter(Boolean);
     if(!parts.length){ el.textContent = T("group.settled"); hint.textContent = T("group.splitbillHint"); return; }
     const pos = parts.filter((p)=> p.v > 0), neg = parts.filter((p)=> p.v < 0);
-    // 只有一個幣別時右邊顯示數字；好幾個幣別就只寫在說明那行，免得擠成一團
-    el.textContent = parts.length === 1 ? (parts[0].v > 0 ? "+" : "−") + parts[0].amt : "";
-    if(parts.length === 1) el.classList.add(parts[0].v > 0 ? "is-pos" : "is-neg");
-    hint.textContent = [pos.length ? T("group.youGet") + " " + pos.map((p)=> p.amt).join("、") : "", neg.length ? T("group.youOwe") + " " + neg.map((p)=> p.amt).join("、") : ""].filter(Boolean).join("，");
+    // 大字：每個幣別一個數字，前面寫「應收／應付」，應收綠色、應付紅色
+    el.replaceChildren(...pos.concat(neg).map((p)=> h("span", { class: p.v > 0 ? "is-pos" : "is-neg" }, h("small", { text: p.v > 0 ? T("group.youGet") : T("group.youOwe") }), p.amt)));
+    hint.textContent = T("group.splitbillHint");
   }
 
   /* 行程：進行中、即將出發（近的在前）、沒有日期、已結束（近的在前） */
@@ -103,8 +150,8 @@
     const s = parse(tr.start_date), e = parse(tr.end_date) || s;
     if(!s) return { rank: 2, text: "" };
     const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if(today < s){ const n = Math.round((s - today) / DAY); return { rank: 1, text: n === 1 ? T("group.tomorrow") : T("group.inDays", { n }), soon: n <= 30 }; }
-    if(today <= e) return { rank: 0, text: T("group.live", { n: Math.round((today - s) / DAY) + 1 }), live: true };
+    if(today < s){ const n = Math.round((s - today) / DAY); return { rank: 1, text: n === 1 ? T("group.tomorrow") : T("group.inDays", { n }), soon: n <= 30, left: n }; }
+    if(today <= e) return { rank: 0, text: T("group.live", { n: Math.round((today - s) / DAY) + 1 }), live: true, day: Math.round((today - s) / DAY) + 1, total: Math.round((e - s) / DAY) + 1 };
     return { rank: 3, text: T("group.ended") };
   }
   function range(tr){
@@ -124,10 +171,42 @@
     const sorted = state.trips.map((tr)=> ({ tr, s: status(tr) }))
       .sort((a, b)=> a.s.rank - b.s.rank || (a.s.rank === 3 ? (b.tr.start_date || "").localeCompare(a.tr.start_date || "") : (a.tr.start_date || "").localeCompare(b.tr.start_date || "")));
     const open = sorted.filter((x)=> !x.tr.archived_at), shelved = sorted.filter((x)=> x.tr.archived_at);
-    ol.replaceChildren(...(open.length ? open.map(tripRow) : [h("li", { class: "g-none", text: T("group.noTrips") })]));
+    // 最上面放大：正在玩的，或下一趟要出發的
+    const feat = open.find((x)=> x.s.rank <= 1 && SAFE_PATH.test(x.tr.path || ""));
+    renderFeatured(feat);
+    const rest = open.filter((x)=> x !== feat);
+    ol.replaceChildren(...(rest.length ? rest.map(tripRow) : feat ? [] : [h("li", { class: "g-none", text: T("group.noTrips") })]));
+    $("tripBox").classList.toggle("is-empty", !rest.length && !!feat);
     $("archived").hidden = !shelved.length;
     $("archivedTitle").textContent = T("group.archived", { n: shelved.length });
     $("archivedTrips").replaceChildren(...shelved.map(tripRow));
+  }
+  function renderFeatured(x){
+    const a = $("featured");
+    if(!x){ a.hidden = true; a.replaceChildren(); return; }
+    const { tr, s } = x;
+    a.hidden = false;
+    a.href = tr.path;
+    a.className = "g-feat" + (s.live ? " is-live" : "");
+    const side = s.live
+      ? h("span", { class: "g-feat-side" },
+          h("span", { class: "g-ring", style: "--p:" + Math.min(1, s.day / s.total).toFixed(3), "aria-hidden": "true" }, h("b", { text: String(s.day) }), h("small", { text: "/" + s.total })))
+      : h("span", { class: "g-feat-side g-count", "aria-hidden": "true" },
+          s.left === 1 ? h("small", { text: T("group.leavesTomorrow") }) : [h("b", { text: String(s.left) }), h("small", { text: T("group.daysLeft") })]);
+    a.replaceChildren(
+      h("span", { class: "g-feat-main" },
+        h("span", { class: "g-feat-tag", text: s.live ? T("group.nowTrip") + " · " + T("group.featuredLive") : T("group.nextTrip") }),
+        h("span", { class: "g-feat-title", text: tr.title }),
+        h("span", { class: "g-feat-date", text: [range(tr), s.live ? T("group.dayOf", { n: s.day, m: s.total }) : s.text].filter(Boolean).join(" · ") }),
+        h("span", { class: "g-feat-open", text: T("group.openTrip") + " ›" })),
+      side);
+  }
+  // 行程列左邊的小日曆：月份、日期，顏色看狀態
+  function dateTile(tr, s){
+    const d = parse(tr.start_date);
+    const c = tr.archived_at || s.rank === 3 ? "gray" : s.live ? "green" : "blue";
+    if(!d) return h("span", { class: "sbs-ico", "data-c": c, "aria-hidden": "true" }, ico("plane"));
+    return h("span", { class: "g-date", "data-c": c, "aria-hidden": "true" }, h("small", { text: d.toLocaleDateString(document.documentElement.lang || "zh-Hant", { month: "short" }) }), h("b", { text: String(d.getDate()) }));
   }
   function tripRow({ tr, s }){
     const href = SAFE_PATH.test(tr.path || "") ? tr.path : "#";
@@ -135,7 +214,7 @@
       range(tr) ? h("span", { text: range(tr) }) : null,
       s.text && !tr.archived_at ? h("span", { class: "g-badge" + (s.live ? " live" : s.soon ? " soon" : ""), text: s.text }) : null);
     const link = h("a", { class: "sbs-row sbs-nav g-trip", href },
-      h("span", { class: "sbs-ico", "data-c": tr.archived_at ? "gray" : s.live ? "green" : "blue", "aria-hidden": "true" }, ico("plane")),
+      dateTile(tr, s),
       h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: tr.title }), meta),
       h("span", { class: "sbs-ctl" }));
     const more = h("button", { type: "button", class: "g-more", "aria-label": T("group.tripMenu") + "：" + tr.title, "aria-expanded": "false", text: "⋯" });
@@ -198,10 +277,10 @@
     }catch(e){}
   }
 
-  async function switchGroup(gid, sel){
-    sel.disabled = true;
+  async function switchGroup(gid, btn){
+    btn.disabled = true;
     const { error } = await sb.rpc("switch_active_group", { p_group_id: gid });
-    if(error){ sel.value = state.active; sel.disabled = false; alert(T("group.switchFailed")); return; }
+    if(error){ btn.disabled = false; alert(T("group.switchFailed")); return; }
     state.active = gid;
     const me = state.mine.find((m)=> m.group_id === gid);
     if(me && window.myMember) window.myMember = Object.assign({}, window.myMember, { id: me.id, group_id: gid });
@@ -292,9 +371,37 @@
     });
   }
 
+  /* ---------- 記一筆：在群組首頁上直接打開 Splitbill 的快速記帳視窗，不換頁 ---------- */
+  function setupQuickAdd(){
+    const link = $("addExpense");
+    if(!link) return;
+    let layer = null;
+    const shut = ()=>{ if(!layer) return; layer.remove(); layer = null; document.documentElement.classList.remove("g-quick-open"); link.focus(); };
+    link.addEventListener("click", (e)=>{
+      if(e.metaKey || e.ctrlKey || e.shiftKey || !state.live) return;
+      e.preventDefault();
+      if(layer) return;
+      layer = h("div", { class: "g-quick", role: "dialog", "aria-modal": "true", "aria-label": T("group.addExpense") },
+        h("div", { class: "g-quick-wait", "aria-hidden": "true" }, h("span", { class: "spinner" })));
+      const frame = h("iframe", { class: "g-quick-frame", title: T("group.addExpense"), src: "/splitbill/summary.html?quick=1&embed=1" });
+      layer.append(frame);
+      document.body.appendChild(layer);
+      document.documentElement.classList.add("g-quick-open");
+    });
+    window.addEventListener("message", async (e)=>{
+      if(e.origin !== location.origin || !e.data || !e.data.sbQuick || !layer) return;
+      if(e.data.sbQuick === "ready"){ layer.classList.add("is-ready"); return; }
+      const saved = e.data.sbQuick === "saved";
+      shut();
+      if(saved && sb && state.active){ await loadBalance(state.active); writeCache(); renderAll(); }
+    });
+    document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && layer && !layer.classList.contains("is-ready")) shut(); });
+  }
+
   /* ---------- 開始 ---------- */
   function start(){
     setupNewTrip();
+    setupQuickAdd();
     $("logoutBtn").addEventListener("click", async ()=>{
       $("logoutBtn").disabled = true;
       clearCaches();

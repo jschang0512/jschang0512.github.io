@@ -1691,6 +1691,7 @@ window.sbRenderLatestNotes = sbRenderLatestNotes;
   let seen = null;
   try { seen = localStorage.getItem(SB_SEEN_VERSION_KEY); } catch(e){ return; }
   if(seen === APP_VERSION) return;
+  if(document.documentElement.classList.contains("sb-embed")) return;   // 嵌在群組首頁的快速記帳不跳更新內容
   const markSeen = () => { try { localStorage.setItem(SB_SEEN_VERSION_KEY, APP_VERSION); } catch(e){} };
 
   const busy = () => document.visibilityState !== "visible"

@@ -1069,7 +1069,7 @@ const I18N = {
 
     "login.welcomeTitle": "歡迎登入",
     "nav.group": "群組",
-    "group.eyebrow": "群組",
+    "group.eyebrow": "群組管理",
     "group.splitbill": "分帳",
     "group.splitbillHint": "記帳、拆帳、看誰欠誰",
     "group.settled": "已結清",
@@ -1113,8 +1113,22 @@ const I18N = {
     "group.offline": "連不上伺服器，顯示的是上次的內容。",
     "group.settingsTitle": "群組與帳號設定",
     "group.home": "群組首頁",
+    "group.memberCount": "{n} 位成員",
+    "group.addExpense": "記一筆",
+    "group.settingsAll": "群組與帳號設定",
+    "group.joinOrCreate": "建立或加入群組",
+    "group.featuredLive": "旅途中",
+    "group.dayOf": "第 {n} 天，共 {m} 天",
+    "group.daysLeft": "天後出發",
+    "group.leavesTomorrow": "明天出發",
+    "group.openTrip": "打開行程",
+    "group.nextTrip": "下一趟",
+    "group.nowTrip": "現在",
+    "group.allTrips": "所有行程",
+    "group.backHome": "群組",
+    "group.backHomeLabel": "回群組首頁",
     "login.sharedEyebrow": "群組・分帳・旅遊行程",
-    "login.sharedTitle": "群組帳號",
+    "login.sharedTitle": "群組管理",
     "login.sharedHint": "群組首頁、分帳和旅遊行程用同一個帳號，登入後會回到剛才的頁面。",
     "login.createAccountTitle": "建立帳號",
     "login.accountLabel": "登入帳號或電子信箱",
@@ -1677,12 +1691,12 @@ const I18N = {
 
 
 
-    "banner.androidTitle": "下載 Android APP",
+    "banner.androidTitle": "下載 Android App「Groups」",
     "banner.recommended": "推薦",
-    "banner.androidDesc": "背景推播通知、全螢幕操作",
+    "banner.androidDesc": "全螢幕，一鍵打開群組、分帳和行程",
     "banner.downloadApk": "下載 APK",
     "banner.iosTitle": "加到 iPhone 主畫面",
-    "banner.iosDesc": "點擊 Safari 底部分享 ➔「加入主畫面」，享有全螢幕 App 體驗與通知！",
+    "banner.iosDesc": "點 Safari 下方的分享 ➔「加入主畫面」，就能全螢幕打開群組、分帳和行程",
 
     "shared.themeToggleAria": "切換深色／淺色模式",
     "shared.whatsNewTitle": "更新內容",
@@ -2422,7 +2436,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "d42d6f8d0d", "ja": "c30d60529e"};
+const SB_LANG_V = {"en": "7f73ead6b8", "ja": "0a32d4f1d4"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

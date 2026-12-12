@@ -1004,7 +1004,7 @@ button.dd-btn {
      改成 absolute，定位基準是 .wrap（position:relative），單純把它放在
      頁面最上方的頁首區域，捲動離開頁首之後會跟著內容一起捲走。 */
   position:absolute;
-  top:calc(14px + env(safe-area-inset-top));
+  top:14px;
   left:calc(14px + env(safe-area-inset-left));
   z-index:300;
 }
@@ -5926,3 +5926,28 @@ html body.has-app-banner{ padding-bottom:calc(var(--app-banner-h, 0px) + 12px + 
 @media (max-width: 1099px){
   html body.has-app-banner.has-bottom-nav{ padding-bottom:calc(78px + var(--app-banner-h, 0px) + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* 手機狀態列和鏡頭：Groups App 會把高度放在 --safe-area-inset-top，加到主畫面的網頁用 env()。
+   整頁內容（含左上語言、右上深淺色按鈕）往下讓出這段，登入畫面也是。 */
+:root{ --sb-sat:max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px)); }
+html body .wrap{ margin-top:var(--sb-sat); }
+html body #loginScreen, html body #groupChoiceScreen, html body #oauthConfirmScreen{ padding-top:var(--sb-sat); }
+
+
+/* 換頁時淡入淡出（Splitbill、群組頁、旅遊行程都一樣；系統設定要減少動態時不做） */
+@view-transition{ navigation:auto; }
+@media (prefers-reduced-motion: no-preference){
+  ::view-transition-old(root){ animation:sbVtOut .16s ease-in both; }
+  ::view-transition-new(root){ animation:sbVtIn .3s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes sbVtOut{ to{ opacity:0; } }
+  @keyframes sbVtIn{ from{ opacity:0; transform:translateY(6px); } }
+}
+@media (prefers-reduced-motion: reduce){ @view-transition{ navigation:none; } }
+
+
+/* 嵌在群組首頁的快速記帳：整頁只剩快速記帳視窗，其他（導覽列、派派、橫幅、首頁內容）都不顯示 */
+html.sb-embed, html.sb-embed body{ background:transparent !important; }
+html.sb-embed body > *:not(#quickExpenseModal):not(.sb-record-overlay):not(.calc-modal):not([class*="toast"]):not(script):not(svg){ display:none !important; }
+html.sb-embed body .wrap{ display:none !important; }
+html.sb-embed #quickExpenseModal{ display:flex; }
+html.sb-embed #quickExpenseModal.hidden{ display:none !important; }

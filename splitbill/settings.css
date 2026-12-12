@@ -515,6 +515,7 @@ html body .sbs-add{
   transition:background-color .15s ease, border-color .15s ease;
 }
 html body .sbs-add:hover{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 6%, transparent); }
+html[data-theme="dark"] body .sbs-add{ color:#A9AEE6; }
 html body .sbs-savebar{ display:flex; justify-content:flex-end; }
 html body .sbs-savebar.is-dirty{ margin-top:10px; }
 

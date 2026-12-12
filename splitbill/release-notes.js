@@ -8,6 +8,46 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1016",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "群組首頁重新設計：正在玩或下一趟行程放大在最上面（旅途中會顯示第幾天，還沒出發會倒數天數），分帳金額直接看得到，行程列用小日曆標出出發日，電腦上分成左右兩欄",
+      "群組首頁的「記一筆」直接打開快速記帳，不用先進 Splitbill；切換群組改成清楚的選單，也能從那裡建立或加入群組；設定合成一個「群組與帳號設定」",
+      "Android App 改名為 Groups，打開先到群組首頁；登入畫面改叫「群組管理」",
+      "旅遊行程頁的頂列多了「‹ 群組」，一按就回群組首頁；行程名稱置中，下面的倒數和匯率縮成一行",
+      "行程頁的交通收成一行（從哪到哪、搭什麼、幾點、多少錢），點一下才展開每一段；沒寫時間的景點會顯示預計到達時間",
+      "旅途中打開行程會直接到今天，標出「現在」的位置，下一段交通自動展開",
+      "行程頁跟著你選的語言顯示中文、日文或英文，選單的工具列也能切換",
+      "按「編輯」後整頁直接變成編輯模式，不再跳出視窗，每個分段和它底下的行程收在同一塊有顏色的底板；新增時先加分段，再從每一段底部的「加到這一段」加行程、交通或備註；點一筆行程就在卡片裡修改，交通分成「搭什麼、出發、到達、其他」幾塊比較好填，拖左邊的把手排順序，也能在兩筆之間插入；分段標題會依後面的交通給建議；「待辦清單」改名為「行李清單」",
+      "深色／淺色模式在 Splitbill、群組首頁和旅遊行程都一樣，切一次全部跟著變",
+      "在 App 裡頂部不會再被手機鏡頭擋住；換頁和卡片出現時多了柔和的動畫（系統設定減少動態時不會播）"
+    ],
+    "ja": [
+      "グループのホームを作り直しました。旅行中や次の旅行を一番上に大きく表示し（旅行中は何日目か、出発前は残りの日数）、割り勘の金額もすぐ見えます。旅程の行には出発日の小さなカレンダーを表示し、パソコンでは左右 2 列になります",
+      "グループのホームの「記録する」で、割り勘を開かずにその場でクイック記録できます。グループの切り替えは見やすいメニューになり、そこからグループの作成・参加もできます。設定は「グループとアカウントの設定」1 つにまとめました",
+      "Android アプリの名前が Groups になり、開くとグループのホームが出ます。ログイン画面の名前は「グループ管理」になりました",
+      "旅程ページの上のバーに「‹ グループ」を追加しました。押すとグループのホームに戻ります。旅程名は中央にそろえ、その下のカウントダウンと為替は 1 行にまとめました",
+      "旅程ページの移動は 1 行にまとめました（どこからどこへ、乗り物、時刻、運賃）。押すと各区間が開きます。時刻のない予定には到着予定時刻を表示します",
+      "旅行中に旅程を開くと今日のページになり、「現在」の位置を示して次の移動を開いておきます",
+      "旅程ページは選んだ言語（中国語・日本語・英語）で表示され、メニューのツールでも切り替えられます",
+      "「編集」を押すとページ全体がそのまま編集モードになり、別の画面は開きません。区切りの見出しとその下の予定は色付きの 1 つのまとまりで表示します。まず区切りを追加し、各区切りの下の「この区切りに追加」から予定・移動・メモを追加します。項目を押すとカードの中で編集でき、移動は「乗り物・出発・到着・その他」に分けて入力しやすくしました。左のつまみで並べ替え、項目の間にも追加できます。区切りの見出しは後に続く移動から提案します。「やることリスト」は「持ち物リスト」になりました",
+      "ダーク／ライトモードは割り勘・グループのホーム・旅程で共通になり、一度切り替えるとすべてに反映されます",
+      "アプリでは画面上部がカメラに隠れなくなりました。ページの切り替えやカードの表示にやわらかいアニメーションを付けました（端末で動きを減らす設定にしている場合は再生しません）"
+    ],
+    "en": [
+      "A new look for the group home: the trip you're on or the next one sits large at the top (with the day you're on, or the days left), the split-bill amounts show right away, trips get a small calendar with the start date, and computers show two columns",
+      "\"Add expense\" on the group home opens quick entry right there, without going into Splitbill; switching groups is now a clear menu where you can also create or join a group; settings are one \"Group & account settings\" row",
+      "The Android app is now called Groups and opens on the group home; the sign-in screen is now called Groups",
+      "Trip pages have \"‹ Group\" in the top bar to go back to the group home, and the trip name is centred with the countdown and exchange rate on one line under it",
+      "On trip pages each move folds into one line (from, to, how, when, fare); tap it to see every leg. Stops without a time show when you should get there",
+      "During the trip, a trip opens on today, marks where you are now and opens the next move",
+      "Trip pages follow your language (Chinese, Japanese or English), and the menu's tools can switch it",
+      "\"Edit\" now turns the whole page into the editor instead of opening a window, with each section and its items shown as one coloured block; add a section first, then add stops, moves or notes from the bottom of that section; tap an item to change it inside its card (moves are split into how, from, to and other), drag the handle to reorder, add an item between two others, and get a suggested section title from the moves after it. The to-do list is now the packing list",
+      "Dark and light mode are shared by Splitbill, the group home and trips: switch once and everything follows",
+      "In the app, the top of the screen is no longer hidden by the camera; pages and cards now come in with a soft animation (not when your device is set to reduce motion)"
+    ]
+  },
+  {
     version: "1015",
     date: "2026-12-12",
     "zh-Hant": [

@@ -5,13 +5,13 @@
 <script>
 (function(){
   try{
-    var t = localStorage.getItem("joetsu-theme");
+    var t = localStorage.getItem("splitbill-theme") || localStorage.getItem("joetsu-theme");   // one setting for the whole system
     if(t !== "dark" && t !== "light") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", t);
   }catch(e){}
 })();
 </script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="icon" href="/trip/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/trip/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/trip/icons/apple-touch-icon.png">
