@@ -900,7 +900,10 @@ async function loadQuakes(){
   if(h && !h.hasAttribute("data-eyebrow")) h.setAttribute("data-eyebrow", (TRIP.eyebrow || TRIP.key) + " · " + days.length + " days");
 })();
 const main = document.getElementById("main");
-main.innerHTML = days.map(buildPage).join("") + buildContactsPage() + buildFlightsPage() + buildDrivingPage() + buildWeatherPage() + buildQuakePage() + (TRIP.food ? buildFoodPage() : "") + buildPackingPage();
+// 記住每一頁是用什麼畫出來的：別人改了行程時，只重畫有變的那幾天（window.TRIP_REFRESH）
+const otherPages = ()=> buildContactsPage() + buildFlightsPage() + buildDrivingPage() + buildWeatherPage() + buildQuakePage() + (TRIP.food ? buildFoodPage() : "") + buildPackingPage();
+let builtDays = days.map(buildPage), builtOther = otherPages(), builtNav = days.map((d)=> d.date + "|" + d.theme).join("\n");
+main.innerHTML = builtDays.join("") + builtOther;
 document.getElementById("dayNav").innerHTML = buildNav();
 document.getElementById("utilBar").innerHTML = buildUtilBar();
 // one top bar: the menu button names where you are and opens every page;
@@ -977,24 +980,27 @@ const REDUCED_EARLY = !!(window.matchMedia && matchMedia("(prefers-reduced-motio
   });
 })();
 
+// 每一天畫好之後要再整理的：交通收成一行、卡片可以點、複製鈕、拿掉開頭的表情符號。
+// 一開始對整頁做一次；即時更新重畫某一天時，對那一天再做一次
+const fmtYenRange = (lo, hi)=> "¥" + fmtNum(lo) + (hi > lo ? "–" + fmtNum(hi) : "");
+let moveSeq = 0;
+function enhance(root){
 // a move (its label and the legs under it) reads as one block between two places
-main.querySelectorAll(".timeline > .section-label").forEach(label=>{
+root.querySelectorAll(".timeline > .section-label").forEach(label=>{
   if(!label.nextElementSibling || !label.nextElementSibling.classList.contains("row-transit")) return;
   const move = document.createElement("div");
   move.className = "move";
   label.before(move); move.appendChild(label);
   while(move.nextElementSibling && move.nextElementSibling.classList.contains("row-transit")) move.appendChild(move.nextElementSibling);
 });
-main.querySelectorAll(".timeline > .row-transit").forEach(row=>{
+root.querySelectorAll(".timeline > .row-transit").forEach(row=>{
   if(row.parentElement.classList.contains("move")) return;
   const move = document.createElement("div");
   move.className = "move";
   row.before(move); move.appendChild(row);
   while(move.nextElementSibling && move.nextElementSibling.classList.contains("row-transit")) move.appendChild(move.nextElementSibling);
 });
-const fmtYenRange = (lo, hi)=> "¥" + fmtNum(lo) + (hi > lo ? "–" + fmtNum(hi) : "");
-let moveSeq = 0;
-main.querySelectorAll(".timeline .move").forEach(move=>{
+root.querySelectorAll(".timeline .move").forEach(move=>{
   const legs = [...move.querySelectorAll(":scope > .row-transit")];
   if(!legs.length) return;
   const a = legs[0].dataset, z = legs[legs.length - 1].dataset;
@@ -1021,6 +1027,22 @@ main.querySelectorAll(".timeline .move").forEach(move=>{
   move.append(sum, body);
   move.classList.add("is-folded");
 });
+root.querySelectorAll(".activity.clickable").forEach(card=>{
+  card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-expanded", "false");
+});
+// copy buttons written into data.js still carry the clipboard emoji: give them the shared icon and a name
+root.querySelectorAll(".addr-copy-mini").forEach(b=>{
+  if(b.querySelector(".sb-ic")) return;
+  b.innerHTML = SB_ICON.copy;
+  if(!b.hasAttribute("aria-label")) b.setAttribute("aria-label", tl("複製 {0}", b.dataset.val || ""));
+});
+// strip emoji used as icons at the start of headings and notes written in data.js
+root.querySelectorAll(".drv-title, .section-label, .souvenir, .activity-detail p, .flight-note").forEach(el=>{
+  const first = el.firstChild;
+  if(first && first.nodeType === 3) first.textContent = first.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
+});
+}
+enhance(main);
 const setMoveOpen = (move, open)=>{
   move.classList.toggle("is-folded", !open);
   move.querySelector(".move-sum")?.setAttribute("aria-expanded", String(open));
@@ -1031,9 +1053,6 @@ main.addEventListener("click", (e)=>{
   const move = sum.parentElement;
   move.dataset.touched = "1";
   setMoveOpen(move, move.classList.contains("is-folded"));
-});
-main.querySelectorAll(".activity.clickable").forEach(card=>{
-  card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-expanded", "false");
 });
 const toggleCard = (card)=>{ const open = card.classList.toggle("open"); card.setAttribute("aria-expanded", String(open)); };
 main.addEventListener("click", (e)=>{
@@ -1064,17 +1083,6 @@ function showDriver(name, addr){
   d.addEventListener("cancel", ()=> d.remove());
   d.showModal();
 }
-// copy buttons written into data.js still carry the clipboard emoji: give them the shared icon and a name
-document.querySelectorAll(".addr-copy-mini").forEach(b=>{
-  if(b.querySelector(".sb-ic")) return;
-  b.innerHTML = SB_ICON.copy;
-  if(!b.hasAttribute("aria-label")) b.setAttribute("aria-label", tl("複製 {0}", b.dataset.val || ""));
-});
-// strip emoji used as icons at the start of headings and notes written in data.js
-document.querySelectorAll(".drv-title, .section-label, .souvenir, .activity-detail p, .flight-note").forEach(el=>{
-  const first = el.firstChild;
-  if(first && first.nodeType === 3) first.textContent = first.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
-});
 
 // ---- Per-day route maps ----
 function dayStops(day){
@@ -1748,6 +1756,41 @@ function pageFromHash(){
   if(t >= 0) setInterval(()=>{ if(document.getElementById("day-" + t)?.classList.contains("active")) markNext(t); }, 60000);
 })();
 window.addEventListener("hashchange", ()=> activatePage(pageFromHash()));
+
+/* ---------- 即時更新：別人存了修改，只重畫有變的那幾天 ----------
+   cloud.js 先把新資料放進 days / INFO / COORDS…，再呼叫這個。天數、日期或標題變了，或航班、住宿、行李清單這些頁有變，
+   就回傳 false，讓 cloud.js 整頁重新載入（那些頁面牽涉到上面的日期列和其他功能，整頁重來比較穩）。 */
+window.TRIP_REFRESH = function(){
+  const nav = days.map((d)=> d.date + "|" + d.theme).join("\n");
+  if(days.length !== builtDays.length || nav !== builtNav || otherPages() !== builtOther) return false;
+  const t = todayIndex();
+  let changed = 0;
+  days.forEach((day, idx)=>{
+    const html = buildPage(day, idx);
+    if(html === builtDays[idx]) return;
+    builtDays[idx] = html;
+    const old = document.getElementById("day-" + idx);
+    if(!old) return;
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html.trim();
+    const page = tpl.content.firstElementChild;
+    page.className = old.className;   // 保留 active 等狀態
+    // 原本展開的交通，重畫後照樣展開
+    const opened = [...old.querySelectorAll(".move:not(.is-folded) .ms-title")].map((x)=> x.textContent);
+    if(dayMaps[idx]){ dayMaps[idx].remove(); delete dayMaps[idx]; delete dayPins[idx]; }
+    delete sunLoaded[idx];
+    old.replaceWith(page);
+    enhance(page);
+    page.querySelectorAll(".row, .reveal").forEach((el)=> el.classList.add("revealed"));
+    page.querySelectorAll(".move").forEach((mv)=>{ if(opened.includes(mv.querySelector(".ms-title")?.textContent)){ mv.dataset.touched = "1"; setMoveOpen(mv, true); } });
+    if(idx === t) markNext(idx);
+    if(page.classList.contains("active")){ buildDayMap(idx); if(TRIP.sun) loadSunTimes(idx); }
+    page.classList.add("just-updated");
+    setTimeout(()=> page.classList.remove("just-updated"), 1600);
+    changed++;
+  });
+  return true;
+};
 
 /* ---------- menu tools: print, calendar file, dark mode ---------- */
 document.getElementById("utilBar").addEventListener("click", (e)=>{

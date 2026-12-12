@@ -670,3 +670,8 @@ nav#dayNav .daytab.active .num { color: var(--m-on-ink) !important; opacity: .7 
 .countdown-wrap.compact *, .countdown-wrap.compact .cd-done, .countdown-wrap.compact .cd-forex-eq { font-size: 13px !important; }
 .countdown-wrap.compact .cd-big { font-size: 14px !important; }
 .cloud-update.is-note { pointer-events: none; }
+/* 即時更新後，被重畫的那一天淡淡亮一下 */
+@media (prefers-reduced-motion: no-preference){
+  .day-page.just-updated .timeline { animation: tripUpd 1.6s ease-out; }
+  @keyframes tripUpd { 0% { background: color-mix(in srgb, var(--m-acc) 10%, transparent); } 100% { background: transparent; } }
+}

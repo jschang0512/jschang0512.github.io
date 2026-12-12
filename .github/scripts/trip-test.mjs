@@ -464,12 +464,15 @@ await test('an empty day shows no map box, and an open page switches to a newer 
     await p.waitForSelector('#day-0.active', { timeout: 15000 });
     const st = await p.evaluate(() => ({ map: !!document.getElementById('daymap-0'), empty: !!document.querySelector('#day-0 .day-empty') }));
     ok(!st.map && st.empty, 'empty day: ' + JSON.stringify(st));
-    await p.evaluate(() => { document.getElementById('day-1') && window.scrollTo(0, 120); });
+    // 別人在第一天加了一個景點：頁面原地換成新內容（不重新載入），並說一聲是誰改的
+    await p.evaluate(() => { window.__notReloaded = 1; });
+    server.trip.data.days[0].items = [{ type: 'activity', tag: 'sight', time: '10:00', text: '新加的景點', map: '' }];
+    server.trip.by = '小美';
     server.bump = 1;
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    // 自動換成新版：重新載入後留在同一天，並說一聲
     await p.waitForSelector('.cloud-update.is-note', { timeout: 10000 });
-    ok(/剛更新了行程/.test(await p.textContent('.cloud-update.is-note')) && /#day-0/.test(p.url()), 'live refresh: ' + p.url());
+    const live = await p.evaluate(() => ({ kept: window.__notReloaded === 1, text: document.querySelector('#day-0 .timeline')?.textContent || '', note: document.querySelector('.cloud-update.is-note').textContent, active: document.getElementById('day-0').classList.contains('active') }));
+    ok(live.kept && /新加的景點/.test(live.text) && /小美 剛更新了行程/.test(live.note) && live.active && /#day-0/.test(p.url()), 'live refresh in place: ' + JSON.stringify(live));
     ok(!(await p.$('#cloudUpdate')), 'no manual update bar');
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }

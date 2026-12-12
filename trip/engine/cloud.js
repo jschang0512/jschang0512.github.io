@@ -300,7 +300,14 @@
       const rec = await fetchTrip(token());
       if(!rec) return;
       saveCache(rec);
-      sessionStorage.setItem(LIVE_KEY, JSON.stringify({ y: window.scrollY, who: who || rec.updated_by_name || "" }));
+      const name = who || rec.updated_by_name || "";
+      // 能原地重畫就不重新載入（只換有變的那幾天，畫面不閃）；天數、日期、其他頁有變才整頁重來
+      if(started && typeof window.TRIP_REFRESH === "function" && hasDays(rec) && apply(rec) && window.TRIP_REFRESH()){
+        cloud.latest = Math.max(cloud.latest || 0, rec.version);
+        showLiveNote(name);
+        return;
+      }
+      sessionStorage.setItem(LIVE_KEY, JSON.stringify({ y: window.scrollY, who: name }));
       location.reload();
     }catch(e){ offerUpdate(); }
   }
@@ -309,10 +316,14 @@
     try{ v = JSON.parse(sessionStorage.getItem(LIVE_KEY) || "null"); sessionStorage.removeItem(LIVE_KEY); }catch(e){}
     if(!v) return;
     requestAnimationFrame(()=> window.scrollTo(0, v.y || 0));
+    showLiveNote(v.who);
+  }
+  function showLiveNote(who){
+    document.querySelectorAll(".cloud-update.is-note").forEach((b)=> b.remove());
     const bar = document.createElement("div");
     bar.className = "cloud-update is-note";
     bar.setAttribute("role", "status");
-    bar.textContent = (v.who ? v.who + " " : "有人") + "剛更新了行程，已換成最新的內容";
+    bar.textContent = (who ? who + " " : "有人") + "剛更新了行程，已換成最新的內容";
     document.body.appendChild(bar);
     setTimeout(()=> bar.remove(), 4500);
   }

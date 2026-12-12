@@ -8,6 +8,19 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1020",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "行程頁即時更新更順：別人改了某一天，只重畫那一天，畫面不會閃一下或跳回最上面，原本展開的交通也保持展開"
+    ],
+    "ja": [
+      "旅程ページのリアルタイム更新がなめらかになりました。誰かがある日を変えると、その日だけを描き直すので、画面がちらついたり上に戻ったりせず、開いていた移動も開いたままです"
+    ],
+    "en": [
+      "Live updates on trip pages are smoother: when someone changes a day, only that day is redrawn, so the page doesn't flash or jump, and moves you had open stay open"
+    ]
+  },
+  {
     version: "1019",
     date: "2026-12-12",
     "zh-Hant": [
