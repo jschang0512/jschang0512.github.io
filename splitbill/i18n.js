@@ -1117,6 +1117,10 @@ const I18N = {
     "group.addExpense": "記一筆",
     "group.settingsAll": "群組與帳號設定",
     "poll.homeTitle": "投票",
+    "settings.linked": "已連結",
+    "settings.deleteAccountTypeLabel": "輸入「{word}」確認",
+    "settings.deleteAccountGo": "永久刪除",
+    "settings.logoutHint": "這台裝置會登出，其他裝置不受影響",
     "empty.tripTitle": "還沒有旅遊行程",
     "empty.tripText": "建一個行程，每天的安排、航班、行李清單大家都看得到",
     "empty.tripBtn": "建立第一個行程",
@@ -1575,7 +1579,7 @@ const I18N = {
     "settings.paymentVisibilityHint": "收款帳戶會同步顯示在你所在的每個群組，可以個別選擇要在哪些群組讓其他成員看到。",
 
     "settings.loginMethodTitle": "登入方式",
-    "settings.resetPassword": "重設密碼",
+    "settings.resetPassword": "修改密碼",
     "settings.pwChangeLockedHint": "請先在上面設定並確認信箱，才能在這裡修改密碼——不然以後忘記密碼會沒辦法用忘記密碼功能救回帳號。",
     "settings.linkIdentityLabel": "連結其他登入方式",
     "settings.linkIdentityInfo": "把不同信箱的 Google/Discord 帳號連結到這個帳號，以後不管用哪一種方式登入，都是同一個帳號、同一批群組資料。建議現在就先連結起來，之後才不會因為信箱不一樣，不小心用 Google/Discord 登入又建立出一個新帳號。",
@@ -1583,9 +1587,9 @@ const I18N = {
     "settings.unlink": "解除連結",
 
     "settings.dangerZoneTitle": "危險區域",
-    "settings.deleteAccountLabel": "銷毀帳號",
-    "settings.deleteAccountInfo": "會讓這個帳號沒辦法再登入，並讓你離開所有群組（歷史支出/還款紀錄會保留，其他人還是看得到）。如果你在任何群組裡還有沒結清的款項，沒辦法銷毀。",
-    "settings.deleteAccountBtn": "銷毀帳號",
+    "settings.deleteAccountLabel": "刪除帳號",
+    "settings.deleteAccountInfo": "刪除後就不能再登入，也會離開所有群組。以前記的帳會留著，其他人還看得到。還有沒結清的款項時不能刪除。",
+    "settings.deleteAccountBtn": "刪除帳號",
 
     "settings.thisGroupTitle": "這個群組",
     "settings.currentGroupLabel": "目前所在的群組",
@@ -1607,7 +1611,7 @@ const I18N = {
     "settings.createNewGroupBtn": "建立新群組",
 
     "settings.leaveGroupLabel": "退出目前這個群組",
-    "settings.leaveGroupInfo": "退出後這個群組的資料就看不到了，歷史紀錄會保留（別人還是看得到你之前的支出/還款），之後可以再用邀請碼加回來。",
+    "settings.leaveGroupInfo": "退出後就看不到這個群組的資料。你以前記的帳會留著，其他人還看得到；之後可以用邀請碼再加回來。",
     "settings.leaveGroupBtn": "退出目前群組",
     "settings.manageMembers": "建立者專屬：管理成員",
     "settings.noOtherMembers": "目前沒有其他成員",
@@ -1721,9 +1725,9 @@ const I18N = {
     "settings.changelogHeader": "v{ver} 最新更新項目：",
 
     "settings.selectCurrenciesModalTitle": "選擇要顯示的幣別",
-    "settings.resetPasswordModalTitle": "重設密碼",
+    "settings.resetPasswordModalTitle": "修改密碼",
     "settings.newPasswordLabel": "新密碼（至少 6 碼）",
-    "settings.newPasswordPlaceholder": "留空表示不變更",
+    "settings.newPasswordPlaceholder": "新密碼",
 
     "settings.inviteQrTitle": "邀請 QR Code",
     "settings.inviteQrHint": "用手機掃描，對方登入或註冊後會自動幫他填好這組邀請碼",
@@ -1776,8 +1780,8 @@ const I18N = {
     "settings.msg.unlinkFailed": "解除失敗：{msg}",
     "settings.msg.unlinked": "已解除連結",
     "settings.msg.linkFailed": "連結失敗：{msg}",
-    "settings.deleteAccountPrompt": "這個動作沒辦法復原：會讓這個帳號沒辦法再登入，並讓你離開所有群組（歷史紀錄會保留）。如果有沒結清的款項會失敗。\n\n請輸入「{word}」來確認：",
-    "settings.deleteAccountConfirmWord": "銷毀帳號",
+    "settings.deleteAccountPrompt": "刪除後沒辦法復原：這個帳號不能再登入，也會離開所有群組（以前記的帳會留著）。還有沒結清的款項時會刪除失敗。",
+    "settings.deleteAccountConfirmWord": "刪除帳號",
     "settings.msg.deleteAccountFailed": "銷毀失敗：{msg}",
     "settings.avatarPlaceholderTitle": "大頭貼",
     "settings.avatarPlaceholderMsg": "目前使用姓名首字頭像，上傳相片後即可查看大圖！",
@@ -2616,7 +2620,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "a65602fbd0", "ja": "fdf3e3d648"};
+const SB_LANG_V = {"en": "b897fe62cd", "ja": "939e0c9a58"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

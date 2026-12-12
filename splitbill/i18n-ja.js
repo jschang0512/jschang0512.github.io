@@ -1092,6 +1092,10 @@ I18N["ja"] = {
     "group.addExpense": "記録する",
     "group.settingsAll": "グループとアカウントの設定",
     "poll.homeTitle": "投票",
+    "settings.linked": "連携済み",
+    "settings.deleteAccountTypeLabel": "確認のため「{word}」と入力",
+    "settings.deleteAccountGo": "完全に削除",
+    "settings.logoutHint": "この端末だけログアウトします",
     "empty.tripTitle": "旅行はまだありません",
     "empty.tripText": "旅行を作ると、毎日の予定・フライト・持ち物をみんなで見られます",
     "empty.tripBtn": "最初の旅行を作成",
@@ -1550,7 +1554,7 @@ I18N["ja"] = {
     "settings.paymentVisibilityHint": "受取口座は所属するすべてのグループに同期表示されます。グループごとに他のメンバーに見せるかどうかを個別に選べます。",
 
     "settings.loginMethodTitle": "ログイン方法",
-    "settings.resetPassword": "パスワードを再設定",
+    "settings.resetPassword": "パスワードを変更",
     "settings.pwChangeLockedHint": "上でメールアドレスを設定・確認してからでないと、ここでパスワードを変更できません——そうしないと、後でパスワードを忘れたときに復旧機能が使えなくなります。",
     "settings.linkIdentityLabel": "他のログイン方法を連携",
     "settings.linkIdentityInfo": "別のメールアドレスの Google/Discord アカウントをこのアカウントに連携すると、以後どちらの方法でログインしても同じアカウント・同じグループデータになります。メールアドレスの違いで誤って別の新しいアカウントを作ってしまわないよう、今のうちに連携しておくことをおすすめします。",
@@ -1559,7 +1563,7 @@ I18N["ja"] = {
 
     "settings.dangerZoneTitle": "危険な操作",
     "settings.deleteAccountLabel": "アカウントを削除",
-    "settings.deleteAccountInfo": "このアカウントでログインできなくなり、すべてのグループから退出します（過去の支出/返済記録は保持され、他の人には引き続き表示されます）。いずれかのグループで未精算の残高がある場合は削除できません。",
+    "settings.deleteAccountInfo": "削除するとログインできなくなり、すべてのグループから退出します。これまでの記録は残り、他のメンバーは引き続き見られます。未精算の金額があると削除できません。",
     "settings.deleteAccountBtn": "アカウントを削除",
 
     "settings.thisGroupTitle": "このグループについて",
@@ -1582,7 +1586,7 @@ I18N["ja"] = {
     "settings.createNewGroupBtn": "新しいグループを作成",
 
     "settings.leaveGroupLabel": "現在のグループから退出",
-    "settings.leaveGroupInfo": "退出するとこのグループのデータは見えなくなります。履歴は保持されます（他の人にはあなたの過去の支出/返済が引き続き表示されます）。後で招待コードを使って再度参加できます。",
+    "settings.leaveGroupInfo": "退出するとこのグループのデータは見られなくなります。これまでの記録は残り、他のメンバーは引き続き見られます。招待コードでいつでも戻れます。",
     "settings.leaveGroupBtn": "現在のグループから退出",
     "settings.manageMembers": "作成者専用：メンバー管理",
     "settings.noOtherMembers": "他のメンバーはいません",
@@ -1696,9 +1700,9 @@ I18N["ja"] = {
     "settings.changelogHeader": "v{ver} の最新アップデート内容：",
 
     "settings.selectCurrenciesModalTitle": "表示する通貨を選択",
-    "settings.resetPasswordModalTitle": "パスワードを再設定",
+    "settings.resetPasswordModalTitle": "パスワードを変更",
     "settings.newPasswordLabel": "新しいパスワード（6文字以上）",
-    "settings.newPasswordPlaceholder": "空欄の場合は変更しません",
+    "settings.newPasswordPlaceholder": "新しいパスワード",
 
     "settings.inviteQrTitle": "招待QRコード",
     "settings.inviteQrHint": "スマートフォンでスキャンすると、相手がログイン／登録後に自動でこの招待コードが入力されます",
@@ -1751,7 +1755,7 @@ I18N["ja"] = {
     "settings.msg.unlinkFailed": "解除に失敗しました：{msg}",
     "settings.msg.unlinked": "連携を解除しました",
     "settings.msg.linkFailed": "連携に失敗しました：{msg}",
-    "settings.deleteAccountPrompt": "この操作は取り消せません：このアカウントでログインできなくなり、すべてのグループから退出します（履歴は保持されます）。未精算の残高がある場合は失敗します。\n\n確認のため「{word}」と入力してください：",
+    "settings.deleteAccountPrompt": "この操作は取り消せません。このアカウントではログインできなくなり、すべてのグループから退出します（記録は残ります）。未精算の金額があると失敗します。",
     "settings.deleteAccountConfirmWord": "削除する",
     "settings.msg.deleteAccountFailed": "削除に失敗しました：{msg}",
     "settings.avatarPlaceholderTitle": "プロフィール画像",

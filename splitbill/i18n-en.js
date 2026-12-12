@@ -1092,6 +1092,10 @@ I18N["en"] = {
     "group.addExpense": "Add expense",
     "group.settingsAll": "Group & account settings",
     "poll.homeTitle": "Polls",
+    "settings.linked": "Linked",
+    "settings.deleteAccountTypeLabel": "Type “{word}” to confirm",
+    "settings.deleteAccountGo": "Delete forever",
+    "settings.logoutHint": "Signs out on this device only",
     "empty.tripTitle": "No trips yet",
     "empty.tripText": "Create one and everyone sees the daily plan, flights and packing list",
     "empty.tripBtn": "Create the first trip",
@@ -1550,7 +1554,7 @@ I18N["en"] = {
     "settings.paymentVisibilityHint": "Your payment accounts sync to every group you're in — you can choose per group whether other members can see them.",
 
     "settings.loginMethodTitle": "Sign-In Methods",
-    "settings.resetPassword": "Reset Password",
+    "settings.resetPassword": "Change password",
     "settings.pwChangeLockedHint": "Set and verify an email above first before changing your password here — otherwise you won't be able to use \"Forgot password\" to recover your account later.",
     "settings.linkIdentityLabel": "Link Other Sign-In Methods",
     "settings.linkIdentityInfo": "Link a Google/Discord account with a different email to this account, so no matter which method you sign in with, it's always the same account and the same groups. We recommend linking now, so a different email doesn't accidentally create a separate new account later.",
@@ -1559,7 +1563,7 @@ I18N["en"] = {
 
     "settings.dangerZoneTitle": "Danger Zone",
     "settings.deleteAccountLabel": "Delete Account",
-    "settings.deleteAccountInfo": "This will make this account unable to sign in and remove you from every group (historical expense/repayment records are kept, and others can still see them). This can't be done if you have any unsettled balance in any group.",
+    "settings.deleteAccountInfo": "You won’t be able to sign in again and you’ll leave every group. Past expenses stay so others can still see them. You can’t delete while you have unsettled balances.",
     "settings.deleteAccountBtn": "Delete Account",
 
     "settings.thisGroupTitle": "This Group",
@@ -1582,7 +1586,7 @@ I18N["en"] = {
     "settings.createNewGroupBtn": "Create New Group",
 
     "settings.leaveGroupLabel": "Leave This Group",
-    "settings.leaveGroupInfo": "After leaving, you won't be able to see this group's data anymore; history stays intact (others can still see your past expenses/repayments), and you can rejoin later with an invite code.",
+    "settings.leaveGroupInfo": "You’ll stop seeing this group’s data. Your past expenses stay so others can still see them, and you can rejoin anytime with an invite code.",
     "settings.leaveGroupBtn": "Leave Current Group",
     "settings.manageMembers": "Creator only: Manage Members",
     "settings.noOtherMembers": "No other members yet",
@@ -1696,9 +1700,9 @@ I18N["en"] = {
     "settings.changelogHeader": "What's new in v{ver}:",
 
     "settings.selectCurrenciesModalTitle": "Choose currencies to display",
-    "settings.resetPasswordModalTitle": "Reset Password",
+    "settings.resetPasswordModalTitle": "Change password",
     "settings.newPasswordLabel": "New Password (at least 6 characters)",
-    "settings.newPasswordPlaceholder": "Leave blank to keep unchanged",
+    "settings.newPasswordPlaceholder": "New password",
 
     "settings.inviteQrTitle": "Invite QR Code",
     "settings.inviteQrHint": "Scan with a phone — after signing in or up, the other person's invite code gets filled in automatically",
@@ -1751,7 +1755,7 @@ I18N["en"] = {
     "settings.msg.unlinkFailed": "Failed to unlink: {msg}",
     "settings.msg.unlinked": "Unlinked",
     "settings.msg.linkFailed": "Failed to link: {msg}",
-    "settings.deleteAccountPrompt": "This cannot be undone: this account will no longer be able to sign in, and you'll leave every group (history is kept). This will fail if you have an unsettled balance.\n\nType \"{word}\" to confirm:",
+    "settings.deleteAccountPrompt": "This can’t be undone. You won’t be able to sign in with this account and you’ll leave every group (past records are kept). It fails if you still have unsettled balances.",
     "settings.deleteAccountConfirmWord": "DELETE",
     "settings.msg.deleteAccountFailed": "Failed to delete: {msg}",
     "settings.avatarPlaceholderTitle": "Avatar",

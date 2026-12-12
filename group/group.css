@@ -507,3 +507,53 @@ html body .g-empty-btn:active{ transform:scale(.97); }
 @media (prefers-reduced-motion: reduce){
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*){ animation-duration:.12s !important; }
 }
+
+/* ======================================================================
+   群組與帳號設定（group/settings.html）
+   ====================================================================== */
+/* 「群組｜帳號」分頁：跟「活動｜投票」同一種分段按鈕（灰底、選到的是白色小卡），不再是一整塊紫色 */
+html body.g-page .app-tabs{ margin:4px 0 16px; padding:4px; gap:4px; border:0; border-radius:14px; background:color-mix(in srgb, var(--line) 55%, transparent); box-shadow:none; }
+html body.g-page .tab-indicator{ top:4px; bottom:4px; border-radius:10px; background:var(--card) !important; box-shadow:0 1px 3px rgba(0, 0, 0, .1) !important; }
+html body.g-page .app-tab{ min-height:38px; border-radius:10px; font-size:15px; }
+html body.g-page .app-tab.active, :root[data-theme="dark"] body.g-page .app-tab.active{ color:var(--ink) !important; }
+html body.g-page .app-tab:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+
+/* 電腦版：返回鍵和標題跟下面的內容對齊（不是貼在整個畫面的最左邊） */
+@media (min-width: 768px){
+  html body.g-page:not(.ev-page):not(.p-page) .g-set-head{ max-width:var(--g-set-w, 640px); margin-left:auto; margin-right:auto; }
+}
+
+/* 個人資料卡：頭像右下角一個相機小圖示（還沒有相片時，點頭像就是選相片）；手機上「更換相片」變成小膠囊，不再橫跨整張卡 */
+html body.g-page .settings-avatar-preview{ cursor:pointer; }
+.sbs-cam{ position:absolute; right:-2px; bottom:-2px; display:grid; place-items:center; width:24px; height:24px; border-radius:50%;
+  background:var(--btn-primary); color:var(--btn-primary-fg, #fff); box-shadow:0 0 0 2px var(--card); pointer-events:none; }
+.sbs-cam .sb-ico{ width:13px; height:13px; }
+.settings-avatar-badge-wrap:has(.avatar-zoom-badge:not(.hidden)) .sbs-cam{ display:none; }
+/* 檔案選擇框：看不見但鍵盤 Tab 得到（原本整個藏起來，鍵盤沒辦法換相片） */
+.sbs-file-input{ position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); border:0; white-space:nowrap; }
+html body .avatar-btn-upload:focus-within{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+@media (max-width: 519px){
+  html body.g-page .sbs-profile-actions{ grid-column:2; flex-direction:row; flex-wrap:wrap; gap:6px; }
+  html body.g-page .sbs-profile-actions .sbs-btn{ flex:none; min-height:34px; padding:0 14px; border-radius:999px; font-size:13.5px; }
+}
+
+/* 已連結的登入方式：名稱底下綠色小字 */
+html body .sbs-linked{ display:block; margin-top:1px; color:var(--positive-text); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .sbs-linked[hidden]{ display:none; }
+#emailStatusHint:empty{ display:none; }
+
+/* 登出 */
+html body .sbs-logout-list{ margin-top:22px; }
+html body #accountLogoutBtn .sbs-title{ color:var(--negative-text); }
+
+/* 修改密碼：主按鈕是實心膠囊 */
+html body #pwChangeModal .pw-save{ margin-top:14px; min-height:50px; border-radius:999px; font-size:16px; }
+html body #pwChangeModal .msg:empty{ display:none; }
+
+/* 刪除帳號的確認框：打字的欄位、紅色的確定鍵 */
+.sb-del-text{ margin:0 0 12px; line-height:1.6; }
+.sb-del-label{ display:block; margin:0 0 6px; font-size:13px; font-weight:600; color:var(--ink-soft); }
+html body .sb-del-input{ width:100%; min-height:46px; box-sizing:border-box; margin:0; font-size:16px; }
+html body .sb-dialog-confirm.is-danger{ background:var(--negative-text) !important; border-color:var(--negative-text) !important; color:#fff !important; }
+html body .sb-dialog-confirm.is-danger:disabled{ opacity:.45; cursor:not-allowed; }
+:root[data-theme="dark"] body.g-page .tab-indicator{ background:color-mix(in srgb, var(--ink) 14%, var(--card)) !important; box-shadow:0 1px 3px rgba(0, 0, 0, .4) !important; }

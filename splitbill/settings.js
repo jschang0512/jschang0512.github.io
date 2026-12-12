@@ -439,6 +439,15 @@ if(backBtn){
       if(!btn) return;
       const linked = linkedIdentities.find(i => i.provider === provider);
       btn.textContent = linked ? t("settings.unlink") : t("settings.link");
+      btn.classList.toggle("sbs-btn-quiet", !!linked);
+      // 已連結：名稱底下寫「已連結」，一眼看出現在可以用哪些方式登入
+      const body = btn.closest(".sbs-row") && btn.closest(".sbs-row").querySelector(".sbs-body");
+      if(body){
+        let hint = body.querySelector(".sbs-linked");
+        if(!hint){ hint = document.createElement("span"); hint.className = "sbs-hint sbs-linked"; body.appendChild(hint); }
+        hint.textContent = linked ? t("settings.linked") + (linked.identity_data && linked.identity_data.email ? " · " + linked.identity_data.email : "") : "";
+        hint.hidden = !linked;
+      }
     });
   }
   function wireLinkIdentityBtn(provider, btnId){
@@ -526,13 +535,42 @@ if(backBtn){
     history.replaceState(null, "", location.pathname);
   }
 
+  // 刪除帳號的確認：App 自己的對話框，要打出確認字才按得下去（不用瀏覽器的 prompt，App 裡也正常）
+  function confirmDeleteAccount(word){
+    const esc = (s)=> String(s).replace(/[&<>"]/g, (c)=> ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
+    const html = "<p class=\"sb-del-text\">" + esc(t("settings.deleteAccountPrompt")) + "</p>"
+      + "<label class=\"sb-del-label\" for=\"sbDelWord\">" + esc(t("settings.deleteAccountTypeLabel", { word })) + "</label>"
+      + "<input type=\"text\" id=\"sbDelWord\" class=\"sb-del-input\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\">";
+    const p = showSbDialog({ title: t("settings.deleteAccountLabel"), html, confirmText: t("settings.deleteAccountGo"), cancelText: t("common.cancel") });
+    const input = document.getElementById("sbDelWord");
+    const go = document.querySelector("#sbDialogActions .sb-dialog-confirm");
+    let typed = "";
+    if(go){ go.classList.add("is-danger"); go.disabled = true; }
+    if(input){
+      input.addEventListener("input", ()=>{ typed = input.value.trim(); if(go) go.disabled = typed !== word; });
+      input.addEventListener("keydown", (e)=>{ if(e.key === "Enter" && !e.isComposing && go && !go.disabled) go.click(); });
+      setTimeout(()=> input.focus(), 60);
+    }
+    return p.then((ok)=>{ if(go){ go.disabled = false; go.classList.remove("is-danger"); } return ok && typed === word; });
+  }
+
+  // 登出（帳號分頁）：清掉這台裝置上群組首頁存的內容，回群組首頁
+  const accountLogoutBtn = document.getElementById("accountLogoutBtn");
+  if(accountLogoutBtn){
+    accountLogoutBtn.addEventListener("click", async ()=>{
+      accountLogoutBtn.disabled = true;
+      try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith("group-home:")) localStorage.removeItem(k); }); localStorage.removeItem("sb_login_time"); }catch(e){}
+      try{ if(sb) await sb.auth.signOut(); }catch(e){}
+      location.href = (window.SB_SETTINGS_PAGE && window.SB_SETTINGS_PAGE.home) || "/group/index.html";
+    });
+  }
+
   const deleteAccountBtn = document.getElementById("deleteAccountBtn");
   if(deleteAccountBtn){
     deleteAccountBtn.addEventListener("click", async ()=>{
       const msg = document.getElementById("deleteAccountMsg");
-      const typed = prompt(t("settings.deleteAccountPrompt", { word: t("settings.deleteAccountConfirmWord") }));
-      if(typed === null) return;
-      if(typed !== t("settings.deleteAccountConfirmWord")){ msg.textContent = t("settings.msg.inputMismatchCancelled"); msg.className = "msg error"; return; }
+      const word = t("settings.deleteAccountConfirmWord");
+      if(!(await confirmDeleteAccount(word))) return;
       msg.textContent = t("common.processing"); msg.className = "msg";
       const { error } = await sb.rpc("delete_account");
       if(error){ msg.textContent = t("settings.msg.deleteAccountFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
@@ -603,7 +641,9 @@ if(backBtn){
   function openAvatarModal(){
     const currentAvatar = getEffectiveAvatarUrl();
     if(!currentAvatar){
-      sbAlert(t("settings.avatarPlaceholderMsg"), t("settings.avatarPlaceholderTitle"));
+      // 還沒有相片：點頭像就直接選相片（不再跳「上傳後才能看大圖」的提示）
+      const fileIn = document.getElementById("avatarFileInput");
+      if(fileIn){ fileIn.value = ""; fileIn.click(); }
       return;
     }
     const modal = document.getElementById("avatarModal");
@@ -1408,11 +1448,17 @@ if(backBtn){
       const msg = document.getElementById("pwMsg");
       if(!pw || pw.length < 6){ msg.textContent = t("recovery.passwordTooShort"); msg.className="msg error"; return; }
       if(pw !== pwConfirm){ msg.textContent = t("recovery.passwordMismatch"); msg.className = "msg error"; return; }
+      if(savePwBtn.disabled) return;
+      const label = savePwBtn.textContent;
+      savePwBtn.disabled = true; savePwBtn.textContent = t("common.processing"); msg.textContent = ""; msg.className = "msg";
       const { error } = await sb.auth.updateUser({ password: pw });
-      if(error){ msg.textContent = t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      savePwBtn.disabled = false; savePwBtn.textContent = label;
+      if(error){ msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.passwordUpdated"); msg.className = "msg ok";
       document.getElementById("newPassword").value = "";
       document.getElementById("newPasswordConfirm").value = "";
+      // 改好了：過一下自動關掉視窗
+      setTimeout(()=>{ const m = document.getElementById("pwChangeModal"); if(m) m.classList.remove("show"); msg.textContent = ""; msg.className = "msg"; }, 1400);
     });
   }
 
@@ -1420,7 +1466,15 @@ if(backBtn){
   const pwChangeModalOpenBtn = document.getElementById("pwChangeModalOpenBtn");
   const pwChangeModalCloseBtn = document.getElementById("pwChangeModalCloseBtn");
   if(pwChangeModalOpenBtn && pwChangeModal){
-    pwChangeModalOpenBtn.addEventListener("click", ()=> pwChangeModal.classList.add("show"));
+    pwChangeModalOpenBtn.addEventListener("click", ()=>{ pwChangeModal.classList.add("show"); setTimeout(()=>{ const i = document.getElementById("newPassword"); if(i) i.focus(); }, 60); });
+    ["newPassword", "newPasswordConfirm"].forEach((id)=>{
+      const el = document.getElementById(id);
+      if(el) el.addEventListener("keydown", (e)=>{
+        if(e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        if(id === "newPassword") document.getElementById("newPasswordConfirm").focus(); else document.getElementById("savePwBtn").click();
+      });
+    });
   }
   if(pwChangeModalCloseBtn && pwChangeModal){
     pwChangeModalCloseBtn.addEventListener("click", ()=> pwChangeModal.classList.remove("show"));
@@ -1704,7 +1758,7 @@ if(backBtn){
 
       const emailStatusHint = document.getElementById("emailStatusHint");
       if(emailStatusHint){
-        emailStatusHint.textContent = currentEmail ? t("settings.currentEmailLabel", { email: currentEmail }) : t("settings.noEmailOnFile");
+        emailStatusHint.textContent = currentEmail ? "" : t("settings.noEmailOnFile");
       }
 
       renderSettingsCurrencyList();

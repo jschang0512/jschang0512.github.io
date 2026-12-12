@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1025",
+    date: "2026-12-13",
+    "zh-Hant": [
+      "帳號設定重新整理：分頁改成跟活動／投票一樣的樣子，電腦版標題跟內容對齊",
+      "頭像右下角多了相機圖示，還沒有相片時點頭像就能直接選相片",
+      "刪除帳號改用 App 裡的確認視窗，打出確認字才按得下去；「銷毀帳號」改叫「刪除帳號」，說明也寫短了",
+      "修改密碼：按 Enter 就能存，存好會自動關掉；已連結的 Google／Discord 會標「已連結」",
+      "帳號分頁多了「登出」"
+    ],
+    "ja": [
+      "アカウント設定を整理：タブをイベント／投票と同じデザインに。PCではタイトルと内容の位置を揃えました",
+      "アイコン右下にカメラマークを追加。写真がまだない時はアイコンをタップするとすぐ写真を選べます",
+      "アカウント削除はアプリ内の確認画面に。確認の言葉を入力するとボタンが押せます。説明文も短くしました",
+      "パスワード変更：Enterで保存でき、保存後は自動で閉じます。連携済みのGoogle／Discordには「連携済み」と表示",
+      "アカウントタブに「ログアウト」を追加"
+    ],
+    "en": [
+      "Account settings tidied up: the tabs now match Events/Polls, and on desktop the title lines up with the content",
+      "A camera badge on your avatar; with no photo yet, tap the avatar to pick one",
+      "Deleting your account now uses an in-app dialog where you type a word to confirm, with a shorter explanation",
+      "Change password: press Enter to save and the dialog closes on success; linked Google/Discord accounts show “Linked”",
+      "Sign out is now on the Account tab"
+    ]
+  },
+  {
     version: "1024",
     date: "2026-12-13",
     "zh-Hant": [
