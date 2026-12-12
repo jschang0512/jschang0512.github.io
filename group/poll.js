@@ -660,13 +660,15 @@
     const href = (p)=> "/group/poll.html?id=" + encodeURIComponent(p.id);
     const section = (key, list)=> list.length ? h("section", null, h("h2", { class: "sbs-label", text: T(key, { n: list.length }) }),
       h("div", { class: "sbs-list" }, h("ol", { class: "p-list" }, list.map((p)=> window.GPoll.row(p, href(p)))))) : null;
-    const newBtn = h("a", { class: "btn p-submit", href: "/group/poll.html?new=1&g=" + encodeURIComponent(gid) }, ico("plus"), T("poll.new"));
+    // 「發起投票」放在清單上面，跟「活動」分頁的「開活動」同一個位置
+    const newBtn = h("div", { class: "sbf-toolbar" }, h("a", { class: "sbf-primary", href: "/group/poll.html?new=1&g=" + encodeURIComponent(gid) }, ico("plus"), h("span", { text: T("poll.newShort") })));
     const tabs = $("pTabs");
     if(tabs){ tabs.hidden = false; }
     main.replaceChildren(...[
       tabs ? null : window.GPoll.tabs("poll", gid),
+      newBtn,
       !sorted.length ? h("div", { class: "p-empty" }, h("p", { class: "p-empty-t", text: T("poll.emptyTitle") }), h("p", { text: T("poll.emptyText") })) : null,
-      section("poll.openN", open), section("poll.doneN", done), newBtn].filter(Boolean));
+      section("poll.openN", open), section("poll.doneN", done)].filter(Boolean));
     window.GPoll.snap.save("polls", gid, main);
   }
 

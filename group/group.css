@@ -575,3 +575,61 @@ html body .sb-dialog-confirm.is-danger:disabled{ opacity:.45; cursor:not-allowed
 }
 /* 換分頁時先顯示的上次畫面：看起來跟平常一樣（不淡出，免得一亮一暗像重新整理），只是還不能點 */
 .is-snap{ cursor:progress; }
+
+/* ---------- 邀請碼：碼本身放大、字距拉開，整列點一下就複製；按鈕短暫變成「✓ 已複製」 ---------- */
+html body.g-page #inviteCodeRow{ cursor:copy; }
+html body.g-page #inviteCodeRow .sbs-code{ margin-top:3px; font-family:inherit; font-size:19px; font-weight:800; letter-spacing:.14em; font-variant-numeric:tabular-nums; color:var(--ink); }
+html body.g-page #copyInviteCodeBtn{ display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:76px; transition:background-color .15s ease, color .15s ease, border-color .15s ease; }
+html body.g-page #copyInviteCodeBtn.is-done{ border-color:color-mix(in srgb, var(--positive-text) 40%, var(--card-border)); background:color-mix(in srgb, var(--positive-text) 10%, var(--card)); color:var(--positive-text); }
+html body.g-page #copyInviteCodeBtn .sb-ico{ width:15px; height:15px; }
+.sbs-live{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#copyInviteCodeMsg:empty{ display:none; }
+
+/* ---------- 換信箱：等對方確認時，列上直接看得到「等待確認」和「重寄」 ---------- */
+html body .sbs-pending{ display:grid; grid-template-columns:auto minmax(0, 1fr) auto; align-items:center; gap:4px 10px; margin-top:8px; padding:10px 10px 10px 12px;
+  border-radius:12px; background:color-mix(in srgb, var(--accent-text, #b7791f) 9%, var(--card)); cursor:default; }
+html body .sbs-pending[hidden]{ display:none; }
+.sbs-pending-dot{ width:8px; height:8px; border-radius:50%; background:var(--accent-text, #b7791f); }
+.sbs-pending-text{ display:grid; min-width:0; }
+.sbs-pending-text b{ font-size:13.5px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sbs-pending-text small{ font-size:12px; line-height:1.45; color:var(--ink-soft); }
+html body .sbs-pending-btn{ min-height:32px; padding:0 12px; font-size:13px; white-space:nowrap; }
+html body .sbs-pending-btn:disabled{ opacity:.5; cursor:not-allowed; }
+@media (max-width: 400px){ html body .sbs-pending{ grid-template-columns:auto minmax(0, 1fr); } html body .sbs-pending-btn{ grid-column:2; justify-self:start; } }
+
+/* ---------- 裁切大頭貼：跟其他視窗同一套樣子（關閉在左、標題置中）；
+   裁切區是方形，圓形外面變暗，看得出頭像實際會長怎樣；滑桿和按鈕用主色 ---------- */
+html body.g-page #avatarCropModal .avatar-crop-modal-card{ max-width:380px; padding:0 20px 20px; background:var(--bg-canvas) !important; }
+html body.g-page #avatarCropModal .avatar-modal-header{ display:grid; grid-template-columns:40px minmax(0, 1fr) 40px; align-items:center; margin:0 -20px 6px; padding:14px 20px 8px; border:0; }
+html body.g-page #avatarCropModal .avatar-modal-title{ grid-column:2; grid-row:1; text-align:center; font-size:17px; font-weight:800; }
+html body.g-page #avatarCropModal .avatar-modal-title::before{ display:none; }
+html body.g-page #avatarCropModal .calc-close{ grid-column:1; grid-row:1; width:40px; height:40px; border:1px solid var(--card-border); background:var(--card); color:var(--ink); }
+html body.g-page #avatarCropModal .avatar-crop-stage{ width:240px; height:240px; border-radius:20px; background:#16151c; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+html body.g-page #avatarCropModal .avatar-crop-frame{ border:2px solid rgba(255,255,255,.92); box-shadow:0 0 0 999px rgba(10,9,16,.5); }
+html body.g-page #avatarCropModal .avatar-crop-hint{ margin:14px 0 6px; font-size:13px; }
+html body.g-page #avatarCropModal .avatar-crop-zoom-slider{ display:block; width:min(100%, 240px); margin:0 auto 18px; }
+html body.g-page #avatarCropModal .avatar-crop-actions{ gap:10px; }
+html body.g-page #avatarCropModal .avatar-crop-actions .btn{ min-height:48px; border-radius:999px; font-size:15px; }
+html body.g-page #avatarCropModal .avatar-crop-actions .btn:not(.secondary){ background:var(--btn-primary); border-color:var(--btn-primary); color:var(--btn-primary-fg, #fff); }
+/* 等待確認時：說明框撐滿整列（右邊的目前信箱先收起來，點開編輯時還看得到）；顏色用琥珀色表示「還在等」 */
+html body .sbs-edit:has(#emailPending:not([hidden])):not(.is-editing){ align-items:start; }
+html body .sbs-edit:has(#emailPending:not([hidden])):not(.is-editing) > .sbs-ico{ margin-top:2px; }
+html body .sbs-edit:has(#emailPending:not([hidden])):not(.is-editing) > .sbs-body{ grid-column:2 / -1; grid-row:1; }
+html body .sbs-edit:has(#emailPending:not([hidden])):not(.is-editing) > .sbs-ctl{ grid-column:3; grid-row:1; align-self:start; padding-top:4px; }
+html body .sbs-edit:has(#emailPending:not([hidden])):not(.is-editing) > .sbs-ctl .sbs-val{ display:none; }
+html body.g-page .sbs-pending{ --pend:oklch(62% 0.14 70); background:color-mix(in srgb, var(--pend) 11%, var(--card)); margin-right:-2px; }
+html body.g-page .sbs-pending-dot{ background:var(--pend); }
+
+/* ---------- 首頁區塊標題（2026-12）：右邊的「＋」按鈕小一號、跟標題同一條線，各區間距一致 ---------- */
+html body.g-page .g-sec{ align-items:flex-end; min-height:0; }
+html body.g-page .g-sec .sbs-label{ margin-top:24px; margin-bottom:9px; }
+html body.g-page .g-sec .sbs-btn{ min-height:32px; margin:0 0 5px; padding:0 12px 0 9px; border-radius:999px; font-size:13.5px; gap:3px; }
+html body.g-page .g-sec .sbs-btn .sb-ico{ width:15px; height:15px; }
+html body.g-page .g-sec-btns{ gap:6px; margin-bottom:0; }
+@media (min-width: 1180px){ html body.g-page .g-sec .sbs-label{ margin-top:24px; } }
+/* 只有一趟、已經放在最上面的大卡片：「旅遊行程」這區不留空標題，只剩一個虛線的「＋ 新行程」 */
+html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) > .g-sec .sbs-label{ display:none; }
+html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) > .g-sec{ margin-top:12px; }
+html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) #newTripBtn{
+  flex:1; justify-content:center; min-height:46px; margin:0; border:1.5px dashed var(--card-border); border-radius:14px; background:none; color:var(--ink-soft); font-size:14.5px; }
+html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) #newTripBtn:hover{ border-color:var(--btn-primary); color:var(--btn-primary); }

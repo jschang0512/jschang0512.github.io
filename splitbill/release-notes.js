@@ -7,6 +7,34 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1027",
+    date: "2026-12-13",
+    "zh-Hant": [
+      "邀請碼直接放大顯示，點整列就複製，按鈕會變成「已複製」",
+      "換信箱後，電子信箱那列會顯示「等待確認」和「重寄確認信」",
+      "裁切大頭貼的視窗換成新樣子：看得到頭像實際的圓形範圍，按鈕改叫「使用這張」",
+      "活動卡的「結算成帳目、編輯、取消活動、加入行事曆」收進右上角「⋯」，卡片短很多",
+      "「發起投票」和「開活動」都放在清單上面同一個位置",
+      "群組首頁：區塊標題旁的「＋」按鈕變小、對齊；只有一趟行程時不再出現空的「旅遊行程」標題"
+    ],
+    "ja": [
+      "招待コードを大きく表示。行をタップするとコピーされ、ボタンが「コピー済み」に変わります",
+      "メールアドレス変更後は「確認待ち」と「確認メールを再送」が表示されます",
+      "アイコンの切り抜き画面を新デザインに。実際の丸い範囲が分かり、ボタンは「この写真を使う」に",
+      "イベントカードの「精算・編集・中止・カレンダーに追加」を右上の「⋯」にまとめ、カードがすっきり",
+      "「投票を作成」と「イベント作成」を一覧の上の同じ位置に",
+      "グループのホーム：見出し横の「＋」ボタンを小さく揃え、旅行が1件だけのときは空の「旅行」見出しを出さないように"
+    ],
+    "en": [
+      "Your invite code is shown large; tap the row to copy it and the button shows “Copied”",
+      "After changing your email, the row shows it’s waiting for confirmation, with a Resend button",
+      "The avatar crop dialog is redesigned: you can see the actual round area, and the button now says “Use photo”",
+      "Event cards tuck Settle, Edit, Cancel and Add to calendar into a “⋯” menu, so they’re much shorter",
+      "“New poll” and “New event” now sit in the same spot above the list",
+      "Group home: smaller, aligned “+” buttons next to section titles, and no empty Trips heading when your only trip is already shown on top"
+    ]
+  },
+  {
     version: "1026",
     date: "2026-12-13",
     "zh-Hant": [

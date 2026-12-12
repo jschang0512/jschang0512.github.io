@@ -298,3 +298,8 @@ html body .p-evlink{ margin-bottom:12px; }
   @keyframes pFace{ from{ opacity:0; transform:scale(.4) translateX(-6px); } }
   .p-count{ transition:color .2s ease; }
 }
+
+/* 投票清單上方的「發起投票」：跟活動頁的「開活動」同位置、同樣子 */
+html body .p-main > .sbf-toolbar{ justify-content:flex-end; margin:0 2px 12px; }
+html body .p-main > .sbf-toolbar .sbf-primary{ text-decoration:none; }
+html body .p-main > .sbf-toolbar .sbf-primary .sb-ico{ width:18px; height:18px; }

@@ -310,7 +310,15 @@ if(backBtn){
     if(!inviteInp || !inviteInp.value) return;
     try{
       await navigator.clipboard.writeText(inviteInp.value);
-      msg.textContent = t("settings.msg.copiedInviteCode"); msg.className = "msg ok";
+      msg.textContent = ""; msg.className = "msg";
+      // 按鈕本身變成「✓ 已複製」一下，不另外多一行字
+      if(copyInviteCodeBtn){
+        clearTimeout(doCopyInviteCode.t);
+        copyInviteCodeBtn.classList.add("is-done");
+        copyInviteCodeBtn.innerHTML = sbIcon("check") + "<span>" + t("common.copiedShort") + "</span>";
+        const live = document.getElementById("copyInviteCodeLive"); if(live) live.textContent = t("settings.msg.copiedInviteCode");
+        doCopyInviteCode.t = setTimeout(()=>{ copyInviteCodeBtn.classList.remove("is-done"); copyInviteCodeBtn.textContent = t("common.copy"); }, 1800);
+      }
     }catch(e){
       inviteInp.select();
       msg.textContent = t("settings.msg.copyFailedSelected"); msg.className = "msg error";
@@ -318,6 +326,9 @@ if(backBtn){
   }
   if(copyInviteCodeBtn) copyInviteCodeBtn.addEventListener("click", doCopyInviteCode);
   if(inviteInp) inviteInp.addEventListener("click", doCopyInviteCode);
+  // 整列點哪裡都複製（邀請碼本身也是）
+  const inviteCodeRow = document.getElementById("inviteCodeRow");
+  if(inviteCodeRow) inviteCodeRow.addEventListener("click", (e)=>{ if(!e.target.closest("button, .msg")) doCopyInviteCode(); });
 
   // ---------- 邀請碼 QR code：掃了直接開登入頁，帶著 ?join= 邀請碼，
   // 對方登入/註冊完、發現自己沒有群組時會自動幫他把邀請碼填好。----------
@@ -875,7 +886,7 @@ if(backBtn){
         await uploadAvatarBase64(base64, msg);
       } finally {
         avatarCropConfirmBtn.disabled = false;
-        avatarCropConfirmBtn.textContent = t("common.confirmCropping");
+        avatarCropConfirmBtn.textContent = t("settings.useThisPhoto");
       }
     });
   }
@@ -1243,9 +1254,42 @@ if(backBtn){
       if(!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)){
         msg.textContent = t("settings.msg.invalidEmailFormat"); msg.className = "msg error"; return;
       }
+      if(currentUser && newEmail === currentUser.email){ msg.textContent = ""; msg.className = "msg"; return; }
+      saveEmailBtn.disabled = true;
       const { error } = await sb.auth.updateUser({ email: newEmail });
-      if(error){ msg.textContent = t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
-      msg.textContent = t("settings.msg.emailConfirmSent"); msg.className = "msg ok";
+      saveEmailBtn.disabled = false;
+      if(error){ msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      msg.textContent = ""; msg.className = "msg";
+      // 新信箱要等對方點確認連結才生效：欄位放回目前的信箱、收起來，列上改顯示「等待確認」和「重寄」
+      const inp = document.getElementById("settingsEmail");
+      inp.value = (currentUser && currentUser.email) || "";
+      const row = inp.closest(".sbs-edit");
+      if(row){ row.classList.remove("is-editing"); row.setAttribute("aria-expanded", "false"); }
+      showEmailPending(newEmail);
+    });
+  }
+  function showEmailPending(addr){
+    const box = document.getElementById("emailPending");
+    if(!box) return;
+    box.hidden = !addr;
+    const el = document.getElementById("emailPendingAddr");
+    el.textContent = addr ? t("settings.pendingEmailShort", { email: addr }) : ""; el.dataset.addr = addr || "";
+    const hint = document.getElementById("emailStatusHint");
+    if(hint && addr){ hint.textContent = ""; hint.classList.remove("is-pending"); }
+  }
+  const resendEmailBtn = document.getElementById("resendEmailBtn");
+  if(resendEmailBtn){
+    resendEmailBtn.addEventListener("click", async (e)=>{
+      e.stopPropagation();
+      const msg = document.getElementById("emailMsg");
+      const addr = (document.getElementById("emailPendingAddr").dataset.addr) || "";
+      resendEmailBtn.disabled = true;
+      const { data } = await sb.auth.getUser();
+      const target = (data && data.user && data.user.new_email) || addr;
+      const { error } = target ? await sb.auth.updateUser({ email: target }) : { error: { message: "no pending email" } };
+      setTimeout(()=>{ resendEmailBtn.disabled = false; }, 20000);   // 別讓人一直按（Supabase 也有寄信頻率限制）
+      if(error){ resendEmailBtn.disabled = false; msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      msg.textContent = t("settings.msg.emailResent"); msg.className = "msg ok";
     });
   }
 
@@ -1373,7 +1417,7 @@ if(backBtn){
       }
       if(row){
         row.addEventListener("click", (e)=>{
-          if(e.target.closest(".sbs-editor, .msg")) return;
+          if(e.target.closest(".sbs-editor, .msg, .sbs-pending")) return;
           e.preventDefault();
           setOpen(!row.classList.contains("is-editing"));
         });
@@ -1784,10 +1828,7 @@ if(backBtn){
           if(emailStatusHint){
             const { data } = await sb.auth.getUser();
             const u = data && data.user;
-            if(u && u.new_email && u.new_email !== u.email){
-              emailStatusHint.textContent = t("settings.pendingNewEmail", { email: u.new_email });
-              emailStatusHint.classList.add("is-pending");
-            }
+            if(u && u.new_email && u.new_email !== u.email) showEmailPending(u.new_email);
           }
         })()
       ]);

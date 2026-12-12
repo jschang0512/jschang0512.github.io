@@ -311,6 +311,8 @@
     const rest = open.filter((x)=> x !== feat);
     ol.replaceChildren(...(rest.length ? rest.map(tripRow) : feat ? [] : [tripsEmpty()]));
     $("tripBox").classList.toggle("is-empty", !rest.length && !!feat);
+    // 唯一的一趟已經放在最上面：這區只留一個「＋ 新行程」，不留空標題
+    document.querySelector(".g-trips").classList.toggle("is-solo", !rest.length && !!feat && !shelved.length);
     $("archived").hidden = !shelved.length;
     $("archivedTitle").textContent = T("group.archived", { n: shelved.length });
     $("archivedTrips").replaceChildren(...shelved.map(tripRow));
@@ -340,7 +342,8 @@
       h("span", { class: "g-feat-main" },
         h("span", { class: "g-feat-tag", text: s.live ? T("group.nowTrip") + " · " + T("group.featuredLive") : T("group.nextTrip") }),
         h("span", { class: "g-feat-title", text: tr.title }),
-        h("span", { class: "g-feat-date", text: [range(tr), s.live ? T("group.dayOf", { n: s.day, m: s.total }) : s.text].filter(Boolean).join(" · ") }),
+        // 右邊的大數字已經寫了「幾天後出發／第幾天」，這行只放日期，不重複
+        h("span", { class: "g-feat-date", text: range(tr) || (s.live ? T("group.dayOf", { n: s.day, m: s.total }) : s.text) }),
         h("span", { class: "g-feat-open", text: T("group.openTrip") + " ›" })),
       side);
   }

@@ -73,7 +73,18 @@
           ${e.location ? `<a class="ev-line" href="${mapUrl}" target="_blank" rel="noopener"><span class="sb-ico" style="--ico:var(--ico-pin)" aria-hidden="true"></span><span>${escapeHtml(e.location)}</span></a>` : ""}
           <p class="ev-line"><span class="sb-ico" style="--ico:var(--ico-user)" aria-hidden="true"></span><span>${escapeHtml(t("events.organizer", { name: organizer }))}</span></p>
         </div>
-        ${state ? `<span class="ev-state${stateCls}">${escapeHtml(state)}</span>` : ""}
+        <div class="ev-head-side">
+          ${state ? `<span class="ev-state${stateCls}">${escapeHtml(state)}</span>` : ""}
+          ${open ? `<div class="ev-more">
+            <button type="button" class="ev-more-btn" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(t("events.moreActions", { title: e.title }))}"><span class="sb-ico" style="--ico:var(--ico-more)" aria-hidden="true"></span></button>
+            <div class="ev-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-act="calendar"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span>${escapeHtml(t("events.addToCalendar"))}</button>
+              ${isOrganizer ? `<button type="button" role="menuitem" data-act="close"><span class="sb-ico" style="--ico:var(--ico-receipt)" aria-hidden="true"></span>${escapeHtml(t("events.closeTitle"))}</button>
+              <button type="button" role="menuitem" data-act="edit"><span class="sb-ico" style="--ico:var(--ico-pencil)" aria-hidden="true"></span>${escapeHtml(t("common.edit"))}</button>
+              <button type="button" role="menuitem" class="is-danger" data-act="cancel"><span class="sb-ico" style="--ico:var(--ico-x)" aria-hidden="true"></span>${escapeHtml(t("events.cancel"))}</button>` : ""}
+            </div>
+          </div>` : ""}
+        </div>
       </div>
 
       <div class="ev-fee"><b>${escapeHtml(fee.main)}</b><span>${escapeHtml(fee.unit)}</span></div>
@@ -90,16 +101,9 @@
 
       ${open ? `<div class="ev-actions">
         <button type="button" class="ev-btn${isGoing ? "" : " is-primary"}" data-act="${isGoing ? "leave" : "join"}"${!isGoing && (full || expired) ? " disabled" : ""}>${escapeHtml(isGoing ? t("events.leave") : full ? t("events.full") : expired ? t("events.stateExpired") : t("events.join"))}</button>
-        ${isOrganizer ? `<div class="ev-admin">
-          <button type="button" class="ev-link-btn" data-act="close">${escapeHtml(t("events.closeTitle"))}</button>
-          <button type="button" class="ev-link-btn" data-act="edit">${escapeHtml(t("common.edit"))}</button>
-          <button type="button" class="ev-link-btn is-quiet" data-act="cancel">${escapeHtml(t("events.cancel"))}</button>
-        </div>` : ""}
       </div>` : ""}
       ${open ? `<div class="ev-list-slot" data-list="${e.id}"></div>` : ""}
-      <div class="ev-extra">
-        ${open ? `<button type="button" class="ev-link-btn" data-act="calendar"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span>${escapeHtml(t("events.addToCalendar"))}</button>` : `<button type="button" class="ev-link-btn" data-act="again">${escapeHtml(t("events.runAgain"))}</button>`}
-      </div>
+      ${open ? "" : `<div class="ev-extra"><button type="button" class="ev-link-btn" data-act="again">${escapeHtml(t("events.runAgain"))}</button></div>`}
       ${e.expense_id ? `<a class="ev-view" href="/splitbill/currency.html?c=${encodeURIComponent(e.currency)}&openExpense=${encodeURIComponent(e.expense_id)}">${escapeHtml(t("events.viewExpense"))} ›</a>` : ""}
       <div class="msg" data-msg></div>
     </article>`;
@@ -336,6 +340,35 @@
     else location.href = link.url;
   }
 
+  // 活動卡右上角「⋯」：加入行事曆，主辦人另有結算、編輯、取消活動
+  function closeMenus(except){
+    document.querySelectorAll(".ev-menu:not([hidden])").forEach(m => {
+      if(m === except) return;
+      m.hidden = true;
+      const b = m.previousElementSibling; if(b) b.setAttribute("aria-expanded", "false");
+    });
+  }
+  function toggleMenu(btn){
+    const menu = btn.nextElementSibling;
+    const on = menu.hidden;
+    closeMenus(menu);
+    menu.hidden = !on;
+    btn.setAttribute("aria-expanded", String(on));
+    if(on){ const first = menu.querySelector("button"); if(first) first.focus(); }
+  }
+  document.addEventListener("click", (e)=>{ if(!e.target.closest(".ev-more")) closeMenus(); });
+  document.addEventListener("keydown", (e)=>{
+    const menu = e.target.closest && e.target.closest(".ev-menu");
+    if(e.key === "Escape" && document.querySelector(".ev-menu:not([hidden])")){
+      const open = document.querySelector(".ev-menu:not([hidden])"); closeMenus(); open.previousElementSibling.focus(); return;
+    }
+    if(menu && (e.key === "ArrowDown" || e.key === "ArrowUp")){
+      e.preventDefault();
+      const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+    }
+  });
+
   async function onCardClick(ev){
     const btn = ev.target.closest("[data-act]");
     if(!btn) return;
@@ -343,6 +376,8 @@
     const e = events.find(x => x.id === card.dataset.id);
     if(!e) return;
     const act = btn.dataset.act;
+    if(act === "more") return toggleMenu(btn);
+    closeMenus();
     if(act === "join") return setStatus(card, e, "going");
     if(act === "leave") return setStatus(card, e, "not_going");
     if(act === "close") return openClose(e);
