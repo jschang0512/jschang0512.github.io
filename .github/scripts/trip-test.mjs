@@ -598,6 +598,14 @@ await test('on the day: moves fold to one line, now is marked, stops get times, 
     ok(JSON.stringify(await dayItems()) === JSON.stringify(before), 'undo delete');
     await p.waitForTimeout(1500);
     ok(JSON.stringify(server.saves.at(-1).p_data.days[0].items[0]) === first, 'after undo the saved trip is as before');
+    // 拖曳：抓住第一筆的把手一路拖到最下面，要能跨過好幾列（被拖的那列不能被拿出來放回去，否則拖一格就停）
+    const g = await p.locator('.te-row[data-i="0"] .te-grip').boundingBox();
+    const lastRow = await p.locator('.te-list > .te-row').last().boundingBox();
+    await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await p.mouse.down();
+    for (let k = 1; k <= 12; k++) await p.mouse.move(g.x + g.width / 2, g.y + (lastRow.y + lastRow.height + 4 - g.y) * k / 12, { steps: 2 });
+    await p.mouse.up();
+    after = await dayItems();
+    ok(after.at(-1) === before[0], 'drag to the bottom: ' + JSON.stringify(after));
     ok(!p.errs.length, p.errs.join('; '));
 
     // English, as chosen in Splitbill or with the menu's language button

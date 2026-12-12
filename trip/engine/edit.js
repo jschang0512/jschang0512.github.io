@@ -508,7 +508,14 @@
           const r = s.getBoundingClientRect();
           if(lastY < r.top + r.height / 2){ next = s; break; }
         }
-        if(next !== li.nextElementSibling){ list.insertBefore(li, next); markSegments(list); }
+        // 被拖的那一列不能拿出來再放回去（瀏覽器會放掉手指／滑鼠的「抓住」，後面就拖不動了），
+        // 所以改成搬它周圍的列
+        if(next !== li.nextElementSibling){
+          const kids = [...list.children], at = kids.indexOf(li), to = next ? kids.indexOf(next) : kids.length;
+          if(to < at) li.after(...kids.slice(to, at));
+          else li.before(...kids.slice(at + 1, to));
+          markSegments(list);
+        }
         if(lastY < barBottom() + 60) window.scrollBy(0, -12);
         else if(lastY > innerHeight - 60) window.scrollBy(0, 12);
         raf = 0;

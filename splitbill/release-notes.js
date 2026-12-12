@@ -8,6 +8,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1018",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "修正：編輯行程時拖曳把手只能移動一格，現在可以一路拖到想要的位置（手機和電腦都可以）",
+      "群組首頁在電腦上重新排版：正在玩或下一趟的大卡橫跨上方，下面左邊是行程、右邊是分帳和設定，兩邊對齊；語言和深淺色按鈕靠近內容",
+      "行程名稱不再貼著左邊的小日曆；群組與帳號設定頁的標題置中"
+    ],
+    "ja": [
+      "修正：旅程の編集でつまみをドラッグしても 1 つしか動かなかった問題を直し、好きな位置まで動かせるようにしました（スマホでもパソコンでも）",
+      "パソコンでのグループのホームを並べ直しました。旅行中や次の旅行のカードを上に横長で表示し、その下の左に旅程、右に割り勘と設定をそろえて並べます。言語とダーク／ライトのボタンも内容のそばに置きました",
+      "旅程名が左の小さなカレンダーにくっつかないようにしました。グループとアカウントの設定ページのタイトルを中央にそろえました"
+    ],
+    "en": [
+      "Fixed: dragging an item's handle while editing a trip only moved it one place; now it goes wherever you drag it, on phones and computers",
+      "On computers the group home is laid out again: the current or next trip spans the top, with trips on the left and bills and settings on the right, lined up; the language and dark/light buttons sit next to the content",
+      "Trip names no longer touch the small calendar beside them, and the group and account settings title is centred"
+    ]
+  },
+  {
     version: "1017",
     date: "2026-12-12",
     "zh-Hant": [

@@ -293,3 +293,30 @@ html body .g-pick:focus-within{ outline:none; }
 /* 選單要蓋在下面的卡片上（卡片有進場動畫，各自是一層） */
 .g-head{ z-index:20; }
 .g-quick[hidden]{ display:none; }
+
+/* ---------- 電腦版（900px 以上）：上面一張大卡橫跨兩欄，下面左邊行程、右邊分帳和設定，兩欄的小標同一高度 ---------- */
+@media (min-width: 900px){
+  .g-page .lang-switcher{ left:max(14px, calc(50% - 490px + 6px)); top:22px; }
+  .g-page .theme-toggle{ right:max(14px, calc(50% - 490px + 6px)); top:22px; }
+  html body .sbs.g-home{ padding-top:12px; }
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))){
+    grid-template-columns:minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows:auto auto 1fr;
+    grid-template-areas:"feat feat" "trips bill" "trips set"; column-gap:32px; }
+  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-areas:"trips bill" "trips set"; grid-template-rows:auto 1fr; }
+  .g-feat{ margin:22px 0 8px; padding:24px 28px; }
+  .g-feat-title{ font-size:30px; }
+  .g-ring{ width:86px; height:86px; }
+  .g-count b{ font-size:40px; }
+  /* 兩欄的第一個小標一樣高 */
+  .g-trips > .g-sec .sbs-btn, .g-bill > .g-sec .sbs-btn{ margin-top:14px; }
+  .g-set .sbs-label{ margin-top:18px; }
+  html body .g-logout{ margin:12px 0 0 auto; }
+}
+/* 行程名稱和左邊小日曆之間留空 */
+.g-date{ margin-right:10px; }
+html body .g-trip-row .g-trip{ grid-template-columns:40px minmax(0, 1fr) auto; }
+html body .g-trip-row .g-date{ margin-right:0; }
+/* 設定頁標題置中：左邊返回鍵、右邊留同寬的空位，標題才會在正中間 */
+html body .g-set-head{ display:grid; grid-template-columns:40px minmax(0, 1fr) 40px; }
+html body .g-set-head .title-row{ justify-content:center; text-align:center; }
+html body .g-set-head .g-set-title{ text-align:center; }
