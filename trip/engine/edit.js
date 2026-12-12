@@ -653,14 +653,24 @@
     const foot = h("div", { class: "te-foot" },
       isNew ? h("button", { type: "button", class: "te-btn", text: "取消", onclick: ()=>{ card.commit = null; card.at = null; card.fresh = null; render(); } })
         : h("button", { type: "button", class: "te-btn danger", text: "刪除", onclick: ()=>{ card.commit = null; card.at = null; removeItem(i); } }),
-      isNew ? null : h("button", { type: "button", class: "te-btn te-ins-b", text: "＋ 在下面插入", "aria-expanded": "false", onclick: (e)=>{
+      isNew ? null : h("button", { type: "button", class: "te-btn te-ins-b", text: "＋ 插入", "aria-label": "在下面插入", "aria-expanded": "false", onclick: (e)=>{
         const b = e.currentTarget, row = form.querySelector(".te-ins");
+        const mv = form.querySelector(".te-moveto"); if(mv) mv.hidden = true;
         row.hidden = !row.hidden; b.setAttribute("aria-expanded", String(!row.hidden));
         if(!row.hidden) row.querySelector("button")?.focus();
+      } }),
+      isNew || it.type === "section" || !segTargets(i).length ? null : h("button", { type: "button", class: "te-btn te-move-b", text: "移到…", "aria-expanded": "false", onclick: (e)=>{
+        const b = e.currentTarget, row = form.querySelector(".te-moveto");
+        row.hidden = !row.hidden; b.setAttribute("aria-expanded", String(!row.hidden));
+        if(!row.hidden){ form.querySelector(".te-ins").hidden = true; row.querySelector("button")?.focus(); }
       } }),
       h("span", { class: "te-gap" }),
       h("button", { type: "submit", class: "te-btn primary", text: isNew ? "加入" : "完成" }));
     form.append(foot);
+    // 移到別的分段：列出其他分段，按了就放到那一段的最後面（手機上不用長距離拖曳）
+    if(!isNew && it.type !== "section" && segTargets(i).length) form.append(h("div", { class: "te-moveto", hidden: true },
+      h("span", { class: "te-seg-add-k", text: "移到哪一段" }),
+      segTargets(i).map((t)=> h("button", { type: "button", class: "te-chip", onclick: ()=> moveToSegment(i, t.at) }, t.label))));
     if(!isNew) form.append(h("div", { class: "te-ins te-add", hidden: true },
       ["activity", "transit", "section", "note"].map((t)=> h("button", { type: "button", class: "te-chip", onclick: ()=> addItem(t, i + 1) }, "＋ " + TYPE_LABEL[t]))));
     // 把表單內容寫回資料；keep＝還要繼續展開（拖曳、上下移時）
@@ -709,6 +719,33 @@
     });
     return form;
   }
+  // 別的分段：每段的標題和「放到這段最後面」的位置（不含這一筆現在所在的那段）
+  function segTargets(i){
+    const items = data.days[dayIdx].items, out = [];
+    let cur = -1;
+    for(let k = 0; k < items.length; k++){
+      if(items[k].type !== "section") continue;
+      let end = k + 1; while(end < items.length && items[end].type !== "section") end++;
+      if(i > k && i < end){ cur = k; continue; }
+      out.push({ label: plain(items[k].label) || "（未命名分段）", at: end });
+    }
+    return out;
+  }
+  function moveToSegment(i, at){
+    if(card.commit) card.commit(true);
+    const items = data.days[dayIdx].items;
+    const [it] = items.splice(i, 1);
+    const to = at > i ? at - 1 : at;
+    items.splice(to, 0, it);
+    card.at = null; card.fresh = null; card.commit = null;
+    render(); changed();
+    const li = dlg.querySelector(`.te-row[data-i="${to}"]`);
+    if(li){ reveal(li); li.classList.add("te-flash"); setTimeout(()=> li.classList.remove("te-flash"), 1200); }
+    toast("已移到「" + plain((items.slice(0, to).reverse().find((x)=> x.type === "section") || {}).label) + "」", 6000, ()=>{
+      items.splice(to, 1); items.splice(i, 0, it); render(); changed();
+    });
+  }
+
   function removeItem(i){
     const items = data.days[dayIdx].items;
     const [gone] = items.splice(i, 1);

@@ -292,3 +292,4 @@ html.g-quick-open, html.g-quick-open body{ overflow:hidden; }
 html body .g-pick:focus-within{ outline:none; }
 /* 選單要蓋在下面的卡片上（卡片有進場動畫，各自是一層） */
 .g-head{ z-index:20; }
+.g-quick[hidden]{ display:none; }

@@ -281,7 +281,7 @@ await test('group home: its own sign-in; groups, balance, trips, archive and del
     const q = await p.evaluate(() => { const f = document.querySelector('.g-quick iframe'); return f && f.getAttribute('src'); });
     ok(q && /quick=1/.test(q) && /embed=1/.test(q) && /\/group\//.test(p.url()), 'quick entry should open over the group home: ' + q);
     await p.evaluate(() => window.postMessage({ sbQuick: 'close' }, location.origin));
-    await p.waitForFunction(() => !document.querySelector('.g-quick'), null, { timeout: 5000 });
+    await p.waitForFunction(() => document.querySelector('.g-quick')?.hidden === true, null, { timeout: 5000 });
     // 切換群組的選單：目前的群組打勾，最後一列是建立或加入
     await p.click('.g-pick');
     const menu = await p.evaluate(() => ({ on: document.querySelector('.g-gopt.is-on')?.dataset.gid, add: !!document.querySelector('.g-gmenu .g-gadd') }));
@@ -577,6 +577,27 @@ await test('on the day: moves fold to one line, now is marked, stops get times, 
     await p.waitForTimeout(1200);
     const saved2 = server.saves.at(-1).p_data.days[0].items;
     ok(saved2.length === 8 && saved2[7].type === 'note' && /最後一筆/.test(saved2[7].text), 'added to the end of the section: ' + JSON.stringify(saved2.at(-1)));
+    // 移到…：第一筆（還不在任何分段裡）移到「移動：甲站 → 丙站」那段的最後面，再按「復原」放回來
+    const first = JSON.stringify(saved2[0]);
+    const dayItems = () => p.evaluate(() => [...document.querySelectorAll('.te-list > .te-row')].map((r) => r.querySelector('.te-r-t')?.textContent));
+    const before = await dayItems();
+    await p.click('.te-row[data-i="0"] .te-r-body');
+    await p.click('.te-row.is-open .te-move-b');
+    await p.click('.te-row.is-open .te-moveto .te-chip');
+    let after = await dayItems();
+    ok(after.at(-1) === before[0] && after.length === before.length, 'move to section: ' + JSON.stringify({ before, after }));
+    ok(/已移到「移動：甲站 → 丙站」/.test(await p.textContent('.te-toast')), 'move toast');
+    await p.click('.te-toast button');
+    after = await dayItems();
+    ok(JSON.stringify(after) === JSON.stringify(before), 'undo move: ' + JSON.stringify(after));
+    // 刪除後可以復原
+    await p.click('.te-row[data-i="0"] .te-r-body');
+    await p.click('.te-row.is-open .te-btn.danger');
+    ok((await dayItems()).length === before.length - 1 && /已刪除/.test(await p.textContent('.te-toast')), 'delete shows undo');
+    await p.click('.te-toast button');
+    ok(JSON.stringify(await dayItems()) === JSON.stringify(before), 'undo delete');
+    await p.waitForTimeout(1500);
+    ok(JSON.stringify(server.saves.at(-1).p_data.days[0].items[0]) === first, 'after undo the saved trip is as before');
     ok(!p.errs.length, p.errs.join('; '));
 
     // English, as chosen in Splitbill or with the menu's language button

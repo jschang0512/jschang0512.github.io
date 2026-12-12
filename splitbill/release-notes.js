@@ -8,6 +8,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1017",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "群組首頁的「記一筆」會先在背景準備好，按下去快速記帳馬上出現",
+      "編輯行程時，分段改用同一個淡淡的顏色，不再一段一種深色",
+      "編輯行程時，展開一筆後可以按「移到…」直接放到別的分段最後面，不用長距離拖曳；移錯了按「復原」"
+    ],
+    "ja": [
+      "グループのホームの「記録する」はあらかじめ準備しておくので、押すとすぐにクイック記録が開きます",
+      "旅程の編集画面では、区切りを同じ淡い 1 色で表示するようにしました",
+      "旅程の編集で、項目を開いて「移到…」（移動）を押すと別の区切りの最後に移せます。長くドラッグする必要はありません。間違えたら「復原」で元に戻せます"
+    ],
+    "en": [
+      "\"Add expense\" on the group home is prepared in the background, so quick entry opens at once",
+      "When editing a trip, sections now share one soft colour instead of a strong colour each",
+      "When editing a trip, open an item and tap \"移到…\" (Move to) to put it at the end of another section without a long drag; tap \"復原\" (Undo) if it went to the wrong place"
+    ]
+  },
+  {
     version: "1016",
     date: "2026-12-12",
     "zh-Hant": [

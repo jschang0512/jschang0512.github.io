@@ -2180,7 +2180,16 @@ renderNavLinks();
     fabBtn.addEventListener("click", openModal);
     if(closeBtn) closeBtn.addEventListener("click", closeModal);
     // 從設定頁底部的「記一筆」過來（summary.html?quick=1）：直接打開快速記帳
-    if(new URLSearchParams(location.search).get("quick") === "1"){
+    const qs = new URLSearchParams(location.search);
+    if(embedded){
+      // 群組首頁先在背景載好這頁（preload=1），按「記一筆」時才叫它打開；同一頁可以重複開
+      window.addEventListener("message", (e) => {
+        if(e.origin !== location.origin || !e.data || !e.data.sbQuickOpen) return;
+        quickSaved = false; openModal(); tellParent("ready");
+      });
+      tellParent("loaded");
+    }
+    if(qs.get("quick") === "1" && qs.get("preload") !== "1"){
       history.replaceState(null, "", location.pathname);
       setTimeout(() => { openModal(); if(embedded) tellParent("ready"); }, embedded ? 50 : 300);
     }

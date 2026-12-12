@@ -357,3 +357,24 @@ html[data-theme="dark"] .te-seg-add.in-seg::before { background: color-mix(in sr
 html[data-theme="dark"] .te-seg-add.in-seg .te-seg-add-k { color: color-mix(in srgb, var(--seg-c) 60%, #fff); }
 /* 最下面的「新增分段」：一整條，最主要的新增方式 */
 .te-add-seg .te-new-seg { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; font-weight: 700; }
+
+/* 分段顏色收斂：所有分段同一個顏色（行程頁的主色），底板很淡，標題條只比底板深一點 */
+.te-row[data-seg], .te-seg-add[data-seg] { --seg-c: var(--m-acc); }
+.te-row.in-seg::before, .te-seg-add.in-seg::before { background: color-mix(in srgb, var(--seg-c) 6%, var(--m-paper)); }
+.te-row.seg-head::before { background: color-mix(in srgb, var(--seg-c) 11%, var(--m-paper)); }
+html[data-theme="dark"] .te-row.in-seg::before, html[data-theme="dark"] .te-seg-add.in-seg::before { background: color-mix(in srgb, var(--seg-c) 8%, var(--m-paper)); }
+html[data-theme="dark"] .te-row.seg-head::before { background: color-mix(in srgb, var(--seg-c) 15%, var(--m-paper)); }
+.te-row.in-seg.t-transit:not(.is-open) { background: color-mix(in srgb, var(--m-card) 70%, transparent); }
+
+/* 移到別的分段 */
+.te-moveto { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--m-line, #E3E6EB); }
+.te-moveto[hidden] { display: none; }
+.te-moveto .te-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-style: solid; }
+.te-move-b[aria-expanded="true"] { background: var(--m-fill, #F0F2F5); }
+.te-foot { flex-wrap: nowrap; gap: 6px; }
+.te-foot .te-btn { padding-inline: 12px; white-space: nowrap; }
+/* 剛移過去的那一筆亮一下 */
+@media (prefers-reduced-motion: no-preference){
+  .te-row.te-flash { animation: teFlash 1.2s ease-out; }
+  @keyframes teFlash { 0%, 30% { box-shadow: 0 0 0 3px var(--m-acc); } 100% { box-shadow: var(--m-shadow); } }
+}

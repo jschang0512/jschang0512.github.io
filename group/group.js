@@ -282,6 +282,7 @@
     const { error } = await sb.rpc("switch_active_group", { p_group_id: gid });
     if(error){ btn.disabled = false; alert(T("group.switchFailed")); return; }
     state.active = gid;
+    quickDrop();
     const me = state.mine.find((m)=> m.group_id === gid);
     if(me && window.myMember) window.myMember = Object.assign({}, window.myMember, { id: me.id, group_id: gid });
     $("home").setAttribute("aria-busy", "true");
@@ -289,6 +290,7 @@
     $("home").setAttribute("aria-busy", "false");
     writeCache();
     renderAll();
+    quickPrepare();
   }
 
   async function onSignedIn(user, ctx){
@@ -310,6 +312,7 @@
       writeCache();
       renderAll();
       $("home").setAttribute("aria-busy", "false");
+      quickPrepare();
     }catch(e){
       state.live = true;
       $("home").setAttribute("aria-busy", "false");
@@ -371,31 +374,57 @@
     });
   }
 
-  /* ---------- 記一筆：在群組首頁上直接打開 Splitbill 的快速記帳視窗，不換頁 ---------- */
+  /* ---------- 記一筆：在群組首頁上直接打開 Splitbill 的快速記帳視窗，不換頁 ----------
+     群組首頁載好、閒下來後，先把快速記帳在背景載好（藏起來）；按下去只是把它顯示出來。
+     換群組時丟掉重載，裡面的成員和幣別才會是新群組的。 */
+  const quick = { layer: null, frame: null, loaded: false, pending: false };
+  function quickFrame(){
+    if(quick.frame) return;
+    quick.layer = h("div", { class: "g-quick", role: "dialog", "aria-modal": "true", "aria-label": T("group.addExpense"), hidden: true },
+      h("div", { class: "g-quick-wait", "aria-hidden": "true" }, h("span", { class: "spinner" })));
+    quick.frame = h("iframe", { class: "g-quick-frame", title: T("group.addExpense"), tabindex: "-1", src: "/splitbill/summary.html?quick=1&embed=1&preload=1" });
+    quick.layer.append(quick.frame);
+    document.body.appendChild(quick.layer);
+  }
+  function quickDrop(){
+    if(quick.layer) quick.layer.remove();
+    Object.assign(quick, { layer: null, frame: null, loaded: false, pending: false });
+    document.documentElement.classList.remove("g-quick-open");
+  }
+  function quickPrepare(){
+    const go = ()=>{ if(state.live && !document.documentElement.classList.contains("g-out")) quickFrame(); };
+    if("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  }
+  const quickOpen = ()=> quick.frame.contentWindow.postMessage({ sbQuickOpen: true }, location.origin);
+  function quickHide(){
+    if(!quick.layer) return;
+    quick.layer.hidden = true; quick.layer.classList.remove("is-ready");
+    quick.frame.setAttribute("tabindex", "-1");
+    document.documentElement.classList.remove("g-quick-open");
+    $("addExpense").focus();
+  }
   function setupQuickAdd(){
     const link = $("addExpense");
     if(!link) return;
-    let layer = null;
-    const shut = ()=>{ if(!layer) return; layer.remove(); layer = null; document.documentElement.classList.remove("g-quick-open"); link.focus(); };
     link.addEventListener("click", (e)=>{
       if(e.metaKey || e.ctrlKey || e.shiftKey || !state.live) return;
       e.preventDefault();
-      if(layer) return;
-      layer = h("div", { class: "g-quick", role: "dialog", "aria-modal": "true", "aria-label": T("group.addExpense") },
-        h("div", { class: "g-quick-wait", "aria-hidden": "true" }, h("span", { class: "spinner" })));
-      const frame = h("iframe", { class: "g-quick-frame", title: T("group.addExpense"), src: "/splitbill/summary.html?quick=1&embed=1" });
-      layer.append(frame);
-      document.body.appendChild(layer);
+      quickFrame();
+      if(!quick.layer.hidden) return;
+      quick.layer.hidden = false;
+      quick.frame.removeAttribute("tabindex");
       document.documentElement.classList.add("g-quick-open");
+      if(quick.loaded) quickOpen(); else quick.pending = true;
     });
     window.addEventListener("message", async (e)=>{
-      if(e.origin !== location.origin || !e.data || !e.data.sbQuick || !layer) return;
-      if(e.data.sbQuick === "ready"){ layer.classList.add("is-ready"); return; }
-      const saved = e.data.sbQuick === "saved";
-      shut();
-      if(saved && sb && state.active){ await loadBalance(state.active); writeCache(); renderAll(); }
+      if(e.origin !== location.origin || !e.data || !e.data.sbQuick || !quick.layer) return;
+      const what = e.data.sbQuick;
+      if(what === "loaded"){ quick.loaded = true; if(quick.pending){ quick.pending = false; quickOpen(); } return; }
+      if(what === "ready"){ quick.layer.classList.add("is-ready"); return; }
+      quickHide();
+      if(what === "saved" && sb && state.active){ await loadBalance(state.active); writeCache(); renderAll(); }
     });
-    document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && layer && !layer.classList.contains("is-ready")) shut(); });
+    document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && quick.layer && !quick.layer.hidden && !quick.layer.classList.contains("is-ready")){ quick.pending = false; quickHide(); } });
   }
 
   /* ---------- 開始 ---------- */
