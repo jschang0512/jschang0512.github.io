@@ -235,7 +235,7 @@
       if(!rec) return;
       cloud.latest = rec.version;
       const people = contactsOf(rec) !== contactsOf(cached);
-      if(rec.version !== cached.version || people){ saveCache(rec); if(hasDays(rec) || hasDays(cached) || people) offerUpdate(); }
+      if(rec.version !== cached.version || people){ saveCache(rec); if(hasDays(rec) || hasDays(cached) || people) liveRefresh(rec.updated_by_name); }
     }).catch(()=>{});
   } else if(shared){
     const wait = setTimeout(()=> fail("讀不到這個行程，請檢查網路後重新整理。"), 15000);
@@ -256,18 +256,66 @@
     }).catch(()=>{}).finally(()=>{ clearTimeout(wait); start(); });
   }
 
-  // someone saved while this page is open: ask for the version once a minute, and when the tab comes back
-  let lastAsk = 0;
+  // 有人改了行程：登入的人用 Supabase Realtime 馬上知道；沒登入的每 20 秒問一次版本（分頁切回來時也問）。
+  // 知道有新版就自動換成新的內容（留在同一天、同一個捲動位置），不用自己按「更新」。
+  let lastAsk = 0, live = false;
   async function askVersion(){
-    if(document.visibilityState !== "visible" || Date.now() - lastAsk < 50000 || cloud.latest == null) return;
+    if(document.visibilityState !== "visible" || Date.now() - lastAsk < (live ? 120000 : 15000) || cloud.latest == null) return;
     lastAsk = Date.now();
     try{
       const v = await rpc("trip_version", { p_slug: slug }, null);
-      if(typeof v === "number" && v > cloud.latest){ cloud.latest = v; offerUpdate(); }
+      if(typeof v === "number" && v > cloud.latest){ cloud.latest = v; liveRefresh(); }
     }catch(e){}
   }
-  setInterval(askVersion, 60000);
-  document.addEventListener("visibilitychange", askVersion);
+  setInterval(askVersion, 20000);
+  document.addEventListener("visibilitychange", ()=>{ askVersion(); if(pendingRefresh) liveRefresh(pendingRefresh.who); });
+
+  async function listenLive(){
+    if(!slug || !signedIn()) return;
+    try{
+      if(!window.supabase) await new Promise((ok, no)=>{ const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const sbc = cloud.sb || (cloud.sb = window.supabase.createClient(SB_URL, SB_KEY));
+      const { data: { session } } = await sbc.auth.getSession();
+      if(!session) return;
+      sbc.channel("trip-view-" + slug)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "trips", filter: "slug=eq." + slug }, (p)=>{
+          const n = p.new || {};
+          if(typeof n.version === "number" && cloud.latest != null && n.version > cloud.latest){ cloud.latest = n.version; liveRefresh(n.updated_by_name); }
+        })
+        .subscribe((st)=>{ live = st === "SUBSCRIBED"; });
+    }catch(e){}
+  }
+
+  // 換成新的內容：先把新版存起來，記住現在在哪裡，重新載入後回到同一個位置並說一聲
+  let pendingRefresh = null;
+  const LIVE_KEY = "trip-live-updated";
+  async function liveRefresh(who){
+    if(document.querySelector("dialog.te[open]")) return;   // 編輯中：編輯器自己會換成最新的
+    // 正在看的東西（地圖大圖、司機卡、更多選單）或分頁在背景：等一下再換，不要打斷
+    if(document.visibilityState !== "visible" || document.querySelector("dialog[open]:not(.te), #moreSheet.open")){
+      pendingRefresh = { who }; setTimeout(()=>{ if(pendingRefresh) liveRefresh(pendingRefresh.who); }, 4000); return;
+    }
+    pendingRefresh = null;
+    try{
+      const rec = await fetchTrip(token());
+      if(!rec) return;
+      saveCache(rec);
+      sessionStorage.setItem(LIVE_KEY, JSON.stringify({ y: window.scrollY, who: who || rec.updated_by_name || "" }));
+      location.reload();
+    }catch(e){ offerUpdate(); }
+  }
+  function liveNote(){
+    let v = null;
+    try{ v = JSON.parse(sessionStorage.getItem(LIVE_KEY) || "null"); sessionStorage.removeItem(LIVE_KEY); }catch(e){}
+    if(!v) return;
+    requestAnimationFrame(()=> window.scrollTo(0, v.y || 0));
+    const bar = document.createElement("div");
+    bar.className = "cloud-update is-note";
+    bar.setAttribute("role", "status");
+    bar.textContent = (v.who ? v.who + " " : "有人") + "剛更新了行程，已換成最新的內容";
+    document.body.appendChild(bar);
+    setTimeout(()=> bar.remove(), 4500);
+  }
 
   function offerUpdate(){
     if(document.querySelector("dialog.te[open]")) return;   // the editor loads others' saves itself
@@ -295,7 +343,9 @@
   function afterEngine(){
     const unlock = document.getElementById("contactsUnlock");
     if(unlock) unlock.addEventListener("click", ()=> unlockContacts(unlock));
+    liveNote();
     if(!slug || !signedIn()) return;
+    if("requestIdleCallback" in window) requestIdleCallback(listenLive, { timeout: 5000 }); else setTimeout(listenLive, 2000);
     document.querySelectorAll('.day-page[id^="day-"] .day-head').forEach((head)=>{
       const idx = Number(head.parentElement.id.slice(4));
       head.classList.add("has-edit");

@@ -119,7 +119,7 @@ async function openStubbed(path, mobile, server, { signedIn = false, time = null
     const u = new URL(r.request().url()), body = r.request().postDataJSON?.() || null;
     server.calls.push(u.pathname + u.search);
     const t = server.trip;
-    if (u.pathname.endsWith('/rpc/get_trip')) return json(r, t ? [{ slug: body.p_slug, title: 'T', data: t.data, version: t.version, updated_at: '2026-12-01T00:00:00Z', updated_by_name: t.by || null, can_edit: !!t.can_edit && signedIn, contacts_locked: !!t.locked }] : []);
+    if (u.pathname.endsWith('/rpc/get_trip')) return json(r, t ? [{ slug: body.p_slug, title: 'T', data: t.data, version: t.version + (server.bump || 0), updated_at: '2026-12-01T00:00:00Z', updated_by_name: t.by || null, can_edit: !!t.can_edit && signedIn, contacts_locked: !!t.locked }] : []);
     if (u.pathname.endsWith('/rpc/trip_version')) return json(r, t ? t.version + (server.bump || 0) : null);
     if (u.pathname.endsWith('/rpc/save_trip')) {
       if (body.p_version !== t.version) return json(r, { code: '40001', message: 'version_conflict', details: null, hint: null }, 400);
@@ -456,7 +456,7 @@ await test('contacts: held back for people outside the group, and dropped from a
   } finally { await p.context().close(); }
 });
 
-await test('an empty day shows no map box, and an open page offers a newer copy', async () => {
+await test('an empty day shows no map box, and an open page switches to a newer copy by itself', async () => {
   const server = fresh();
   server.trip = { version: 4, data: { days: [{ date: '1/1（一）', theme: '空', items: [] }, { date: '1/2（二）', theme: 'B', items: [] }], INFO: {}, COORDS: {} }, can_edit: false };
   const p = await openStubbed('/trip/shared/schedule.html?t=tempty#day-0', true, server);
@@ -464,9 +464,13 @@ await test('an empty day shows no map box, and an open page offers a newer copy'
     await p.waitForSelector('#day-0.active', { timeout: 15000 });
     const st = await p.evaluate(() => ({ map: !!document.getElementById('daymap-0'), empty: !!document.querySelector('#day-0 .day-empty') }));
     ok(!st.map && st.empty, 'empty day: ' + JSON.stringify(st));
+    await p.evaluate(() => { document.getElementById('day-1') && window.scrollTo(0, 120); });
     server.bump = 1;
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await p.waitForSelector('#cloudUpdate', { timeout: 8000 });
+    // 自動換成新版：重新載入後留在同一天，並說一聲
+    await p.waitForSelector('.cloud-update.is-note', { timeout: 10000 });
+    ok(/剛更新了行程/.test(await p.textContent('.cloud-update.is-note')) && /#day-0/.test(p.url()), 'live refresh: ' + p.url());
+    ok(!(await p.$('#cloudUpdate')), 'no manual update bar');
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
 });

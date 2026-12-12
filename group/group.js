@@ -277,6 +277,33 @@
     }catch(e){}
   }
 
+  /* ---------- 即時更新：有人記帳、還款、改行程，這裡馬上跟著變 ----------
+     用 Supabase Realtime 聽這個群組的 expenses、repayments、trips；收到就重新讀一次（半秒內的合在一起）。
+     手機把 App 放到背景時連線可能斷掉，所以切回來時也重新讀一次。 */
+  let liveCh = null, liveTimer = 0, lastLive = 0;
+  function liveGroup(gid){
+    if(!sb || !sb.channel || !gid) return;
+    if(liveCh){ sb.removeChannel(liveCh); liveCh = null; }
+    const poke = ()=>{ clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 500); };
+    const on = (table)=> ["postgres_changes", { event: "*", schema: "public", table, filter: "group_id=eq." + gid }, poke];
+    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).subscribe();
+  }
+  async function liveRefresh(){
+    if(!state.live || !state.active) return;
+    // 正在用的東西（行程的「⋯」選單、新行程表單）先不要被重畫掉，等一下再讀
+    if(document.querySelector(".g-menu:not([hidden])") || !$("newTrip").hidden || document.querySelector(".g-gmenu:not([hidden])")){ clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 3000); return; }
+    lastLive = Date.now();
+    const gid = state.active, before = $("balance").textContent;
+    try{ await loadGroup(gid); }catch(e){ return; }
+    if(gid !== state.active) return;
+    writeCache();
+    renderAll();
+    // 金額變了：閃一下，讓人知道剛更新
+    const el = $("balance");
+    if(el.textContent !== before){ el.classList.remove("g-flash"); void el.offsetWidth; el.classList.add("g-flash"); }
+  }
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible" && Date.now() - lastLive > 20000) liveRefresh(); });
+
   async function switchGroup(gid, btn){
     btn.disabled = true;
     const { error } = await sb.rpc("switch_active_group", { p_group_id: gid });
@@ -290,6 +317,7 @@
     $("home").setAttribute("aria-busy", "false");
     writeCache();
     renderAll();
+    liveGroup(gid);
     quickPrepare();
   }
 
@@ -312,6 +340,8 @@
       writeCache();
       renderAll();
       $("home").setAttribute("aria-busy", "false");
+      lastLive = Date.now();
+      liveGroup(state.active);
       quickPrepare();
     }catch(e){
       state.live = true;

@@ -8,6 +8,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1019",
+    date: "2026-12-12",
+    "zh-Hant": [
+      "群組首頁即時更新：有人記帳、還款、新增或修改行程，金額和行程清單馬上跟著變（金額變了會閃一下）",
+      "行程頁即時更新：有人改了行程，正在看的頁面會自動換成最新的內容，留在同一天、同一個位置，並告訴你是誰改的"
+    ],
+    "ja": [
+      "グループのホームがリアルタイムで更新されます。誰かが記録・返済したり、旅程を追加・変更したりすると、金額と旅程の一覧がすぐに変わります（金額が変わると軽く光ります）",
+      "旅程ページもリアルタイムで更新されます。誰かが旅程を変えると、見ているページが同じ日・同じ位置のまま最新の内容に切り替わり、誰が変えたかを表示します"
+    ],
+    "en": [
+      "The group home updates live: when someone adds an expense, settles up, or adds or changes a trip, the amounts and the trip list change right away (amounts flash when they change)",
+      "Trip pages update live: when someone changes the trip, the page you're reading switches to the new version on the same day and place, and says who changed it"
+    ]
+  },
+  {
     version: "1018",
     date: "2026-12-12",
     "zh-Hant": [

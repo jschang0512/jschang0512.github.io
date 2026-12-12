@@ -320,3 +320,8 @@ html body .g-trip-row .g-date{ margin-right:0; }
 html body .g-set-head{ display:grid; grid-template-columns:40px minmax(0, 1fr) 40px; }
 html body .g-set-head .title-row{ justify-content:center; text-align:center; }
 html body .g-set-head .g-set-title{ text-align:center; }
+/* 即時更新時金額閃一下 */
+@media (prefers-reduced-motion: no-preference){
+  .g-bill-amt.g-flash > span{ animation:gFlash 1.2s var(--g-ease); }
+  @keyframes gFlash{ 0%{ transform:scale(1.06); box-shadow:0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); } 100%{ transform:none; box-shadow:none; } }
+}
