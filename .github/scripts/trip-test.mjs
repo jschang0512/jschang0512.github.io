@@ -783,7 +783,8 @@ await test('members page: invite code, invite links, roles and creator-only acti
       { id: 'm3', name: '丙', user_id: 'u3', left_at: null, merged_into: null }, { id: 'm4', name: '丁', user_id: null, left_at: null, merged_into: null },
       { id: 'm5', name: '戊', user_id: 'u5', left_at: '2026-01-01T00:00:00Z', merged_into: null }],
     group_admins: () => [{ user_id: 'u2' }],
-    events: () => [], event_registrations: () => []
+    events: () => [], event_registrations: () => [],
+    member_claims: () => [{ id: 'c1', placeholder_id: 'm4', claimant_id: 'm3', status: 'pending' }]
   };
   server.bal = [{ member_id: 'm3', currency: 'TWD', balance: -300 }];
   Object.assign(server.rpc, {
@@ -791,7 +792,8 @@ await test('members page: invite code, invite links, roles and creator-only acti
     create_invite_link: (b) => { calls.push(['create', b]); links.unshift({ token: 'new222222222', created_by_name: '甲', mine: true, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), max_uses: null, uses: 0 }); return 'new222222222'; },
     reset_invite_code: () => { calls.push(['reset']); return 'zz99yy88'; },
     remove_member: () => ({ __error: 'this member still has an unsettled balance' }),
-    get_member_payment_accounts: () => []
+    get_member_payment_accounts: () => [],
+    decide_member_claim: (b) => { calls.push(['claim', b]); return null; }
   });
   const p = await openStubbed('/group/members.html', true, server, { signedIn: true });
   try {
@@ -802,7 +804,7 @@ await test('members page: invite code, invite links, roles and creator-only acti
       links: document.querySelectorAll('.m-link').length,
       left: document.querySelector('.m-left summary').textContent,
       owes: document.querySelector('.m-sub .is-owes')?.textContent }));
-    ok(st.code === 'ab12cd34' && st.rows.length === 4 && /甲你建立者/.test(st.rows[0]) && /乙管理員/.test(st.rows[1]) && /丁還沒註冊/.test(st.rows[3]), 'members and roles: ' + JSON.stringify(st));
+    ok(st.code === 'AB12 CD34' && st.rows.length === 4 && /甲你建立者/.test(st.rows[0]) && /乙管理員/.test(st.rows[1]) && /丁還沒註冊有人認領/.test(st.rows[2]), 'members and roles: ' + JSON.stringify(st));
     ok(st.links === 1 && /1/.test(st.left) && /300/.test(st.owes || ''), 'links, left and balance: ' + JSON.stringify(st));
     // 開一條 1 天、只能用一次的連結
     await p.click('.m-link-toggle');
@@ -813,16 +815,84 @@ await test('members page: invite code, invite links, roles and creator-only acti
     const made = await p.inputValue('.m-made input');
     ok(/\/group\/index\.html\?join=new222222222$/.test(made) && JSON.stringify(calls[0]) === JSON.stringify(['create', { p_group_id: 'g1', p_days: 1, p_once: true }]), 'link made: ' + made + ' ' + JSON.stringify(calls));
     // 建立者打開丙：設為管理員、轉讓建立者、移出群組；有欠款移不掉
-    await p.click('.m-list .m-row:nth-child(3) .m-head');
+    await p.click('.m-list .m-row:nth-child(4) .m-head');
     const acts = await p.evaluate(() => [...document.querySelectorAll('.m-row.is-open .m-act')].map((x) => x.textContent));
     ok(acts.join('|') === '設為管理員|轉讓建立者|移出群組', 'creator actions: ' + acts.join('|'));
     await p.click('.m-row.is-open .m-act.is-danger');
     await p.click('#sbDialogActions button:last-child');
     await p.waitForFunction(() => /結清/.test(document.getElementById('saved').textContent), null, { timeout: 5000 });
+    // 認領：管理員直接在成員頁同意
+    await p.click('.m-list .m-row:nth-child(3) .m-head');
+    await p.click('.m-claim .m-act.is-primary');
+    await p.waitForFunction(() => document.getElementById('saved').textContent === '已更新', null, { timeout: 5000 });
+    ok(calls.some((c) => c[0] === 'claim' && c[1].p_claim === 'c1' && c[1].p_approve === true), 'claim approved: ' + JSON.stringify(calls));
+    // 連結撤銷收在「⋯」裡
+    await p.click('.m-link .m-more');
+    ok(await p.isVisible('.m-menu[data-open] .m-menu-item.is-danger'), 'revoke menu');
+    await p.keyboard.press('Escape');
     // 重設邀請碼
     await p.click('[data-focus=reset]');
     await p.click('#sbDialogActions button:last-child');
-    await p.waitForFunction(() => document.querySelector('.m-code').textContent === 'zz99yy88', null, { timeout: 5000 });
+    await p.waitForFunction(() => document.querySelector('.m-code').textContent === 'ZZ99 YY88', null, { timeout: 5000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.close(); }
+});
+
+await test('members page: add someone not signed up, "this is me", delete, undo a claim', async () => {
+  const server = pollServer();
+  const calls = [];
+  server.rest = {
+    groups: () => ({ id: 'g1', name: '美食殿堂', invite_code: 'ab12cd34', created_by: 'u1' }),
+    members: () => [{ id: 'm1', name: '甲', user_id: 'u1', left_at: null, merged_into: null }, { id: 'm2', name: '乙', user_id: 'u2', left_at: null, merged_into: null },
+      { id: 'm4', name: '丁', user_id: null, left_at: null, merged_into: null }, { id: 'm6', name: '庚', user_id: null, left_at: null, merged_into: null },
+      { id: 'm7', name: '阿七', user_id: null, left_at: null, merged_into: 'm2' }],
+    group_admins: () => [], events: () => [], event_registrations: () => [],
+    member_claims: () => [{ id: 'c9', placeholder_id: 'm7', claimant_id: 'm2', status: 'approved', decided_at: new Date(Date.now() - 3600000).toISOString() }]
+  };
+  server.bal = [{ member_id: 'm6', currency: 'TWD', balance: 120 }];
+  Object.assign(server.rpc, {
+    list_invite_links: () => [], get_member_payment_accounts: () => [],
+    create_placeholder_member: (b) => { calls.push(['add', b]); return 'm9'; },
+    remove_placeholder_member: (b) => { calls.push(['del', b]); return null; },
+    request_member_claim: (b) => { calls.push(['me', b]); return 'approved'; },
+    cancel_member_claim: (b) => { calls.push(['undo', b]); return 0; }
+  });
+  const p = await openStubbed('/group/members.html', true, server, { signedIn: true });
+  const done = () => p.waitForFunction(() => /已/.test(document.getElementById('saved').textContent), null, { timeout: 5000 });
+  try {
+    await p.waitForSelector('.m-list .m-row', { timeout: 15000 });
+    // 已生效的認領：清單上方可以取消
+    ok(/乙 已經認領「阿七」/.test(await p.textContent('.m-undo')), 'undo note shown');
+    await p.click('.m-undo .m-act');
+    await p.click('#sbDialogActions button:last-child');
+    await done();
+    ok(calls.some((c) => c[0] === 'undo' && c[1].p_claim === 'c9'), 'undo sent: ' + JSON.stringify(calls));
+    // 新增：按了才在原地打開輸入框，Enter 送出
+    ok(!(await p.$('#mAddName')), 'add box starts closed');
+    await p.click('.m-add-btn');
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'mAddName'), 'focus moves into the name field');
+    await p.press('#mAddName', 'Enter');
+    ok(/請輸入名字/.test(await p.textContent('.m-add-err')), 'empty name is caught');
+    await p.fill('#mAddName', '小美');
+    await p.press('#mAddName', 'Enter');
+    await p.waitForFunction(() => /已新增「小美」/.test(document.getElementById('saved').textContent), null, { timeout: 5000 });
+    ok(calls.some((c) => c[0] === 'add' && c[1].p_name === '小美') && !(await p.$('#mAddName')), 'added and closed: ' + JSON.stringify(calls));
+    // 還沒註冊、沒欠款：這是我＋刪除；有欠款的不能刪
+    await p.locator('.m-row', { hasText: '庚' }).locator('.m-head').click();
+    const geng = await p.evaluate(() => [...document.querySelectorAll('.m-row.is-open .m-act')].map((x) => x.textContent));
+    ok(geng.join('|') === '這是我', 'unsettled placeholder can only be claimed: ' + geng.join('|'));
+    await p.locator('.m-row', { hasText: '丁' }).locator('.m-head').click();
+    const ding = await p.evaluate(() => [...document.querySelectorAll('.m-row.is-open .m-act')].map((x) => x.textContent));
+    ok(ding.join('|') === '這是我|刪除這個成員', 'settled placeholder actions: ' + ding.join('|'));
+    await p.click('.m-row.is-open .m-danger .m-act');
+    await p.click('#sbDialogActions button:last-child');
+    await done();
+    ok(calls.some((c) => c[0] === 'del' && c[1].p_member === 'm4'), 'delete sent: ' + JSON.stringify(calls));
+    if(!(await p.$('.m-row.is-open'))) await p.locator('.m-row', { hasText: '丁' }).locator('.m-head').click();
+    await p.click('.m-row.is-open .m-acts .m-act');
+    await p.click('#sbDialogActions button:last-child');
+    for(let i = 0; i < 50 && !calls.some((c) => c[0] === 'me'); i++) await p.waitForTimeout(100);
+    ok(calls.some((c) => c[0] === 'me' && c[1].p_placeholder === 'm4'), '"this is me" sent: ' + JSON.stringify(calls));
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.close(); }
 });

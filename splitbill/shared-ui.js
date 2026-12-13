@@ -765,7 +765,7 @@ async function initNotificationBell(sb, myMember){
     } else if(table === "recurring_expenses" && id){
       location.href = `/splitbill/recurring.html?${n.type === "recurring_need_amount" ? "fill" : "show"}=${enc(id)}`;
     } else if(table === "member_claims"){
-      location.href = "/splitbill/settings.html#claim";
+      location.href = "/group/members.html" + (id ? "?claim=" + enc(id) : "");
     } else if(table === "groups"){
       location.href = "/group/members.html";
     } else if(table === "polls" && id){

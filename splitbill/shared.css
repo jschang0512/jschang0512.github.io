@@ -541,10 +541,6 @@ textarea{ resize:vertical; min-height:70px; }
   color:var(--ink);
   transition:transform .1s ease, border-color .15s ease, background .15s ease, color .15s ease, box-shadow .15s ease;
 }
-.member-manage-pill{
-  justify-content:space-between;
-  padding:0 8px 0 10px;
-}
 .check-pill:active{ transform:scale(.96); }
 @keyframes sbCheckBounce{
   0%{ transform:scale(1); }
@@ -1878,7 +1874,6 @@ button.dd-btn {
 .bal-cmp-amt.zero{ color:var(--ink-soft); }
 .bal-cmp-fill.pos{ background:var(--positive-text); }
 .bal-cmp-fill.neg{ background:var(--negative-text); }
-.invite-qr-wrap canvas, .invite-qr-wrap img{ max-width:100%; height:auto; border-radius:15px; background:#FFFFFF; padding:10px; }
 
 /* index.html overview cards */
 
@@ -5884,33 +5879,12 @@ html body .sb-claim-card{ width:min(420px, 100%); max-height:calc(100dvh - 40px)
 .sb-claim-pick:hover{ border-color:var(--btn-primary); }
 .sb-claim-pick:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 .sb-claim-pick:active{ transform:scale(.99); }
-.sb-claim-pick-main, .sb-claim-row-main{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.sb-claim-pick-main{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
 .sb-claim-pick-main b{ font-size:15px; overflow-wrap:anywhere; }
-.sb-claim-pick-main small, .sb-claim-row-main small, .sb-claim-note small{ font-size:12px; color:var(--ink-soft); }
+.sb-claim-pick-main small{ font-size:12px; color:var(--ink-soft); }
 html body .sb-claim-none{ width:100%; margin:0; }
 .sb-claim-foot{ margin:10px 0 0; font-size:12px; color:var(--ink-soft); text-align:center; }
 
-.sb-claim-note{ padding:12px 14px; margin-bottom:10px; border-radius:12px; border:1px solid var(--line); background:var(--card); }
-.sb-claim-note p{ margin:0 0 2px; font-size:14px; font-weight:700; color:var(--ink); }
-.sb-claim-note.is-ask{ border-color:color-mix(in srgb, var(--btn-primary) 45%, var(--line)); background:color-mix(in srgb, var(--btn-primary) 7%, var(--paper)); }
-.sb-claim-note.is-wait{ border-style:dashed; }
-.sb-claim-acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
-.sb-claim-rows{ list-style:none; margin:0 0 12px; padding:0; }
-.sb-claim-row{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
-.sb-claim-row:last-child{ border-bottom:0; }
-.sb-claim-row-main b{ font-size:14px; color:var(--ink); overflow-wrap:anywhere; }
-.sb-claim-row-name{ display:block; }
-.sb-claim-tag{ display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; vertical-align:2px;
-  color:var(--ink-soft); background:color-mix(in srgb, var(--ink-soft) 14%, transparent); }
-.sb-claim-row-acts{ display:flex; gap:6px; flex:none; }
-html body .sb-claim-row-acts .sbs-btn{ min-height:34px; padding:0 11px; font-size:13px; }
-html body .sb-claim-del:hover{ border-color:#E5484D; color:#E5484D; }
-html body .sb-claim-hint{ margin:0 0 8px; }
-html body .sb-claim-add input{ min-width:0; flex:1; }
-@media (max-width:380px){
-  .sb-claim-row{ flex-wrap:wrap; }
-  .sb-claim-row-acts{ width:100%; justify-content:flex-end; }
-}
 @media (prefers-reduced-motion:reduce){
   .sb-claim-pick{ transition:none; }
   .sb-claim-pick:active{ transform:none; }

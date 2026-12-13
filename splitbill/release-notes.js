@@ -7,6 +7,34 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1030",
+    date: "2026-12-14",
+    "zh-Hant": [
+      "邀請碼改成大寫、分兩段顯示，比較好唸；輸入時大小寫和空格都沒關係",
+      "成員頁可以直接打開邀請 QR Code",
+      "有人認領還沒註冊的成員時，成員頁會標出來，管理員可以直接同意或拒絕",
+      "邀請連結的「撤銷」收進「⋯」選單，「移出群組」移到最下面，比較不會按錯",
+      "還沒註冊的成員也搬到成員頁：在清單下面新增，點開成員就能說「這是我」、撤回或刪除",
+      "設定的「群組」分頁變簡單了：邀請碼、QR Code 和成員管理都改到「成員與邀請」"
+    ],
+    "ja": [
+      "招待コードを大文字・2つに区切って表示。入力時は大文字小文字やスペースを気にしなくてOK",
+      "メンバーページから招待QRコードを直接開けるように",
+      "未登録メンバーへの引き継ぎ申請がメンバーページに表示され、管理者がその場で承認・却下できます",
+      "招待リンクの「取り消す」は「⋯」メニューに、「グループから外す」は一番下に移動し、押し間違いを防ぎます",
+      "未登録メンバーもメンバーページへ。一覧の下から追加でき、メンバーを開くと「これは自分」・取り下げ・削除ができます",
+      "設定の「グループ」タブをすっきり：招待コード・QRコード・メンバー管理は「メンバーと招待」にまとめました"
+    ],
+    "en": [
+      "Invite codes now show in capitals, split in two for easier reading — case and spaces don’t matter when typing",
+      "Open the invite QR code right from the Members page",
+      "Pending member claims are flagged on the Members page, and admins can approve or decline there",
+      "“Revoke” moved into the ⋯ menu and “Remove from group” sits at the bottom, so they’re harder to tap by mistake",
+      "Members who haven’t signed up moved to the Members page too: add them below the list, and open one to say “This is me”, withdraw, or delete",
+      "The Group tab in Settings is simpler: invite code, QR code and member management now live under “Members & invites”"
+    ]
+  },
+  {
     version: "1029",
     date: "2026-12-13",
     "zh-Hant": [

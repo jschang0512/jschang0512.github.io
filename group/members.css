@@ -1,6 +1,6 @@
 /* members.css — 群組成員頁：邀請（邀請碼、邀請連結、重設）＋成員清單（角色、應收應付、收款帳戶、管理動作） */
 .m-main > section + section, .m-main > section + details{ margin-top:6px; }
-.m-code{ display:block; margin-top:3px; font-size:19px; font-weight:800; letter-spacing:.14em; font-variant-numeric:tabular-nums; color:var(--ink); }
+.m-code{ display:block; margin-top:3px; font-size:20px; font-weight:800; letter-spacing:.08em; word-spacing:.2em; font-variant-numeric:tabular-nums; color:var(--ink); }
 html body .sbs-btn.is-done{ color:var(--positive-text, #2E9D63); border-color:currentColor; }
 .m-btns{ display:flex; gap:6px; }
 
@@ -74,3 +74,67 @@ html body .m-go{ justify-self:start; text-decoration:none; }
 :root[data-theme="dark"] .m-badge.is-owner{ color:color-mix(in srgb, #EE7D24 70%, #fff); }
 :root[data-theme="dark"] .m-badge.is-admin{ color:color-mix(in srgb, var(--btn-primary) 55%, #fff); }
 :root[data-theme="dark"] .m-badge.is-you{ color:color-mix(in srgb, #2E9D63 65%, #fff); }
+
+/* QR Code 對話框 */
+.m-qr-btn .sb-ico{ width:16px; height:16px; }
+.m-qr{ width:min(320px, calc(100vw - 40px)); box-sizing:border-box; padding:22px 20px 18px; border:0; border-radius:20px; background:var(--card); color:var(--ink); text-align:center; }
+.m-qr::backdrop{ background:rgb(15 18 30 / .45); }
+.m-qr h2{ margin:0 0 14px; font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+.m-qr-img{ display:grid; place-items:center; width:216px; height:216px; margin:0 auto; border-radius:14px; background:#fff; }
+.m-qr-img img, .m-qr-img canvas{ display:block; }
+.m-qr-code{ margin:14px 0 2px; font-size:22px; font-weight:800; letter-spacing:.08em; word-spacing:.2em; font-variant-numeric:tabular-nums; }
+.m-qr-hint{ margin:0 0 14px; font-size:13px; color:var(--ink-soft); overflow-wrap:anywhere; }
+html body .m-qr .sbs-btn{ min-width:120px; margin:0; }
+
+/* 「⋯」選單 */
+.m-menu{ position:relative; }
+.m-more{ display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border:0; border-radius:999px; background:none; color:var(--ink-soft); cursor:pointer; }
+.m-more:hover{ background:color-mix(in srgb, var(--line) 45%, transparent); }
+.m-more:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+.m-more .sb-ico{ width:18px; height:18px; }
+.m-menu-list{ display:none; position:absolute; right:0; top:calc(100% + 4px); z-index:20; min-width:132px; padding:6px; border:1px solid var(--card-border); border-radius:12px; background:var(--card); box-shadow:0 8px 24px rgb(15 18 30 / .14); }
+.m-menu[data-open] .m-menu-list{ display:grid; }
+.m-menu-item{ min-height:40px; margin:0; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--ink); font:inherit; font-size:14.5px; font-weight:600; text-align:left; cursor:pointer; }
+.m-menu-item:hover, .m-menu-item:focus-visible{ background:color-mix(in srgb, var(--line) 45%, transparent); outline:none; }
+.m-menu-item.is-danger{ color:var(--negative-text); }
+.m-menu-item:disabled{ opacity:.55; cursor:not-allowed; }
+
+/* 危險動作另起一段 */
+.m-danger{ display:flex; padding-top:12px; border-top:1px dashed var(--card-border); }
+
+/* 認領 */
+.m-badge.is-claim{ background:color-mix(in srgb, #D9A21B 18%, var(--card)); color:color-mix(in srgb, #B07A00 85%, var(--ink)); }
+.m-claim{ display:grid; gap:10px; padding:12px 14px; border-radius:12px; background:color-mix(in srgb, #D9A21B 9%, var(--card)); border:1px solid color-mix(in srgb, #D9A21B 28%, var(--card-border)); }
+.m-claim p{ margin:0; font-size:14.5px; color:var(--ink); overflow-wrap:anywhere; }
+.m-claim .m-claim-hint{ font-size:12.5px; color:var(--ink-soft); }
+html body .m-act.is-primary{ background:var(--btn-primary); border-color:var(--btn-primary); color:var(--btn-primary-text, #fff); }
+html body .m-act.is-primary .sb-ico{ color:inherit; }
+html body .m-act.is-primary:hover{ background:color-mix(in srgb, var(--btn-primary) 88%, #000); }
+:root[data-theme="dark"] .m-badge.is-claim{ color:color-mix(in srgb, #E8B530 80%, #fff); }
+:root[data-theme="dark"] .m-claim{ background:color-mix(in srgb, #D9A21B 10%, var(--card)); }
+:root[data-theme="dark"] .m-menu-list{ box-shadow:0 8px 24px rgb(0 0 0 / .45); }
+
+/* 已生效、還能取消的認領（清單上方） */
+.m-undo{ margin-bottom:10px; background:color-mix(in srgb, var(--positive-text, #2E9D63) 7%, var(--card)); border-color:color-mix(in srgb, var(--positive-text, #2E9D63) 24%, var(--card-border)); }
+:root[data-theme="dark"] .m-undo{ background:color-mix(in srgb, var(--positive-text, #2E9D63) 10%, var(--card)); }
+
+/* 新增還沒註冊的成員：清單下面一行，按了在原地展開 */
+.m-add-btn{ display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:8px 0 0; padding:0 16px; border:1px dashed var(--card-border); border-radius:14px; background:none; color:var(--btn-primary); font:inherit; font-size:14.5px; font-weight:700; text-align:left; cursor:pointer; }
+.m-add-btn .sb-ico{ width:18px; height:18px; }
+.m-add-btn:hover{ background:color-mix(in srgb, var(--btn-primary) 5%, transparent); }
+.m-add-btn:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+.m-add{ display:grid; gap:6px; margin-top:8px; padding:14px 16px; border:1px solid var(--card-border); border-radius:14px; background:var(--card); }
+.m-add-label{ font-size:14.5px; font-weight:700; color:var(--ink); }
+.m-add-hint{ margin:0; font-size:12.5px; line-height:1.5; color:var(--ink-soft); }
+.m-add-row{ display:flex; gap:8px; margin-top:4px; }
+.m-add-row input{ flex:1; min-width:0; min-height:44px; box-sizing:border-box; padding:0 12px; border:1px solid var(--card-border); border-radius:10px; background:var(--card); color:var(--ink); font:inherit; font-size:15px; outline:2px solid transparent; outline-offset:1px; }
+.m-add-row input:focus-visible{ outline-color:var(--btn-primary); }
+.m-add-row .sbs-btn{ min-height:44px; margin:0; white-space:nowrap; }
+.m-add-err{ min-height:1lh; margin:0; font-size:12.5px; color:var(--negative-text); }
+.m-add-err:empty{ min-height:0; }
+@media (max-width: 380px){ .m-add-row{ flex-wrap:wrap; } .m-add-row input{ flex-basis:100%; } }
+
+/* 寬螢幕：限制寬度，不要整排拉長 */
+@media (min-width: 900px){
+  .m-main{ max-width:720px; margin-inline:auto; }
+}

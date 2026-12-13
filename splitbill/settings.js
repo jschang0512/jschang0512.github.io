@@ -225,60 +225,27 @@ if(backBtn){
   let myGroups = [];
   async function renderSettingsGroupSection(){
     const sel = document.getElementById("settingsGroupSelect");
-    const inviteInp = document.getElementById("settingsInviteCode");
     if(!sel || !myMember) return;
-    const { data } = await sb.from("members").select("group_id, groups(name, invite_code, created_by)").eq("user_id", currentUser.id).is("left_at", null);
+    const { data } = await sb.from("members").select("group_id, groups(name, created_by)").eq("user_id", currentUser.id).is("left_at", null);
     myGroups = data || [];
     sel.innerHTML = myGroups.map(r =>
       `<option value="${r.group_id}"${r.group_id === myMember.group_id ? " selected" : ""}>${escapeHtml((r.groups && r.groups.name) || "?")}</option>`
     ).join("");
     enhanceSelect(sel);
     const activeRow = myGroups.find(r => r.group_id === myMember.group_id);
-    if(inviteInp) inviteInp.value = (activeRow && activeRow.groups && activeRow.groups.invite_code) || "";
     const nameInp = document.getElementById("settingsGroupName");
     if(nameInp) nameInp.value = (activeRow && activeRow.groups && activeRow.groups.name) || "";
 
     const isCreator = !!(activeRow && activeRow.groups && activeRow.groups.created_by === currentUser.id);
-    // 管理員（group_admins）也能管理成員；刪除群組還是只有建立者
-    let isAdmin = isCreator;
-    if(!isAdmin && myMember){
-      const { data: adm } = await sb.from("group_admins").select("user_id").eq("group_id", myMember.group_id).eq("user_id", currentUser.id).maybeSingle();
-      isAdmin = !!adm;
-    }
-    const manageSection = document.getElementById("groupManageSection");
-    if(manageSection) manageSection.classList.toggle("hidden", !isAdmin);
+    // 刪除群組只有建立者；成員管理在 /group/members.html
     const deleteGroupRow = document.getElementById("deleteGroupBtn");
     if(deleteGroupRow) deleteGroupRow.classList.toggle("hidden", !isCreator);
-    if(isAdmin) await renderGroupMemberManageList();
-  }
-
-  async function renderGroupMemberManageList(){
-    const list = document.getElementById("groupMemberManageList");
-    if(!list || !myMember) return;
-    const { data } = await sb.from("members").select("id,name,avatar_url").eq("group_id", myMember.group_id).is("left_at", null).order("name");
-    const others = (data || []).filter(m => m.id !== myMember.id);
-    if(!others.length){
-      list.innerHTML = `<p class="filter-hint">${t("settings.noOtherMembers")}</p>`;
-      return;
+    const countEl = document.getElementById("membersPageCount");
+    if(countEl){
+      const { count } = await sb.from("members").select("id", { count: "exact", head: true }).eq("group_id", myMember.group_id)
+        .is("left_at", null).is("account_deleted_at", null).is("merged_into", null);
+      countEl.textContent = count ? t("settings.membersCount", { n: count }) : "";
     }
-    list.innerHTML = others.map(m => `
-      <div class="check-pill member-manage-pill">
-        ${renderAvatarHTML(m, "avatar-xs")}
-        <span class="check-pill-name" title="${escapeHtml(memberById[m.id] || m.name)}">${escapeHtml(memberById[m.id] || m.name)}</span>
-        <button type="button" class="member-remove-btn" data-id="${m.id}" data-name="${escapeHtml(memberById[m.id] || m.name)}" title="${t("settings.delete")}">✕</button>
-      </div>
-    `).join("");
-    list.querySelectorAll(".member-remove-btn").forEach(btn=>{
-      btn.addEventListener("click", async ()=>{
-        const msg = document.getElementById("groupMemberManageMsg");
-        const ok = await sbConfirm(t("settings.removeMemberConfirm", { name: btn.dataset.name }));
-        if(!ok) return;
-        const { error } = await sb.rpc("remove_member", { p_member_id: btn.dataset.id });
-        if(error){ msg.textContent = t("settings.msg.removeMemberFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
-        msg.textContent = t("settings.msg.memberRemoved"); msg.className = "msg ok";
-        await renderGroupMemberManageList();
-      });
-    });
   }
 
   const settingsGroupSelect = document.getElementById("settingsGroupSelect");
@@ -308,58 +275,6 @@ if(backBtn){
       msg.textContent = t("common.updated"); msg.className = "msg ok";
       await renderSettingsGroupSection();
     });
-  }
-
-  const copyInviteCodeBtn = document.getElementById("copyInviteCodeBtn");
-  const inviteInp = document.getElementById("settingsInviteCode");
-  async function doCopyInviteCode(){
-    const msg = document.getElementById("copyInviteCodeMsg");
-    if(!inviteInp || !inviteInp.value) return;
-    try{
-      await navigator.clipboard.writeText(inviteInp.value);
-      msg.textContent = ""; msg.className = "msg";
-      // 按鈕本身變成「✓ 已複製」一下，不另外多一行字
-      if(copyInviteCodeBtn){
-        clearTimeout(doCopyInviteCode.t);
-        copyInviteCodeBtn.classList.add("is-done");
-        copyInviteCodeBtn.innerHTML = sbIcon("check") + "<span>" + t("common.copiedShort") + "</span>";
-        const live = document.getElementById("copyInviteCodeLive"); if(live) live.textContent = t("settings.msg.copiedInviteCode");
-        doCopyInviteCode.t = setTimeout(()=>{ copyInviteCodeBtn.classList.remove("is-done"); copyInviteCodeBtn.textContent = t("common.copy"); }, 1800);
-      }
-    }catch(e){
-      inviteInp.select();
-      msg.textContent = t("settings.msg.copyFailedSelected"); msg.className = "msg error";
-    }
-  }
-  if(copyInviteCodeBtn) copyInviteCodeBtn.addEventListener("click", doCopyInviteCode);
-  if(inviteInp) inviteInp.addEventListener("click", doCopyInviteCode);
-  // 整列點哪裡都複製（邀請碼本身也是）
-  const inviteCodeRow = document.getElementById("inviteCodeRow");
-  if(inviteCodeRow) inviteCodeRow.addEventListener("click", (e)=>{ if(!e.target.closest("button, .msg")) doCopyInviteCode(); });
-
-  // ---------- 邀請碼 QR code：掃了直接開登入頁，帶著 ?join= 邀請碼，
-  // 對方登入/註冊完、發現自己沒有群組時會自動幫他把邀請碼填好。----------
-  const qrModal = document.getElementById("qrModal");
-  const qrModalOpenBtn = document.getElementById("qrModalOpenBtn");
-  const qrModalCloseBtn = document.getElementById("qrModalCloseBtn");
-  let qrRendered = false;
-  if(qrModalOpenBtn && qrModal){
-    qrModalOpenBtn.addEventListener("click", ()=>{
-      qrModal.classList.add("show");
-      if(!qrRendered){
-        const code = document.getElementById("settingsInviteCode").value;
-        const container = document.getElementById("inviteQrCanvas");
-        if(code && container && typeof QRCode !== "undefined"){
-          // 掃了開群組首頁：還沒登入的人登入或註冊後，邀請碼已經填好
-          const joinUrl = new URL("/group/index.html", location.origin).href + "?join=" + encodeURIComponent(code);
-          new QRCode(container, { text: joinUrl, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
-          qrRendered = true;
-        }
-      }
-    });
-  }
-  if(qrModalCloseBtn && qrModal){
-    qrModalCloseBtn.addEventListener("click", ()=> qrModal.classList.remove("show"));
   }
 
   const createGroupModal = document.getElementById("createGroupModal");
@@ -1448,15 +1363,6 @@ if(backBtn){
       update();
     });
 
-    // 邀請碼：只顯示代碼，整列點了就複製
-    const inviteInpEl = document.getElementById("settingsInviteCode");
-    if(inviteInpEl) watch(inviteInpEl, v => mirror("settingsInviteCode", v));
-    const inviteRow = document.getElementById("inviteCodeRow");
-    if(inviteRow) inviteRow.addEventListener("click", (e)=>{
-      if(e.target.closest("#copyInviteCodeBtn, .msg")) return;
-      const copyBtn = document.getElementById("copyInviteCodeBtn");
-      if(copyBtn) copyBtn.click();
-    });
 
   // 收款帳戶：清單裡有任何變動（打字、換銀行、新增、刪除、拖曳）才出現儲存
     const bar = document.querySelector(".sbs-savebar[data-dirty]");
@@ -1818,7 +1724,6 @@ if(backBtn){
       // 其餘背景資料並行載入，不阻塞主畫面
       Promise.allSettled([
         renderSettingsGroupSection(),
-        window.sbClaim ? window.sbClaim.renderSettings() : null,
         renderLinkedIdentities(),
         updateNotifyBtnState(),
         (async ()=>{
