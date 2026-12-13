@@ -115,6 +115,19 @@
     const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
     return m < 1 ? T("act.now") : m < 60 ? T("act.min", { n: m }) : m < 1440 ? T("act.hour", { n: Math.floor(m / 60) }) : T("act.day", { n: Math.floor(m / 1440) });
   }
+  // 依日期分組：今天、昨天、12/10（四）；今天的照舊寫「幾分鐘前」，之前的寫幾點幾分
+  function dayKey(d){ return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+  function actDay(iso){
+    const d = new Date(iso), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    if(dayKey(d) === dayKey(now)) return T("act.today");
+    if(dayKey(d) === dayKey(y)) return T("act.yesterday");
+    return d.toLocaleDateString(document.documentElement.lang || "zh-Hant", { month: "numeric", day: "numeric", weekday: "short" });
+  }
+  function actTime(iso){
+    const d = new Date(iso);
+    if(dayKey(d) === dayKey(new Date())) return ago(iso);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
   function actMoney(amount, code){
     const c = typeof CURRENCIES !== "undefined" ? CURRENCIES.find((x)=> x.code === code) : null;
     return (c ? c.symbol : (code || "") + " ") + (typeof formatAmt === "function" ? formatAmt(Number(amount) || 0) : String(amount));
@@ -149,10 +162,16 @@
         : a.t === "poll" ? "/group/poll.html?id=" + enc(a.id) : null;
       const url = p && typeof p.avatar_url === "string" && /^https:\/\//.test(p.avatar_url) ? p.avatar_url : "";
       const av = h("span", { class: "g-act-av", "data-c": tintOf(who), "aria-hidden": "true" }, url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : initials(who));
-      const side = h("span", { class: "g-act-side" }, a.amount != null ? h("span", { class: "g-act-amt", text: actMoney(a.amount, a.currency) }) : null, h("time", { datetime: a.at, text: ago(a.at) }));
+      const side = h("span", { class: "g-act-side" }, a.amount != null ? h("span", { class: "g-act-amt", text: actMoney(a.amount, a.currency) }) : null, h("time", { datetime: a.at, title: new Date(a.at).toLocaleString(document.documentElement.lang || "zh-Hant"), text: actTime(a.at) }));
       const body = [av, h("span", { class: "g-act-txt" }, ...actLine(T(key), vars)), side];
-      return h("li", null, href ? h("a", { class: "g-act-row", href }, ...body) : h("div", { class: "g-act-row" }, ...body));
+      const li = h("li", null, href ? h("a", { class: "g-act-row", href }, ...body) : h("div", { class: "g-act-row" }, ...body));
+      li.dataset.day = actDay(a.at);
+      return li;
     }).filter(Boolean);
+    // 換日的地方插一個小標（今天／昨天／日期）
+    for(let i = rows.length - 1; i >= 0; i--){
+      if(i === 0 || rows[i].dataset.day !== rows[i - 1].dataset.day) rows.splice(i, 0, h("li", { class: "g-act-day", text: rows[i].dataset.day }));
+    }
     $("actList").replaceChildren(...(rows.length ? rows : [h("li", { class: "g-empty is-quiet" },
       h("span", { class: "g-empty-ico", "aria-hidden": "true" }, ico("clock")),
       h("span", { class: "g-empty-txt" }, h("b", { text: T("act.empty") }), h("small", { text: T("empty.actText") })))]));
@@ -647,12 +666,7 @@
   function start(){
     setupNewTrip();
     setupQuickAdd();
-    $("logoutBtn").addEventListener("click", async ()=>{
-      $("logoutBtn").disabled = true;
-      clearCaches();
-      try{ localStorage.removeItem("sb_login_time"); if(sb) await sb.auth.signOut(); }catch(e){}
-      location.reload();
-    });
+    // 登出在「群組與帳號設定 › 帳號」最下面（首頁不放，免得電腦版孤零零一個紅字）
     document.addEventListener("click", (e)=>{
       if(!e.target.closest(".g-trip-row")) document.querySelectorAll(".g-menu").forEach((m)=>{ m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); });
     });

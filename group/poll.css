@@ -303,3 +303,9 @@ html body .p-evlink{ margin-bottom:12px; }
 html body .p-main > .sbf-toolbar{ justify-content:flex-end; margin:0 2px 12px; }
 html body .p-main > .sbf-toolbar .sbf-primary{ text-decoration:none; }
 html body .p-main > .sbf-toolbar .sbf-primary .sb-ico{ width:18px; height:18px; }
+
+/* 已結束的投票：先列 3 個，「顯示全部」在清單下面 */
+html body .p-more{ display:block; min-height:44px; margin:6px 0 0 auto; padding:0 14px; border:0; border-radius:999px; background:none; color:var(--ink-soft); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+html body .p-more::after{ content:" ›"; }
+html body .p-more:hover{ color:var(--ink); background:color-mix(in srgb, var(--line) 45%, transparent); }
+html body .p-more:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }

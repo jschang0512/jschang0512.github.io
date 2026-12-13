@@ -785,9 +785,11 @@ await test('group home: recent activity lists who did what', async () => {
     await p.waitForSelector('#actList .g-act-row', { timeout: 15000 });
     const st = await p.evaluate(() => ({
       act: [...document.querySelectorAll('#actList .g-act-row')].map((a) => [a.querySelector('.g-act-txt').textContent, a.getAttribute('href'), a.querySelector('time').textContent]),
+      days: [...document.querySelectorAll('#actList .g-act-day')].map((d) => d.textContent),
       amt: (document.querySelector('#actList .g-act-amt') || {}).textContent, more: document.getElementById('actMore').hidden, sec: document.getElementById('actSec').hidden }));
     ok(!st.sec && st.act.length === 3 && st.act[0][0] === '乙 記了「晚餐」' && st.act[0][1] === '/splitbill/currency.html?c=TWD&openExpense=x1' && st.act[0][2] === '5 分鐘前', 'expense line: ' + JSON.stringify(st.act[0]));
-    ok(st.act[1][0] === '丙 報名「燒肉」' && st.act[1][2] === '3 小時前' && st.act[2][0] === '甲 發起投票「吃哪家」' && st.act[2][1] === '/group/poll.html?id=p1' && st.act[2][2] === '2 天前', 'join and poll lines: ' + JSON.stringify(st.act));
+    ok(st.act[1][0] === '丙 報名「燒肉」' && /^(3 小時前|\d\d:\d\d)$/.test(st.act[1][2]) && st.act[2][0] === '甲 發起投票「吃哪家」' && st.act[2][1] === '/group/poll.html?id=p1' && /^\d\d:\d\d$/.test(st.act[2][2]), 'join and poll lines: ' + JSON.stringify(st.act));
+    ok(st.days[0] === '今天' && st.days.length >= 2 && st.days.length <= 3 && !st.days.includes('今天', 1), 'grouped by day: ' + JSON.stringify(st.days));
     ok(/1,200/.test(st.amt || '') && st.more, 'amount shown, no "more" for three: ' + JSON.stringify(st));
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.close(); }

@@ -7,6 +7,40 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1028",
+    date: "2026-12-13",
+    "zh-Hant": [
+      "活動頁可以切換成月曆：有活動的日子有點，點一天只看那天的活動",
+      "活動卡「⋯」裡多了「分享」，可以直接傳到 LINE 或複製連結",
+      "最近動態依日期分成「今天、昨天、日期」",
+      "活動的報名頭像跟群組首頁同一個樣子",
+      "登出移到「群組與帳號設定 › 帳號」最下面",
+      "月曆上點沒有活動的日子，可以直接「在這天開活動」",
+      "投票頁的「已結束」先列最近 3 個，其餘按「顯示全部」",
+      "深色模式下月曆和選單的顏色更清楚"
+    ],
+    "ja": [
+      "イベントをカレンダー表示に切り替え可能に。イベントがある日に点が付き、日付をタップでその日だけ表示",
+      "イベントカードの「⋯」に「共有」を追加。LINE に送ったりリンクをコピーできます",
+      "最近のアクティビティを「今日・昨日・日付」で区切って表示",
+      "イベント参加者のアイコンをグループのホームと同じデザインに",
+      "ログアウトは「グループとアカウント設定 › アカウント」の一番下に移動",
+      "カレンダーでイベントのない日をタップすると、その日にイベントを作成できます",
+      "終了した投票は最新 3 件だけ表示し、残りは「すべて表示」で",
+      "ダークモードでカレンダーとメニューが見やすく"
+    ],
+    "en": [
+      "Events can switch to a calendar: days with events get a dot, tap a day to see just that day",
+      "The event “⋯” menu has Share, to send it to LINE or copy the link",
+      "Recent activity is grouped into Today, Yesterday and earlier dates",
+      "Event sign-up avatars now match the group home",
+      "Log out moved to the bottom of Group & account settings › Account",
+      "Tap an empty day in the calendar to start an event on that day",
+      "Finished polls show the latest 3, with “Show all” for the rest",
+      "Calendar and menu colors are clearer in dark mode"
+    ]
+  },
+  {
     version: "1027",
     date: "2026-12-13",
     "zh-Hant": [

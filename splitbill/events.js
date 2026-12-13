@@ -40,6 +40,20 @@
       : { main: money(e.currency, e.fee_amount), unit: t("events.totalSplit") };
   }
 
+  // 報名頭像：跟群組首頁、投票頁同一個樣子（淡色底、名字前兩個字，有照片用照片）
+  const TINTS = ["indigo", "blue", "teal", "green", "orange", "pink"];
+  function tintOf(nm){ let n = 0; for(const c of String(nm || "")) n = (n * 31 + c.codePointAt(0)) >>> 0; return TINTS[n % TINTS.length]; }
+  function initials(nm){
+    const s = String(nm || "?").trim();
+    if(/^[A-Za-z]/.test(s)){ const w = s.split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : s.slice(0, 2)).toUpperCase(); }
+    return Array.from(s).slice(0, 2).join("");
+  }
+  function faceHTML(m){
+    const nm = memberById[m.id] || m.nickname || m.name || "?";
+    const url = typeof m.avatar_url === "string" && /^https:\/\//.test(m.avatar_url) ? m.avatar_url : "";
+    return `<span class="ev-av" data-c="${tintOf(nm)}" role="img" aria-label="${escapeHtml(nm)}" title="${escapeHtml(nm)}">${url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span aria-hidden="true">${escapeHtml(initials(nm))}</span>`}</span>`;
+  }
+
   function cardHTML(e){
     const attendees = going(e.id);
     const mine = regs.find(r => r.event_id === e.id && r.member_id === myMember.id);
@@ -58,10 +72,10 @@
       : isGoing ? t("events.youreIn") : "";
     const stateCls = isGoing && open && !expired && !full ? " is-in" : "";
     const count = e.capacity ? t("events.countOf", { n: attendees.length, max: e.capacity }) : t("events.count", { n: attendees.length });
-    const faces = attendees.map(r => renderAvatarHTML(memberRows.find(x => x.id === r.member_id) || { id: r.member_id, name: memberById[r.member_id] || "?" }, "avatar-md")).join("");
+    const faces = attendees.map(r => faceHTML(memberRows.find(x => x.id === r.member_id) || { id: r.member_id, name: memberById[r.member_id] || "?" })).join("");
     const organizer = memberById[e.created_by] || "?";
     const mapUrl = e.location ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(e.location) : "";
-    return `<article class="ev-card${open ? "" : " is-over"}" data-id="${e.id}">
+    return `<article class="ev-card${open ? "" : " is-over"}" data-id="${e.id}" data-date="${escapeHtml(e.event_date)}">
       <div class="ev-head">
         <div class="ev-date">
           <span>${escapeHtml(date.toLocaleDateString(locale(), { month: "short" }))}</span>
@@ -79,6 +93,7 @@
             <button type="button" class="ev-more-btn" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(t("events.moreActions", { title: e.title }))}"><span class="sb-ico" style="--ico:var(--ico-more)" aria-hidden="true"></span></button>
             <div class="ev-menu" role="menu" hidden>
               <button type="button" role="menuitem" data-act="calendar"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span>${escapeHtml(t("events.addToCalendar"))}</button>
+              <button type="button" role="menuitem" data-act="share"><span class="sb-ico" style="--ico:var(--ico-share)" aria-hidden="true"></span>${escapeHtml(t("events.share"))}</button>
               ${isOrganizer ? `<button type="button" role="menuitem" data-act="close"><span class="sb-ico" style="--ico:var(--ico-receipt)" aria-hidden="true"></span>${escapeHtml(t("events.closeTitle"))}</button>
               <button type="button" role="menuitem" data-act="edit"><span class="sb-ico" style="--ico:var(--ico-pencil)" aria-hidden="true"></span>${escapeHtml(t("common.edit"))}</button>
               <button type="button" role="menuitem" class="is-danger" data-act="cancel"><span class="sb-ico" style="--ico:var(--ico-x)" aria-hidden="true"></span>${escapeHtml(t("events.cancel"))}</button>` : ""}
@@ -142,7 +157,97 @@
     $("eventPast").classList.toggle("hidden", !past.length);
     $("eventPastTitle").textContent = t("events.pastCount", { n: past.length });
     mountLists();
+    renderCal();
   }
+
+  // ---------- 月曆檢視 ----------
+  // 「清單｜月曆」切換（記在這台裝置）。月曆模式：上面一個月曆，有活動的日子有點；
+  // 沒選日子時下面列這個月的活動，點一天就只列那天的，再點一次取消。
+  const cal = { view: "list", y: 0, m: 0, sel: null, moved: false };
+  try{ if(localStorage.getItem("ev-view") === "cal") cal.view = "cal"; }catch(e){}
+  const iso = (y, m, d) => y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  function setView(v){
+    cal.view = v;
+    try{ localStorage.setItem("ev-view", v); }catch(e){}
+    document.querySelectorAll("#eventView [data-view]").forEach(b => { const on = b.dataset.view === v; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", String(on)); });
+    renderCal();
+  }
+  function renderCal(){
+    const box = $("eventCal");
+    if(!box) return;
+    const on = cal.view === "cal";
+    box.hidden = !on;
+    document.body.classList.toggle("ev-cal-on", on);
+    document.querySelectorAll("#eventView [data-view]").forEach(b => { const v = b.dataset.view === cal.view; b.classList.toggle("is-on", v); b.setAttribute("aria-checked", String(v)); });
+    const cards = [...document.querySelectorAll("#eventList .ev-card, #eventPastList .ev-card")];
+    if(!on){
+      cards.forEach(c => { c.hidden = false; });
+      const pastN = events.filter(e => e.status !== "open").length;
+      $("eventPast").classList.toggle("hidden", !pastN);
+      $("eventPastTitle").textContent = t("events.pastCount", { n: pastN });
+      $("eventEmpty").classList.toggle("hidden", events.some(e => e.status === "open"));
+      return;
+    }
+    if(!cal.moved){
+      // 第一次打開：跳到下一個活動那個月（沒有就這個月）
+      const next = events.filter(e => e.status === "open").map(e => e.event_date).sort()[0];
+      const d = next ? parseDay(next) : new Date();
+      cal.y = d.getFullYear(); cal.m = d.getMonth();
+    }
+    const byDay = {};
+    events.forEach(e => { (byDay[e.event_date] = byDay[e.event_date] || []).push(e); });
+    const first = new Date(cal.y, cal.m, 1), days = new Date(cal.y, cal.m + 1, 0).getDate(), lead = first.getDay();
+    const todayIso = today(), prefix = iso(cal.y, cal.m, 1).slice(0, 8);
+    const wk = [...Array(7)].map((_, i) => new Date(2024, 0, 7 + i).toLocaleDateString(locale(), { weekday: "narrow" }));
+    let cells = "";
+    for(let i = 0; i < lead; i++) cells += `<span class="ev-cal-d is-pad" aria-hidden="true"></span>`;
+    for(let d = 1; d <= days; d++){
+      const k = iso(cal.y, cal.m, d), list = byDay[k] || [];
+      const cls = "ev-cal-d" + (k === todayIso ? " is-today" : "") + (k === cal.sel ? " is-sel" : "") + (list.length ? " has-ev" : "") + (list.length && list.every(e => e.status !== "open") ? " is-past" : "");
+      const label = parseDay(k).toLocaleDateString(locale(), { month: "long", day: "numeric", weekday: "long" }) + (list.length ? "：" + list.map(e => e.title).join("、") : "");
+      const canAdd = !list.length && k >= todayIso && !$("eventAddBtn").classList.contains("hidden");
+      cells += list.length || canAdd
+        ? `<button type="button" class="${cls}${list.length ? "" : " is-free"}" data-day="${k}" aria-pressed="${k === cal.sel}" aria-label="${escapeHtml(label)}"><b>${d}</b><i aria-hidden="true">${list.slice(0, 3).map(() => "<s></s>").join("")}</i></button>`
+        : `<span class="${cls}"><b>${d}</b><i aria-hidden="true"></i></span>`;
+    }
+    const inMonth = events.filter(e => e.event_date.startsWith(prefix));
+    box.innerHTML = `<div class="ev-cal-head">
+        <button type="button" class="ev-cal-nav" data-cal="-1" aria-label="${escapeHtml(t("events.calPrev"))}"><span class="sb-ico" style="--ico:var(--ico-chevron)" aria-hidden="true"></span></button>
+        <h2>${escapeHtml(first.toLocaleDateString(locale(), { year: "numeric", month: "long" }))}</h2>
+        <button type="button" class="ev-cal-nav" data-cal="1" aria-label="${escapeHtml(t("events.calNext"))}"><span class="sb-ico is-flip" style="--ico:var(--ico-chevron)" aria-hidden="true"></span></button>
+      </div>
+      <div class="ev-cal-wk" aria-hidden="true">${wk.map(w => `<span>${escapeHtml(w)}</span>`).join("")}</div>
+      <div class="ev-cal-grid">${cells}</div>
+      ${cal.sel && !byDay[cal.sel] ? `<button type="button" class="ev-cal-add" data-add="${cal.sel}"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span>${escapeHtml(t("events.calAddOn", { date: parseDay(cal.sel).toLocaleDateString(locale(), { month: "numeric", day: "numeric", weekday: "short" }) }))}</button>`
+        : inMonth.length ? "" : `<p class="ev-cal-none">${escapeHtml(t("events.calNone"))}</p>`}`;
+    const show = c => cal.sel ? c.dataset.date === cal.sel : c.dataset.date.startsWith(prefix);
+    cards.forEach(c => { c.hidden = !show(c); });
+    const pastShown = [...document.querySelectorAll("#eventPastList .ev-card")].filter(c => !c.hidden).length;
+    $("eventPast").classList.toggle("hidden", !pastShown);
+    $("eventPastTitle").textContent = t("events.pastCount", { n: pastShown });
+    if(pastShown && !document.querySelector("#eventList .ev-card:not([hidden])")) $("eventPast").open = true;
+    $("eventEmpty").classList.add("hidden");
+  }
+  if($("eventView")) $("eventView").addEventListener("click", ev => { const b = ev.target.closest("[data-view]"); if(b) setView(b.dataset.view); });
+  if($("eventCal")) $("eventCal").addEventListener("click", ev => {
+    const nav = ev.target.closest("[data-cal]");
+    if(nav){
+      const d = new Date(cal.y, cal.m + Number(nav.dataset.cal), 1);
+      cal.y = d.getFullYear(); cal.m = d.getMonth(); cal.sel = null; cal.moved = true;
+      renderCal();
+      $("eventCal").querySelector(`[data-cal="${nav.dataset.cal}"]`).focus();
+      return;
+    }
+    const add = ev.target.closest("[data-add]");
+    if(add){ fromPoll = null; openForm(null); $("evDate").value = add.dataset.add; refreshForm(); return; }
+    const day = ev.target.closest("[data-day]");
+    if(day){
+      cal.sel = cal.sel === day.dataset.day ? null : day.dataset.day; cal.moved = true;
+      renderCal();
+      const again = $("eventCal").querySelector(`[data-day="${day.dataset.day}"]`);
+      if(again) again.focus();
+    }
+  });
   // 「要帶什麼」：每張還開著的活動卡一份共用清單（../group/lists.js）。重畫卡片時把同一份搬回去，不重讀、不閃
   const listBoxes = {};
   function mountLists(){
@@ -211,6 +316,25 @@
       return;
     }
     load().catch(()=>{});
+  }
+
+  // ---------- 分享活動 ----------
+  // 手機用系統分享面板（LINE、訊息…）；不支援的瀏覽器就複製連結。連結打開會直接捲到這張卡。
+  async function shareEvent(e, btn){
+    const url = location.origin + "/group/events.html?open=" + encodeURIComponent(e.id);
+    const date = parseDay(e.event_date).toLocaleDateString(locale(), { month: "numeric", day: "numeric", weekday: "short" });
+    const text = t("events.shareText", { title: e.title, date }) + (e.location ? "\n" + e.location : "");
+    if(navigator.share){
+      try{ await navigator.share({ title: e.title, text, url }); }catch(err){}
+      return;
+    }
+    const card = btn.closest(".ev-card"), msg = card && card.querySelector("[data-msg]");
+    try{
+      await navigator.clipboard.writeText(text + "\n" + url);
+      if(msg){ msg.textContent = t("events.linkCopied"); msg.className = "msg success"; setTimeout(()=>{ if(msg.textContent === t("events.linkCopied")) msg.textContent = ""; }, 2500); }
+    }catch(err){
+      if(msg){ msg.textContent = url; msg.className = "msg"; }
+    }
   }
 
   // ---------- 加入行事曆 ----------
@@ -383,6 +507,7 @@
     if(act === "close") return openClose(e);
     if(act === "edit") return openForm(e);
     if(act === "calendar") return addToCalendar(e);
+    if(act === "share") return shareEvent(e, btn);
     if(act === "again") return openForm(null, e);
     if(act === "cancel"){
       if(!(await sbConfirm(t("events.cancelConfirm", { name: e.title })))) return;

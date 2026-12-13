@@ -173,3 +173,64 @@ html body #evCardPreview .ev-more{ display:none; }
 html body.ev-page .sbf-toolbar{ justify-content:flex-end; margin-bottom:12px; }
 /* 「要帶什麼」是卡片最後一列時，底下不要多留一截空白 */
 html body .ev-card > .ev-list-slot:has(+ .msg:empty:last-child) .ev-listbox:not([open]){ margin-bottom:-8px; }
+
+/* 報名頭像（2026-12）：跟群組首頁、投票頁同一個樣子——淡色底、名字前兩個字 */
+html body .ev-faces{ gap:4px; }
+html body .ev-av{ --g-c:var(--g-gray, #7C828D); display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; overflow:hidden; box-sizing:border-box;
+  border:2px solid var(--card); background:color-mix(in srgb, var(--g-c) 16%, var(--card)); color:color-mix(in srgb, var(--g-c) 72%, var(--ink));
+  font-size:12px; font-weight:700; letter-spacing:-.04em; white-space:nowrap; }
+html body .ev-av img{ width:100%; height:100%; object-fit:cover; }
+html body .ev-av[data-c="indigo"]{ --g-c:var(--g-indigo); } html body .ev-av[data-c="blue"]{ --g-c:var(--g-blue); } html body .ev-av[data-c="teal"]{ --g-c:var(--g-teal); }
+html body .ev-av[data-c="green"]{ --g-c:var(--g-green); } html body .ev-av[data-c="orange"]{ --g-c:var(--g-orange); } html body .ev-av[data-c="pink"]{ --g-c:var(--g-pink); }
+
+/* ---------- 月曆檢視（2026-12） ---------- */
+html body.ev-page .sbf-toolbar{ justify-content:space-between; }
+html body.ev-page .ev-view{ margin:0; }
+html body.ev-page .ev-view button{ white-space:nowrap; }
+html body .ev-cal{ margin:0 0 14px; padding:10px 12px 12px; border:1px solid var(--card-border); border-radius:18px; background:var(--card); }
+html body .ev-cal[hidden]{ display:none; }
+html body .ev-cal-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+html body .ev-cal-head h2{ margin:0; font-size:16px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; }
+html body .ev-cal-nav{ display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border:0; border-radius:50%; background:none; color:var(--ink-soft); cursor:pointer; transition:background-color .15s ease, color .15s ease; }
+html body .ev-cal-nav:hover{ background:color-mix(in srgb, var(--line) 55%, transparent); color:var(--ink); }
+html body .ev-cal-nav:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:0; }
+html body .ev-cal-nav .sb-ico{ width:18px; height:18px; }
+html body .ev-cal-nav .is-flip{ transform:scaleX(-1); }
+html body .ev-cal-wk, html body .ev-cal-grid{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); }
+html body .ev-cal-wk span{ padding:4px 0; text-align:center; font-size:11.5px; font-weight:600; color:var(--ink-soft); }
+html body .ev-cal-grid{ row-gap:2px; }
+html body .ev-cal-d{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; height:44px; margin:0; padding:0; border:0; border-radius:12px; background:none;
+  font:inherit; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+html body .ev-cal-d b{ font-size:14px; font-weight:500; line-height:1; }
+html body .ev-cal-d.is-today b{ color:var(--btn-primary); font-weight:800; }
+html body button.ev-cal-d{ color:var(--ink); cursor:pointer; transition:background-color .15s ease; }
+html body button.ev-cal-d b{ font-weight:700; }
+html body button.ev-cal-d:hover{ background:color-mix(in srgb, var(--btn-primary) 9%, transparent); }
+html body button.ev-cal-d:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:-2px; }
+html body .ev-cal-d i{ display:flex; gap:3px; height:5px; }
+html body .ev-cal-d s{ width:5px; height:5px; border-radius:50%; background:var(--btn-primary); }
+html body .ev-cal-d.is-past s{ background:var(--ink-soft); opacity:.6; }
+html body button.ev-cal-d.is-sel{ background:var(--btn-primary); color:#fff; }
+html body button.ev-cal-d.is-sel b{ color:#fff; }
+html body button.ev-cal-d.is-sel s{ background:#fff; opacity:1; }
+html body .ev-cal-none{ margin:8px 0 2px; text-align:center; font-size:13.5px; color:var(--ink-soft); }
+html body .ev-card[hidden]{ display:none; }
+/* 月曆上沒活動的未來日期：可以點，點了下面出現「在這天開活動」 */
+html body button.ev-cal-d.is-free{ color:var(--ink-soft); }
+html body button.ev-cal-d.is-free b{ font-weight:500; }
+html body button.ev-cal-d.is-free.is-sel{ color:#fff; }
+html body .ev-cal-add{ display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; margin:10px 0 0; padding:0 14px; border:1.5px dashed color-mix(in srgb, var(--btn-primary) 45%, var(--card-border)); border-radius:12px;
+  background:none; color:var(--btn-primary); font:inherit; font-size:14.5px; font-weight:700; cursor:pointer; }
+html body .ev-cal-add .sb-ico{ width:16px; height:16px; }
+html body .ev-cal-add:hover{ background:color-mix(in srgb, var(--btn-primary) 7%, transparent); }
+html body .ev-cal-add:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+/* 深色模式：紫色字提亮到看得清楚；「清單｜月曆」選中的那格跟上面「活動｜投票」一樣是亮一階 */
+:root[data-theme="dark"] body .ev-cal-d.is-today b,
+:root[data-theme="dark"] body .ev-cal-add{ color:color-mix(in srgb, var(--btn-primary) 55%, #fff); }
+:root[data-theme="dark"] body .ev-cal-d s{ background:color-mix(in srgb, var(--btn-primary) 60%, #fff); }
+:root[data-theme="dark"] body button.ev-cal-d.is-sel s{ background:#fff; }
+:root[data-theme="dark"] body .ev-cal-add{ border-color:color-mix(in srgb, var(--btn-primary) 60%, var(--card-border)); }
+:root[data-theme="dark"] body .ev-view button.is-on{ background:color-mix(in srgb, var(--ink) 14%, var(--card)); box-shadow:0 1px 3px rgba(0,0,0,.4); }
+/* 今天：粗體加一圈細框，深色淺色都認得出來（今天沒活動時也是可以點的空白日） */
+html body .ev-cal-d.is-today:not(.is-sel){ box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--btn-primary) 55%, transparent); }
+html body .ev-cal-d.is-today b, html body button.ev-cal-d.is-free.is-today b{ font-weight:800; }

@@ -633,3 +633,9 @@ html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) > .g-sec{ marg
 html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) #newTripBtn{
   flex:1; justify-content:center; min-height:46px; margin:0; border:1.5px dashed var(--card-border); border-radius:14px; background:none; color:var(--ink-soft); font-size:14.5px; }
 html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) #newTripBtn:hover{ border-color:var(--btn-primary); color:var(--btn-primary); }
+
+/* 最近動態的日期小標（2026-12）：今天／昨天／12/10（四） */
+.g-act-list .g-act-day{ padding:10px 16px 4px; font-size:12px; font-weight:700; letter-spacing:.02em; color:var(--ink-soft); background:color-mix(in srgb, var(--line) 22%, transparent); }
+.g-act-list .g-act-day + li .g-act-row{ border-top:0; }
+.g-act-list li:not(:first-child).g-act-day{ border-top:1px solid var(--card-border); }
+.g-act-list > .g-act-day:first-child{ border-radius:15px 15px 0 0; }

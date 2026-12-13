@@ -658,8 +658,21 @@
     const sorted = window.GPoll.sort(data);
     const open = sorted.filter((p)=> p.open), done = sorted.filter((p)=> !p.open);
     const href = (p)=> "/group/poll.html?id=" + encodeURIComponent(p.id);
-    const section = (key, list)=> list.length ? h("section", null, h("h2", { class: "sbs-label", text: T(key, { n: list.length }) }),
-      h("div", { class: "sbs-list" }, h("ol", { class: "p-list" }, list.map((p)=> window.GPoll.row(p, href(p)))))) : null;
+    // 已結束的只先列最近 3 個（最新結束的在上面），其餘按「顯示全部」才展開
+    const section = (key, list, few)=>{
+      if(!list.length) return null;
+      const cut = few && list.length > few + 1 ? few : list.length;
+      const ol = h("ol", { class: "p-list" }, list.slice(0, cut).map((p)=> window.GPoll.row(p, href(p))));
+      const more = cut < list.length ? h("button", { type: "button", class: "p-more", "aria-expanded": "false", text: T("poll.showAllDone", { n: list.length }) }) : null;
+      if(more) more.addEventListener("click", ()=>{
+        const first = list.slice(cut).map((p)=> window.GPoll.row(p, href(p)));
+        ol.append(...first);
+        more.remove();
+        const link = first[0] && first[0].querySelector("a, button");
+        if(link) link.focus();
+      });
+      return h("section", null, h("h2", { class: "sbs-label", text: T(key, { n: list.length }) }), h("div", { class: "sbs-list" }, ol), more);
+    };
     // 「發起投票」放在清單上面，跟「活動」分頁的「開活動」同一個位置
     const newBtn = h("div", { class: "sbf-toolbar" }, h("a", { class: "sbf-primary", href: "/group/poll.html?new=1&g=" + encodeURIComponent(gid) }, ico("plus"), h("span", { text: T("poll.newShort") })));
     const tabs = $("pTabs");
@@ -668,7 +681,7 @@
       tabs ? null : window.GPoll.tabs("poll", gid),
       newBtn,
       !sorted.length ? h("div", { class: "p-empty" }, h("p", { class: "p-empty-t", text: T("poll.emptyTitle") }), h("p", { text: T("poll.emptyText") })) : null,
-      section("poll.openN", open), section("poll.doneN", done)].filter(Boolean));
+      section("poll.openN", open), section("poll.doneN", done, 3)].filter(Boolean));
     window.GPoll.snap.save("polls", gid, main);
   }
 
