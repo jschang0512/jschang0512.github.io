@@ -772,6 +772,61 @@ await test('group home: a first visit shows the page outline; an empty group get
   } finally { await p.close(); }
 });
 
+await test('members page: invite code, invite links, roles and creator-only actions', async () => {
+  const server = pollServer();
+  const calls = [];
+  const links = [{ token: 'tok111111111', created_by_name: '乙', mine: false, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 3 * 86400000).toISOString(), max_uses: 1, uses: 0 }];
+  const group = { id: 'g1', name: '美食殿堂', invite_code: 'ab12cd34', created_by: 'u1' };
+  server.rest = {
+    groups: () => group,
+    members: () => [{ id: 'm1', name: '甲', user_id: 'u1', left_at: null, merged_into: null }, { id: 'm2', name: '乙', user_id: 'u2', left_at: null, merged_into: null },
+      { id: 'm3', name: '丙', user_id: 'u3', left_at: null, merged_into: null }, { id: 'm4', name: '丁', user_id: null, left_at: null, merged_into: null },
+      { id: 'm5', name: '戊', user_id: 'u5', left_at: '2026-01-01T00:00:00Z', merged_into: null }],
+    group_admins: () => [{ user_id: 'u2' }],
+    events: () => [], event_registrations: () => []
+  };
+  server.bal = [{ member_id: 'm3', currency: 'TWD', balance: -300 }];
+  Object.assign(server.rpc, {
+    list_invite_links: () => links,
+    create_invite_link: (b) => { calls.push(['create', b]); links.unshift({ token: 'new222222222', created_by_name: '甲', mine: true, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), max_uses: null, uses: 0 }); return 'new222222222'; },
+    reset_invite_code: () => { calls.push(['reset']); return 'zz99yy88'; },
+    remove_member: () => ({ __error: 'this member still has an unsettled balance' }),
+    get_member_payment_accounts: () => []
+  });
+  const p = await openStubbed('/group/members.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('.m-list .m-row', { timeout: 15000 });
+    let st = await p.evaluate(() => ({
+      code: document.querySelector('.m-code').textContent,
+      rows: [...document.querySelectorAll('.m-list .m-name')].map((n) => n.textContent),
+      links: document.querySelectorAll('.m-link').length,
+      left: document.querySelector('.m-left summary').textContent,
+      owes: document.querySelector('.m-sub .is-owes')?.textContent }));
+    ok(st.code === 'ab12cd34' && st.rows.length === 4 && /甲你建立者/.test(st.rows[0]) && /乙管理員/.test(st.rows[1]) && /丁還沒註冊/.test(st.rows[3]), 'members and roles: ' + JSON.stringify(st));
+    ok(st.links === 1 && /1/.test(st.left) && /300/.test(st.owes || ''), 'links, left and balance: ' + JSON.stringify(st));
+    // 開一條 1 天、只能用一次的連結
+    await p.click('.m-link-toggle');
+    await p.click('.m-days [role=radio]:first-child');
+    await p.check('#mOnce');
+    await p.click('.m-go');
+    await p.waitForSelector('.m-made input');
+    const made = await p.inputValue('.m-made input');
+    ok(/\/group\/index\.html\?join=new222222222$/.test(made) && JSON.stringify(calls[0]) === JSON.stringify(['create', { p_group_id: 'g1', p_days: 1, p_once: true }]), 'link made: ' + made + ' ' + JSON.stringify(calls));
+    // 建立者打開丙：設為管理員、轉讓建立者、移出群組；有欠款移不掉
+    await p.click('.m-list .m-row:nth-child(3) .m-head');
+    const acts = await p.evaluate(() => [...document.querySelectorAll('.m-row.is-open .m-act')].map((x) => x.textContent));
+    ok(acts.join('|') === '設為管理員|轉讓建立者|移出群組', 'creator actions: ' + acts.join('|'));
+    await p.click('.m-row.is-open .m-act.is-danger');
+    await p.click('#sbDialogActions button:last-child');
+    await p.waitForFunction(() => /結清/.test(document.getElementById('saved').textContent), null, { timeout: 5000 });
+    // 重設邀請碼
+    await p.click('[data-focus=reset]');
+    await p.click('#sbDialogActions button:last-child');
+    await p.waitForFunction(() => document.querySelector('.m-code').textContent === 'zz99yy88', null, { timeout: 5000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.close(); }
+});
+
 await test('group home: recent activity lists who did what', async () => {
   const server = pollServer();
   const now = Date.now();

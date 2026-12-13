@@ -20,12 +20,13 @@
   async function load(){
     const sb = window.sb, me = window.myMember;
     if(!sb || !me) return null;
-    const [memRes, claimRes, balRes, grpRes] = await Promise.all([
+    const [memRes, claimRes, balRes, grpRes, admRes] = await Promise.all([
       sb.from("members").select("id,name,nickname,user_id,left_at,avatar_url").eq("group_id", me.group_id),
       sb.from("member_claims").select("id,placeholder_id,claimant_id,status,created_at,decided_at").eq("group_id", me.group_id)
         .in("status", ["pending", "approved"]).order("created_at", { ascending: false }),
       sb.rpc("member_balances"),
-      sb.from("groups").select("created_by").eq("id", me.group_id).maybeSingle()
+      sb.from("groups").select("created_by").eq("id", me.group_id).maybeSingle(),
+      window.currentUser ? sb.from("group_admins").select("user_id").eq("group_id", me.group_id).eq("user_id", window.currentUser.id).maybeSingle() : Promise.resolve({ data: null })
     ]);
     if(memRes.error) return null;
     const members = memRes.data || [];
@@ -39,7 +40,8 @@
     const now = Date.now();
     const claims = (claimRes.data || []).filter(c => c.status === "pending" || (c.decided_at && now - new Date(c.decided_at).getTime() < UNDO_MS));
     const creatorId = grpRes.data && grpRes.data.created_by;
-    const isCreator = !!(creatorId && window.currentUser && creatorId === window.currentUser.id);
+    // 建立者或管理員都能同意認領
+    const isCreator = !!(creatorId && window.currentUser && creatorId === window.currentUser.id) || !!(admRes && admRes.data);
     const placeholders = members.filter(m => !m.user_id && !m.left_at).sort((a, b) => label(a).localeCompare(label(b)));
     return { me, byId, bal, claims, isCreator, hasCreator: !!creatorId, placeholders };
   }

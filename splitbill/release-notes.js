@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1029",
+    date: "2026-12-13",
+    "zh-Hant": [
+      "新的「成員」頁：從群組首頁的成員頭像進去，看得到每個人的應收應付、參加過幾次活動、收款帳戶",
+      "邀請連結：可以設 1、7、30 天到期，或只能用一次；用不到了可以撤銷",
+      "管理員可以重設邀請碼，舊的邀請碼和 QR Code 會立刻失效",
+      "建立者可以設定最多 3 位管理員，幫忙移出成員、同意認領",
+      "建立者可以把群組轉讓給別人；建立者退出時會優先交給管理員"
+    ],
+    "ja": [
+      "新しい「メンバー」ページ：グループのホームのメンバーアイコンから、各自の貸し借り・イベント参加回数・受取口座を確認できます",
+      "招待リンク：1・7・30日の期限や、1回限りに設定可能。不要になったら取り消せます",
+      "管理者は招待コードを再発行できます。古いコードとQRコードはすぐ使えなくなります",
+      "作成者は管理者を3人まで指定でき、メンバーを外したり引き継ぎを承認したりできます",
+      "作成者はグループを他の人に譲れます。作成者が退出すると管理者に優先して引き継がれます"
+    ],
+    "en": [
+      "New Members page: tap the member avatars on the group home to see everyone’s balance, events joined and payment accounts",
+      "Invite links: expire in 1, 7 or 30 days, or work only once; revoke them when you’re done",
+      "Admins can reset the invite code — the old code and QR code stop working right away",
+      "The owner can name up to 3 admins to help remove members and approve claims",
+      "The owner can transfer the group; if the owner leaves, an admin takes over first"
+    ]
+  },
+  {
     version: "1028",
     date: "2026-12-13",
     "zh-Hant": [

@@ -730,6 +730,7 @@ function removeFlashGuard(){
     if(msg.includes("unsettled balance")) return t("groupErr.unsettledBalance");
     if(msg.includes("invalid creation code")) return t("groupErr.invalidCreationCode");
     if(msg.includes("invalid invite code")) return t("groupErr.invalidInviteCode");
+    if(msg.includes("invite link expired")) return t("groupErr.inviteLinkExpired");
     if(msg.includes("already in this group")) return t("groupErr.alreadyInGroup");
     if(msg.includes("only the group creator")) return t("groupErr.onlyCreator");
     if(msg.includes("duplicate name in group")) return t("groupErr.duplicateNameInGroup");

@@ -214,6 +214,7 @@ if(backBtn){
     if(msg.includes("unsettled balance")) return t("groupErr.unsettledBalance");
     if(msg.includes("invalid creation code")) return t("groupErr.invalidCreationCode");
     if(msg.includes("invalid invite code")) return t("groupErr.invalidInviteCode");
+    if(msg.includes("invite link expired")) return t("groupErr.inviteLinkExpired");
     if(msg.includes("already in this group")) return t("groupErr.alreadyInGroup");
     if(msg.includes("only the group creator")) return t("groupErr.onlyCreator");
     if(msg.includes("duplicate name in group")) return t("groupErr.duplicateNameInGroup");
@@ -238,11 +239,17 @@ if(backBtn){
     if(nameInp) nameInp.value = (activeRow && activeRow.groups && activeRow.groups.name) || "";
 
     const isCreator = !!(activeRow && activeRow.groups && activeRow.groups.created_by === currentUser.id);
+    // 管理員（group_admins）也能管理成員；刪除群組還是只有建立者
+    let isAdmin = isCreator;
+    if(!isAdmin && myMember){
+      const { data: adm } = await sb.from("group_admins").select("user_id").eq("group_id", myMember.group_id).eq("user_id", currentUser.id).maybeSingle();
+      isAdmin = !!adm;
+    }
     const manageSection = document.getElementById("groupManageSection");
-    if(manageSection) manageSection.classList.toggle("hidden", !isCreator);
+    if(manageSection) manageSection.classList.toggle("hidden", !isAdmin);
     const deleteGroupRow = document.getElementById("deleteGroupBtn");
     if(deleteGroupRow) deleteGroupRow.classList.toggle("hidden", !isCreator);
-    if(isCreator) await renderGroupMemberManageList();
+    if(isAdmin) await renderGroupMemberManageList();
   }
 
   async function renderGroupMemberManageList(){
