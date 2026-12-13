@@ -271,8 +271,8 @@
   }
   // 分帳餘額：跟 Splitbill 側欄同一個算法（member_balances，自己這一列，每個幣別一個數字）
   function renderBalance(){
-    const el = $("balance"), hint = $("balanceHint");
-    if(!state.bal){ el.textContent = T("group.splitbill"); hint.textContent = T("group.splitbillHint"); return; }
+    const el = $("balance");
+    if(!state.bal){ el.textContent = T("group.splitbill"); return; }
     const cur = typeof CURRENCIES !== "undefined" ? CURRENCIES : [];
     const parts = state.bal.map((r)=>{
       const c = cur.find((x)=> x.code === r.currency);
@@ -281,7 +281,7 @@
       const fmt = (x)=> (c ? c.symbol : r.currency + " ") + (typeof formatAmt === "function" ? formatAmt(x) : x.toFixed(0));
       return { v, amt: fmt(Math.abs(v)), fmt, code: r.currency, dec: c && c.decimals === 0 ? 0 : 2 };
     }).filter(Boolean);
-    if(!parts.length){ shownBal = new Map(); el.textContent = T("group.settled"); hint.textContent = T("group.splitbillHint"); return; }
+    if(!parts.length){ shownBal = new Map(); el.textContent = T("group.settled"); return; }
     const pos = parts.filter((p)=> p.v > 0), neg = parts.filter((p)=> p.v < 0);
     // 大字：每個幣別一個數字，前面寫「應收／應付」，應收綠色、應付紅色
     const last = shownBal;
@@ -293,7 +293,6 @@
       if(from != null && from !== p.v && Math.sign(from) === Math.sign(p.v)) roll(n, Math.abs(from), Math.abs(p.v), p.fmt, p.dec);
       return h("span", { class: p.v > 0 ? "is-pos" : "is-neg" }, h("small", { text: p.v > 0 ? T("group.youGet") : T("group.youOwe") }), n);
     }));
-    hint.textContent = T("group.splitbillHint");
   }
 
   /* 行程：進行中、即將出發（近的在前）、沒有日期、已結束（近的在前） */

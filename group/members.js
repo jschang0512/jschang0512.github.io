@@ -194,8 +194,7 @@
     const reset = mine && isAdmin(mine) ? resetRow() : null;
     return h("section", { "aria-labelledby": "mInvite" },
       h("h2", { class: "sbs-label", id: "mInvite", text: T("members.invite") }),
-      h("div", { class: "sbs-list" }, codeRow, linkToggle, form, ...linkRows, reset),
-      h("p", { class: "sbs-foot", text: T("members.foot") }));
+      h("div", { class: "sbs-list" }, codeRow, linkToggle, form, ...linkRows, reset));
   }
 
   function linkForm(){

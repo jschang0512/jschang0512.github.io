@@ -2884,3 +2884,30 @@ function sbInitTabSwipe(){
   document.addEventListener("touchcancel", ()=>{ on = false; }, { passive: true });
 }
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", sbInitTabSwipe); else sbInitTabSwipe();
+
+// 群組頁左上角的返回鍵（.g-back）：從站內別的頁面點進來的，就回到上一頁（例如設定 → 成員 → 返回設定）；
+// 直接打開的（通知、書籤、主畫面捷徑、新分頁）沒有上一頁，才照 href 去群組首頁。
+// 能回上一頁時，按鈕的名稱也改成「返回」，不會說是「群組首頁」卻回到別的地方。
+(function initGroupBack(){
+  function canGoBack(){
+    try{
+      if(history.length < 2 || !document.referrer) return false;
+      const r = new URL(document.referrer);
+      return r.origin === location.origin && (r.pathname + r.search) !== (location.pathname + location.search);
+    }catch(e){ return false; }
+  }
+  function relabel(){
+    if(!canGoBack()) return;
+    document.querySelectorAll("a.g-back").forEach((a)=>{
+      a.setAttribute("data-i18n", "common.back");
+      if(typeof t === "function") a.textContent = t("common.back");
+    });
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", relabel); else relabel();
+  document.addEventListener("click", (e)=>{
+    const a = e.target.closest && e.target.closest("a.g-back");
+    if(!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !canGoBack()) return;
+    e.preventDefault();
+    history.back();
+  });
+})();

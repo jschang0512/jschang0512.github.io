@@ -1,5 +1,7 @@
 /* members.css — 群組成員頁：邀請（邀請碼、邀請連結、重設）＋成員清單（角色、應收應付、收款帳戶、管理動作） */
 .m-main > section + section, .m-main > section + details{ margin-top:6px; }
+/* 版面節奏（2026-12）：各區之間拉開，跟設定頁各區的間距差不多，不會讀成同一段 */
+.m-main > section + section{ margin-top:14px; }
 .m-code{ display:block; margin-top:3px; font-size:20px; font-weight:800; letter-spacing:.08em; word-spacing:.2em; font-variant-numeric:tabular-nums; color:var(--ink); }
 html body .sbs-btn.is-done{ color:var(--positive-text, #2E9D63); border-color:currentColor; }
 .m-btns{ display:flex; gap:6px; }
@@ -20,6 +22,11 @@ html body .m-go{ justify-self:start; text-decoration:none; }
 .m-made-btns .sb-ico, .m-btns .sb-ico{ width:15px; height:15px; }
 .m-link .m-link-url{ font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .m-link .sbs-body{ min-width:0; }
+/* 已建立的邀請連結是「邀請連結」底下的子項目：不用彩色方塊，只留灰色小圖示、底色淡一點、列矮一點，看得出是同一組 */
+html body .m-link{ min-height:0; padding-top:9px; padding-bottom:9px; background:color-mix(in srgb, var(--line) 16%, transparent); }
+html body .m-link > .sbs-ico[data-c]{ width:32px; height:22px; background:none; color:var(--ink-soft); }
+html body .m-link > .sbs-ico .sb-ico{ width:17px; height:17px; }
+html body .m-link .sbs-title{ font-size:14.5px; }
 
 /* 成員清單 */
 .m-list{ list-style:none; margin:0; padding:0; }

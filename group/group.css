@@ -92,7 +92,6 @@ html:not(.g-out) #loginScreen{ display:none; }
 .g-bill-amt small{ margin-right:3px; font-size:13px; font-weight:600; }
 .g-bill-amt .is-pos{ color:var(--positive-text); }
 .g-bill-amt .is-neg{ color:var(--negative-text); }
-html body .g-bill-card .sbs-hint{ margin-top:1px; }
 .g-go{ flex:none; font-size:22px; line-height:1; color:var(--ink-soft); }
 
 /* 小標右邊放一顆按鈕（＋ 新行程） */
@@ -213,7 +212,6 @@ html[data-theme="dark"] .g-head::before{ background:radial-gradient(closest-side
 .g-bill-amt{ font-size:18px; }
 .g-bill-amt .is-pos{ background:color-mix(in srgb, var(--positive-text) 10%, transparent); }
 .g-bill-amt .is-neg{ background:color-mix(in srgb, var(--negative-text) 9%, transparent); }
-html body .g-bill-card .sbs-hint{ margin-top:6px; }
 .g-sec .sbs-btn{ text-decoration:none; }
 
 /* ---------- 動畫：進來時一段一段浮上來；進度圈慢慢填滿；按下去有回饋 ---------- */
@@ -639,3 +637,38 @@ html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) #newTripBtn:ho
 .g-act-list .g-act-day + li .g-act-row{ border-top:0; }
 .g-act-list li:not(:first-child).g-act-day{ border-top:1px solid var(--card-border); }
 .g-act-list > .g-act-day:first-child{ border-radius:15px 15px 0 0; }
+
+/* 「N 件等你」膠囊比小標高：用負邊距抵掉，標題列高度跟旁邊「分帳」一樣，兩欄小標同一條線 */
+.g-polls .sbs-label .g-todo{ margin-block:-3px; }
+
+/* ---------- 版面（2026-12，live 模式選定）：分帳置頂 ----------
+   電腦版（900px 以上）不再分三欄：分帳變成橫跨整列的寬條放在最上面（最常看的數字），
+   下面兩欄：左邊活動與投票、旅遊行程，右邊最近動態、設定。
+   只有一趟行程（已經是最上面的大卡）時，「＋ 新行程」緊接在大卡下面。 */
+.g-grid:has(.g-trips.is-solo){ grid-template-areas:"feat" "trips" "bill" "polls" "act" "set"; }
+html body.g-page .g-trips.is-solo:not(:has(.g-new:not([hidden]))) > .g-sec{ margin-top:10px; }
+@media (min-width: 900px){
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))), .g-grid:has(.g-trips.is-solo){
+    grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); column-gap:28px; grid-template-rows:auto auto auto auto 1fr;
+    grid-template-areas:"feat feat" "bill bill" "polls act" "trips act" "trips set"; }
+  .g-grid:has(.g-trips.is-solo){ grid-template-areas:"feat feat" "trips trips" "bill bill" "polls act" "polls set"; }
+  .g-grid:has(.g-trips.is-solo) .g-feat{ margin-bottom:0; }
+  .g-bill .g-bill-card{ padding:18px 22px; gap:16px; }
+  .g-bill .g-bill-amt{ display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 22px; }
+  .g-bill .g-amt-n{ font-size:24px; letter-spacing:-0.01em; }
+}
+
+/* 分帳寬條更醒目（2026-12，live 模式選定）：跟上面「下一趟」大卡同一套語言——斜向淡色漸層、圓角 20px；
+   應收用綠色，只有應付時換紅色；金額 30px 粗體，不再包膠囊底色 */
+.g-bill .g-bill-card.g-bill-card{ --g-c:var(--positive-text); gap:18px; padding:20px 24px; border-radius:20px;
+  border-color:color-mix(in srgb, var(--g-c) 30%, var(--card-border));
+  background:linear-gradient(135deg, color-mix(in srgb, var(--g-c) 14%, var(--card)) 0%, var(--card) 72%);
+  transition:transform .18s ease, box-shadow .18s ease; }
+.g-bill .g-bill-card.g-bill-card:has(.is-neg):not(:has(.is-pos)){ --g-c:var(--negative-text); }
+.g-bill .g-bill-card.g-bill-card:hover{ transform:translateY(-1px); box-shadow:0 10px 26px -14px color-mix(in srgb, var(--g-c) 55%, transparent); }
+.g-bill .g-bill-card.g-bill-card > .sbs-ico{ width:46px; height:46px; border-radius:13px; }
+.g-bill .g-bill-card .g-bill-amt.g-bill-amt{ gap:4px 26px; }
+.g-bill .g-bill-card .g-bill-amt > span{ padding:0; background:none; gap:6px; }
+.g-bill .g-bill-card .g-bill-amt .g-amt-n{ font-size:30px; font-weight:800; letter-spacing:-0.015em; }
+.g-bill .g-bill-card .g-go{ color:var(--g-c); }
+@media (prefers-reduced-motion: reduce){ .g-bill .g-bill-card.g-bill-card:hover{ transform:none; } }

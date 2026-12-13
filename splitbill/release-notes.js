@@ -7,6 +7,28 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1031",
+    date: "2026-12-14",
+    "zh-Hant": [
+      "群組首頁在電腦上改成「分帳置頂」：分帳變成整條寬條放在最上面，應收是綠色、應付是紅色，數字更大",
+      "左上角的返回鍵會回到你剛才的頁面（例如從設定進成員頁，返回就回設定）；直接打開的頁面才回群組首頁",
+      "只有一趟行程時，「新行程」按鈕緊接在行程卡片下面",
+      "成員頁的邀請連結排在「邀請連結」底下，看得出是同一組；各區間距拉開，比較好讀"
+    ],
+    "ja": [
+      "パソコンのグループホームは「割り勘を一番上に」：割り勘が横長の帯になり、受け取りは緑・支払いは赤で、金額も大きく表示",
+      "左上の戻るボタンは直前のページに戻ります（設定からメンバーページを開いたら設定へ）。直接開いたページだけグループホームへ",
+      "旅行が1つだけのときは「新しい旅行」ボタンを旅行カードのすぐ下に",
+      "メンバーページの招待リンクは「招待リンク」の下にまとめて表示。セクションの間隔も広げて読みやすく"
+    ],
+    "en": [
+      "On computers, the group home now puts Split bill first: a full-width band at the top, green when you’re owed and red when you owe, with bigger numbers",
+      "The back button now returns to the page you came from (e.g. Settings → Members → back to Settings); pages opened directly still go to the group home",
+      "With only one trip, the New trip button sits right under the trip card",
+      "Invite links on the Members page now sit under “Invite link” as one group, with more space between sections"
+    ]
+  },
+  {
     version: "1030",
     date: "2026-12-14",
     "zh-Hant": [

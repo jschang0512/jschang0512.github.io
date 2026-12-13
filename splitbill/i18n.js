@@ -1071,7 +1071,6 @@ const I18N = {
     "nav.group": "群組",
     "group.eyebrow": "群組管理",
     "group.splitbill": "分帳",
-    "group.splitbillHint": "記帳、拆帳、看誰欠誰",
     "group.settled": "已結清",
     "group.youGet": "你應收",
     "group.youOwe": "你應付",
@@ -1117,6 +1116,7 @@ const I18N = {
     "group.addExpense": "記一筆",
     "group.settingsAll": "群組與帳號設定",
     "poll.homeTitle": "投票",
+    "common.back": "返回",
     "members.addPh": "新增還沒註冊的成員",
     "members.removePh": "刪除這個成員",
     "settings.membersRowHint": "邀請碼、QR Code、還沒註冊的成員",
@@ -1156,7 +1156,6 @@ const I18N = {
     "members.resetHint": "舊的邀請碼和 QR Code 會立刻失效",
     "members.resetConfirm": "確定要重設邀請碼？舊的邀請碼和 QR Code 會立刻失效；已經加入的人不受影響，邀請連結也照常可以用。",
     "members.resetDone": "新的邀請碼：{code}",
-    "members.foot": "邀請連結到期或用完就失效；邀請碼一直有效，直到重設。",
     "members.list": "成員（{n}）",
     "members.you": "你",
     "members.owner": "建立者",
@@ -2679,7 +2678,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "1259b97dd4", "ja": "7282f872d5"};
+const SB_LANG_V = {"en": "5ec0f765bc", "ja": "da3f17c801"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
