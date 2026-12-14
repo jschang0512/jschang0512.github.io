@@ -1129,6 +1129,16 @@ const I18N = {
     "group.addExpense": "記一筆",
     "group.settingsAll": "群組與帳號設定",
     "poll.homeTitle": "投票",
+    "recap.coverWith": "你與{group}的一年",
+    "recap.rcBills": "記帳",
+    "recap.rcBillsN": "{n} 筆",
+    "recap.rcTrips": "旅遊",
+    "recap.rcTripsN": "{n} 趟",
+    "recap.rcEvents": "活動",
+    "recap.rcEventsN": "{n} 場",
+    "recap.rcPolls": "投票",
+    "recap.rcPollsN": "{n} 個",
+    "recap.rcSpent": "你花了",
     "pai.secTitle": "派派",
     "pai.gTripLive": "「{trip}」第 {n} 天！玩得開心，花費記得記",
     "pai.gTripSoon": "再 {n} 天就要出發去「{trip}」了，行李整理了沒？",
@@ -2814,7 +2824,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "be1054d5eb", "ja": "215f1c7857"};
+const SB_LANG_V = {"en": "d5236140b9", "ja": "f1ac8b972b"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

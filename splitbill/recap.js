@@ -368,20 +368,28 @@
 
   // 封面主圖：自己這一年的類別圓餅，跟分享圖的圓餅同一套
   // 封面：年度收據從印表機口一格一格吐出來，最後撕下來歪一點
+  // 封面的收據：這一年整個群組一起做了什麼（記帳、旅遊、活動、投票），最後一行是你這一年花了多少
   function receipt(ctx){
-    const { stats, year, myName } = ctx;
-    const cats = stats.catList.slice(0, 3);
-    const lines = cats.map((c, i) => `<li style="--l:${i}"><i style="background:${c.meta.color || SHARE_PIE[i]}"></i><span>${escapeHtml(c.meta.name)}</span><b>${Math.round(c.amount / stats.total * 100)}%</b></li>`).join("");
+    const { stats, year, myName, base } = ctx;
+    const life = ctx.life || {};
+    const rows = [
+      ["#F76707", t("recap.rcBills"), t("recap.rcBillsN", { n: stats.count })],
+      ["#4C8DDB", t("recap.rcTrips"), t("recap.rcTripsN", { n: (life.trips || []).length })],
+      ["#F59F00", t("recap.rcEvents"), t("recap.rcEventsN", { n: life.events || 0 })],
+      ["#8E7CC3", t("recap.rcPolls"), t("recap.rcPollsN", { n: life.polls || 0 })]
+    ];
+    const lines = rows.map(([c, label, val], i) => `<li style="--l:${i}"><i style="background:${c}"></i><span>${escapeHtml(label)}</span><b>${escapeHtml(val)}</b></li>`).join("");
     return `<div class="rc-receipt" aria-hidden="true">
       <div class="rc-printer"></div>
       <div class="rc-paper-clip"><div class="rc-paper">
         <p class="rc-paper-head">GROUPS</p>
         <p class="rc-paper-sub">${escapeHtml(String(year))} · ${escapeHtml(myName || "")}</p>
         <ol class="rc-paper-lines">${lines}</ol>
-        <p class="rc-paper-total" style="--l:${cats.length}"><span>${escapeHtml(t("recap.receiptCount"))}</span><b>${stats.count}</b></p>
+        <p class="rc-paper-total" style="--l:${rows.length}"><span>${escapeHtml(t("recap.rcSpent"))}</span><b>${escapeHtml(moneyText(base, stats.total))}</b></p>
       </div></div>
     </div>`;
   }
+
 
   // 每一天花多少分成 0–4 級（0 是沒花錢，其他照有花錢的日子四等分），日曆卡和分享圖共用
   function dayLevels(stats, year){
@@ -497,9 +505,9 @@
     // ---------- 封面 ----------
     out.push(card({ tone:"is-cover", layout:"cover", disk:false, bg:"mesh", body:`
       ${receipt(ctx)}
-      <p class="rc-cover-group rc-rise" style="--i:3">${escapeHtml(groupName)}</p>
+      <p class="rc-cover-group rc-rise" style="--i:3">${escapeHtml(myName || "")}</p>
       <p class="rc-cover-year">${letters(String(year))}</p>
-      <h1 class="rc-cover-title rc-rise" style="--i:6">${escapeHtml(t("recap.coverTitle", { name: myName }))}</h1>
+      <h1 class="rc-cover-title rc-rise" style="--i:6">${escapeHtml(groupName ? t("recap.coverWith", { group: groupName }) : t("recap.coverTitle", { name: myName }))}</h1>
     `, foot:`<p class="rc-hint rc-rise" style="--i:8">${escapeHtml(t("recap.coverHint"))}${swipedBefore() ? "" : '<span class="rc-swipe" aria-hidden="true"><i></i></span>'}</p>` }));
 
     // ---------- 先看這一年一起做了什麼：旅遊、活動、投票（封面後的前三張）----------
