@@ -1103,6 +1103,7 @@ I18N["ja"] = {
     "group.memberCount": "メンバー {n} 人",
     "group.addExpense": "記録する",
     "group.settingsAll": "グループとアカウントの設定",
+    "poll.addMore": "写真やリンクを追加",
     "poll.homeTitle": "投票",
     "poll.kindYesno": "賛成／反対",
     "poll.kindNumber": "数字",

@@ -7,6 +7,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1039",
+    date: "2026-12-15",
+    "zh-Hant": [
+      "發起投票時，「要投什麼」改成下拉選單，畫面更短",
+      "選項旁的照片和連結合成一個「＋」，點了再選要加哪個",
+      "「誰可以投」的兩個按鈕平分寬度"
+    ],
+    "ja": [
+      "投票を作るときの「何を投票する？」をプルダウンにして、画面をすっきり",
+      "選択肢の写真とリンクを「＋」ひとつにまとめ、押してから選べるように",
+      "「投票できる人」の 2 つのボタンを同じ幅に"
+    ],
+    "en": [
+      "When starting a poll, “What to vote on” is now a dropdown, so the form is shorter",
+      "An option’s photo and link buttons are now one “+” that asks which to add",
+      "The two “Who can vote” buttons share the width evenly"
+    ]
+  },
+  {
     version: "1038",
     date: "2026-12-15",
     "zh-Hant": [

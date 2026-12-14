@@ -1294,7 +1294,10 @@ await test('polls: a yes/no poll with abstain ends as soon as a majority agrees;
   let p = await openStubbed('/group/poll.html?new=1&g=g1', true, server, { signedIn: true });
   try {
     await p.waitForSelector('.p-form', { timeout: 15000 });
+    await p.click('#pKind');
+    if (process.env.SHOT_DIR) { await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT_DIR + '/new-kinds.png' }); await p.evaluate(() => document.documentElement.removeAttribute('data-theme')); }
     await p.click('.p-kind[data-k="yesno"]');
+    ok(await p.isHidden('.p-kind-menu') && /是／否/.test(await p.textContent('#pKind')), 'menu closes and shows the pick');
     ok(!(await p.isVisible('.p-optin')) && !(await p.isVisible('.p-modes:not(.p-dmodes)')) && await p.isVisible('label[for="pAbstain"]'), 'yes/no hides options and modes');
     await p.fill('#pTitle', '這週六要聚嗎？');
     await p.click('label[for="pAbstain"]');
@@ -1332,7 +1335,7 @@ await test('polls: a blind number poll takes one number each, then shows the med
   let p = await openStubbed('/group/poll.html?new=1&g=g1', true, server, { signedIn: true });
   try {
     await p.waitForSelector('.p-form', { timeout: 15000 });
-    await p.click('.p-kind[data-k="number"]');
+    await p.click('#pKind'); await p.click('.p-kind[data-k="number"]');
     await p.fill('#pTitle', '晚餐預算每人多少？');
     await p.fill('#pUnit', '元');
     ok(!(await p.isVisible('.p-thr')), 'no early end for numbers');
@@ -1431,6 +1434,8 @@ await test('polls: up to N picks, chosen voters, option links and a deadline rem
     await p.fill('#pTitle', '要買哪些');
     const ins = p.locator('.p-optin input[type=text]:not(.p-url)');
     await ins.nth(0).fill('麵包'); await ins.nth(1).fill('牛奶'); await ins.nth(1).press('Enter'); await ins.nth(2).fill('蛋');
+    await p.locator('.p-optin .p-addx').nth(0).click();
+    if (process.env.SHOT_DIR) { await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT_DIR + '/new-more.png' }); await p.evaluate(() => document.documentElement.removeAttribute('data-theme')); }
     await p.locator('.p-optin .p-lnk').nth(0).click();
     await p.locator('.p-optin .p-url').nth(0).fill('javascript:alert(1)');
     ok(!(await p.isVisible('.p-maxpicks')), 'max picks waits for multi');

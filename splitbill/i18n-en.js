@@ -1103,6 +1103,7 @@ I18N["en"] = {
     "group.memberCount": "{n} members",
     "group.addExpense": "Add expense",
     "group.settingsAll": "Group & account settings",
+    "poll.addMore": "Add a photo or link",
     "poll.homeTitle": "Polls",
     "poll.kindYesno": "Yes / No",
     "poll.kindNumber": "Number",

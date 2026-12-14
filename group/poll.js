@@ -1143,12 +1143,15 @@
     const S = { kind: KINDS.includes(qs.get("kind")) ? qs.get("kind") : "choice", close: "none", mode: "plain", uploads: new Set(), thr: null, maxPicks: null, who: "all", voters: new Set(), people: [] };
     const err = h("p", { class: "g-err p-form-err", role: "alert" });
 
-    // 種類：兩張大卡
-    const kinds = h("div", { class: "p-kinds", role: "radiogroup", "aria-label": T("poll.kindLabel") },
-      [["choice", "list", "poll.kindChoice", "poll.kindChoiceHint"], ["date", "calendar", "poll.kindDate", "poll.kindDateHint"], ["place", "pin", "poll.kindPlace", "poll.kindPlaceHint"],
-        ["yesno", "thumb", "poll.kindYesno", "poll.kindYesnoHint"], ["number", "hash", "poll.kindNumber", "poll.kindNumberHint"]].map(([k, ic, name, hint])=>
-        h("button", { type: "button", role: "radio", class: "p-kind", "data-k": k, "aria-checked": String(S.kind === k) },
-          h("span", { class: "p-kind-ico", "aria-hidden": "true" }, ico(ic)), h("span", { class: "p-kind-name", text: T(name) }), h("span", { class: "p-kind-hint", text: T(hint) }))));
+    // 種類：下拉選單（按鈕顯示目前的種類，點開列出全部）
+    const KIND_INFO = [["choice", "list", "poll.kindChoice", "poll.kindChoiceHint"], ["date", "calendar", "poll.kindDate", "poll.kindDateHint"], ["place", "pin", "poll.kindPlace", "poll.kindPlaceHint"],
+      ["yesno", "thumb", "poll.kindYesno", "poll.kindYesnoHint"], ["number", "hash", "poll.kindNumber", "poll.kindNumberHint"]];
+    const kindFace = (ic, name, hint)=> [h("span", { class: "p-kind-ico", "aria-hidden": "true" }, ico(ic)), h("span", { class: "p-kind-name", text: T(name) }), h("span", { class: "p-kind-hint", text: T(hint) })];
+    const kindCur = h("button", { type: "button", class: "p-kind-cur", id: "pKind", "aria-haspopup": "listbox", "aria-expanded": "false" });
+    const kindMenu = h("div", { class: "p-kind-menu", role: "listbox", "aria-label": T("poll.kindLabel"), hidden: "" },
+      KIND_INFO.map(([k, ic, name, hint])=> h("button", { type: "button", role: "option", class: "p-kind", "data-k": k, "aria-selected": String(S.kind === k) }, ...kindFace(ic, name, hint))));
+    const kinds = h("div", { class: "p-kinds" }, kindCur, kindMenu);
+    const kindOpen = (on)=>{ kindMenu.hidden = !on; kindCur.setAttribute("aria-expanded", String(on)); kinds.classList.toggle("is-open", on); if(on) kindMenu.querySelector('[aria-selected="true"]')?.focus(); };
     // 問題
     const title = h("input", { id: "pTitle", type: "text", maxlength: "120", autocomplete: "off", required: "" });
     const sugg = h("div", { class: "p-sugg" });
@@ -1330,15 +1333,22 @@
       const input = h("input", { type: "text", maxlength: "80", value: value || "", placeholder: T("poll.optionPh", { n: optList.children.length + 1 }), "aria-label": T("poll.optionN", { n: optList.children.length + 1 }), enterkeyhint: "next" });
       const rm = h("button", { type: "button", class: "p-rm", "aria-label": T("poll.removeOption") }, ico("x"));
       const file = h("input", { type: "file", accept: "image/*", hidden: "" });
-      const pic = h("button", { type: "button", class: "p-rm p-pic", "aria-label": T("poll.addImage"), title: T("poll.addImage") }, ico("camera"));
+      const more = h("button", { type: "button", class: "p-rm p-addx", "aria-label": T("poll.addMore"), title: T("poll.addMore"), "aria-haspopup": "menu", "aria-expanded": "false" }, ico("plus"));
       const find = h("button", { type: "button", class: "p-rm p-find", "aria-label": T("poll.findPlace"), title: T("poll.findPlace") }, ico("search"));
-      const lnk = h("button", { type: "button", class: "p-rm p-lnk", "aria-label": T("poll.addLink"), title: T("poll.addLink"), "aria-expanded": "false" }, ico("link"));
+      const pic = h("button", { type: "button", role: "menuitem", class: "p-addx-b p-pic" }, ico("camera"), h("span", { text: T("poll.addImage") }));
+      const lnk = h("button", { type: "button", role: "menuitem", class: "p-addx-b p-lnk" }, ico("link"), h("span", { text: T("poll.addLink") }));
+      const moreMenu = h("div", { class: "p-addx-menu", role: "menu", hidden: "" }, pic, lnk);
+      const moreOpen = (on)=>{ moreMenu.hidden = !on; more.setAttribute("aria-expanded", String(on)); if(on) pic.focus(); };
+      more.addEventListener("click", (e)=>{ e.stopPropagation(); document.querySelectorAll(".p-addx-menu:not([hidden])").forEach((m)=>{ if(m !== moreMenu){ m.hidden = true; m.parentElement.querySelector(".p-addx").setAttribute("aria-expanded", "false"); } }); moreOpen(moreMenu.hidden); });
+      moreMenu.addEventListener("keydown", (e)=>{ if(e.key === "Escape"){ moreOpen(false); more.focus(); } });
       const url = h("input", { type: "text", class: "p-url", maxlength: "500", inputmode: "url", autocomplete: "off", placeholder: "https://…", "aria-label": T("poll.linkFor"), hidden: "" });
       const extra = h("div", { class: "p-optx" });
-      const li = h("li", null, input, find, pic, lnk, rm, file, url, extra);
-      lnk.addEventListener("click", ()=>{ url.hidden = !url.hidden; lnk.setAttribute("aria-expanded", String(!url.hidden)); lnk.classList.toggle("is-on", !url.hidden || !!url.value.trim()); if(!url.hidden) url.focus(); });
-      url.addEventListener("input", ()=>{ url.removeAttribute("aria-invalid"); lnk.classList.toggle("is-on", !!url.value.trim()); });
-      pic.addEventListener("click", ()=> file.click());
+      const li = h("li", null, input, find, h("div", { class: "p-addx-wrap" }, more, moreMenu), rm, file, url, extra);
+      li.__closeMore = ()=> moreOpen(false);
+      lnk.addEventListener("click", ()=>{ moreOpen(false); url.hidden = false; url.focus(); });
+      url.addEventListener("input", ()=>{ url.removeAttribute("aria-invalid"); more.classList.toggle("is-on", !!url.value.trim()); });
+      url.addEventListener("blur", ()=>{ if(!url.value.trim()) url.hidden = true; });
+      pic.addEventListener("click", ()=>{ moreOpen(false); file.click(); });
       file.addEventListener("change", ()=>{ const fl = file.files && file.files[0]; file.value = ""; if(fl) attachImage(li, fl); });
       find.addEventListener("click", ()=> findPlace(li, true));
       // 挑地點：打字就自動出現建議（停 0.4 秒才查）；選了以後同一個字不再跳
@@ -1490,7 +1500,9 @@
     to.addEventListener("change", showDays);
 
     function paintKind(){
-      kinds.querySelectorAll(".p-kind").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.k === S.kind)));
+      kinds.querySelectorAll(".p-kind").forEach((b)=> b.setAttribute("aria-selected", String(b.dataset.k === S.kind)));
+      const ki = KIND_INFO.find((x)=> x[0] === S.kind);
+      kindCur.replaceChildren(...kindFace(ki[1], ki[2], ki[3]), h("span", { class: "p-kind-chev", "aria-hidden": "true" }, ico("chevron")));
       const opt = S.kind === "choice" || S.kind === "place", plain = opt && S.mode === "plain";
       optBox.hidden = !opt; dateBox.hidden = S.kind !== "date"; ynBox.hidden = S.kind !== "yesno"; numBox.hidden = S.kind !== "number";
       allowAdd.hidden = modeBox.hidden = !opt;
@@ -1503,10 +1515,18 @@
       optList.querySelectorAll("input[type=text]:not(.p-url)").forEach((inp, i)=>{ inp.placeholder = T(S.kind === "place" ? "poll.placePh" : "poll.optionPh", { n: i + 1 }); });
       sugg.replaceChildren(...T(SUGGEST[S.kind]).split(",").map((s)=>{ const b = h("button", { type: "button", class: "p-sugg-b", text: s }); b.addEventListener("click", ()=>{ title.value = s; title.focus(); err.textContent = ""; }); return b; }));
     }
-    kinds.addEventListener("click", (e)=>{ const b = e.target.closest(".p-kind"); if(!b) return; S.kind = b.dataset.k; paintKind(); err.textContent = ""; });
-    kinds.addEventListener("keydown", (e)=>{
-      if(!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-      e.preventDefault(); const step = ["ArrowLeft", "ArrowUp"].includes(e.key) ? KINDS.length - 1 : 1; S.kind = KINDS[(KINDS.indexOf(S.kind) + step) % KINDS.length]; paintKind(); kinds.querySelector(`[data-k="${S.kind}"]`).focus();
+    kindCur.addEventListener("click", ()=> kindOpen(kindMenu.hidden));
+    kindMenu.addEventListener("click", (e)=>{ const b = e.target.closest(".p-kind"); if(!b) return; S.kind = b.dataset.k; paintKind(); err.textContent = ""; kindOpen(false); kindCur.focus(); });
+    kindMenu.addEventListener("keydown", (e)=>{
+      if(e.key === "Escape"){ e.preventDefault(); kindOpen(false); kindCur.focus(); return; }
+      if(!["ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault(); const bs = [...kindMenu.querySelectorAll(".p-kind")], i = bs.indexOf(document.activeElement);
+      bs[(i + (e.key === "ArrowUp" ? bs.length - 1 : 1)) % bs.length].focus();
+    });
+    // 點外面就收起兩種選單
+    document.addEventListener("click", (e)=>{
+      if(!kinds.contains(e.target) && !kindMenu.hidden) kindOpen(false);
+      if(!e.target.closest(".p-addx-wrap")) optList.querySelectorAll("li").forEach((li)=> li.__closeMore && li.__closeMore());
     });
     function paintClose(){
       const at = picker.at(), blindOn = blind.querySelector("input").checked;
