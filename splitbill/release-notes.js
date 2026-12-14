@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1036",
+    date: "2026-12-15",
+    "zh-Hant": [
+      "派派「我的照片」跨裝置同步修好了：在一台切成我的照片，另一台換照片或調配件時，不會再把它切回派派；連按切換時以最後一次為準",
+      "以前調好的配件位置會跟著照片同步，換裝置後配件不會跑掉",
+      "投票時點選項不會再整頁閃一下，只有剛點的那個打勾會彈一下",
+      "沒開「大家可以加選項」的投票，誰都不能再加選項，發起人也一樣",
+      "年度回顧的大字帳名縮小一點，結尾的引號不會自己掉到下一行"
+    ],
+    "ja": [
+      "パイパイの「自分の写真」の端末間同期を修正：ある端末で写真に切り替えた後、別の端末で写真やアクセサリーを変えてもパイパイに戻らなくなりました。続けて切り替えたときは最後の操作が反映されます",
+      "以前に調整したアクセサリーの位置も写真と一緒に同期され、別の端末でずれなくなりました",
+      "投票で選択肢を押してもページ全体がちらつかなくなりました",
+      "「誰でも選択肢を追加できる」がオフの投票は、作成者も含めて誰も選択肢を追加できなくなりました",
+      "年間ふりかえりの大きな文字を少し小さくし、閉じかっこだけが次の行に落ちないように"
+    ],
+    "en": [
+      "Fixed Pie’s “My photos” sync: after you switch to your photos on one device, changing a photo or accessory on another no longer switches it back to Pie, and quick repeated taps keep the last choice",
+      "Accessory positions you set before now sync with the photos, so they stay in place on your other devices",
+      "Tapping an option in a poll no longer makes the whole page flash",
+      "When “Anyone can add options” is off, nobody can add options to the poll, including whoever started it",
+      "Big titles in the year in review are a little smaller, so the closing quote mark no longer drops to its own line"
+    ]
+  },
+  {
     version: "1035",
     date: "2026-12-14",
     "zh-Hant": [

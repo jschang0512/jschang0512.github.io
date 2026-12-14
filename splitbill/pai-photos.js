@@ -82,6 +82,12 @@
     refreshHeader();
     document.dispatchEvent(new Event("sb-pai-photos-changed"));
   }
+  // 舊版（還沒有每張各自的配件位置時）存的整體位置；有調過才回傳，沒調過是 null。
+  // 沒單獨調過的照片在這台是照它畫的，所以上傳時要一起帶上去，別台才會畫在同一個位置
+  function legacyFit(){
+    const d = typeof sbPaiAccFit === "function" ? sbPaiAccFit() : null;
+    return d && (d.x || d.y || d.s !== 1 || d.r) ? { x: d.x, y: d.y, s: d.s, r: d.r || 0 } : null;
+  }
   const blobToDataURL = blob => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(blob); });
 
   async function pushNow(moods){
@@ -110,21 +116,26 @@
         const { error } = await c.bucket.upload(c.uid + "/" + f, blob, { contentType: loc.free ? "image/png" : "image/jpeg", cacheControl: "31536000", upsert: false });
         if(error) throw error;
         if(rem && rem.f) stale.push(rem.f);
-        man.moods[m] = { f, free: !!loc.free, fit: loc.fit };
+        const fit = loc.fit || legacyFit() || undefined;
+        man.moods[m] = { f, free: !!loc.free, fit };
         // 上傳的時候使用者又換了一張：不要蓋掉，下一輪再傳
         const now = sbPaiPhotos()[m];
-        if(now && now.src === loc.src) sbPaiSetPhoto(m, { src: loc.src, free: !!loc.free, f, fit: now.fit, fitDirty: JSON.stringify(now.fit) !== JSON.stringify(loc.fit) || undefined });
+        if(now && now.src === loc.src) sbPaiSetPhoto(m, { src: loc.src, free: !!loc.free, f, fit: now.fit || fit, fitDirty: JSON.stringify(now.fit || fit) !== JSON.stringify(fit) || undefined });
         touched = true;
       } else if(del.includes(m)){
         if(rem){ if(rem.f) stale.push(rem.f); delete man.moods[m]; touched = true; }
       }
     }
     if(touched){
-      man.on = sbPaiUsePhotos();
+      // 「派派／我的照片」只有這台真的按過才寫上去；只是換照片、調位置時沿用雲端的，
+      // 不然還沒同步的那台會把別台剛切好的選擇蓋回去
+      if(onDirty || typeof man.on !== "boolean") man.on = sbPaiUsePhotos();
       man.updated = Date.now();
       await writeManifest(c, man);
       store.set("sb-pai-synced", man.updated);
-      if(onDirty) store.set("sb-pai-on-dirty", false);
+      // 寫的時候使用者又按了一次：這次寫的已經不是最新的，留著 dirty 讓排在後面的那輪再寫
+      if(onDirty && sbPaiUsePhotos() === man.on) store.set("sb-pai-on-dirty", false);
+      if(!store.get("sb-pai-on-dirty", false) && man.on !== sbPaiUsePhotos()){ setUsePhotos(man.on, true); photosChanged(); }
     }
     store.set("sb-pai-del", pendingDel().filter(m => !moods.includes(m)));
     if(stale.length) c.bucket.remove(stale.map(f => c.uid + "/" + f)).catch(() => {});
@@ -153,6 +164,9 @@
       if(loc && (loc.dirty || !loc.f || loc.fitDirty)){ toPush.push(m); continue; }
       if(rem){
         if(loc && loc.f === rem.f){
+          // 舊版上傳的照片清單裡沒有位置：這台是照舊的整體位置畫的，補傳上去讓別台一樣
+          const old = !rem.fit && !loc.fit && legacyFit();
+          if(old){ sbPaiSetPhoto(m, Object.assign({}, loc, { fit: old, fitDirty: true })); toPush.push(m); continue; }
           if(JSON.stringify(loc.fit || null) !== JSON.stringify(rem.fit || null)){ sbPaiSetPhoto(m, Object.assign({}, loc, { fit: rem.fit })); changed = true; }
           continue;
         }

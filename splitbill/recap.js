@@ -320,8 +320,15 @@
   }
 
   // 大字一個字一個字跳出來；螢幕閱讀器讀的是整段，不是一個一個字
-  function letters(text){
-    return `<span class="rc-sr">${escapeHtml(text)}</span><span aria-hidden="true">${Array.from(text).map((ch, i) => `<span class="rc-ch" style="--c:${i}">${escapeHtml(ch)}</span>`).join("")}</span>`;
+  // glue：開頭兩個字、結尾兩個字黏在一起不換行（引號不會自己掉到下一行）
+  function letters(text, glue){
+    const chs = Array.from(text).map((ch, i) => `<span class="rc-ch" style="--c:${i}">${escapeHtml(ch)}</span>`);
+    if(glue && chs.length >= 4){
+      const n = chs.length;
+      chs.splice(n - 2, 2, `<span class="rc-glue">${chs[n - 2]}${chs[n - 1]}</span>`);
+      chs.splice(0, 2, `<span class="rc-glue">${chs[0]}${chs[1]}</span>`);
+    }
+    return `<span class="rc-sr">${escapeHtml(text)}</span><span aria-hidden="true">${chs.join("")}</span>`;
   }
 
   function faceHTML(ctx, id, cls){
@@ -345,9 +352,14 @@
 
   // layout：money（金額壓在底部）、person、chart、poster（帳名排成海報）、center
   // 帳名越短字越大，像海報標題
+  // 選項按鈕裡的「帳名」：最後一個字和」黏在一起
+  function quoted(text){
+    const a = Array.from(text), last = a.pop() || "";
+    return "「" + escapeHtml(a.join("")) + '<span class="rc-glue">' + escapeHtml(last) + "」</span>";
+  }
   function poster(text){
     const n = Array.from(text).length;
-    return `<p class="rc-poster" style="--n:${Math.min(n, 7)}">${letters("「" + text + "」")}</p>`;
+    return `<p class="rc-poster" style="--n:${Math.min(n, 7)}">${letters("「" + text + "」", true)}</p>`;
   }
 
   // 背景樣式輪流換：半透明的漸層一層疊在底色上，慢慢流動。
@@ -594,7 +606,7 @@
         .sort((a, b) => b.count - a.count)[0];
       out.push(card({ tone:"is-cream", layout:"poster", turn:70, attrs: rival ? "data-quiz" : "",
         body: rival
-          ? quiz(t("recap.quizStore"), [{ html: "「" + escapeHtml(stats.topTitle.title) + "」", right: true }, { html: "「" + escapeHtml(rival.title) + "」" }], storeBody, stats.topTitle.count + rival.count)
+          ? quiz(t("recap.quizStore"), [{ html: quoted(stats.topTitle.title), right: true }, { html: quoted(rival.title) }], storeBody, stats.topTitle.count + rival.count)
           : storeBody,
         foot: pai("recap.paiStore", { title: stats.topTitle.title }, "sideeye") }));
     }

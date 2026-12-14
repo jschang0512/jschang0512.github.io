@@ -20,10 +20,13 @@ const JPG = "data:image/jpeg;base64,/9j/4AAQ";
 function makeCloud(){
   const files = { avatars: new Map(), pai: new Map() };
   const fail = new Set(); // 讓某個 bucket 的下載失敗，例如 "avatars"
+  const hooks = { upload: null }; // 上傳到一半時插一腳（模擬使用者這時候又按了切換）
   const bucket = name => ({
     async upload(p, blob, opt){
       if(files[name].has(p) && !(opt && opt.upsert)) return { data: null, error: { message: "The resource already exists" } };
-      files[name].set(p, blob); return { data: { path: p }, error: null };
+      files[name].set(p, blob);
+      if(hooks.upload){ const h = hooks.upload; await h(name, p); }
+      return { data: { path: p }, error: null };
     },
     async download(p){
       if(fail.has(name)) return { data: null, error: { message: "network", statusCode: "500" } };
@@ -39,7 +42,7 @@ function makeCloud(){
     auth: { async getSession(){ return { data: { session: { user: { id: UID } } } }; } },
     storage: { from: bucket }
   };
-  return { files, fail, sb };
+  return { files, fail, hooks, sb };
 }
 const json = async blob => JSON.parse(await blob.text());
 const names = (cloud, b) => [...cloud.files[b].keys()].map(k => k.slice(UID.length + 1)).sort();
@@ -75,7 +78,7 @@ function makeDevice(cloud){
     sbPaiSetPhoto: (m, p) => { photos = Object.assign({}, photos); if(p) photos[m] = p; else delete photos[m]; return true; },
     sbPaiPhotosReady: () => Promise.resolve(),
     sbPaiUsePhotos: () => ls.get("sb-pai-use-photos") === "1",
-    sbPaiAccFit: () => ({ x: 0, y: 0, s: 1, r: 0 }),
+    sbPaiAccFit: () => { try { const f = JSON.parse(ls.get("sb-pai-acc-fit") || "null"); if(f) return f; } catch(e){} return { x: 0, y: 0, s: 1, r: 0 }; },
     sbPaiOutfit: () => null
   };
   const store = {
@@ -94,7 +97,10 @@ function makeDevice(cloud){
     setPhoto: (m, p) => ctx.sbPaiSetPhoto(m, p),
     push: moods => mod.syncPush(moods),
     pull: () => mod.syncPull(true),
-    deleted: moods => store.set("sb-pai-del", moods)
+    deleted: moods => store.set("sb-pai-del", moods),
+    // 設定頁按「派派／我的照片」做的事
+    toggle(on){ ls.set("sb-pai-use-photos", on ? "1" : "0"); store.set("sb-pai-on-dirty", true); return mod.syncPush([]); },
+    get on(){ return ls.get("sb-pai-use-photos") === "1"; }
   };
 }
 const moved = d => d.store.set("sb-pai-moved-" + UID, true); // 已經搬過家的裝置
@@ -210,4 +216,64 @@ test("沒登入：什麼都不做，本機的照片留著等下次", async () =>
   await a.push(["smile"]);
   assert.equal(a.photos.smile.dirty, true);
   assert.equal(names(cloud, "pai").length, 0);
+});
+
+test("A 切到我的照片後，還沒同步的 B 換照片，不能把 A 的選擇蓋回派派", async () => {
+  const cloud = makeCloud(), a = makeDevice(cloud), b = makeDevice(cloud); moved(a); moved(b);
+  a.setPhoto("smile", { src: PNG, free: true, dirty: true });
+  await a.push(["smile"]);
+  await b.pull();
+  assert.equal(b.on, false);
+  await a.toggle(true);
+  // B 的設定頁開著、還沒重新同步，就換了一張生氣的照片
+  b.setPhoto("angry", { src: JPG, dirty: true });
+  await b.push(["angry"]);
+  const man = await json(cloud.files.pai.get(UID + "/pai.json"));
+  assert.equal(man.on, true, "雲端還是「我的照片」");
+  await a.pull();
+  assert.equal(a.on, true, "A 不會被切回派派");
+  await b.pull();
+  assert.equal(b.on, true, "B 跟著變成我的照片");
+});
+
+test("同步到一半又按了切換：最後一次按的才算數", async () => {
+  const cloud = makeCloud(), a = makeDevice(cloud), b = makeDevice(cloud); moved(a); moved(b);
+  a.setPhoto("smile", { src: PNG, free: true, dirty: true });
+  await a.push(["smile"]);
+  let again = null;
+  cloud.hooks.upload = async (bucket, p) => {
+    if(!p.endsWith("pai.json") || again) return;
+    again = a.toggle(false); // 清單正在寫的時候，使用者又切回派派
+  };
+  await a.toggle(true);
+  await again;
+  cloud.hooks.upload = null;
+  assert.equal(a.on, false);
+  const man = await json(cloud.files.pai.get(UID + "/pai.json"));
+  assert.equal(man.on, false, "雲端是最後按的派派");
+  await a.pull();
+  assert.equal(a.on, false, "拉下來也不會跳回我的照片");
+  await b.pull();
+  assert.equal(b.on, false);
+});
+
+test("舊版的整體配件位置：沒單獨調過的照片，換裝置後配件位置一樣", async () => {
+  const cloud = makeCloud(), a = makeDevice(cloud), b = makeDevice(cloud); moved(a); moved(b);
+  a.ls.set("sb-pai-acc-fit", JSON.stringify({ x: 3, y: -5, s: 1.3, r: 0 }));
+  a.setPhoto("smile", { src: PNG, free: true, dirty: true }); // 沒有自己的 fit
+  await a.push(["smile"]);
+  await b.pull();
+  assert.deepEqual(b.photos.smile.fit, { x: 3, y: -5, s: 1.3, r: 0 });
+});
+
+test("舊版上傳、清單裡沒有配件位置的照片：有舊整體位置的那台補傳上去", async () => {
+  const cloud = makeCloud(), a = makeDevice(cloud), b = makeDevice(cloud); moved(a); moved(b);
+  a.setPhoto("smile", { src: PNG, free: true, dirty: true });
+  await a.push(["smile"]); // 那時還沒有 fit
+  await b.pull();
+  a.ls.set("sb-pai-acc-fit", JSON.stringify({ x: 2, y: 2, s: 0.8, r: 10 }));
+  await a.pull();
+  assert.deepEqual(a.photos.smile.fit, { x: 2, y: 2, s: 0.8, r: 10 });
+  await b.pull();
+  assert.deepEqual(b.photos.smile.fit, { x: 2, y: 2, s: 0.8, r: 10 });
 });

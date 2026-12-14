@@ -1513,7 +1513,7 @@ const I18N = {
     "poll.optMulti": "可以選多個",
     "poll.optMultiHint": "每個人可以勾不只一個",
     "poll.optAdd": "大家可以加選項",
-    "poll.optAddHint": "投票時其他人也能補上新的選項",
+    "poll.optAddHint": "投票時大家都能補上新的選項；沒開的話誰都不能加，發起人也一樣",
     "poll.optBlind": "盲投",
     "poll.optBlindHint": "投完或截止才看得到結果，不會跟風",
     "poll.optAnon": "完全匿名",
@@ -2824,7 +2824,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "d5236140b9", "ja": "f1ac8b972b"};
+const SB_LANG_V = {"en": "d7481a1679", "ja": "41245a6a82"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

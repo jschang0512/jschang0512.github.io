@@ -178,6 +178,7 @@ html body.rc-page{ margin:0; min-height:100dvh; background:var(--rc-night-2); co
 @keyframes rcMote{ 0%{ opacity:0; transform:translate(0,0); } 12%{ opacity:var(--o); } 50%{ transform:translate(14px,-55vh); } 88%{ opacity:var(--o); } 100%{ opacity:0; transform:translate(-8px,-108vh); } }
 /* 大字一個字一個字跳出來 */
 .rc-ch{ display:inline-block; white-space:pre; }
+.rc-glue{ white-space:nowrap; }
 .rc-slide.is-on .rc-ch{ opacity:1; animation:rcCh .65s var(--rc-ease) both; animation-delay:calc(220ms + var(--c,0) * 55ms); }
 @keyframes rcCh{ 0%{ opacity:0; transform:translateY(-.7em) rotate(-14deg) scale(1.35); } 60%{ opacity:1; transform:translateY(.08em) rotate(2deg) scale(.96); } 100%{ opacity:1; transform:none; } }
 /* 金額從大縮回來，像蓋下去 */
@@ -296,7 +297,7 @@ html body.rc-page{ margin:0; min-height:100dvh; background:var(--rc-night-2); co
 /* ---------- 海報：帳名用大字排滿 ---------- */
 .rc-slide{ container-type:inline-size; }
 /* 字級跟著字數：兩個字的帳名幾乎撐滿整張，長的就自動換行 */
-.rc-poster{ margin:auto 0 0 -.45em; font-size:clamp(36px, calc(88cqw / (var(--n,4) + 1.4)), 132px); font-weight:900; line-height:1.08; letter-spacing:-.01em; overflow-wrap:anywhere; min-width:0; }
+.rc-poster{ margin:auto 0 0 -.45em; font-size:clamp(30px, calc(92cqw / (var(--n,4) + 2.2)), 120px); font-weight:900; line-height:1.08; letter-spacing:-.01em; overflow-wrap:anywhere; min-width:0; }
 .rc-poster + .rc-detail{ margin-bottom:auto; }
 .l-poster .rc-body{ justify-content:flex-start; }
 

@@ -234,13 +234,13 @@ html body .p-submit{ display:flex; align-items:center; justify-content:center; g
 
 /* ---------- 動畫 ---------- */
 @media (prefers-reduced-motion: no-preference){
-  .p-main > *{ animation:pUp .45s var(--p-ease) both; }
+  .p-main:not(.is-still) > *{ animation:pUp .45s var(--p-ease) both; }
   .p-main > :nth-child(2){ animation-delay:.05s; } .p-main > :nth-child(3){ animation-delay:.1s; } .p-main > :nth-child(4){ animation-delay:.15s; }
   @keyframes pUp{ from{ opacity:0; transform:translateY(10px); } }
   /* 點日期：輕輕彈一下 */
   .p-day.is-tap{ animation:pTap .28s var(--p-ease); }
   @keyframes pTap{ 40%{ transform:scale(.88); } }
-  .p-opt.is-on .p-mark{ animation:pMark .3s var(--p-ease); }
+  .p-opt.is-on .p-mark.is-pop{ animation:pMark .3s var(--p-ease); }
   @keyframes pMark{ 0%{ transform:scale(.6); } }
   /* 揭曉：結果卡彈出來、票數條一條一條長出來、每天的熱度一格一格亮起來 */
   .is-revealing .p-result{ animation:pReveal .7s var(--p-ease) .15s both; }

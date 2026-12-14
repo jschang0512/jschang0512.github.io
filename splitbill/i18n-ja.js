@@ -1488,7 +1488,7 @@ I18N["ja"] = {
     "poll.optMulti": "複数選択できる",
     "poll.optMultiHint": "1人がいくつでも選べます",
     "poll.optAdd": "誰でも選択肢を追加できる",
-    "poll.optAddHint": "投票中にほかの人も選択肢を追加できます",
+    "poll.optAddHint": "投票中に誰でも選択肢を追加できます。オフだと作成者も含めて誰も追加できません",
     "poll.optBlind": "ブラインド投票",
     "poll.optBlindHint": "投票後か締切後まで結果が見えないので、つられて選ばない",
     "poll.optAnon": "完全匿名",

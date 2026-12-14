@@ -1488,7 +1488,7 @@ I18N["en"] = {
     "poll.optMulti": "Pick more than one",
     "poll.optMultiHint": "Everyone can pick several",
     "poll.optAdd": "Anyone can add options",
-    "poll.optAddHint": "Others can add options while voting",
+    "poll.optAddHint": "Anyone can add options while voting. When off, nobody can, including you",
     "poll.optBlind": "Blind vote",
     "poll.optBlindHint": "Results stay hidden until everyone votes or it closes, so no one follows the crowd",
     "poll.optAnon": "Fully anonymous",

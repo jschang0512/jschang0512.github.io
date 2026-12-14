@@ -111,6 +111,12 @@
     const kids = [hero(d), d.revealed ? resultCard(d) : null, d.revealed && !d.open ? eventLink(d) : null,
       d.kind === "place" ? placeMap(d) : null, d.bracket ? bracketPanel(d) : null,
       d.kind === "date" ? dateBoard(d) : deck || choiceBoard(d), people(d), ownerActions(d)];
+    // 重畫（投票存好、別人投了）：不要再跑一次整頁的淡入，圖片沿用已經載好的那張，不然每點一下整頁都會閃
+    if(prev){
+      main.classList.add("is-still");
+      const imgs = new Map([...main.querySelectorAll("img[src]")].map((x)=> [x.getAttribute("src"), x]));
+      kids.filter(Boolean).forEach((k)=> k.querySelectorAll("img[src]").forEach((x)=>{ const old = imgs.get(x.getAttribute("src")); if(old){ imgs.delete(x.getAttribute("src")); old.className = x.className; x.replaceWith(old); } }));
+    }
     main.replaceChildren(...kids.filter(Boolean));
     // 骰子剛擲出來（自己擲的，或別人擲了、即時更新進來）：結果卡轉一下再停
     if(prev && !prev.tiebreak && d.tiebreak && !REDUCED){ const r = main.querySelector(".p-result"); if(r) r.classList.add("is-dice-landed"); }
@@ -346,7 +352,13 @@
       h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? T("poll.cantVote") : d.ranked ? T("poll.pickRank", { n: Math.min(3, d.options.length) }) : d.bracket ? T("poll.bracketBoard") : d.swipe ? T("poll.pickSwipe") : d.multi ? T("poll.pickMany") : T("poll.pickOne") }),
       d.veto && d.open && canVote ? h("p", { class: "p-hint" }, ico("ban"), T(d.my_veto ? "poll.vetoUsed" : "poll.vetoHint")) : null,
       d.blind && !d.revealed ? h("p", { class: "p-hint is-blind" }, ico("eyeoff"), T("poll.blindHint")) : null);
-    return h("section", { class: "p-board" }, head, list, d.open && (d.allow_add || d.created_by === d.me) && d.options.length < 20 ? addOption() : null);
+    return h("section", { class: "p-board" }, head, list, d.open && d.allow_add && d.kind !== "date" && d.options.length < 20 ? addOption() : null);
+  }
+  // 剛選上的那個打勾彈一下（只有使用者點的那個，重畫時不彈）
+  function pop(b, on){
+    const mk = b.querySelector(".p-mark");
+    if(!mk || REDUCED || !on || b.classList.contains("is-on")) return;
+    mk.classList.remove("is-pop"); void mk.offsetWidth; mk.classList.add("is-pop");
   }
   function pickChoice(o){
     const d = P.d;
@@ -358,6 +370,7 @@
       if(v === undefined) P.mine.set(o, 1); else if(v === 1) P.mine.set(o, 0); else P.mine.delete(o);
       main.querySelectorAll(".p-opt").forEach((b)=>{
         const x = P.mine.get(b.dataset.o), mk = b.querySelector(".p-mark");
+        pop(b, x === 1);
         b.classList.toggle("is-on", x === 1); b.classList.toggle("is-no", x === 0); b.setAttribute("aria-pressed", String(x === 1));
         if(mk) mk.classList.toggle("is-no", x === 0);
       });
@@ -374,6 +387,7 @@
       else { sayBriefly(T("poll.rankFull", { n: cap })); return; }
       main.querySelectorAll(".p-opt").forEach((b)=>{
         const r = P.mine.get(b.dataset.o) || 0, mk = b.querySelector(".p-mark");
+        pop(b, !!r);
         b.classList.toggle("is-on", !!r); b.setAttribute("aria-pressed", String(!!r));
         if(mk) mk.textContent = r ? String(r) : "";
         const lab = (b.querySelector(".p-opt-label") || {}).textContent || "";
@@ -385,7 +399,7 @@
     if(d.multi){ if(P.mine.has(o)) P.mine.delete(o); else P.mine.set(o, 1); }
     else if(P.mine.has(o)) P.mine.clear();
     else { P.mine.clear(); P.mine.set(o, 1); }
-    main.querySelectorAll(".p-opt").forEach((b)=>{ const on = P.mine.has(b.dataset.o); b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
+    main.querySelectorAll(".p-opt").forEach((b)=>{ const on = P.mine.has(b.dataset.o); pop(b, on); b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
     queueSave(d.multi ? 500 : 0);
   }
   // 兩點距離（公里）
