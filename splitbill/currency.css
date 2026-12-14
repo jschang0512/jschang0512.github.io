@@ -4148,12 +4148,16 @@ html body .rp-before{ opacity:.3; }
 html body .rp-track .neg{ background:var(--negative-text); }
 html body .rp-track .pos{ background:var(--positive-text); }
 html body .rp-track .zero{ background:transparent; }
+html body .rp-pair{ grid-template-columns:minmax(0,1fr); }
+html body .rp-pair .rp-txt{ grid-column:1; font-size:12.5px; }
 html body .rp-txt{ grid-column:2; font-size:11.5px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
 html body .rp-txt s{ text-decoration-thickness:1px; opacity:.8; }
 html body .rp-txt b.neg{ color:var(--negative-text); } html body .rp-txt b.pos{ color:var(--positive-text); } html body .rp-txt b.zero{ color:var(--ink); }
-html body .rp-note{ margin:6px 0 0; font-size:12.5px; }
+html body .rp-note{ margin:6px 0 0; font-size:12.5px; color:var(--ink-soft); }
 html body .rp-note.warn{ color:#B35C00; }
 :root[data-theme="dark"] html body .rp-note.warn, :root[data-theme="dark"] .rp-note.warn{ color:#F5C26B; }
+html body .rp-swap{ margin-left:6px; padding:3px 10px; min-height:0; border:1px solid currentColor; border-radius:999px; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
+html body .rp-swap:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 html body .rp-note.ok{ color:var(--positive-text); }
 @media (prefers-reduced-motion: reduce){ html body .rp-track i{ transition:none; } }
 
@@ -4299,3 +4303,19 @@ html body .xg-leg i{ width:9px; height:9px; border-radius:2px; }
 html body .xg-hint{ margin:4px 0 0; font-size:11px; color:var(--ink-soft); }
 /* 上方提示不要疊太多：有未讀通知橫幅時，「已自動記錄固定支出」先收起來（通知裡本來就有這幾筆，點了一樣打得開） */
 #curAlertSlot:has(.unread-notif-alert) + .recurring-auto-banner{ display:none; }
+
+/* 還款預覽（2026-12 重新設計）：兩人之間一張小表（現在／記了之後），下面一則提示 */
+html body .rp-tbl{ width:100%; border-collapse:collapse; margin:6px 0 2px; font-size:13px; font-variant-numeric:tabular-nums; }
+html body .rp-tbl th, html body .rp-tbl td{ padding:7px 0; text-align:right; border-top:1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+html body .rp-tbl thead th{ padding:0 0 5px; border-top:0; font-size:11.5px; font-weight:600; color:var(--ink-soft); }
+html body .rp-tbl tbody th{ text-align:left; font-weight:600; color:var(--ink); padding-right:10px; }
+html body .rp-tbl td{ width:5.6em; color:var(--ink-soft); }
+html body .rp-tbl td + td{ width:6.4em; padding-left:8px; color:var(--ink); }
+html body .rp-tbl td.is-chg{ font-weight:800; }
+html body .rp-tbl td.is-chg.neg{ color:var(--negative-text); } html body .rp-tbl td.is-chg.pos{ color:var(--positive-text); } html body .rp-tbl td.is-chg.ok{ color:var(--positive-text); }
+html body .repay-prev .rp-note{ display:flex; align-items:flex-start; gap:7px; margin:8px 0 0; padding:8px 10px; border-radius:10px; font-size:12.5px; line-height:1.5; background:color-mix(in srgb, var(--card) 70%, transparent); color:var(--ink); }
+html body .repay-prev .rp-note .sb-ico{ flex:none; width:15px; height:15px; margin-top:2px; }
+html body .repay-prev .rp-note.warn{ background:color-mix(in srgb, #F5A524 16%, var(--card)); color:#8A4A00; }
+:root[data-theme="dark"] .repay-prev .rp-note.warn{ background:color-mix(in srgb, #F5A524 14%, var(--card)); color:#F5C26B; }
+html body .repay-prev .rp-note.info .sb-ico{ color:var(--btn-primary); }
+html body .repay-prev .rp-note.ok{ background:color-mix(in srgb, var(--positive-text) 12%, var(--card)); color:var(--positive-text); }

@@ -730,6 +730,19 @@ const I18N = {
     "currency.rpOwed": "該收 {amt}",
     "currency.rpEven": "不欠不該收",
     "currency.rpOverFrom": "這樣還多了：{name}會變成該收回 {amt}",
+    "currency.rpBackwards": "{from}現在沒有欠{to}，是不是選反了？應該是{to}付給{from}",
+    "currency.rpPairOwes": "{a}欠{b} {amt}",
+    "currency.rpPairEven": "兩人結清",
+    "currency.rpDir": "{a}欠{b}",
+    "currency.rpNow": "現在",
+    "currency.rpAfter": "記了之後",
+    "currency.rpCleared": "還清",
+    "currency.rpMutualAll": "{to}也欠{from} {rev}，在債務關係表一鍵抵銷就清了，不用付現金",
+    "currency.rpMutual": "{to}也欠{from} {rev}，可以先在債務關係表一鍵抵銷，這次只要付 {net}",
+    "currency.rpPairNone": "{a}不欠{b}",
+    "currency.rpOverPair": "這樣多付了 {extra}：{to}會變成欠{from} {amt}",
+    "currency.rpPairClears": "{a}跟{b}就結清了",
+    "currency.rpSwap": "對調",
     "currency.rpOverTo": "這樣還多了：{name}會變成倒欠 {amt}",
     "currency.rpClears": "{name}還完就全部清了",
     "currency.wdTitle": "星期幾花的",
@@ -2679,7 +2692,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "f4a04f7b35", "ja": "2f6db28ad6"};
+const SB_LANG_V = {"en": "b45d378a19", "ja": "68b50fa6f8"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

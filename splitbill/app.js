@@ -1100,6 +1100,7 @@
       if(repayNoteEl && prefillNote) repayNoteEl.value = prefillNote;
       if(repayFromSel) enhanceSelect(repayFromSel);
       if(repayToSel) enhanceSelect(repayToSel);
+      if(window.queueRepayPreview) window.queueRepayPreview();
       setTimeout(()=>{
         if(repayAmountEl) repayAmountEl.scrollIntoView({ behavior:"smooth", block:"center" });
       }, 300);
@@ -2910,60 +2911,63 @@
   // 用整體淨額（付的 − 分攤的 ＋ 還出去的 − 收到的），跟「建議還款方式」同一個基準；
   // 兩兩之間的帳可能已經被系統簡化過，只看兩人之間反而會誤判「多還了」
   var repayPreviewQueued = false;
+  window.queueRepayPreview = function(){ queueRepayPreview(); };
   function queueRepayPreview(){
     if(repayPreviewQueued) return;
     repayPreviewQueued = true;
     requestAnimationFrame(() => { repayPreviewQueued = false; updateRepayPreview(); });
   }
-  function memberNetAll(skipRepayId){
-    const net = {};
-    const add = (id, v) => { if(id) net[id] = (net[id] || 0) + v; };
-    (chartExpensesCache || []).forEach(e => {
-      (e.payers || []).forEach(p => add(p.member_id, Number(p.amount) || 0));
-      (e.shares || []).forEach(s => add(s.member_id, -(Number(s.amount) || 0)));
-    });
-    (chartRepaymentsCache || []).forEach(r => {
-      if(skipRepayId && r.id === skipRepayId) return;
-      const a = Number(r.amount) || 0;
-      add(r.from_member, a); add(r.to_member, -a);
-    });
-    return net;
-  }
+  // 還款預覽只看「這兩個人之間」：跟債務關係表、建議還款方式同一份資料（buildDebtMatrix），
+  // 不看各自的總餘額——總的來說你是該收的人，也可能還欠某一個人錢，用總餘額會誤判成「選反了」
   function updateRepayPreview(){
     const el = document.getElementById("repayPreview");
     if(!el) return;
     const hide = () => { el.innerHTML = ""; el.classList.add("hidden"); };
     const from = (document.getElementById("repayFrom") || {}).value, to = (document.getElementById("repayTo") || {}).value;
     const amt = Number((document.getElementById("repayAmount") || {}).value) || 0;
-    if(!from || !to || from === to || !(amt > 0)) return hide();
-    const net = memberNetAll(editingRepaymentId);
+    if(!from || !to || from === to || !(amt > 0) || typeof buildDebtMatrix !== "function") return hide();
+    const reps = (cachedRepayments || []).filter(r => !(editingRepaymentId && r.id === editingRepaymentId));
+    const owed = buildDebtMatrix(cachedExpenses || [], reps);
     const r2 = v => Math.round(v * 100) / 100;
-    const fb = r2(net[from] || 0), tb = r2(net[to] || 0);          // 負＝欠人、正＝該收
-    const fa = r2(fb + amt), ta = r2(tb - amt);
+    const o = (c, d) => (owed[c] && owed[c][d]) || 0;
+    // 兩個方向分開看（債務關係表也是分開列、交給「一鍵抵銷」）：
+    // g＝付款的人欠收款的人，rev＝收款的人反過來欠付款的人
+    const g = r2(o(to, from)), rev = r2(o(from, to));
     const tiny = 0.5;
+    const gAfter = r2(Math.max(0, g - amt)), extra = r2(Math.max(0, amt - g)), revAfter = r2(rev + extra);
     const nm = id => (myMember && id === myMember.id) ? t("dash.me") : (memberById[id] || "?");
-    const state = v => v < -tiny ? t("currency.rpOwes", { amt: SYM + formatAmt(-v) }) : v > tiny ? t("currency.rpOwed", { amt: SYM + formatAmt(v) }) : t("currency.rpEven");
-    const scale = Math.max(Math.abs(fb), Math.abs(tb), Math.abs(fa), Math.abs(ta), 1);
-    const row = (id, b, a) => {
-      const cls = v => v < -tiny ? "neg" : v > tiny ? "pos" : "zero";
-      const w = v => (Math.abs(v) / scale * 100).toFixed(1);
-      return `<div class="rp-row">
-        <span class="rp-name">${escapeHtml(nm(id))}</span>
-        <span class="rp-track" aria-hidden="true"><i class="rp-before ${cls(b)}" style="width:${w(b)}%"></i><i class="rp-after ${cls(a)}" style="width:${w(a)}%"></i></span>
-        <span class="rp-txt"><s>${escapeHtml(state(b))}</s> → <b class="${cls(a)}">${escapeHtml(state(a))}</b></span>
-      </div>`;
+    const money = v => v > tiny ? SYM + formatAmt(v) : "—";
+    // 一張小表：兩個方向各一列，「現在」跟「記了之後」並排；有變動的格子加粗上色
+    const line = (x, y, now, next, c) => {
+      const changed = Math.abs(now - next) > 0.005;
+      const after = changed && next <= tiny ? t("currency.rpCleared") : money(next);
+      return `<tr><th scope="row">${escapeHtml(t("currency.rpDir", { a: nm(x), b: nm(y) }))}</th><td>${money(now)}</td><td class="${changed ? "is-chg " + (next > tiny ? c : "ok") : ""}">${escapeHtml(after)}</td></tr>`;
     };
-    let warn = "";
-    if(fa > tiny) warn = t("currency.rpOverFrom", { name: nm(from), amt: SYM + formatAmt(fa) });
-    else if(ta < -tiny) warn = t("currency.rpOverTo", { name: nm(to), amt: SYM + formatAmt(-ta) });
-    const done = !warn && Math.abs(fa) <= tiny ? t("currency.rpClears", { name: nm(from) }) : "";
+    let warn = "", backwards = false, note = "";
+    if(g <= tiny){ backwards = true; warn = t("currency.rpBackwards", { from: nm(from), to: nm(to) }); }
+    else if(extra > tiny) warn = t("currency.rpOverPair", { from: nm(from), to: nm(to), extra: SYM + formatAmt(extra), amt: SYM + formatAmt(revAfter) });
+    // 對方也欠付款的人：先一鍵抵銷，少付或不用付現金
+    if(!backwards && rev > tiny) note = rev >= g - tiny
+      ? t("currency.rpMutualAll", { from: nm(from), to: nm(to), rev: SYM + formatAmt(rev) })
+      : t("currency.rpMutual", { from: nm(from), to: nm(to), rev: SYM + formatAmt(rev), net: SYM + formatAmt(r2(g - rev)) });
+    const done = !warn && gAfter <= tiny && revAfter <= tiny ? t("currency.rpPairClears", { a: nm(from), b: nm(to) }) : "";
+    const callout = (cls, ico, text, extraHtml) => `<p class="rp-note ${cls}"><span class="sb-ico" style="--ico:var(--ico-${ico})" aria-hidden="true"></span><span>${escapeHtml(text)}${extraHtml || ""}</span></p>`;
     el.classList.remove("hidden");
-    el.innerHTML = `<div class="rp-head">${escapeHtml(t("currency.rpTitle"))}</div>${row(from, fb, fa)}${row(to, tb, ta)}
-      ${warn ? `<p class="rp-note warn">${escapeHtml(warn)}</p>` : done ? `<p class="rp-note ok">${escapeHtml(done)}</p>` : ""}`;
+    el.innerHTML = `<div class="rp-head">${escapeHtml(t("currency.rpTitle"))}</div>
+      <table class="rp-tbl"><thead><tr><th></th><th scope="col">${escapeHtml(t("currency.rpNow"))}</th><th scope="col">${escapeHtml(t("currency.rpAfter"))}</th></tr></thead>
+      <tbody>${line(from, to, g, gAfter, "neg")}${rev > tiny || revAfter > tiny ? line(to, from, rev, revAfter, "pos") : ""}</tbody></table>
+      ${warn ? callout("warn", "alert", warn, backwards ? ` <button type="button" class="rp-swap" data-rp-swap="1">${escapeHtml(t("currency.rpSwap"))}</button>` : "") : ""}
+      ${note ? callout("info", "swap", note) : ""}${done ? callout("ok", "check", done) : ""}`;
   }
   {
     const panel = document.getElementById("panelRepay");
     if(panel){
+      panel.addEventListener("click", (e)=>{
+        if(!e.target.closest || !e.target.closest("[data-rp-swap]")) return;
+        const f = document.getElementById("repayFrom"), t2 = document.getElementById("repayTo");
+        const v = f.value; f.value = t2.value; t2.value = v;
+        enhanceSelect(f); enhanceSelect(t2); queueRepayPreview();
+      });
       panel.addEventListener("input", queueRepayPreview);
       panel.addEventListener("change", queueRepayPreview);
     }
@@ -3116,6 +3120,8 @@
     cachedRepayments = repayments;
     window.cachedExpenses = cachedExpenses;
     window.cachedRepayments = cachedRepayments;
+    // 帳載進來（或即時同步更新）後，還款預覽要用新的帳重算——網址帶入的還款可能比帳先填好
+    if(window.queueRepayPreview) window.queueRepayPreview();
 
     // 即時同步（Realtime）觸發的重新整理跟頁面初始載入是各自獨立的兩條路徑，
     // 理論上不該同時發生，但偶爾會在 loadMembers() 還沒跑完、myMember
@@ -8309,6 +8315,8 @@ function showPairDetail(
 
       if(repayFromEl) enhanceSelect(repayFromEl);
       if(repayToEl) enhanceSelect(repayToEl);
+      // 從債務關係表跳過來：欄位是程式填的，不會觸發 input/change，要自己叫預覽更新
+      if(window.queueRepayPreview) window.queueRepayPreview();
 
       // 4. 聚焦金額輸入框
       setTimeout(()=>{

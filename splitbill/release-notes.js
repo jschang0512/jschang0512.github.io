@@ -7,6 +7,28 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1034",
+    date: "2026-12-14",
+    "zh-Hant": [
+      "還款預覽改成一張小表：只看你們兩人之間，「現在」和「記了之後」並排，數字跟債務關係表一致",
+      "對方也欠你的時候會提醒可以先一鍵抵銷，少付或不用付現金",
+      "付款人、收款人選反時會提示，按「對調」就換過來",
+      "從債務關係表跳到還款時，預覽也會直接出現"
+    ],
+    "ja": [
+      "返済プレビューを小さな表に：2人の間だけを「現在」と「記録後」で並べて表示し、貸し借り表と同じ数字に",
+      "相手もあなたに借りがあるときは、先に相殺すれば現金が少なく（または不要に）なることをお知らせ",
+      "支払う人と受け取る人が逆のときはお知らせし、「入れ替える」で切り替え",
+      "貸し借り表から返済に移ったときもプレビューがすぐ表示されます"
+    ],
+    "en": [
+      "The repayment preview is now a small table for just the two of you, Now beside After, matching the debt table",
+      "When the other person also owes you, it suggests offsetting first so you pay less cash or none",
+      "If payer and receiver look reversed, it says so and offers a Swap button",
+      "Jumping from the debt table to a repayment now shows the preview right away"
+    ]
+  },
+  {
     version: "1033",
     date: "2026-12-14",
     "zh-Hant": [
