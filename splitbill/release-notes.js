@@ -7,6 +7,43 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1038",
+    date: "2026-12-15",
+    "zh-Hant": [
+      "投票改成選好再按「送出投票」才算數；改了票會變成「更新投票」，按「取消」就回到原本的選擇",
+      "發起人可以編輯投票：改問題、可以選多個、盲投、匿名和截止時間（匿名開了就不能關）",
+      "截止時間的「自訂」簡化成一個日期、一個時間",
+      "否決票只有一般投票才有，排序、滑卡、對決不能開",
+      "盲投出結果後先蓋住，點一下才翻開揭曉；群組首頁和投票列表也不會先寫出誰贏",
+      "新的投票型式：是／否快問（可加棄權）、數字（例如每人預算，揭曉看中位數和範圍）",
+      "新的投票方式：評分（每個選項 1～5 顆星）、點數分配（每人 10 點）",
+      "新設定：提早定案（過半數或幾票就結束）、指定誰可以投、複選最多幾個、截止前一小時提醒還沒投的人",
+      "選項可以附連結"
+    ],
+    "ja": [
+      "投票は選んでから「投票する」を押したときに保存されるように。変更後は「投票を更新」、「キャンセル」で元に戻せます",
+      "作成者が投票を編集できるように：質問、複数選択、ブラインド、匿名、締め切り（匿名はオフにできません）",
+      "締め切りの「カスタム」を日付と時刻だけのシンプルな形に",
+      "拒否票は通常の投票だけに。ランキング・スワイプ・対決では使えません",
+      "ブラインド投票の結果は最初は隠れていて、タップすると発表されます。ホームや一覧にも先に勝者は出ません",
+      "新しい投票の種類：賛成／反対（棄権も可）、数字（一人あたりの予算など。発表後に中央値と範囲）",
+      "新しい投票方法：評価（各選択肢に星 1～5）、ポイント配分（一人 10 ポイント）",
+      "新しい設定：早めに決定（過半数や指定の票数で終了）、投票できる人の指定、複数選択の上限、締め切り 1 時間前のリマインド",
+      "選択肢にリンクを付けられるように"
+    ],
+    "en": [
+      "Votes now count only when you tap “Submit vote”; after a change it says “Update vote”, and “Cancel” puts your picks back",
+      "Whoever started a poll can edit it: the question, multiple choice, blind, anonymous and the deadline (anonymous can’t be turned off)",
+      "A custom deadline is now just one date and one time",
+      "Veto votes are only for regular polls, not ranked, swipe or head-to-head",
+      "A blind poll’s result starts covered; tap to reveal it. The group home and poll list don’t give away the winner first",
+      "New poll types: yes/no (with optional abstain) and number (like a budget per person; the reveal shows the median and range)",
+      "New ways to vote: rating (1–5 stars per option) and points (everyone spreads 10 points)",
+      "New settings: end early at a majority or a vote count, choose who can vote, cap how many picks, and remind non-voters an hour before the deadline",
+      "Options can carry a link"
+    ]
+  },
+  {
     version: "1036",
     date: "2026-12-15",
     "zh-Hant": [

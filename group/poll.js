@@ -8,7 +8,7 @@
 (function(){
   const SB_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
   const SB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
-  const { h, ico, dayLabel, closesText, avatar } = window.GPoll;
+  const { h, ico, dayLabel, closesText, avatar, ynName, numFmt, median, kindIcon } = window.GPoll;
   const T = (k, v)=> (typeof t === "function" ? t(k, v) : k);
   const $ = (id)=> document.getElementById(id);
   const main = $("main");
@@ -49,7 +49,7 @@
   /* =====================================================================
      一個投票
      ===================================================================== */
-  const P = { id: null, d: null, img: new Map(), here: null, deckDone: false, mapKey: "", mapSec: null, mine: new Map(), dirty: false, saving: false, timer: 0, seenReveal: false, ch: null, armed: null };
+  const P = { id: null, d: null, img: new Map(), here: null, deckDone: false, mapKey: "", mapSec: null, mine: new Map(), numv: null, numBad: false, dirty: false, saving: false, timer: 0, seenReveal: false, ch: null, armed: null };
 
   async function openPoll(id){
     P.id = id;
@@ -57,8 +57,10 @@
     try{ P.seenReveal = localStorage.getItem("poll-revealed:" + id) === "1"; }catch(e){}
     await load(true);
     listen();
-    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible" && !P.dirty) load(); });
-    window.addEventListener("pagehide", ()=>{ if(P.dirty) save(); });
+    // 回到這頁：重讀（還沒送出的選擇會留著）
+    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible" && !P.saving) load(); });
+    // 選了還沒按「送出」就要離開：問一下（不會自動幫你存）
+    window.addEventListener("beforeunload", (e)=>{ if(P.dirty){ e.preventDefault(); e.returnValue = ""; } });
   }
   async function load(first){
     const { data, error } = await sb.rpc("poll_detail", { p_poll: P.id });
@@ -67,10 +69,16 @@
     const was = P.d;
     P.d = data;
     // 自己的票：沒有還沒存的修改時，以資料庫為準
-    if(!P.dirty) P.mine = new Map((data.mine || []).map((x)=> [x.o, x.v]));
+    if(!P.dirty) resetMine(data);
     $("back").href = "/group/index.html";
     await signImages(data.options);
     render(was);
+  }
+  // 自己的票回到資料庫裡的樣子（數字投票另外記填的數字）
+  function resetMine(d){
+    P.mine = new Map((d.mine || []).map((x)=> [x.o, x.v]));
+    P.numv = d.kind === "number" && d.mine && d.mine[0] && d.mine[0].n != null ? Number(d.mine[0].n) : null;
+    P.numBad = false;
   }
   // 選項的圖片放在私人 bucket：拿一小時有效的網址（拿過的記著）
   async function signImages(opts){
@@ -85,7 +93,7 @@
   function listen(){
     if(!sb.channel) return;
     let tm = 0;
-    const poke = ()=>{ clearTimeout(tm); tm = setTimeout(()=>{ if(!P.dirty && !P.saving) load(); else poke(); }, 500); };
+    const poke = ()=>{ clearTimeout(tm); tm = setTimeout(()=>{ if(!P.saving) load(); else poke(); }, 500); };
     P.ch = sb.channel("poll-" + P.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "polls", filter: "id=eq." + P.id }, poke)
       .subscribe();
@@ -104,13 +112,19 @@
   function render(prev){
     const d = P.d;
     main.setAttribute("aria-busy", "false");
-    const revealNow = d.revealed && d.blind && !P.seenReveal && (d.voters || []).length > 0;
+    // 盲投剛出結果、這台還沒看過：先蓋住（票數、頭像、誰贏都藏起來），點一下才翻開
+    const covered = d.revealed && d.blind && !P.seenReveal && (d.voters || []).length > 0;
+    const revealNow = !!P.playReveal;
+    P.playReveal = false;
     // 重畫前記下：每個選項的票數條長度、投票進度條、每個選項上已經有的頭像（重畫後從舊的長到新的、新頭像彈進來）
     const was = prev ? snapshot() : null;
     const deck = d.swipe ? swipeDeck(d) : null;
-    const kids = [hero(d), d.revealed ? resultCard(d) : null, d.revealed && !d.open ? eventLink(d) : null,
+    const kids = [hero(d), covered ? coverCard(d) : d.revealed ? resultCard(d) : null, d.revealed && !d.open && !covered ? eventLink(d) : null,
       d.kind === "place" ? placeMap(d) : null, d.bracket ? bracketPanel(d) : null,
-      d.kind === "date" ? dateBoard(d) : deck || choiceBoard(d), people(d), ownerActions(d)];
+      d.kind === "date" ? dateBoard(d) : d.kind === "yesno" ? ynBoard(d) : d.kind === "number" ? numBoard(d) : d.score || d.points ? rateBoard(d) : deck || choiceBoard(d), people(d), ownerActions(d)];
+    // 正在填數字時別人投了票：留著正在打的那一格（不然游標會跳掉）
+    const typing = document.activeElement && document.activeElement.id === "pNum" ? document.activeElement : null;
+    if(typing) kids.filter(Boolean).forEach((k)=>{ const x = k.querySelector("#pNum"); if(x) x.replaceWith(typing); });
     // 重畫（投票存好、別人投了）：不要再跑一次整頁的淡入，圖片沿用已經載好的那張，不然每點一下整頁都會閃
     if(prev){
       main.classList.add("is-still");
@@ -118,16 +132,15 @@
       kids.filter(Boolean).forEach((k)=> k.querySelectorAll("img[src]").forEach((x)=>{ const old = imgs.get(x.getAttribute("src")); if(old){ imgs.delete(x.getAttribute("src")); old.className = x.className; x.replaceWith(old); } }));
     }
     main.replaceChildren(...kids.filter(Boolean));
+    if(typing) typing.focus();
     // 骰子剛擲出來（自己擲的，或別人擲了、即時更新進來）：結果卡轉一下再停
     if(prev && !prev.tiebreak && d.tiebreak && !REDUCED){ const r = main.querySelector(".p-result"); if(r) r.classList.add("is-dice-landed"); }
-    main.classList.toggle("is-revealing", !!revealNow && !REDUCED);
-    if(revealNow){
-      P.seenReveal = true;
-      try{ localStorage.setItem("poll-revealed:" + P.id, "1"); }catch(e){}
-      if(!REDUCED) setTimeout(()=> main.classList.remove("is-revealing"), 2600);
-    }
+    main.classList.toggle("is-covered", covered);
+    main.classList.toggle("is-revealing", revealNow && !REDUCED);
+    if(revealNow && !REDUCED){ clearTimeout(P.revealT); P.revealT = setTimeout(()=> main.classList.remove("is-revealing"), 2600); }
     // 票數變了：長條、進度條從舊的長度滑到新的長度；剛投的人頭像彈進來
     if(was && !REDUCED) settle(was);
+    paintBar();
   }
   function snapshot(){
     const bars = new Map(), faces = new Map();
@@ -170,9 +183,14 @@
         h("span", { text: T("poll.byWhoOn", { name: by ? by.name : T("poll.someone"), d: (created.getMonth() + 1) + "/" + created.getDate() }) })));
   }
   function chips(d){
-    const kind = d.kind === "date" ? T("poll.kindDate") : d.kind === "place" ? T("poll.kindPlace") : d.multi ? T("poll.kindMulti") : d.ranked || d.swipe || d.bracket ? T("poll.kindChoice") : T("poll.kindSingle");
+    const kind = d.kind === "date" ? T("poll.kindDate") : d.kind === "place" ? T("poll.kindPlace") : d.kind === "yesno" ? T("poll.kindYesno") : d.kind === "number" ? T("poll.kindNumber")
+      : d.multi ? (d.max_picks ? T("poll.kindUpTo", { n: d.max_picks }) : T("poll.kindMulti")) : d.ranked || d.swipe || d.bracket || d.score || d.points ? T("poll.kindChoice") : T("poll.kindSingle");
     return [
-      h("span", { class: "p-chip" }, ico(d.kind === "date" ? "calendar" : d.kind === "place" ? "pin" : "list"), kind),
+      h("span", { class: "p-chip" }, ico(d.kind === "date" ? "calendar" : d.kind === "place" ? "pin" : d.kind === "yesno" ? "thumb" : d.kind === "number" ? "hash" : "list"), kind),
+      d.score ? h("span", { class: "p-chip" }, ico("star"), T("poll.scoreChip")) : null,
+      d.points ? h("span", { class: "p-chip" }, ico("coins"), T("poll.pointsChip")) : null,
+      d.threshold != null && d.open ? h("span", { class: "p-chip" }, ico("zap"), d.threshold === 0 ? T("poll.thrMajorityChip") : T("poll.thrChip", { n: d.threshold })) : null,
+      d.limited ? h("span", { class: "p-chip" }, ico("users"), T("poll.limitedChip", { n: (d.eligible || []).length })) : null,
       d.ranked ? h("span", { class: "p-chip" }, ico("trend"), T("poll.rankedChip")) : null,
       d.swipe ? h("span", { class: "p-chip" }, ico("swap"), T("poll.swipeChip")) : null,
       d.bracket ? h("span", { class: "p-chip" }, ico("zap"), T("poll.bracketChip")) : null,
@@ -190,9 +208,26 @@
   function renderStatusChip(){ const el = $("chips"); if(el && P.d) el.replaceChildren(...chips(P.d).filter(Boolean)); }
 
   /* ---------- 結果：揭曉後最上面一張 ---------- */
+  // 蓋住的結果：一張大卡「結果出爐了」，點了翻開（記在這台，之後不再蓋）
+  function coverCard(d){
+    const b = h("button", { type: "button", class: "p-cover" },
+      h("span", { class: "p-cover-ico", "aria-hidden": "true" }, ico("eyeoff")),
+      h("span", { class: "p-cover-t" }, h("b", { text: T("poll.coverTitle") }), h("span", { text: T("poll.coverHint", { n: (d.voters || []).length }) })));
+    b.addEventListener("click", ()=>{
+      P.seenReveal = true;
+      try{ localStorage.setItem("poll-revealed:" + P.id, "1"); }catch(e){}
+      const go = ()=>{ P.playReveal = true; render(P.d); const r = main.querySelector(".p-result"); if(r) r.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" }); };
+      if(REDUCED) return go();
+      b.classList.add("is-opening");
+      setTimeout(go, 420);
+    });
+    return h("section", { class: "p-cover-wrap" }, b);
+  }
   function resultCard(d){
     const n = (d.eligible || []).length;
     if(!(d.voters || []).length) return d.open ? null : h("section", { class: "p-result is-empty" }, h("p", { text: T("poll.noVotes") }));
+    if(d.kind === "number") return numResult(d);
+    if(d.kind === "yesno") return ynResult(d);
     if(d.kind === "date"){
       const best = bestDays(d);
       if(!best) return null;
@@ -214,7 +249,7 @@
       h("div", null,
         h("p", { class: "p-result-k", text: T("poll.diceTitle") }),
         h("p", { class: "p-result-v", text: dice.o.label }),
-        h("p", { class: "p-result-s", text: T(d.ranked ? "poll.diceFromPts" : "poll.diceFrom", { list: ties.map((x)=> x.o.label).join("、"), n: opts[0].n }) })));
+        h("p", { class: "p-result-s", text: d.score || d.points ? T("poll.diceFromTie", { list: ties.map((x)=> x.o.label).join("、") }) : T(d.ranked ? "poll.diceFromPts" : "poll.diceFrom", { list: ties.map((x)=> x.o.label).join("、"), n: opts[0].n }) })));
     const tie = ties.length > 1;
     const canRoll = tie && !d.open && d.created_by === d.me;
     let rollBtn = null;
@@ -227,16 +262,19 @@
       h("div", null,
         h("p", { class: "p-result-k", text: d.open ? T("poll.leadingNow") : tie ? T("poll.tieTitle") : T("poll.winner") }),
         h("p", { class: "p-result-v", text: ties.map((x)=> x.o.label).join("、") }),
-        h("p", { class: "p-result-s", text: isPts(d) ? T("poll.pointsOf", { n: opts[0].n, f: opts[0].f }) : T("poll.votesOf", { n: opts[0].n, m: n }) }),
+        h("p", { class: "p-result-s", text: d.score ? T("poll.scoreOf", { a: (opts[0].n / 100).toFixed(1), n: opts[0].f }) : d.points ? T("poll.pointsGot", { n: opts[0].n, f: opts[0].f })
+          : isPts(d) ? T("poll.pointsOf", { n: opts[0].n, f: opts[0].f }) : T("poll.votesOf", { n: opts[0].n, m: n }) }),
         tie && !d.open ? (rollBtn || h("p", { class: "p-result-s", text: T("poll.diceWait") })) : null));
   }
-  // 選項依結果排：一般投票看票數；排序投票看總分，同分再看幾個人排第 1（f）
+  // 選項依結果排：一般投票看票數；排序投票看總分，同分再看幾個人排第 1（f）；
+  // 評分看平均（×100），同分看幾個人評；點數看總點數，同分看幾個人給
   const isPts = (d)=> !!(d.ranked || d.bracket);
+  const hasF = (d)=> !!(d.ranked || d.bracket || d.score || d.points);
   // 被否決的選項出局：不算進結果
   const isOut = (d, id)=> !!((tallyMap(d).get(id) || {}).out);
   function rankedOpts(d){
     const tm = tallyMap(d);
-    return d.options.filter((o)=> !(tm.get(o.id) || {}).out).map((o)=> ({ o, n: (tm.get(o.id) || {}).yes || 0, f: isPts(d) ? (tm.get(o.id) || {}).maybe || 0 : 0 }))
+    return d.options.filter((o)=> !(tm.get(o.id) || {}).out).map((o)=> ({ o, n: (tm.get(o.id) || {}).yes || 0, f: hasF(d) ? (tm.get(o.id) || {}).maybe || 0 : 0 }))
       .sort((a, b)=> b.n - a.n || b.f - a.f);
   }
   // 擲骰子：選項在並列的那幾個之間跳來跳去，資料庫挑好之後停在那一個
@@ -254,6 +292,8 @@
   // 投票結束、有結果：用這個結果開活動（日期 → 活動日期、地點 → 活動地點、選項 → 活動名稱）；開過了就連過去
   function winnerOf(d){
     if(d.kind === "date"){ const b = bestDays(d); return b ? { date: b.from } : null; }
+    if(d.kind === "number") return null;
+    if(d.kind === "yesno"){ const t = ynCounts(d); return t.y > t.n ? {} : null; }
     const opts = rankedOpts(d);
     if(!opts[0] || !opts[0].n) return null;
     const ties = opts.filter((x)=> x.n === opts[0].n && x.f === opts[0].f);
@@ -339,6 +379,7 @@
         const q = o.lat != null ? o.lat + "," + o.lng : o.label;
         side.push(h("a", { class: "p-map", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q), target: "_blank", rel: "noopener", "aria-label": T("poll.openMap", { o: o.label }), title: T("poll.openMap", { o: o.label }) }, ico("pin")));
       }
+      if(o.url) side.push(linkBtn(o));
       if(d.veto && d.open && canVote && !out){
         const vb = h("button", { type: "button", class: "p-map p-veto" + (myVeto ? " is-on" : ""), "aria-pressed": String(myVeto),
           "aria-label": myVeto ? T("poll.vetoUndo") : T("poll.vetoOf", { o: o.label }), title: myVeto ? T("poll.vetoUndo") : T("poll.vetoOf", { o: o.label }) }, ico("ban"));
@@ -349,11 +390,194 @@
       else list.append(b);
     });
     const head = h("div", { class: "p-board-head" },
-      h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? T("poll.cantVote") : d.ranked ? T("poll.pickRank", { n: Math.min(3, d.options.length) }) : d.bracket ? T("poll.bracketBoard") : d.swipe ? T("poll.pickSwipe") : d.multi ? T("poll.pickMany") : T("poll.pickOne") }),
+      h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? cantText(d) : d.ranked ? T("poll.pickRank", { n: Math.min(3, d.options.length) }) : d.bracket ? T("poll.bracketBoard") : d.swipe ? T("poll.pickSwipe") : d.multi ? (d.max_picks ? T("poll.pickUpTo", { n: d.max_picks }) : T("poll.pickMany")) : T("poll.pickOne") }),
       d.veto && d.open && canVote ? h("p", { class: "p-hint" }, ico("ban"), T(d.my_veto ? "poll.vetoUsed" : "poll.vetoHint")) : null,
       d.blind && !d.revealed ? h("p", { class: "p-hint is-blind" }, ico("eyeoff"), T("poll.blindHint")) : null);
     return h("section", { class: "p-board" }, head, list, d.open && d.allow_add && d.kind !== "date" && d.options.length < 20 ? addOption() : null);
   }
+  // 選項附的連結：旁邊一個小按鈕，開新分頁
+  function linkBtn(o){
+    let host = "";
+    try{ host = new URL(o.url).hostname.replace(/^www\./, ""); }catch(e){}
+    return h("a", { class: "p-map p-link", href: o.url, target: "_blank", rel: "noopener noreferrer nofollow", "aria-label": T("poll.openLink", { o: o.label, h: host }), title: host || o.url }, ico("link"));
+  }
+  const cantText = (d)=> T(d.limited ? "poll.notInVoters" : "poll.cantVote");
+
+  /* ---------- 評分（每個選項 1～5 顆星）、點數分配（每人 10 點） ---------- */
+  function rateBoard(d){
+    const tm = tallyMap(d), mm = memberMap(d);
+    const canVote = d.open && (d.eligible || []).includes(d.me);
+    const ballots = new Map();
+    (d.ballots || []).forEach((b)=>{ if(!ballots.has(b.o)) ballots.set(b.o, []); ballots.get(b.o).push(b.m); });
+    const used = [...P.mine.values()].reduce((a, b)=> a + b, 0), left = 10 - used;
+    const max = Math.max(0, ...d.options.map((o)=> (tm.get(o.id) || {}).yes || 0));
+    const opts = rankedOpts(d), top = opts[0];
+    const list = h("div", { class: "p-opts", role: "group", "aria-label": d.title });
+    d.options.forEach((o, i)=>{
+      const t = tm.get(o.id) || {}, mine = P.mine.get(o.id) || 0;
+      const img = o.image && P.img.get(o.image);
+      const who = (ballots.get(o.id) || []).map((m)=> mm.get(m)).filter(Boolean);
+      const lead = d.revealed && top && top.n > 0 && (d.tiebreak && !d.open ? o.id === d.tiebreak : (t.yes || 0) === top.n && (t.maybe || 0) === top.f);
+      const stat = !d.revealed || !t.maybe ? null : d.score ? T("poll.avgOf", { a: ((t.yes || 0) / 100).toFixed(1), n: t.maybe }) : T("poll.ptsBy", { n: t.yes || 0, f: t.maybe });
+      let ctl;
+      if(d.score){
+        ctl = h("span", { class: "p-stars", role: "radiogroup", "aria-label": T("poll.rateOf", { o: o.label }) },
+          [1, 2, 3, 4, 5].map((k)=>{
+            const b = h("button", { type: "button", role: "radio", class: "p-star" + (k <= mine ? " is-on" : ""), "data-o": o.id, "data-k": String(k), "aria-checked": String(k === mine),
+              "aria-label": T("poll.starsN", { n: k }), disabled: canVote ? null : "" }, ico(k <= mine ? "starfill" : "star"));
+            b.addEventListener("click", ()=>{ if(P.mine.get(o.id) === k) P.mine.delete(o.id); else P.mine.set(o.id, k); queueSave(); repaintRate(b); });
+            return b;
+          }));
+      } else {
+        const minus = h("button", { type: "button", class: "p-step-b", "data-o": o.id, "data-k": "-", "aria-label": T("poll.ptsMinus", { o: o.label }), disabled: canVote && mine > 0 ? null : "" }, "−");
+        const plus = h("button", { type: "button", class: "p-step-b", "data-o": o.id, "data-k": "+", "aria-label": T("poll.ptsPlus", { o: o.label }), disabled: canVote && left > 0 ? null : "" }, "+");
+        minus.addEventListener("click", ()=>{ const v = (P.mine.get(o.id) || 0) - 1; if(v > 0) P.mine.set(o.id, v); else P.mine.delete(o.id); queueSave(); repaintRate(minus); });
+        plus.addEventListener("click", ()=>{ const now = [...P.mine.values()].reduce((a, b)=> a + b, 0); if(now >= 10){ sayBriefly(T("poll.pointsOut")); return; } P.mine.set(o.id, (P.mine.get(o.id) || 0) + 1); queueSave(); repaintRate(plus); });
+        ctl = h("span", { class: "p-step", role: "group", "aria-label": T("poll.ptsOf", { o: o.label, n: mine }) }, minus, h("b", { class: "p-step-n" + (mine ? " is-on" : ""), text: String(mine) }), plus);
+      }
+      const row = h("div", { class: "p-opt p-rate" + (mine ? " is-on" : "") + (lead ? " is-lead" : "") + (img ? " has-img" : ""), "data-o": o.id, style: "--i:" + i },
+        d.revealed ? h("span", { class: "p-opt-bar", style: "--w:" + (d.score ? (t.yes || 0) / 500 : max ? (t.yes || 0) / max : 0).toFixed(3), "aria-hidden": "true" }) : null,
+        h("span", { class: "p-opt-main" },
+          img ? h("img", { class: "p-opt-img", src: img, alt: "", loading: "lazy", decoding: "async" }) : null,
+          h("span", { class: "p-opt-label", text: o.label }),
+          stat ? h("span", { class: "p-opt-sub", text: stat }) : null,
+          who.length ? h("span", { class: "p-faces", "aria-label": who.map((m)=> m.name).join("、") }, who.slice(0, 6).map((m)=> avatar(m, "xs")), who.length > 6 ? h("span", { class: "p-more", text: "+" + (who.length - 6) }) : null) : null),
+        ctl);
+      const side = [];
+      if(d.kind === "place"){
+        const q = o.lat != null ? o.lat + "," + o.lng : o.label;
+        side.push(h("a", { class: "p-map", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q), target: "_blank", rel: "noopener", "aria-label": T("poll.openMap", { o: o.label }), title: T("poll.openMap", { o: o.label }) }, ico("pin")));
+      }
+      if(o.url) side.push(linkBtn(o));
+      list.append(side.length ? h("div", { class: "p-opt-wrap" }, row, ...side) : row);
+    });
+    const head = h("div", { class: "p-board-head" },
+      h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? cantText(d) : d.score ? T("poll.pickScore") : T("poll.pickPoints") }),
+      d.points && d.open && canVote ? h("p", { class: "p-left" + (left === 0 ? " is-done" : ""), "aria-live": "polite" }, ico("coins"), T(left ? "poll.pointsLeft" : "poll.pointsAllUsed", { n: left })) : null,
+      d.blind && !d.revealed ? h("p", { class: "p-hint is-blind" }, ico("eyeoff"), T("poll.blindHint")) : null);
+    return h("section", { class: "p-board p-rateboard" }, head, list, d.open && d.allow_add && d.options.length < 20 ? addOption() : null);
+  }
+  // 點了星星或加減：只重畫這一塊，焦點留在同一顆按鈕上
+  function repaintRate(btn){
+    const k = btn.dataset.k, o = btn.dataset.o;
+    const old = main.querySelector(".p-rateboard");
+    if(!old) return;
+    const nb = rateBoard(P.d);
+    nb.querySelectorAll(".p-opt").forEach((x)=> x.style.animation = "none");
+    old.replaceWith(nb);
+    const same = nb.querySelector('[data-o="' + CSS.escape(o) + '"][data-k="' + CSS.escape(k) + '"]');
+    if(same && !same.disabled) same.focus();
+    else { const row = nb.querySelector('.p-opt[data-o="' + CSS.escape(o) + '"] button:not([disabled])'); if(row) row.focus(); }
+  }
+
+  /* ---------- 是／否快問：兩個大按鈕（可加棄權） ---------- */
+  function ynCounts(d){
+    const tm = tallyMap(d), c = (lab)=>{ const o = d.options.find((x)=> x.label === lab); return o ? (tm.get(o.id) || {}).yes || 0 : 0; };
+    return { y: c("yes"), n: c("no"), a: c("abstain") };
+  }
+  function ynBoard(d){
+    const tm = tallyMap(d), mm = memberMap(d);
+    const canVote = d.open && (d.eligible || []).includes(d.me);
+    const t = ynCounts(d), done = !d.open && d.revealed;
+    const ballots = new Map();
+    (d.ballots || []).forEach((b)=>{ if(!ballots.has(b.o)) ballots.set(b.o, []); ballots.get(b.o).push(b.m); });
+    const btn = (o)=>{
+      const on = P.mine.has(o.id), count = (tm.get(o.id) || {}).yes || 0;
+      const who = (ballots.get(o.id) || []).map((m)=> mm.get(m)).filter(Boolean);
+      const win = done && ((o.label === "yes" && t.y > t.n) || (o.label === "no" && t.n > t.y));
+      const b = h("button", { type: "button", class: "p-opt p-yn is-" + o.label + (on ? " is-on" : "") + (win ? " is-lead" : ""), "data-o": o.id, "aria-pressed": String(on), disabled: canVote ? null : "" },
+        h("span", { class: "p-yn-ico", "aria-hidden": "true" }, ico(o.label === "yes" ? "check" : o.label === "no" ? "x" : "more")),
+        h("span", { class: "p-yn-t", text: ynName(o.label) }),
+        d.revealed ? h("span", { class: "p-yn-n", text: T("poll.nVotes", { n: count }) }) : null,
+        who.length ? h("span", { class: "p-faces", "aria-label": who.map((m)=> m.name).join("、") }, who.slice(0, 6).map((m)=> avatar(m, "xs")), who.length > 6 ? h("span", { class: "p-more", text: "+" + (who.length - 6) }) : null) : null);
+      b.addEventListener("click", ()=> pickChoice(o.id));
+      return b;
+    };
+    const main2 = d.options.filter((o)=> o.label !== "abstain"), ab = d.options.find((o)=> o.label === "abstain");
+    const sum = t.y + t.n;
+    const bar = d.revealed && sum ? h("div", { class: "p-yn-bar", role: "img", "aria-label": T("poll.ynSplit", { y: t.y, n: t.n }) },
+      h("span", { class: "is-yes", style: "--w:" + (t.y / sum).toFixed(3) }), h("span", { class: "is-no", style: "--w:" + (t.n / sum).toFixed(3) })) : null;
+    return h("section", { class: "p-board p-ynboard" },
+      h("div", { class: "p-board-head" },
+        h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? cantText(d) : T("poll.pickYn") }),
+        d.blind && !d.revealed ? h("p", { class: "p-hint is-blind" }, ico("eyeoff"), T("poll.blindHint")) : null),
+      h("div", { class: "p-opts p-yn-row", role: "group", "aria-label": d.title }, main2.map(btn)), bar,
+      ab ? h("div", { class: "p-opts p-yn-ab" }, btn(ab)) : null);
+  }
+  function ynResult(d){
+    const t = ynCounts(d);
+    if(!(t.y + t.n + t.a)) return null;
+    const pass = t.y > t.n, fail = t.n > t.y;
+    const k = d.open ? T("poll.leadingNow") : T("poll.winner");
+    const v = pass ? T("poll.ynPassT") : fail ? T("poll.ynFailT") : T("poll.ynTieT");
+    return h("section", { class: "p-result" + (d.open ? " is-live" : "") + (!pass && !fail ? " is-tie" : "") + (fail ? " is-no" : "") },
+      h("span", { class: "p-trophy", "aria-hidden": "true" }, ico(d.open ? "sparkle" : pass ? "check" : fail ? "x" : "users")),
+      h("div", null,
+        h("p", { class: "p-result-k", text: k }),
+        h("p", { class: "p-result-v", text: v }),
+        h("p", { class: "p-result-s", text: T("poll.ynStats", { y: t.y, n: t.n }) + (t.a ? T("poll.ynAbstainN", { a: t.a }) : "") })));
+  }
+
+  /* ---------- 預算／數字：每人填一個數字，揭曉後看中位數和範圍 ---------- */
+  function numStats(d){
+    const a = (d.nums || []).map(Number).filter((x)=> isFinite(x));
+    if(!a.length) return null;
+    return { md: median(a), avg: a.reduce((x, y)=> x + y, 0) / a.length, min: Math.min(...a), max: Math.max(...a), n: a.length, list: a };
+  }
+  const withUnit = (d, v)=> numFmt(v) + (d.unit ? " " + d.unit : "");
+  function numResult(d){
+    const st = numStats(d);
+    if(!st) return null;
+    return h("section", { class: "p-result p-numres" + (d.open ? " is-live" : "") },
+      h("span", { class: "p-trophy", "aria-hidden": "true" }, ico(d.open ? "sparkle" : "hash")),
+      h("div", null,
+        h("p", { class: "p-result-k", text: T(d.open ? "poll.numSoFar" : "poll.numMedian") }),
+        h("p", { class: "p-result-v", text: withUnit(d, st.md) }),
+        h("p", { class: "p-result-s", text: T("poll.numStats", { avg: withUnit(d, Math.round(st.avg * 100) / 100), min: numFmt(st.min), max: withUnit(d, st.max), n: st.n }) })));
+  }
+  function numBoard(d){
+    const canVote = d.open && (d.eligible || []).includes(d.me), o = d.options[0];
+    const st = d.revealed ? numStats(d) : null, mm = memberMap(d);
+    const err = h("p", { class: "p-sub is-bad", "aria-live": "polite" });
+    const input = h("input", { type: "text", inputmode: "decimal", id: "pNum", class: "p-num-in", autocomplete: "off", enterkeyhint: "done",
+      placeholder: T("poll.numPh"), value: P.numv != null ? String(P.numv) : "", disabled: canVote ? null : "", "aria-describedby": "pNumErr" });
+    err.id = "pNumErr";
+    input.addEventListener("input", ()=>{
+      const raw = input.value.replace(/[,，\s]/g, "");
+      if(raw === ""){ P.mine.clear(); P.numv = null; P.numBad = false; }
+      else {
+        const x = Number(raw);
+        if(!isFinite(x) || x < 0 || x > 1e9){ P.numBad = true; }
+        else { P.numBad = false; P.numv = Math.round(x * 100) / 100; if(o) P.mine = new Map([[o.id, 1]]); }
+      }
+      input.setAttribute("aria-invalid", String(P.numBad));
+      err.textContent = P.numBad ? T("poll.numBad") : "";
+      queueSave();
+    });
+    input.addEventListener("keydown", (e)=>{ if(e.key === "Enter" && !e.isComposing){ e.preventDefault(); if(P.dirty && !P.numBad) save(); } });
+    const field = h("label", { class: "p-num", for: "pNum" }, input, d.unit ? h("span", { class: "p-num-u", text: d.unit }) : null);
+    let spread = null;
+    if(st){
+      const span = st.max - st.min || 1, pos = (v)=> st.max === st.min ? 0.5 : (v - st.min) / span;
+      const counts = new Map(); st.list.forEach((v)=> counts.set(v, (counts.get(v) || 0) + 1));
+      spread = h("div", { class: "p-numline", role: "img", "aria-label": T("poll.numStats", { avg: withUnit(d, Math.round(st.avg * 100) / 100), min: numFmt(st.min), max: withUnit(d, st.max), n: st.n }) },
+        h("span", { class: "p-numline-track", "aria-hidden": "true" },
+          [...counts].map(([v, c])=> h("span", { class: "p-numline-dot" + (c > 1 ? " is-many" : ""), style: "--x:" + pos(v).toFixed(3) + ";--c:" + c })),
+          h("span", { class: "p-numline-md", style: "--x:" + pos(st.md).toFixed(3) })),
+        h("span", { class: "p-numline-lo", text: numFmt(st.min) }), h("span", { class: "p-numline-hi", text: numFmt(st.max) }));
+    }
+    const rows = d.revealed && !d.anonymous ? (d.ballots || []).filter((b)=> b.n != null).sort((a, b)=> Number(b.n) - Number(a.n)).map((b)=>{
+      const m = mm.get(b.m);
+      return m ? h("li", { class: "p-numrow" }, avatar(m, "sm"), h("span", { class: "p-numrow-n", text: m.name }), h("b", { text: withUnit(d, Number(b.n)) })) : null;
+    }).filter(Boolean) : [];
+    return h("section", { class: "p-board p-numboard" },
+      h("div", { class: "p-board-head" },
+        h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? cantText(d) : T("poll.numHint") }),
+        d.blind && !d.revealed ? h("p", { class: "p-hint is-blind" }, ico("eyeoff"), T("poll.blindHint")) : null),
+      d.open && canVote ? field : null, d.open && canVote ? err : null, spread,
+      rows.length ? h("ol", { class: "p-numrows" }, rows) : null);
+  }
+
   // 剛選上的那個打勾彈一下（只有使用者點的那個，重畫時不彈）
   function pop(b, on){
     const mk = b.querySelector(".p-mark");
@@ -396,7 +620,11 @@
       queueSave(700);
       return;
     }
-    if(d.multi){ if(P.mine.has(o)) P.mine.delete(o); else P.mine.set(o, 1); }
+    if(d.multi){
+      if(P.mine.has(o)) P.mine.delete(o);
+      else if(d.max_picks && P.mine.size >= d.max_picks){ sayBriefly(T("poll.maxReached", { n: d.max_picks })); return; }
+      else P.mine.set(o, 1);
+    }
     else if(P.mine.has(o)) P.mine.clear();
     else { P.mine.clear(); P.mine.set(o, 1); }
     main.querySelectorAll(".p-opt").forEach((b)=>{ const on = P.mine.has(b.dataset.o); pop(b, on); b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
@@ -410,13 +638,13 @@
   }
   // 否決票：每人一張，再按一次收回；換一個就是把票移過去
   async function toggleVeto(o){
-    if(P.dirty) await save();
     const same = P.d.my_veto === o;
     let res;
     try{ res = await sb.rpc("cast_veto", { p_poll: P.id, p_option: same ? null : o }); }catch(e){ res = { error: e }; }
     if(res.error || res.data !== "OK"){ sayBriefly(T(res.data === "CLOSED" ? "poll.closedNow" : "poll.saveFailed")); return load(); }
     sayBriefly(T(same ? "poll.vetoUndone" : "poll.vetoSaved"));
-    P.dirty = false;
+    // 否決的那個選項，資料庫已經把你的票拿掉了；還沒送出的選擇也跟著拿掉
+    if(!same && P.mine.has(o)){ P.mine.delete(o); if(P.d.ranked){ let k = 1; [...P.mine].sort((a, b)=> a[1] - b[1]).forEach(([id])=> P.mine.set(id, k++)); } }
     await load();
   }
 
@@ -581,15 +809,15 @@
     function finish(w){
       place.set(w.id, 1);
       P.mine = new Map([...place].filter(([, v])=> v <= 3));
-      const ok = h("button", { type: "button", class: "btn", text: T("poll.done") });
-      ok.addEventListener("click", ()=> dlg.close());
+      const ok = h("button", { type: "button", class: "btn", text: T(P.d.voters && P.d.voters.includes(P.d.me) ? "poll.updateVote" : "poll.submitVote") });
+      ok.addEventListener("click", ()=>{ dlg.close(); save(); });
       const img = w.image && P.img.get(w.image);
       dlg.replaceChildren(close, h("div", { class: "p-duel-end" },
         h("span", { class: "p-trophy", "aria-hidden": "true" }, ico("sparkle")),
         h("p", { class: "p-duel-k", id: "duelHead", text: T("poll.champion") }),
         img ? h("img", { class: "p-duel-endimg", src: img, alt: "" }) : null,
         h("p", { class: "p-duel-v", text: w.label }),
-        h("p", { class: "p-hint", text: T("poll.bracketSaved") }), ok));
+        h("p", { class: "p-hint", text: T("poll.bracketConfirm") }), ok));
       ok.focus();
       queueSave(0);
       render(P.d);
@@ -689,26 +917,52 @@
   }
   function repaintDays(){ main.querySelectorAll(".p-day[data-o]").forEach(paintDay); }
 
-  /* ---------- 存票：改完停一下才存，連點不會一直送 ---------- */
-  function queueSave(wait){
+  /* ---------- 存票：點選項只是先選好，按下面的「送出投票」才存 ---------- */
+  function queueSave(){
     P.dirty = true;
-    say(T("poll.saving"));
-    clearTimeout(P.timer);
-    P.timer = setTimeout(save, wait);
+    say("");
+    paintBar();
+  }
+  // 下面那條：還沒送出時出現；取消＝回到資料庫裡的票
+  function paintBar(){
+    let bar = $("voteBar");
+    // 改回跟已經送出的一樣：不用再送
+    if(P.dirty && P.d && !P.saving && !P.numBad){
+      const was = new Map((P.d.mine || []).map((x)=> [x.o, x.v]));
+      const savedN = P.d.kind === "number" && P.d.mine && P.d.mine[0] && P.d.mine[0].n != null ? Number(P.d.mine[0].n) : null;
+      if(was.size === P.mine.size && [...P.mine].every(([k, v])=> was.get(k) === v) && (P.d.kind !== "number" || savedN === P.numv)) P.dirty = false;
+    }
+    const d = P.d, show = !!(d && P.dirty && d.open && (d.eligible || []).includes(d.me));
+    if(!bar){
+      if(!show) return;
+      const undo = h("button", { type: "button", class: "sbs-btn p-bar-undo", text: T("poll.discard") });
+      const go = h("button", { type: "button", class: "btn p-bar-go" });
+      bar = h("div", { class: "p-bar", id: "voteBar", role: "region", "aria-label": T("poll.unsent") },
+        h("span", { class: "p-bar-t", text: T("poll.unsent") }), undo, go);
+      undo.addEventListener("click", ()=>{ P.dirty = false; resetMine(P.d); P.deckDone = false; if(document.activeElement && document.activeElement.id === "pNum") document.activeElement.blur(); render(P.d); });
+      go.addEventListener("click", ()=> save());
+      document.body.append(bar);
+    }
+    const voted = (d && d.voters || []).includes(d && d.me);
+    const go = bar.querySelector(".p-bar-go");
+    go.textContent = T(!P.mine.size ? (voted ? "poll.withdrawVote" : "poll.submitVote") : voted ? "poll.updateVote" : "poll.submitVote");
+    go.disabled = !!P.saving || !!P.numBad || (!P.mine.size && !voted);
+    bar.hidden = !show;
+    document.body.classList.toggle("has-votebar", show);
   }
   async function save(){
-    clearTimeout(P.timer);
-    if(P.saving){ P.timer = setTimeout(save, 300); return; }
+    if(P.saving || P.numBad) return;
     P.saving = true; P.dirty = false;
-    const votes = [...P.mine].map(([o, v])=> ({ o, v }));
+    say(T("poll.saving")); paintBar();
+    const votes = [...P.mine].map(([o, v])=> P.d.kind === "number" ? { o, v, n: P.numv } : { o, v });
     let res;
     try{ res = await sb.rpc("cast_vote", { p_poll: P.id, p_votes: votes }); }catch(e){ res = { error: e }; }
     P.saving = false;
-    if(res.error){ P.dirty = true; say(T("poll.saveFailed"), true); return; }
+    if(res.error){ P.dirty = true; say(T("poll.saveFailed"), true); paintBar(); return; }
     if(res.data === "CLOSED"){ say(""); if(window.showToast) showToast(T("poll.closedNow")); P.dirty = false; return load(); }
-    if(res.data !== "OK"){ say(T("poll.saveFailed"), true); return load(); }
-    if(P.dirty) return; // 存的時候又改了：等下一次
+    if(res.data !== "OK"){ P.dirty = true; say(T("poll.saveFailed"), true); paintBar(); return; }
     sayBriefly(votes.length ? T("poll.saved") : T("poll.withdrawn"));
+    if(P.dirty){ paintBar(); return; } // 送出的時候又改了：等你再按一次
     load();
   }
 
@@ -741,10 +995,117 @@
   }
 
   /* ---------- 發起人：結束投票、刪除 ---------- */
+  // 截止時間的選法（發起、編輯共用）：一排常用的；「自訂」打開一個日期＋一個時間，下面寫清楚是哪天幾點、還有多久。
+  // start：原本的截止時間（編輯時）→ 停在「自訂」；沒有 → 不設
+  function closePicker(start){
+    const pad = (x)=> String(x).padStart(2, "0");
+    const ymd = (x)=> x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate());
+    const hm = (x)=> pad(x.getHours()) + ":" + pad(x.getMinutes());
+    const WEEK = T("poll.week").split(",");
+    const at = (k)=>{
+      const n = new Date();
+      if(k === "1h") return new Date(+n + 3600e3);
+      if(k === "noon"){ const x = new Date(n); x.setDate(x.getDate() + 1); x.setHours(12, 0, 0, 0); return x; }
+      if(k === "tonight"){ const x = new Date(n); x.setHours(23, 59, 0, 0); return x - n > 30 * 60e3 ? x : null; }
+      if(k === "1d") return new Date(+n + 86400e3);
+      if(k === "3d") return new Date(+n + 3 * 86400e3);
+      if(k === "7d") return new Date(+n + 7 * 86400e3);
+      return null;
+    };
+    const CLOSE = [["none", "poll.closeNone"], ["1h", "poll.close1h"], ["tonight", "poll.closeTonight"], ["noon", "poll.closeNoon"], ["1d", "poll.close1d"], ["3d", "poll.close3d"], ["7d", "poll.close7d"], ["custom", "poll.closeCustom"]];
+    let kind = start ? "custom" : "none";
+    const def = start || (()=>{ const x = new Date(Date.now() + 2 * 86400e3); x.setHours(21, 0, 0, 0); return x; })();
+    const el = h("div", { class: "p-closes", role: "radiogroup", "aria-label": T("poll.closeLabel") },
+      CLOSE.filter(([k])=> k !== "tonight" || at("tonight")).map(([k, name])=> h("button", { type: "button", role: "radio", class: "p-close", "data-k": k, "aria-checked": String(kind === k), text: T(name) })));
+    const date = h("input", { type: "date", id: "pCloseDate", min: ymd(new Date()), value: ymd(def), "aria-label": T("poll.cDate") });
+    const time = h("input", { type: "time", id: "pCloseTime", step: "60", value: hm(def), "aria-label": T("poll.cTime") });
+    const sum = h("p", { class: "p-csum", "aria-live": "polite" });
+    const custom = h("div", { class: "p-close-custom", hidden: kind === "custom" ? null : "" },
+      h("div", { class: "p-cpick" },
+        h("label", { class: "p-cfield", for: "pCloseDate" }, ico("calendar"), date),
+        h("label", { class: "p-cfield", for: "pCloseTime" }, ico("clock"), time)), sum);
+    const listeners = [];
+    const value = ()=>{ if(kind !== "custom") return at(kind); const x = date.value && time.value ? new Date(date.value + "T" + time.value) : null; return x && !isNaN(x) ? x : null; };
+    const valid = ()=>{ const x = value(); return kind !== "custom" || (!!x && x - Date.now() >= 5 * 60e3); };
+    function paint(){
+      el.querySelectorAll(".p-close").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.k === kind)));
+      custom.hidden = kind !== "custom";
+      if(kind === "custom"){
+        const x = value(), ms = x ? x - Date.now() : -1, dd = Math.floor(ms / 86400e3), hh = Math.floor(ms % 86400e3 / 3600e3), mi = Math.max(1, Math.round(ms % 3600e3 / 60e3));
+        sum.replaceChildren(
+          h("b", { text: x ? (x.getMonth() + 1) + "/" + x.getDate() + T("poll.weekWrap", { w: WEEK[x.getDay()] }) + " " + hm(x) : "—" }),
+          h("span", { text: ms < 5 * 60e3 ? T("poll.closeTooSoon") : dd >= 1 ? T("poll.leftDays", { d: dd, h: hh }) : hh >= 1 ? T("poll.leftHours", { h: hh, m: mi % 60 }) : T("poll.leftMins", { m: mi }) }));
+        sum.classList.toggle("is-bad", ms < 5 * 60e3);
+      }
+      listeners.forEach((f)=> f());
+    }
+    el.addEventListener("click", (e)=>{ const b = e.target.closest(".p-close"); if(!b) return; kind = b.dataset.k; paint(); });
+    ["input", "change"].forEach((ev)=>{ date.addEventListener(ev, paint); time.addEventListener(ev, paint); });
+    // 點整格就打開系統的日期／時間選擇器
+    [date, time].forEach((inp)=> inp.parentElement.addEventListener("click", (e)=>{ if(e.target !== inp && inp.showPicker){ e.preventDefault(); try{ inp.showPicker(); }catch(x){ inp.focus(); } } }));
+    paint();
+    return { el, custom, at: value, valid, kind: ()=> kind, focus: ()=> date.focus(), onChange: (f)=> listeners.push(f) };
+  }
+
+  // 發起人改名稱和設定：複選（一般投票才有）、盲投、匿名（開了就不能關）、截止時間
+  function editPoll(d){
+    const plain = (d.kind === "choice" || d.kind === "place") && !d.ranked && !d.swipe && !d.bracket && !d.score && !d.points;
+    const sw = (id, name, hint, on, lock)=>{
+      const inp = h("input", { type: "checkbox", id, role: "switch" });
+      inp.checked = !!on; if(lock) inp.disabled = true;
+      return h("label", { class: "p-switch", for: id },
+        h("span", { class: "p-switch-t" }, h("span", { class: "p-switch-name", text: T(name) }), h("span", { class: "p-switch-hint", text: T(hint) })), inp);
+    };
+    const title = h("input", { id: "peTitle", type: "text", maxlength: "120", autocomplete: "off", value: d.title });
+    const multi = plain ? sw("peMulti", "poll.optMulti", "poll.optMultiHint", d.multi) : null;
+    const blind = sw("peBlind", "poll.optBlind", "poll.optBlindHint", d.blind);
+    const anon = sw("peAnon", "poll.optAnon", d.anonymous ? "poll.anonLocked" : "poll.optAnonHint", d.anonymous, d.anonymous);
+    // 截止：跟發起時一樣的選法；原本有截止時間就停在「自訂」那天那時
+    const picker = closePicker(d.closes_at ? new Date(d.closes_at) : null);
+    const err = h("p", { class: "g-err", role: "alert" });
+    const cancel = h("button", { type: "button", class: "sbs-btn", text: T("poll.discard") });
+    const go = h("button", { type: "submit", class: "btn", text: T("poll.editSave") });
+    const form = h("form", { class: "p-edit-form", novalidate: "" },
+      h("p", { class: "p-duel-step", id: "peHead", text: T("poll.editTitle") }),
+      h("div", { class: "p-field" }, h("label", { for: "peTitle", text: T("poll.question") }), title),
+      h("div", { class: "sbs-list p-switches" }, multi, blind, anon),
+      h("div", { class: "p-field" }, h("label", { text: T("poll.closeLabel") }), picker.el, picker.custom), err,
+      h("div", { class: "p-edit-acts" }, cancel, go));
+    const dlg = h("dialog", { class: "p-duel p-edit-dlg", "aria-labelledby": "peHead" }, form);
+    cancel.addEventListener("click", ()=> dlg.close());
+    dlg.addEventListener("close", ()=> dlg.remove());
+    form.addEventListener("input", ()=>{ err.textContent = ""; });
+    form.addEventListener("submit", async (e)=>{
+      e.preventDefault();
+      const q = title.value.trim();
+      if(!q){ err.textContent = T("poll.needTitle"); title.focus(); return; }
+      if(picker.kind() === "custom" && !picker.valid()){ err.textContent = T("poll.closeTooSoon"); picker.focus(); return; }
+      const close = picker.at();
+      go.disabled = true;
+      let res;
+      try{ res = await sb.rpc("edit_poll", { p_poll: P.id, p_title: q, p_multi: multi ? multi.querySelector("input").checked : null,
+        p_blind: blind.querySelector("input").checked, p_anonymous: anon.querySelector("input").checked, p_closes_at: close ? close.toISOString() : null, p_set_close: true }); }catch(x){ res = { error: x }; }
+      go.disabled = false;
+      const code = res.error ? "" : res.data;
+      if(code !== "OK"){
+        err.textContent = T(code === "MULTI_TAKEN" ? "poll.editMultiTaken" : code === "ANON_LOCKED" ? "poll.anonLocked" : code === "BAD_CLOSE" ? "poll.closeTooSoon" : code === "CLOSED" ? "poll.closedNow" : "poll.saveFailed");
+        return;
+      }
+      dlg.close();
+      sayBriefly(T("poll.editSaved"));
+      await load();
+    });
+    document.body.append(dlg);
+    dlg.showModal();
+    title.focus();
+  }
   function ownerActions(d){
     if(d.created_by !== d.me) return null;
     const box = h("div", { class: "p-owner" });
     if(d.open){
+      const edit = h("button", { type: "button", class: "sbs-btn p-edit", text: T("poll.edit") });
+      edit.addEventListener("click", ()=> editPoll(d));
+      box.append(edit);
       const end = h("button", { type: "button", class: "sbs-btn", text: T("poll.end") });
       end.addEventListener("click", ()=> arm(end, T("poll.endConfirm"), async ()=>{
         const { data } = await sb.rpc("close_poll", { p_poll: P.id });
@@ -773,17 +1134,19 @@
   /* =====================================================================
      發起投票
      ===================================================================== */
-  const SUGGEST = { choice: "poll.suggestChoice", date: "poll.suggestDate", place: "poll.suggestPlace" };
+  const SUGGEST = { choice: "poll.suggestChoice", date: "poll.suggestDate", place: "poll.suggestPlace", yesno: "poll.suggestYesno", number: "poll.suggestNumber" };
+  const KINDS = ["choice", "date", "place", "yesno", "number"];
   function newPoll(gid){
     setTitle("poll.newTitle");
     $("back").href = "/group/index.html";
     main.setAttribute("aria-busy", "false");
-    const S = { kind: ["date", "place"].includes(qs.get("kind")) ? qs.get("kind") : "choice", close: "none", mode: "plain", uploads: new Set() };
+    const S = { kind: KINDS.includes(qs.get("kind")) ? qs.get("kind") : "choice", close: "none", mode: "plain", uploads: new Set(), thr: null, maxPicks: null, who: "all", voters: new Set(), people: [] };
     const err = h("p", { class: "g-err p-form-err", role: "alert" });
 
     // 種類：兩張大卡
     const kinds = h("div", { class: "p-kinds", role: "radiogroup", "aria-label": T("poll.kindLabel") },
-      [["choice", "list", "poll.kindChoice", "poll.kindChoiceHint"], ["date", "calendar", "poll.kindDate", "poll.kindDateHint"], ["place", "pin", "poll.kindPlace", "poll.kindPlaceHint"]].map(([k, ic, name, hint])=>
+      [["choice", "list", "poll.kindChoice", "poll.kindChoiceHint"], ["date", "calendar", "poll.kindDate", "poll.kindDateHint"], ["place", "pin", "poll.kindPlace", "poll.kindPlaceHint"],
+        ["yesno", "thumb", "poll.kindYesno", "poll.kindYesnoHint"], ["number", "hash", "poll.kindNumber", "poll.kindNumberHint"]].map(([k, ic, name, hint])=>
         h("button", { type: "button", role: "radio", class: "p-kind", "data-k": k, "aria-checked": String(S.kind === k) },
           h("span", { class: "p-kind-ico", "aria-hidden": "true" }, ico(ic)), h("span", { class: "p-kind-name", text: T(name) }), h("span", { class: "p-kind-hint", text: T(hint) }))));
     // 問題
@@ -871,6 +1234,16 @@
       dlg.showModal();
       draw();
     }
+    // 是／否：要不要多一個「棄權」
+    const abstainSw = h("label", { class: "p-switch", for: "pAbstain" },
+      h("span", { class: "p-switch-t" }, h("span", { class: "p-switch-name", text: T("poll.optAbstain") }), h("span", { class: "p-switch-hint", text: T("poll.optAbstainHint") })),
+      h("input", { type: "checkbox", id: "pAbstain", role: "switch" }));
+    const ynBox = h("div", { class: "p-field" }, h("label", { text: T("poll.ynAnswers") }),
+      h("div", { class: "p-yn-preview", "aria-hidden": "true" }, h("span", { class: "is-yes" }, ico("check"), T("poll.yn_yes")), h("span", { class: "is-no" }, ico("x"), T("poll.yn_no"))),
+      h("div", { class: "sbs-list p-switches" }, abstainSw));
+    // 數字：單位（元、人、小時…）
+    const unit = h("input", { id: "pUnit", type: "text", maxlength: "12", autocomplete: "off", placeholder: T("poll.unitPh") });
+    const numBox = h("div", { class: "p-field" }, h("label", { for: "pUnit", text: T("poll.unit") }), unit, h("p", { class: "p-sub", text: T("poll.unitHint") }));
     // 說明
     const note = h("textarea", { id: "pNote", rows: "2", maxlength: "500", placeholder: T("poll.notePh") });
     // 設定
@@ -881,7 +1254,8 @@
     const blind = sw("pBlind", "poll.optBlind", "poll.optBlindHint"), anon = sw("pAnon", "poll.optAnon", "poll.optAnonHint");
     const veto = sw("pVeto", "poll.optVeto", "poll.optVetoHint");
     // 投票方式：一般、排序、滑卡、對決（挑日期沒有）；複選只有一般才有
-    const MODES = [["plain", "poll.modePlain", "poll.modePlainHint"], ["ranked", "poll.modeRanked", "poll.optRankedHint"], ["swipe", "poll.modeSwipe", "poll.modeSwipeHint"], ["bracket", "poll.modeBracket", "poll.modeBracketHint"]];
+    const MODES = [["plain", "poll.modePlain", "poll.modePlainHint"], ["ranked", "poll.modeRanked", "poll.optRankedHint"], ["swipe", "poll.modeSwipe", "poll.modeSwipeHint"], ["bracket", "poll.modeBracket", "poll.modeBracketHint"],
+      ["score", "poll.modeScore", "poll.modeScoreHint"], ["points", "poll.modePoints", "poll.modePointsHint"]];
     const modeChips = h("div", { class: "p-closes p-modes", role: "radiogroup", "aria-label": T("poll.voteMode") },
       MODES.map(([k, name])=> h("button", { type: "button", role: "radio", class: "p-close p-mode", "data-m": k, "aria-checked": String(S.mode === k), text: T(name) })));
     const modeHint = h("p", { class: "p-sub", "aria-live": "polite" });
@@ -889,79 +1263,66 @@
     function paintMode(){
       modeChips.querySelectorAll(".p-mode").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.m === S.mode)));
       modeHint.textContent = T(MODES.find((m)=> m[0] === S.mode)[2]);
-      if(S.mode !== "plain") multi.querySelector("input").checked = false;
-      multi.hidden = S.mode !== "plain" || S.kind === "date";
+      if(S.mode !== "plain"){ multi.querySelector("input").checked = false; veto.querySelector("input").checked = false; }
+      paintKind();
     }
     modeChips.addEventListener("click", (e)=>{ const b = e.target.closest(".p-mode"); if(!b) return; S.mode = b.dataset.m; paintMode(); });
-    // 截止
-    const CLOSE = [["none", "poll.closeNone"], ["1h", "poll.close1h"], ["tonight", "poll.closeTonight"], ["noon", "poll.closeNoon"], ["1d", "poll.close1d"], ["3d", "poll.close3d"], ["7d", "poll.close7d"], ["custom", "poll.closeCustom"]];
-    // 自訂：日期＋時間，到分鐘
-    const pad = (x)=> String(x).padStart(2, "0");
-    const local = (x)=> x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()) + "T" + pad(x.getHours()) + ":" + pad(x.getMinutes());
-    // 自訂：上面一排日子（今天起兩週）、下面一排常用時間，各自最後一格可以挑別的；最下面寫清楚是哪天幾點、還有多久
-    const ymd = (x)=> local(x).slice(0, 10);
-    const d0 = new Date(Date.now() + 2 * 86400e3);
-    S.cd = ymd(d0); S.ct = "21:00";
-    const WEEK = T("poll.week").split(",");
-    const dayRow = h("div", { class: "p-cday-row", role: "radiogroup", "aria-label": T("poll.cDate") });
-    for(let i = 0; i < 14; i++){
-      const x = new Date(); x.setDate(x.getDate() + i);
-      dayRow.append(h("button", { type: "button", role: "radio", class: "p-cday", "data-d": ymd(x), "aria-checked": "false" },
-        h("span", { class: "p-cday-w", text: i === 0 ? T("poll.today") : i === 1 ? T("poll.tomorrow") : x.getDate() === 1 ? (x.getMonth() + 1) + "/1" : T("poll.dayW", { w: WEEK[x.getDay()] }) }),
-        h("span", { class: "p-cday-n", text: String(x.getDate()) })));
-    }
-    const otherDate = h("input", { type: "date", id: "pCloseDate", min: ymd(new Date()), "aria-label": T("poll.otherDate") });
-    dayRow.append(h("label", { class: "p-cday p-cother", for: "pCloseDate" }, ico("calendar"), h("span", { class: "p-cday-w", text: T("poll.otherDate") }), otherDate));
-    const TIMES = ["09:00", "12:00", "18:00", "21:00", "23:59"];
-    const timeRow = h("div", { class: "p-ctime-row", role: "radiogroup", "aria-label": T("poll.cTime") },
-      TIMES.map((x)=> h("button", { type: "button", role: "radio", class: "p-ctime", "data-t": x, "aria-checked": "false", text: x })));
-    const otherTime = h("input", { type: "time", id: "pCloseTime", step: "60", "aria-label": T("poll.otherTime") });
-    const otherTimeT = h("span", { text: T("poll.otherTime") });
-    timeRow.append(h("label", { class: "p-ctime p-cother", for: "pCloseTime" }, ico("clock"), otherTimeT, otherTime));
-    const customSum = h("p", { class: "p-csum", "aria-live": "polite" });
-    const customBox = h("div", { class: "p-close-custom", hidden: "" },
-      h("p", { class: "p-ck", text: T("poll.cDate") }), dayRow, h("p", { class: "p-ck", text: T("poll.cTime") }), timeRow, customSum);
-    const customAt = { focus(){ (dayRow.querySelector('[aria-checked="true"]') || dayRow.firstChild).focus(); } };
-    function paintCustom(){
-      dayRow.querySelectorAll(".p-cday[data-d]").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.d === S.cd)));
-      const inRow = !!dayRow.querySelector('.p-cday[data-d="' + S.cd + '"]');
-      otherDate.value = inRow ? "" : S.cd; otherDate.parentElement.classList.toggle("is-on", !inRow);
-      timeRow.querySelectorAll(".p-ctime[data-t]").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.t === S.ct)));
-      const tIn = TIMES.includes(S.ct);
-      otherTime.value = tIn ? "" : S.ct; otherTime.parentElement.classList.toggle("is-on", !tIn);
-      otherTimeT.textContent = tIn ? T("poll.otherTime") : S.ct;
-    }
-    dayRow.addEventListener("click", (e)=>{ const b = e.target.closest(".p-cday[data-d]"); if(!b) return; S.cd = b.dataset.d; paintClose(); });
-    timeRow.addEventListener("click", (e)=>{ const b = e.target.closest(".p-ctime[data-t]"); if(!b) return; S.ct = b.dataset.t; paintClose(); });
-    ["input", "change"].forEach((ev)=>{
-      otherDate.addEventListener(ev, ()=>{ if(otherDate.value && otherDate.value !== S.cd){ S.cd = otherDate.value; paintClose(); } });
-      otherTime.addEventListener(ev, ()=>{ if(otherTime.value && otherTime.value !== S.ct){ S.ct = otherTime.value; paintClose(); } });
-    });
-    // 「其他」那格：點了直接開系統的選擇器
-    [otherDate, otherTime].forEach((inp)=> inp.parentElement.addEventListener("click", (e)=>{ if(e.target !== inp && inp.showPicker){ e.preventDefault(); try{ inp.showPicker(); }catch(x){ inp.focus(); } } }));
-    const closeAt = (k)=>{
-      const n = new Date();
-      if(k === "custom"){ const x = S.cd && S.ct ? new Date(S.cd + "T" + S.ct) : null; return x && !isNaN(x) ? x : null; }
-      if(k === "1h") return new Date(+n + 3600e3);
-      if(k === "noon"){ const x = new Date(n); x.setDate(x.getDate() + 1); x.setHours(12, 0, 0, 0); return x; }
-      if(k === "tonight"){ const x = new Date(n); x.setHours(23, 59, 0, 0); return x - n > 30 * 60e3 ? x : null; }
-      if(k === "1d") return new Date(+n + 86400e3);
-      if(k === "3d") return new Date(+n + 3 * 86400e3);
-      if(k === "7d") return new Date(+n + 7 * 86400e3);
-      return null;
+    // 複選：每人最多選幾個
+    const chipRow = (cls, label, items, cur, onPick)=>{
+      const row = h("div", { class: "p-closes " + cls, role: "radiogroup", "aria-label": label },
+        items.map(([v, text])=> h("button", { type: "button", role: "radio", class: "p-close", "data-v": v == null ? "" : String(v), "aria-checked": String(v === cur), text })));
+      row.addEventListener("click", (e)=>{ const b = e.target.closest(".p-close"); if(!b) return; const v = b.dataset.v === "" ? null : b.dataset.v; row.querySelectorAll(".p-close").forEach((x)=> x.setAttribute("aria-checked", String(x === b))); onPick(v); });
+      return row;
     };
-    const closeChips = h("div", { class: "p-closes", role: "radiogroup", "aria-label": T("poll.closeLabel") },
-      CLOSE.filter(([k])=> k !== "tonight" || closeAt("tonight")).map(([k, name])=> h("button", { type: "button", role: "radio", class: "p-close", "data-k": k, "aria-checked": String(S.close === k), text: T(name) })));
+    const maxBox = h("div", { class: "p-subset", hidden: "" }, h("p", { class: "p-subset-t", text: T("poll.maxPicks") }),
+      chipRow("p-maxpicks", T("poll.maxPicks"), [[null, T("poll.maxNone")], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], null, (v)=>{ S.maxPicks = v == null ? null : Number(v); }));
+    multi.querySelector("input").addEventListener("change", ()=> paintKind());
+    // 提早定案：有一個選項的票數到了就直接結束
+    const thrHint = h("p", { class: "p-sub", "aria-live": "polite" });
+    const thrBox = h("div", { class: "p-field" }, h("label", { text: T("poll.threshold") }),
+      chipRow("p-thr", T("poll.threshold"), [[null, T("poll.thrNone")], ["majority", T("poll.thrMajority")], [2, T("poll.thrN", { n: 2 })], [3, T("poll.thrN", { n: 3 })], [5, T("poll.thrN", { n: 5 })]], null,
+        (v)=>{ S.thr = v == null ? null : v === "majority" ? 0 : Number(v); paintThr(); }), thrHint);
+    function paintThr(){ thrHint.textContent = S.thr == null ? T("poll.thrNoneHint") : S.thr === 0 ? T("poll.thrMajorityHint") : T("poll.thrNHint", { n: S.thr }); }
+    // 誰可以投：所有人，或指定的人（只列有帳號的成員）
+    const whoList = h("div", { class: "p-who-list", role: "group", "aria-label": T("poll.whoPick"), hidden: "" });
+    const whoHint = h("p", { class: "p-sub", "aria-live": "polite" });
+    const whoBox = h("div", { class: "p-field" }, h("label", { text: T("poll.who") }),
+      chipRow("p-who", T("poll.who"), [["all", T("poll.whoAll")], ["some", T("poll.whoSome")]], "all", (v)=>{ S.who = v; paintWho(); }), whoList, whoHint);
+    function paintWho(){
+      whoList.hidden = S.who !== "some";
+      if(S.who === "some" && !whoList.children.length){
+        whoList.replaceChildren(...S.people.map((m)=>{
+          const b = h("button", { type: "button", class: "p-who-b", "aria-pressed": String(S.voters.has(m.id)), "data-m": m.id }, avatar(m, "sm"), h("span", { text: m.name }));
+          b.addEventListener("click", ()=>{ if(S.voters.has(m.id)) S.voters.delete(m.id); else S.voters.add(m.id); b.setAttribute("aria-pressed", String(S.voters.has(m.id))); paintWho(); });
+          return b;
+        }));
+      }
+      whoHint.classList.toggle("is-bad", S.who === "some" && !S.voters.size);
+      whoHint.textContent = S.who !== "some" ? T("poll.whoAllHint") : !S.people.length ? T("poll.whoLoading") : S.voters.size ? T("poll.whoN", { n: S.voters.size }) : T("poll.whoNone");
+    }
+    sb.from("members").select("id, name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null).then(({ data })=>{
+      S.people = (data || []).filter((m)=> m.user_id).map((m)=> ({ id: m.id, name: m.nickname || m.name, avatar: m.avatar_url }));
+      S.voters = new Set(S.people.map((m)=> m.id));
+      whoList.replaceChildren(); paintWho();
+    }, ()=>{});
+    // 截止：常用的幾個，或「自訂」一個日期＋一個時間
+    const picker = closePicker(null);
+    const remind = h("label", { class: "p-switch", for: "pRemind" },
+      h("span", { class: "p-switch-t" }, h("span", { class: "p-switch-name", text: T("poll.optRemind") }), h("span", { class: "p-switch-hint", text: T("poll.optRemindHint") })),
+      h("input", { type: "checkbox", id: "pRemind", role: "switch", checked: "" }));
+    const remindBox = h("div", { class: "sbs-list p-switches p-remind-box", hidden: "" }, remind);
+    const closeChips = picker.el, customBox = picker.custom;
     const closeHint = h("p", { class: "p-sub", "aria-live": "polite" });
     const go = h("button", { type: "submit", class: "btn p-submit", text: T("poll.create") });
 
     const form = h("form", { class: "p-form", novalidate: "" },
       h("div", { class: "p-field" }, h("label", { text: T("poll.kindLabel") }), kinds),
       h("div", { class: "p-field" }, h("label", { for: "pTitle", text: T("poll.question") }), title, sugg),
-      optBox, dateBox, modeBox,
+      optBox, dateBox, ynBox, numBox, modeBox,
       h("div", { class: "p-field" }, h("label", { for: "pNote", text: T("poll.note") }), note),
-      h("div", { class: "p-field" }, h("label", { text: T("poll.settings") }), h("div", { class: "sbs-list p-switches" }, multi, veto, allowAdd, blind, anon)),
-      h("div", { class: "p-field" }, h("label", { text: T("poll.closeLabel") }), closeChips, customBox, closeHint),
+      h("div", { class: "p-field" }, h("label", { text: T("poll.settings") }), h("div", { class: "sbs-list p-switches" }, multi, veto, allowAdd, blind, anon), maxBox),
+      thrBox, whoBox,
+      h("div", { class: "p-field" }, h("label", { text: T("poll.closeLabel") }), closeChips, customBox, closeHint, remindBox),
       err, go);
     main.replaceChildren(form);
 
@@ -971,8 +1332,12 @@
       const file = h("input", { type: "file", accept: "image/*", hidden: "" });
       const pic = h("button", { type: "button", class: "p-rm p-pic", "aria-label": T("poll.addImage"), title: T("poll.addImage") }, ico("camera"));
       const find = h("button", { type: "button", class: "p-rm p-find", "aria-label": T("poll.findPlace"), title: T("poll.findPlace") }, ico("search"));
+      const lnk = h("button", { type: "button", class: "p-rm p-lnk", "aria-label": T("poll.addLink"), title: T("poll.addLink"), "aria-expanded": "false" }, ico("link"));
+      const url = h("input", { type: "text", class: "p-url", maxlength: "500", inputmode: "url", autocomplete: "off", placeholder: "https://…", "aria-label": T("poll.linkFor"), hidden: "" });
       const extra = h("div", { class: "p-optx" });
-      const li = h("li", null, input, find, pic, rm, file, extra);
+      const li = h("li", null, input, find, pic, lnk, rm, file, url, extra);
+      lnk.addEventListener("click", ()=>{ url.hidden = !url.hidden; lnk.setAttribute("aria-expanded", String(!url.hidden)); lnk.classList.toggle("is-on", !url.hidden || !!url.value.trim()); if(!url.hidden) url.focus(); });
+      url.addEventListener("input", ()=>{ url.removeAttribute("aria-invalid"); lnk.classList.toggle("is-on", !!url.value.trim()); });
       pic.addEventListener("click", ()=> file.click());
       file.addEventListener("change", ()=>{ const fl = file.files && file.files[0]; file.value = ""; if(fl) attachImage(li, fl); });
       find.addEventListener("click", ()=> findPlace(li, true));
@@ -1051,7 +1416,7 @@
     // 地點：用名稱搜（OpenStreetMap 資料，Photon 專門給邊打邊查用），挑一個結果存座標和地址
     let geoSeq = 0;
     async function findPlace(li, manual){
-      const input = li.querySelector("input[type=text]"), q = input.value.trim();
+      const input = li.querySelector("input[type=text]:not(.p-url)"), q = input.value.trim();
       const ex = li.querySelector(".p-optx");
       if(!q){ if(manual) input.focus(); return; }
       if(li.dataset.picked === q && !manual) return;
@@ -1096,7 +1461,7 @@
       }catch(e){ if(seq === geoSeq && box.isConnected) box.replaceChildren(h("p", { class: "p-sub is-bad", text: T("poll.placeFailed") })); }
     }
     function renumber(){
-      [...optList.children].forEach((li, i)=>{ const inp = li.querySelector("input[type=text]"); inp.placeholder = T(S.kind === "place" ? "poll.placePh" : "poll.optionPh", { n: i + 1 }); inp.setAttribute("aria-label", T("poll.optionN", { n: i + 1 })); });
+      [...optList.children].forEach((li, i)=>{ const inp = li.querySelector("input[type=text]:not(.p-url)"); inp.placeholder = T(S.kind === "place" ? "poll.placePh" : "poll.optionPh", { n: i + 1 }); inp.setAttribute("aria-label", T("poll.optionN", { n: i + 1 })); });
       addOpt.hidden = optList.children.length >= 20;
     }
     optList.append(optRow(), optRow());
@@ -1126,42 +1491,35 @@
 
     function paintKind(){
       kinds.querySelectorAll(".p-kind").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.k === S.kind)));
-      optBox.hidden = S.kind === "date"; dateBox.hidden = S.kind !== "date";
-      allowAdd.hidden = veto.hidden = modeBox.hidden = S.kind === "date";
-      multi.hidden = S.kind === "date" || S.mode !== "plain";
+      const opt = S.kind === "choice" || S.kind === "place", plain = opt && S.mode === "plain";
+      optBox.hidden = !opt; dateBox.hidden = S.kind !== "date"; ynBox.hidden = S.kind !== "yesno"; numBox.hidden = S.kind !== "number";
+      allowAdd.hidden = modeBox.hidden = !opt;
+      multi.hidden = veto.hidden = !plain;
+      maxBox.hidden = !plain || !multi.querySelector("input").checked;
+      // 提早定案：要數票的才有（排序、對決、評分、點數、數字沒有）
+      thrBox.hidden = !(S.kind === "date" || S.kind === "yesno" || (opt && ["plain", "swipe"].includes(S.mode)));
       form.classList.toggle("is-place", S.kind === "place");
-      title.placeholder = T(S.kind === "date" ? "poll.questionPhDate" : S.kind === "place" ? "poll.questionPhPlace" : "poll.questionPh");
-      optList.querySelectorAll("input[type=text]").forEach((inp, i)=>{ inp.placeholder = T(S.kind === "place" ? "poll.placePh" : "poll.optionPh", { n: i + 1 }); });
+      title.placeholder = T(S.kind === "date" ? "poll.questionPhDate" : S.kind === "place" ? "poll.questionPhPlace" : S.kind === "yesno" ? "poll.questionPhYesno" : S.kind === "number" ? "poll.questionPhNumber" : "poll.questionPh");
+      optList.querySelectorAll("input[type=text]:not(.p-url)").forEach((inp, i)=>{ inp.placeholder = T(S.kind === "place" ? "poll.placePh" : "poll.optionPh", { n: i + 1 }); });
       sugg.replaceChildren(...T(SUGGEST[S.kind]).split(",").map((s)=>{ const b = h("button", { type: "button", class: "p-sugg-b", text: s }); b.addEventListener("click", ()=>{ title.value = s; title.focus(); err.textContent = ""; }); return b; }));
     }
     kinds.addEventListener("click", (e)=>{ const b = e.target.closest(".p-kind"); if(!b) return; S.kind = b.dataset.k; paintKind(); err.textContent = ""; });
     kinds.addEventListener("keydown", (e)=>{
       if(!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-      e.preventDefault(); const order = ["choice", "date", "place"], step = ["ArrowLeft", "ArrowUp"].includes(e.key) ? 2 : 1; S.kind = order[(order.indexOf(S.kind) + step) % 3]; paintKind(); kinds.querySelector(`[data-k="${S.kind}"]`).focus();
+      e.preventDefault(); const step = ["ArrowLeft", "ArrowUp"].includes(e.key) ? KINDS.length - 1 : 1; S.kind = KINDS[(KINDS.indexOf(S.kind) + step) % KINDS.length]; paintKind(); kinds.querySelector(`[data-k="${S.kind}"]`).focus();
     });
     function paintClose(){
-      closeChips.querySelectorAll(".p-close").forEach((b)=> b.setAttribute("aria-checked", String(b.dataset.k === S.close)));
-      customBox.hidden = S.close !== "custom";
-      const at = closeAt(S.close);
-      if(S.close === "custom"){
-        paintCustom();
-        const ms = at ? at - Date.now() : -1, dd = Math.floor(ms / 86400e3), hh = Math.floor(ms % 86400e3 / 3600e3), mi = Math.max(1, Math.round(ms % 3600e3 / 60e3));
-        customSum.replaceChildren(ico("clock"),
-          h("b", { text: at ? (at.getMonth() + 1) + "/" + at.getDate() + T("poll.weekWrap", { w: WEEK[at.getDay()] }) + " " + pad(at.getHours()) + ":" + pad(at.getMinutes()) : "—" }),
-          h("span", { text: ms < 5 * 60e3 ? T("poll.closeTooSoon") : dd >= 1 ? T("poll.leftDays", { d: dd, h: hh }) : hh >= 1 ? T("poll.leftHours", { h: hh, m: mi % 60 }) : T("poll.leftMins", { m: mi }) }));
-        customSum.classList.toggle("is-bad", ms < 5 * 60e3);
-      }
-      const blindOn = blind.querySelector("input").checked;
-      const bad = S.close === "custom" && (!at || at - Date.now() < 5 * 60e3);
+      const at = picker.at(), blindOn = blind.querySelector("input").checked;
+      const bad = picker.kind() === "custom" && !picker.valid();
+      remindBox.hidden = !at;
       closeHint.classList.toggle("is-bad", bad);
       if(bad){ closeHint.textContent = ""; return; }
-      if(S.close === "custom"){ closeHint.textContent = blindOn ? T("poll.customRevealBlind") : ""; return; }
+      if(picker.kind() === "custom"){ closeHint.textContent = blindOn ? T("poll.customRevealBlind") : ""; return; }
       closeHint.textContent = at ? T("poll.closeWhen", { d: (at.getMonth() + 1) + "/" + at.getDate() + " " + String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0") })
         : blindOn ? T("poll.closeNoneBlind") : T("poll.closeNoneHint");
     }
-    closeChips.addEventListener("click", (e)=>{ const b = e.target.closest(".p-close"); if(!b) return; S.close = b.dataset.k; paintClose(); if(S.close === "custom") customAt.focus(); });
-    blind.querySelector("input").addEventListener("change", paintClose);
-    paintKind(); paintMode(); paintClose();
+    picker.onChange(paintClose);    blind.querySelector("input").addEventListener("change", paintClose);
+    paintKind(); paintMode(); paintClose(); paintThr(); paintWho();
     // 從活動表單「日期／地點還沒定？」來的：問題先填好
     if(qs.get("title")) title.value = qs.get("title").slice(0, 120);
     form.addEventListener("input", ()=>{ err.textContent = ""; });
@@ -1170,20 +1528,25 @@
       e.preventDefault();
       const q = title.value.trim();
       if(!q){ err.textContent = T("poll.needTitle"); title.focus(); return; }
-      let options;
-      if(S.kind !== "date"){
+      let options = [];
+      if(S.kind === "yesno" || S.kind === "number"){ /* 選項由資料庫產生 */ }
+      else if(S.kind !== "date"){
         if(S.uploads.size){ go.disabled = true; go.textContent = T("poll.uploading"); await Promise.allSettled([...S.uploads]); go.disabled = false; go.textContent = T("poll.create"); }
         const rows = [...optList.children].map((li)=>{
-          const label = li.querySelector("input[type=text]").value.trim();
+          const label = li.querySelector("input[type=text]:not(.p-url)").value.trim();
           if(!label) return null;
           const x = { label };
           if(li.dataset.img) x.image = li.dataset.img;
+          const u = li.querySelector(".p-url").value.trim();
+          if(u){ if(!/^https?:\/\/\S+$/i.test(u) || u.length > 500){ x.badUrl = li; } else x.url = u; }
           if(S.kind === "place" && li.dataset.lat){ x.lat = Number(li.dataset.lat); x.lng = Number(li.dataset.lng); if(li.dataset.addr) x.address = li.dataset.addr; }
           return Object.keys(x).length > 1 ? x : label;
         }).filter(Boolean);
+        const badUrl = rows.find((x)=> typeof x === "object" && x.badUrl);
+        if(badUrl){ const u = badUrl.badUrl.querySelector(".p-url"); u.hidden = false; u.setAttribute("aria-invalid", "true"); err.textContent = T("poll.badUrl"); u.focus(); return; }
         options = rows.map((x)=> typeof x === "string" ? x : x.label);
         S.rows = rows;
-        if(options.length < 2){ err.textContent = T("poll.needTwo"); (optList.querySelector("input:placeholder-shown") || optList.querySelector("input")).focus(); return; }
+        if(options.length < 2){ err.textContent = T("poll.needTwo"); (optList.querySelector("input:not(.p-url):placeholder-shown") || optList.querySelector("input")).focus(); return; }
         if(new Set(options.map((s)=> s.toLowerCase())).size < options.length){ err.textContent = T("poll.dupOption"); return; }
         options = S.rows;
       } else {
@@ -1193,21 +1556,30 @@
         if(!options.length){ err.textContent = T("poll.noDays"); return; }
         if(options.length > 62){ err.textContent = T("poll.tooManyDays"); return; }
       }
-      const at = closeAt(S.close);
-      if(S.close === "custom" && (!at || at - Date.now() < 5 * 60e3)){ err.textContent = T("poll.closeTooSoon"); customAt.focus(); return; }
+      const at = picker.at();
+      if(picker.kind() === "custom" && !picker.valid()){ err.textContent = T("poll.closeTooSoon"); picker.focus(); return; }
+      if(S.who === "some" && !S.voters.size){ err.textContent = T("poll.whoNone"); whoList.querySelector("button")?.focus(); return; }
+      const opt = S.kind === "choice" || S.kind === "place", plain = opt && S.mode === "plain";
       const label = go.textContent;
       go.disabled = true; go.textContent = T("poll.creating");
       const { data: id, error } = await sb.rpc("create_poll", {
         p_group_id: gid, p_kind: S.kind, p_title: q, p_note: note.value.trim() || null,
-        p_multi: S.kind !== "date" && S.mode === "plain" && multi.querySelector("input").checked, p_blind: blind.querySelector("input").checked,
-        p_anonymous: anon.querySelector("input").checked, p_allow_add: S.kind !== "date" && allowAdd.querySelector("input").checked,
+        p_multi: plain && multi.querySelector("input").checked, p_blind: blind.querySelector("input").checked,
+        p_anonymous: anon.querySelector("input").checked, p_allow_add: opt && allowAdd.querySelector("input").checked,
         p_closes_at: at ? at.toISOString() : null, p_options: options,
-        p_ranked: S.kind !== "date" && S.mode === "ranked", p_swipe: S.kind !== "date" && S.mode === "swipe", p_bracket: S.kind !== "date" && S.mode === "bracket",
-        p_veto: S.kind !== "date" && veto.querySelector("input").checked });
+        p_ranked: opt && S.mode === "ranked", p_swipe: opt && S.mode === "swipe", p_bracket: opt && S.mode === "bracket",
+        p_veto: plain && veto.querySelector("input").checked,
+        p_score: opt && S.mode === "score", p_points: opt && S.mode === "points",
+        p_threshold: thrBox.hidden ? null : S.thr,
+        p_voters: S.who === "some" && S.voters.size < S.people.length ? [...S.voters] : null,
+        p_max_picks: plain && multi.querySelector("input").checked ? S.maxPicks : null,
+        p_remind: !!at && remind.querySelector("input").checked,
+        p_unit: S.kind === "number" ? unit.value.trim() || null : null,
+        p_abstain: S.kind === "yesno" && abstainSw.querySelector("input").checked });
       go.disabled = false; go.textContent = label;
       if(error || !id){
         const m = (error && error.message) || "";
-        err.textContent = /too_many/.test(m) ? T("poll.tooManyOpen") : /dup/.test(m) ? T("poll.dupOption") : /not_member/.test(m) ? T("poll.noGroup") : T("poll.createFailed");
+        err.textContent = /too_many/.test(m) ? T("poll.tooManyOpen") : /dup/.test(m) ? T("poll.dupOption") : /not_member/.test(m) ? T("poll.noGroup") : /bad_url/.test(m) ? T("poll.badUrl") : /bad_voters/.test(m) ? T("poll.whoNone") : T("poll.createFailed");
         return;
       }
       location.replace("/group/poll.html?id=" + encodeURIComponent(id));

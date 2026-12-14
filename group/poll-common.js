@@ -30,20 +30,42 @@
     if(ms < 86400e3) return T("poll.closesHour", { n: Math.round(ms / 3600e3) });
     return T("poll.closesAt", { d: (at.getMonth() + 1) + "/" + at.getDate() + " " + String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0") });
   }
+  // 是／否的選項在資料庫裡是 yes／no／abstain，顯示時換成各語言
+  const ynName = (label)=> T("poll.yn_" + label);
+  // 數字：1,234.5（最多兩位小數）
+  const numFmt = (n)=> Number(n).toLocaleString(document.documentElement.lang || "zh-Hant", { maximumFractionDigits: 2 });
+  function median(list){
+    const a = (list || []).map(Number).filter((x)=> isFinite(x)).sort((x, y)=> x - y);
+    if(!a.length) return null;
+    const m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+  // 種類的圖示：清單、投票頁上方共用
+  const kindIcon = (p)=> p.kind === "date" ? "calendar" : p.kind === "place" ? "pin" : p.kind === "yesno" ? "thumb" : p.kind === "number" ? "hash" : p.score ? "star" : p.points ? "coins" : "list";
   // 揭曉後的結果一句話：「拉麵（4 票）」「平手：拉麵、烏龍麵」「12/6（六）· 5 人可以」
   function resultText(p){
+    if(p.kind === "number"){
+      const md = median(p.nums);
+      return md == null ? T("poll.noVotes") : T("poll.numWin", { v: numFmt(md) + (p.unit ? " " + p.unit : "") });
+    }
     const top = (p.top || []).filter((x)=> x.yes > 0 || x.maybe > 0);
     if(!top.length) return T("poll.noVotes");
+    if(p.kind === "yesno"){
+      const y = ((p.top || []).find((x)=> x.label === "yes") || {}).yes || 0, n = ((p.top || []).find((x)=> x.label === "no") || {}).yes || 0;
+      return T(y > n ? "poll.ynPass" : y < n ? "poll.ynFail" : "poll.ynTie", { y, n });
+    }
     const name = (x)=> x.day ? dayLabel(x.day) : x.label;
     const ties = top.filter((x)=> x.yes === top[0].yes && x.maybe === top[0].maybe);
     if(ties.length > 1 && p.tiebreak) return T("poll.diceWin", { o: name(p.tiebreak) });
     if(ties.length > 1) return T("poll.tie", { list: ties.slice(0, 3).map(name).join("、") + (ties.length > 3 ? "…" : "") });
     if(p.ranked || p.bracket) return T("poll.rankWin", { o: name(top[0]), n: top[0].yes });
+    if(p.score) return T("poll.scoreWin", { o: name(top[0]), a: (top[0].yes / 100).toFixed(1) });
+    if(p.points) return T("poll.pointsWin", { o: name(top[0]), n: top[0].yes });
     return p.kind === "date" ? T("poll.dateWin", { d: name(top[0]), n: top[0].yes }) : T("poll.choiceWin", { o: name(top[0]), n: top[0].yes });
   }
   // 這個投票現在的狀態：要你投、等別人、已揭曉
   function state(p){
-    if(p.open && !p.i_voted) return "todo";
+    if(p.open && !p.i_voted && p.can_vote !== false) return "todo";
     if(p.open) return "wait";
     return "done";
   }
@@ -52,14 +74,16 @@
     return r;
   }
   // 一列：左邊圖示、中間標題和一句說明、右邊「去投票」或進度圈
+  const seen = (p)=>{ try{ return localStorage.getItem("poll-revealed:" + p.id) === "1"; }catch(e){ return true; } };
   function row(p, href){
     const st = state(p);
-    const icon = st === "done" ? "check" : p.blind && !p.revealed ? "eyeoff" : p.kind === "date" ? "calendar" : p.kind === "place" ? "pin" : "list";
+    const icon = st === "done" ? (p.blind && !seen(p) ? "sparkle" : "check") : p.blind && !p.revealed ? "eyeoff" : kindIcon(p);
     const color = st === "todo" ? "blue" : st === "done" ? "green" : "gray";
     let meta;
     if(st === "todo") meta = [p.creator ? T("poll.byWho", { name: p.creator }) : "", closesText(p.closes_at)].filter(Boolean).join(" · ");
-    else if(st === "wait") meta = [T("poll.youVoted"), p.blind ? T("poll.blindWait") : p.voted ? T("poll.leading", { r: resultText(p) }) : ""].filter(Boolean).join(" · ");
-    else meta = T("poll.result", { r: resultText(p) });
+    else if(st === "wait") meta = [T(p.i_voted ? "poll.youVoted" : "poll.notForYou"), p.blind ? T("poll.blindWait") : p.voted ? T("poll.leading", { r: resultText(p) }) : ""].filter(Boolean).join(" · ");
+    // 盲投的結果在這台還沒翻開過：不要在列表上先爆雷
+    else meta = p.blind && !seen(p) ? T("poll.resultReady") : T("poll.result", { r: resultText(p) });
     const side = st === "todo" ? h("span", { class: "p-go", text: T("poll.goVote") })
       : st === "wait" ? ring(p.voted, p.eligible)
       : h("span", { class: "g-go", "aria-hidden": "true", text: "›" });
@@ -130,5 +154,5 @@
     }
   };
 
-  window.GPoll = { snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring };
+  window.GPoll = { snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring, ynName, numFmt, median, kindIcon };
 })();
