@@ -4718,29 +4718,33 @@ html body .sb-holiday-greet{ min-width:0; max-width:100%; display:inline-flex; a
 html body .sb-holiday-greet svg{ color:var(--holiday-glyph); flex:none; }
 /* 節日場景：body 自成堆疊層，場景才能墊在內容後面又蓋住 body 底色 */
 html body.sb-has-scene{ isolation:isolate; }
-html body.sb-has-scene .app-header:has(> .header-utility-row){ margin-bottom:46px; }
-@media (max-width:767px){ html body.sb-has-scene .app-header:has(> .header-utility-row){ margin-bottom:58px !important; } }
-html body .sb-scene{ position:absolute; top:0; left:0; right:0; height:var(--scene-h,240px); z-index:-1; overflow:hidden; pointer-events:none; background:var(--scene-sky); }
-html body .sb-scene > svg{ position:absolute; top:0; height:100%; width:calc(var(--scene-h,240px) * 2.334); max-width:calc(50vw - 200px); }
+/* 插畫一律排在頁首下方的一條帶子裡（高度 = 頁首下方留白 − 12），任何寬度都不會碰到標題和按鈕 */
+html body.sb-has-scene .app-header:has(> .header-utility-row), html body.sb-has-scene .g-head{ margin-bottom:124px !important; }
+/* 群組首頁的頁首比較高，底下留地面的位置；原本的光暈讓給場景 */
+html body.sb-has-scene .g-head::before{ display:none; }
+/* 繪本風：淡水彩天空，上面薄薄一層紙紋，墨線手抖一點 */
+html body .sb-scene{ --bk-ink:#3B2F2A; position:absolute; top:0; left:0; right:0; height:var(--scene-h,240px); z-index:-1; overflow:hidden; pointer-events:none;
+  background:radial-gradient(120% 80% at 18% 0%, rgba(255,255,255,.55), transparent 60%), radial-gradient(90% 70% at 85% 20%, rgba(255,255,255,.35), transparent 65%), var(--scene-sky); }
+/* 場景底部用漸層淡進頁面底色，不要一條硬邊 */
+html body .sb-scene{ -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 64px), rgba(0,0,0,.55) calc(100% - 30px), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 64px), rgba(0,0,0,.55) calc(100% - 30px), transparent); }
+html[data-theme="dark"] body .sb-scene{ --bk-ink:#EDE3D3; background:radial-gradient(120% 80% at 18% 0%, rgba(255,255,255,.06), transparent 60%), var(--scene-sky); }
+html body .sb-scene > svg{ position:absolute; bottom:28px; height:112px; width:262px; max-width:50vw; }
 html body .sb-scene-l{ left:0; }
 html body .sb-scene-r{ right:0; }
-html body .sb-scene-ground{ position:absolute; left:0; right:0; bottom:0; background-repeat:repeat-x; background-position:left bottom; }
-html body .sb-scene-strip{ position:absolute; top:0; left:0; right:0; height:34px; background-repeat:repeat-x; -webkit-mask-image:linear-gradient(90deg,#000 calc(50% - 200px),transparent 0,transparent calc(50% + 200px),#000 0); mask-image:linear-gradient(90deg,#000 calc(50% - 200px),transparent 0,transparent calc(50% + 200px),#000 0); }
-:root[data-holiday="newyear"]{ --scene-sky:#1B2458; }
-:root[data-holiday="lantern"]{ --scene-sky:#33205F; }
-:root[data-holiday="qixi"]{ --scene-sky:#1E1A4F; }
-:root[data-holiday="lunar"]{ --scene-sky:#9E1B1B; }
-:root[data-holiday="valentine"]{ --scene-sky:#C2366E; }
-:root[data-holiday="dragonboat"]{ --scene-sky:#1B6B57; }
-:root[data-holiday="midautumn"]{ --scene-sky:#1C2554; }
-:root[data-holiday="halloween"]{ --scene-sky:#3A1F5C; }
-:root[data-holiday="christmas"]{ --scene-sky:#14493A; }
-html body.sb-has-scene .app-header h1{ color:#FFFFFF; }
-html body.sb-has-scene .app-header .app-logo :is(.s1,.s2,.s3){ fill:#FFFFFF; }
-html body.sb-has-scene .app-header .app-logo .s2{ fill-opacity:.78; }
-html body.sb-has-scene .app-header .app-logo .s3{ fill-opacity:.56; }
-html body.sb-has-scene .sb-holiday-greet{ background:rgba(255,255,255,.14); color:#FFFFFF; box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); }
-html body.sb-has-scene .sb-holiday-greet svg{ color:#FFE3A3; }
+html body .sb-scene-ground{ position:absolute; left:0; right:0; bottom:0; background-repeat:repeat-x; background-position:left top; }
+html body .sb-scene-strip{ display:none; position:absolute; top:0; left:0; right:0; background-repeat:repeat-x; -webkit-mask-image:linear-gradient(90deg,#000 calc(50% - 200px),transparent 0,transparent calc(50% + 200px),#000 0); mask-image:linear-gradient(90deg,#000 calc(50% - 200px),transparent 0,transparent calc(50% + 200px),#000 0); }
+html body .sb-scene-grain{ position:absolute; inset:0; opacity:.38; mix-blend-mode:multiply; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+html[data-theme="dark"] body .sb-scene-grain{ mix-blend-mode:screen; opacity:.12; }
+:is(.sb-scene, .bk-art){ --bk-ink:#3B2F2A; }
+html[data-theme="dark"] :is(.sb-scene, .bk-art){ --bk-ink:#EDE3D3; }
+.bk-line{ fill:none; stroke:var(--bk-ink); stroke-width:2.2px; stroke-linecap:round; stroke-linejoin:round; transform:translate(1.2px,-.9px); filter:url(#bk-wob); }
+.bk-mark{ fill:none; stroke:var(--bk-ink); stroke-width:2px; stroke-linecap:round; stroke-linejoin:round; filter:url(#bk-wob); }
+.bk-dot{ fill:var(--bk-ink); }
+/* 節日小標：像貼在繪本上的小紙條 */
+html body .sb-holiday-greet{ background:#FFFDF7; color:#3B2F2A; box-shadow:0 0 0 1.5px #3B2F2A, 2px 2px 0 rgba(59,47,42,.18); transform:rotate(-1deg); }
+html[data-theme="dark"] body .sb-holiday-greet{ background:#2A2522; color:#EDE3D3; box-shadow:0 0 0 1.5px #EDE3D3; }
+/* 派派正在講話時，問候小紙條先讓位，免得從對話框後面露出一角 */
+html body:has(.sb-pai-bubble) .sb-holiday-line{ visibility:hidden; }
 .sb-sway{ animation:sbSway 6s ease-in-out infinite alternate; }
 .sb-sway.is-soft{ animation-duration:8s; }
 @keyframes sbSway{ from{ transform:rotate(-1.6deg); } to{ transform:rotate(1.6deg); } }
@@ -4756,18 +4760,19 @@ html body.sb-has-scene .sb-holiday-greet svg{ color:#FFE3A3; }
 .sb-burst{ animation:sbBurst 5.5s ease-out infinite; opacity:0; }
 @keyframes sbBurst{ 0%{ transform:scale(.4); opacity:0; } 14%,62%{ transform:scale(1); opacity:1; } 80%,100%{ transform:scale(1); opacity:0; } }
 html body .sb-p{ position:absolute; left:var(--x); top:var(--y); width:var(--s); height:var(--s); border-radius:50%; }
-html body .sb-p-snow{ top:-8px; background:#F4F1E6; opacity:.9; animation:sbSnow linear infinite; }
-html body .sb-p-star{ width:calc(var(--s) * .6); height:calc(var(--s) * .6); background:#FFF2CC; animation:sbTwinkle ease-in-out infinite alternate; }
+html body .sb-p-snow{ top:-8px; background:#FFFFFF; box-shadow:0 0 0 1px rgba(59,47,42,.25); opacity:.95; animation:sbSnow linear infinite; }
+html body .sb-p-star{ width:calc(var(--s) * 1.6); height:calc(var(--s) * 1.6); border-radius:0; background:#F2C14E; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%); animation:sbTwinkle ease-in-out infinite alternate; }
 html body .sb-p-ember{ top:auto; bottom:30%; background:#FFC35C; animation:sbEmber linear infinite; }
 html body .sb-p-petal{ top:-10px; width:calc(var(--s) * 2.4); height:calc(var(--s) * 1.5); border-radius:60% 40% 60% 40%; background:#FFC2D6; animation:sbSnow linear infinite; }
 html body .sb-p-leaf{ top:-10px; width:calc(var(--s) * 3.4); height:var(--s); border-radius:100% 0; background:#8FD8AE; opacity:.8; animation:sbSnow linear infinite; }
 @keyframes sbSnow{ 0%{ transform:translate3d(0,0,0) rotate(0); opacity:0; } 10%{ opacity:.85; } 75%{ opacity:.8; } 100%{ transform:translate3d(var(--drift),var(--scene-h,240px),0) rotate(160deg); opacity:0; } }
 @keyframes sbEmber{ 0%{ transform:translate3d(0,0,0); opacity:0; } 15%{ opacity:.9; } 100%{ transform:translate3d(var(--drift),-170px,0); opacity:0; } }
 html body .sb-scene.is-paused, html body .sb-scene.is-paused *{ animation-play-state:paused; }
+/* 手機：頁首內容留給標題和按鈕，插畫排在頁首下方的一條繪本邊，左右各一幅 */
 @media (max-width:767px){
-  html body .sb-scene > svg{ max-width:46vw; }
-  html body .sb-scene > .sb-scene-l, html body .sb-scene .sb-far, html body .sb-p.is-left{ display:none; }
-  html body .sb-scene-strip{ -webkit-mask-image:linear-gradient(90deg,transparent 62%,#000 0); mask-image:linear-gradient(90deg,transparent 62%,#000 0); }
+  html body.sb-has-scene .app-header:has(> .header-utility-row), html body.sb-has-scene .g-head{ margin-bottom:104px !important; }
+  html body .sb-scene > svg{ height:92px; width:58vw; max-width:none; }
+  html body .sb-scene .sb-far{ display:none; }
 }
 @media (prefers-reduced-motion:reduce){
   html body .sb-scene *{ animation:none !important; }

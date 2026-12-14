@@ -241,18 +241,6 @@
   
 }
 
-/* 首頁的年度回顧入口 */
-html body .recap-entry{ display:flex; align-items:center; gap:14px; margin-bottom:14px; padding:14px 16px; border-radius:16px; background:color-mix(in srgb, var(--btn-primary) 55%, #0E0F22); color:#F5F4FF; text-decoration:none; overflow:hidden; position:relative; }
-html body .recap-entry-mark{ width:42px; height:42px; flex:none; }
-html body .recap-entry-mark .s1{ fill:color-mix(in srgb, var(--btn-primary) 62%, #fff); }
-html body .recap-entry-mark .s2{ fill:#F0B8C8; }
-html body .recap-entry-mark .s3{ fill:var(--btn-primary); }
-html body .recap-entry-text{ min-width:0; flex:1; }
-html body .recap-entry-title{ font-size:16px; font-weight:700; line-height:1.35; }
-html body .recap-entry-hint{ font-size:12.5px; line-height:1.45; color:color-mix(in srgb, var(--btn-primary) 25%, #fff); }
-html body .recap-entry-go{ flex:none; font-size:20px; color:color-mix(in srgb, var(--btn-primary) 25%, #fff); }
-html body .recap-entry-title, html body .recap-entry-hint{ display:block; }
-
 /* 首頁的去年的今天 */
 html body .on-this-day{ position:relative; margin-bottom:14px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
 html body .on-this-day-link{ display:flex; align-items:center; gap:12px; padding:13px 44px 13px 14px; color:var(--ink); text-decoration:none; border-radius:16px; }

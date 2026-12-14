@@ -309,3 +309,192 @@ html body .p-more{ display:block; min-height:44px; margin:6px 0 0 auto; padding:
 html body .p-more::after{ content:" ›"; }
 html body .p-more:hover{ color:var(--ink); background:color-mix(in srgb, var(--line) 45%, transparent); }
 html body .p-more:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+
+/* 排序投票：圈圈裡寫名次 1／2／3 */
+.p-mark.is-rank{ font-size:12.5px; font-weight:800; line-height:1; color:#fff; font-variant-numeric:tabular-nums; }
+.p-opt.is-on .p-mark.is-rank::after{ content:none; }
+
+/* 自訂截止：選了「自訂」才出現的日期時間欄 */
+.p-sub.is-bad{ color:var(--negative-text); }
+
+/* ===== 2026-12-14 投票方式、否決、滑卡、對決、地圖、圖片 ===== */
+/* 發起：選項列多了「找地點」「加圖片」 */
+.p-optin li{ grid-template-columns:minmax(0, 1fr) 40px 40px; }
+.p-form.is-place .p-optin li{ grid-template-columns:minmax(0, 1fr) 40px 40px 40px; }
+.p-form:not(.is-place) .p-find{ display:none !important; }
+.p-optx{ grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.p-optx:empty{ display:none; }
+.p-thumb-wrap{ position:relative; }
+.p-thumb{ display:grid; place-items:center; width:64px; height:64px; overflow:hidden; border-radius:12px; border:1px solid var(--card-border); background:color-mix(in srgb, var(--line) 40%, var(--card)); }
+.p-thumb img{ width:100%; height:100%; object-fit:cover; }
+.p-thumb.is-busy img{ opacity:.45; }
+.p-thumb-t{ position:absolute; inset:auto 0 4px; font-size:10.5px; font-weight:700; text-align:center; color:var(--ink); }
+html body .p-thumb-x, html body .p-geo-x{ display:grid; place-items:center; width:24px; height:24px; margin:0; padding:0; border:0; border-radius:50%; box-shadow:none; cursor:pointer; font-size:12px; }
+html body .p-thumb-x{ position:absolute; top:-7px; right:-7px; background:var(--ink); color:var(--card); }
+.p-geo-on{ display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:4px 4px 4px 10px; border-radius:999px; background:color-mix(in srgb, var(--p-acc) 9%, var(--card)); font-size:12.5px; color:var(--ink); }
+.p-geo-on > span:not(.sb-ico){ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.p-geo-on .sb-ico{ color:var(--p-acc); flex:none; }
+html body .p-geo-x{ flex:none; background:none; color:var(--ink-soft); }
+.p-geo{ flex-basis:100%; display:grid; gap:4px; }
+html body .p-geo-b{ display:flex; gap:8px; align-items:flex-start; width:100%; margin:0; padding:9px 12px; border:1px solid var(--card-border); border-radius:12px; background:var(--card); box-shadow:none;
+  color:var(--ink); font:inherit; font-size:13px; line-height:1.45; text-align:left; cursor:pointer; }
+html body .p-geo-b:hover{ border-color:color-mix(in srgb, var(--p-acc) 45%, var(--card-border)); }
+html body .p-geo-b:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
+.p-geo-b .sb-ico{ flex:none; margin-top:2px; color:var(--p-acc); }
+
+/* 投票：選項的圖、地址、地圖編號 */
+.p-opt-img{ width:100%; max-height:180px; aspect-ratio:16 / 9; object-fit:cover; border-radius:10px; background:color-mix(in srgb, var(--line) 40%, var(--card)); }
+.p-opt.has-img{ align-items:start; }
+.p-opt.has-img .p-mark{ margin-top:2px; }
+.p-opt-sub{ font-size:12.5px; line-height:1.45; color:var(--ink-soft); overflow-wrap:anywhere; }
+.p-pin-n{ display:inline-grid; place-items:center; min-width:20px; height:20px; margin-right:7px; padding:0 5px; border-radius:999px; background:var(--ink); color:var(--card);
+  font-size:11.5px; font-weight:800; vertical-align:2px; font-variant-numeric:tabular-nums; }
+.p-opt.is-flash{ border-color:var(--p-acc); box-shadow:0 0 0 4px color-mix(in srgb, var(--p-acc) 22%, transparent); }
+/* 否決 */
+.p-opt.is-out{ border-style:dashed; }
+.p-opt.is-out .p-opt-label{ text-decoration:line-through; text-decoration-thickness:1.5px; color:var(--ink-soft); }
+.p-opt.is-out .p-opt-img{ filter:grayscale(1); opacity:.55; }
+.p-count.is-out{ display:inline-flex; align-items:center; gap:4px; color:var(--negative-text, #c0392b); }
+.p-count.is-out .sb-ico{ width:14px; height:14px; }
+html body .p-veto{ margin:0; padding:0; box-shadow:none; cursor:pointer; color:var(--ink-soft); }
+html body .p-veto.is-on{ border-color:var(--negative-text, #c0392b); background:color-mix(in srgb, var(--negative-text, #c0392b) 10%, var(--card)); color:var(--negative-text, #c0392b); }
+/* 滑卡的勾／叉 */
+.p-opt.is-on .p-mark.is-swipe{ background:var(--p-yes-fill, var(--p-yes)); border-color:var(--p-yes-fill, var(--p-yes)); }
+.p-mark.is-swipe.is-no{ border-color:var(--ink-soft); background:var(--ink-soft); }
+.p-mark.is-swipe.is-no::before, .p-mark.is-swipe.is-no::after{ content:""; position:absolute; width:10px; height:2.5px; border:0; margin:0; border-radius:2px; background:#fff; transform:rotate(45deg); }
+.p-mark.is-swipe.is-no::after{ transform:rotate(-45deg); }
+.p-mark.is-swipe{ position:relative; }
+.p-opt.is-no{ background:color-mix(in srgb, var(--line) 30%, var(--card)); }
+
+/* 地圖 */
+.p-pmap-wrap{ overflow:hidden; border:1px solid var(--card-border); border-radius:18px; background:var(--card); }
+.p-pmap{ height:230px; background:color-mix(in srgb, var(--line) 35%, var(--card)); }
+.p-pmap-err{ display:flex; height:100%; align-items:center; justify-content:center; }
+.p-pmap-foot{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px 8px 8px; }
+.p-pmap-credit{ font-size:11px; color:var(--ink-soft); }
+.p-pin{ background:none; border:0; }
+.p-pin span{ position:relative; display:grid; place-items:center; width:30px; height:30px; border:2px solid #fff; border-radius:50%; box-sizing:border-box;
+  background:var(--p-acc); color:#fff; box-shadow:0 2px 6px rgba(0,0,0,.35); font:800 13px/1 system-ui, sans-serif; }
+.p-pin span::after{ content:""; position:absolute; bottom:-7px; left:50%; width:0; height:0; margin-left:-5px; border:5px solid transparent; border-top:6px solid #fff; border-bottom:0; }
+
+/* 滑卡 */
+.p-deck{ display:grid; gap:12px; }
+.p-deck-stage{ position:relative; display:grid; min-height:260px; }
+.p-card{ grid-area:1 / 1; position:relative; display:flex; flex-direction:column; justify-content:flex-end; min-height:260px; overflow:hidden;
+  border:1.5px solid var(--card-border); border-radius:22px; background:var(--card); box-shadow:0 14px 30px -18px rgba(0,0,0,.45);
+  touch-action:pan-y; user-select:none; cursor:grab; --yes:0; --no:0; }
+.p-card:focus-visible{ outline:2px solid var(--p-acc); outline-offset:3px; }
+.p-card.is-under{ transform:scale(.95) translateY(10px); opacity:.6; box-shadow:none; }
+.p-card-img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.p-card.has-img .p-card-body{ background:linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0)); color:#fff; }
+.p-card-body{ position:relative; padding:60px 22px 20px; }
+.p-card:not(.has-img) .p-card-body{ padding:40px 24px; }
+.p-card-label{ margin:0; font-size:24px; font-weight:800; line-height:1.3; overflow-wrap:anywhere; }
+.p-card-sub{ margin:6px 0 0; font-size:13px; opacity:.85; }
+.p-card-stamp{ position:absolute; top:18px; padding:4px 12px; border:3px solid currentColor; border-radius:10px; font-size:20px; font-weight:900; letter-spacing:.05em; background:var(--card); }
+.p-card-stamp.is-yes{ left:18px; color:var(--p-yes-ink, var(--p-yes)); opacity:var(--yes); rotate:-12deg; }
+.p-card-stamp.is-no{ right:18px; color:var(--negative-text, #c0392b); opacity:var(--no); rotate:12deg; }
+.p-swipe-row{ display:flex; justify-content:center; gap:28px; }
+html body .p-swipe-b{ display:grid; place-items:center; width:64px; height:64px; margin:0; padding:0; border-radius:50%; border:2px solid var(--card-border); background:var(--card); box-shadow:0 6px 16px -10px rgba(0,0,0,.4); font-size:26px; cursor:pointer; }
+html body .p-swipe-b.is-yes{ color:var(--p-yes-ink, var(--p-yes)); border-color:color-mix(in srgb, var(--p-yes) 45%, var(--card-border)); }
+html body .p-swipe-b.is-no{ color:var(--negative-text, #c0392b); border-color:color-mix(in srgb, #c0392b 35%, var(--card-border)); }
+html body .p-swipe-b:active{ transform:scale(.94); }
+html body .p-swipe-b:focus-visible{ outline:2px solid var(--p-acc); outline-offset:3px; }
+html body .p-swipe-skip{ justify-self:center; margin:0; padding:6px 10px; border:0; background:none; box-shadow:none; color:var(--ink-soft); font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+
+/* 對決 */
+.p-duel-card{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px; border:1.5px solid var(--card-border); border-radius:18px; background:var(--card); }
+.p-duel-k{ margin:0; font-size:12.5px; font-weight:700; color:var(--ink-soft); }
+.p-duel-v{ margin:2px 0 0; font-size:18px; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+.p-duel-card .p-duel-v{ font-size:15px; font-weight:600; }
+html body .p-duel-go{ display:inline-flex; align-items:center; gap:6px; flex:none; width:auto; margin:0; white-space:nowrap; }
+.p-duel{ width:min(560px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:22px 18px 20px; border:0; border-radius:24px; background:var(--card); color:var(--ink); box-shadow:0 30px 80px -20px rgba(0,0,0,.5); }
+.p-duel::backdrop{ background:rgba(10,10,20,.55); }
+html body .p-duel-x{ position:absolute; top:10px; right:10px; display:grid; place-items:center; width:38px; height:38px; margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:var(--ink-soft); cursor:pointer; font-size:18px; }
+.p-duel-step{ margin:0 40px 14px 4px; font-size:14px; font-weight:800; color:var(--p-acc); }
+.p-duel-pair{ display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:stretch; gap:10px; }
+html body .p-duel-pick{ display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:10px; min-height:150px; margin:0; padding:14px; overflow:hidden;
+  border:2px solid var(--card-border); border-radius:18px; background:var(--card); box-shadow:none; color:var(--ink); font:inherit; cursor:pointer;
+  transition:transform .2s ease, opacity .2s ease, border-color .15s ease; }
+html body .p-duel-pick:hover{ border-color:var(--p-acc); }
+html body .p-duel-pick:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
+.p-duel-pick img{ width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; }
+.p-duel-name{ font-size:17px; font-weight:800; line-height:1.35; text-align:center; overflow-wrap:anywhere; }
+html body .p-duel-pick.is-win{ border-color:var(--p-acc); background:color-mix(in srgb, var(--p-acc) 9%, var(--card)); transform:scale(1.03); }
+html body .p-duel-pick.is-lose{ opacity:.35; transform:scale(.96); }
+.p-duel-vs{ align-self:center; font-size:13px; font-weight:900; color:var(--ink-soft); letter-spacing:.06em; }
+.p-duel-end{ display:grid; justify-items:center; gap:6px; padding:10px 0 4px; text-align:center; }
+.p-duel-end .p-duel-v{ font-size:24px; }
+.p-duel-endimg{ width:140px; height:140px; object-fit:cover; border-radius:18px; }
+.p-duel-end .btn{ margin-top:10px; width:auto; min-width:140px; }
+@media (prefers-reduced-motion: reduce){ html body .p-duel-pick, .p-card{ transition:none !important; } }
+
+.p-card:not(.has-img){ justify-content:center; text-align:center; background:linear-gradient(160deg, color-mix(in srgb, var(--p-acc) 14%, var(--card)), var(--card) 70%); }
+.p-card:not(.has-img) .p-card-label{ font-size:30px; }
+
+/* 自訂截止：日子一排、時間一排、最下面一行摘要 */
+.p-close-custom{ display:grid; gap:8px; margin-top:12px; padding:14px 14px 12px; border:1px solid var(--card-border); border-radius:18px; background:var(--card); }
+.p-close-custom[hidden]{ display:none; }
+.p-ck{ margin:2px 2px 0; font-size:12px; font-weight:700; color:var(--ink-soft); }
+.p-cday-row{ display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; scroll-snap-type:x proximity; scrollbar-width:none; }
+.p-cday-row::-webkit-scrollbar{ display:none; }
+html body .p-cday{ position:relative; flex:none; display:grid; justify-items:center; align-content:center; gap:1px; width:54px; height:60px; margin:0; padding:0; box-sizing:border-box;
+  border:1.5px solid var(--card-border); border-radius:14px; background:var(--bg, var(--card)); box-shadow:none; color:var(--ink); font:inherit; cursor:pointer; scroll-snap-align:start; }
+.p-cday-w{ font-size:11.5px; font-weight:600; color:var(--ink-soft); white-space:nowrap; }
+.p-cday-n{ font-size:19px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+.p-cday-m{ position:absolute; top:3px; left:6px; font-size:9.5px; font-weight:700; color:var(--ink-soft); }
+html body .p-cday[aria-checked="true"], html body .p-cother.is-on{ border-color:var(--p-acc); background:var(--p-acc); color:#fff; }
+html body .p-cday[aria-checked="true"] .p-cday-w, html body .p-cday[aria-checked="true"] .p-cday-m, html body .p-cother.is-on .p-cday-w{ color:rgba(255,255,255,.85); }
+html body .p-cday:focus-visible, html body .p-ctime:focus-visible, .p-cother:focus-within{ outline:2px solid var(--p-acc); outline-offset:2px; }
+.p-ctime-row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+html body .p-ctime{ display:inline-flex; align-items:center; gap:6px; min-height:38px; margin:0; padding:0 13px; box-sizing:border-box; border:1.5px solid var(--card-border); border-radius:999px;
+  background:var(--bg, var(--card)); box-shadow:none; color:var(--ink); font:inherit; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; cursor:pointer; }
+html body .p-ctime[aria-checked="true"]{ border-color:var(--p-acc); background:var(--p-acc); color:#fff; }
+.p-cother{ position:relative; overflow:hidden; cursor:pointer; }
+.p-cday.p-cother{ color:var(--ink-soft); }
+.p-cday.p-cother .sb-ico{ font-size:17px; }
+.p-cother input{ position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; opacity:0; cursor:pointer; }
+.p-ctime.p-cother{ color:var(--ink-soft); }
+html body .p-ctime.p-cother.is-on{ border-color:var(--p-acc); background:var(--p-acc); color:#fff; }
+.p-csum{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:6px 0 0; padding:10px 12px; border-radius:12px;
+  background:color-mix(in srgb, var(--p-acc) 9%, transparent); font-size:13.5px; color:var(--ink-soft); }
+.p-csum .sb-ico{ color:var(--p-acc); }
+.p-csum b{ font-size:16px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
+.p-csum.is-bad{ background:color-mix(in srgb, var(--negative-text, #c0392b) 10%, transparent); color:var(--negative-text, #c0392b); }
+.p-close-custom + .p-sub:empty{ display:none; }
+/* 投票方式四個選項平分整排 */
+.p-closes.p-modes{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; }
+html body .p-closes.p-modes .p-mode{ width:100%; padding:0 6px; text-align:center; white-space:nowrap; }
+
+/* 地點建議：店名粗體、地址小字 */
+.p-geo-t{ display:grid; gap:1px; min-width:0; }
+.p-geo-t b{ font-size:14px; font-weight:700; overflow-wrap:anywhere; }
+.p-geo-t small{ font-size:12px; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* 挑日期：哪些天 + 自己挑的月曆 */
+.p-dmodes{ margin-bottom:12px; }
+.p-picked{ display:grid; gap:10px; }
+.p-picked[hidden]{ display:none; }
+.p-picked-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.p-picked-chip{ padding:5px 10px; border-radius:999px; background:color-mix(in srgb, var(--p-acc) 12%, var(--card)); color:var(--ink); font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+html body .p-picked-edit{ display:inline-flex; align-items:center; gap:6px; justify-self:start; width:auto; margin:0; }
+.p-cal{ width:min(400px, calc(100vw - 24px)); padding:18px 16px 16px; border:0; border-radius:24px; background:var(--card); color:var(--ink); box-shadow:0 30px 80px -20px rgba(0,0,0,.5); }
+.p-cal::backdrop{ background:rgba(10,10,20,.55); }
+.p-cal-head{ display:grid; grid-template-columns:40px 1fr 40px; align-items:center; margin-bottom:10px; }
+.p-cal-title{ margin:0; text-align:center; font-size:17px; font-weight:800; }
+html body .p-cal-nav{ display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:var(--ink); font-size:24px; line-height:1; cursor:pointer; }
+html body .p-cal-nav:disabled{ opacity:.3; cursor:default; }
+html body .p-cal-nav:hover:not(:disabled){ background:color-mix(in srgb, var(--line) 55%, transparent); }
+.p-cal-grid{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+.p-cal-wk{ padding:4px 0; text-align:center; font-size:12px; font-weight:700; color:var(--ink-soft); }
+.p-cal-wk.is-we{ color:var(--p-acc); }
+html body .p-cal-d{ aspect-ratio:1; width:100%; margin:0; padding:0; border:1.5px solid transparent; border-radius:12px; background:color-mix(in srgb, var(--line) 30%, transparent); box-shadow:none;
+  color:var(--ink); font:inherit; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; cursor:pointer; }
+html body .p-cal-d.is-we{ color:var(--p-acc); }
+html body .p-cal-d.is-today{ border-color:var(--card-border); }
+html body .p-cal-d.is-on{ background:var(--p-acc); color:#fff; }
+html body .p-cal-d:disabled{ background:none; color:var(--ink-soft); opacity:.4; cursor:default; }
+html body .p-cal-d:focus-visible, html body .p-cal-nav:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
+.p-cal-count{ margin:12px 2px 0; text-align:center; }
+.p-cal-foot{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; }
+html body .p-cal-done{ width:auto; min-width:120px; margin:0; }

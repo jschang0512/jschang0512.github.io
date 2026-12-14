@@ -316,6 +316,12 @@ html body .g-trip-row .g-trip{ grid-template-columns:40px minmax(0, 1fr) auto; }
 html body .g-trip-row .g-date{ margin-right:0; }
 /* 設定頁標題置中：左邊返回鍵、右邊留同寬的空位，標題才會在正中間 */
 html body .g-set-head{ display:grid; grid-template-columns:40px minmax(0, 1fr) 40px; }
+/* 分帳的手機版頁首規則（auto 1fr auto）會蓋過這裡，右邊變 0 寬，標題就偏右；兩邊固定一樣寬才會置中 */
+html body .app-header.g-set-head:has(> .header-utility-row){ grid-template-columns:40px minmax(0, 1fr) 40px; }
+/* 派派站在標題左邊，但標題本身還是正中間 */
+html body .g-set-head .title-row.has-pie{ display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:8px; }
+html body .g-set-head .title-row.has-pie > .sb-title-pie{ grid-column:1; justify-self:end; }
+html body .g-set-head .title-row.has-pie > h1{ grid-column:2; }
 html body .g-set-head .title-row{ justify-content:center; text-align:center; }
 html body .g-set-head .g-set-title{ text-align:center; }
 /* 即時更新時金額閃一下 */
@@ -728,3 +734,35 @@ html body.g-page .g-home .g-add[open] > summary .sb-ico{ transform:rotate(45deg)
 @media (prefers-reduced-motion: reduce){ html body.g-page .g-home .g-add > summary .sb-ico{ transition:none; } }
 /* 手機：拿掉「群組管理」小字後，群組名稱往下一行，不被右上角的鈴鐺、深色按鈕蓋到 */
 @media (max-width: 899px){ html body.g-page .g-home .g-head{ padding-top:34px; } }
+
+/* 2026-12-14 首頁順序：分帳 → 活動與投票／旅遊行程 → 動態 → 設定（行程的大卡跟著行程走） */
+.g-grid{ grid-template-areas:"bill" "polls" "feat" "trips" "act" "set"; }
+.g-grid:has(.g-trips.is-solo){ grid-template-areas:"bill" "polls" "trips" "feat" "act" "set"; }
+html body.g-page .g-grid:has(.g-trips.is-solo) .g-feat{ margin-top:0; }
+@media (min-width: 640px){
+  .g-grid{ grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:24px; }
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))), .g-grid:has(.g-trips.is-solo){
+    grid-template-rows:auto auto auto 1fr auto auto; grid-template-areas:"bill bill" "polls feat" "polls trips" "polls ." "act act" "set set"; }
+  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto 1fr auto auto; grid-template-areas:"bill bill" "polls trips" "polls ." "act act" "set set"; }
+  .g-grid:has(.g-trips.is-solo){ grid-template-areas:"bill bill" "polls trips" "polls feat" "polls ." "act act" "set set"; }
+}
+/* 空的活動與投票：圖示和文字整塊可以點，進活動頁（上面有活動／投票分頁） */
+.g-empty-go{ display:contents; color:inherit; text-decoration:none; }
+.g-empty-go .g-empty-txt b{ display:flex; align-items:center; gap:6px; }
+.g-empty-chev{ color:var(--ink-soft); font-weight:400; font-size:18px; line-height:1; }
+.g-empty-go:hover .g-empty-txt b > span:first-child{ text-decoration:underline; text-underline-offset:3px; }
+.g-empty-go:focus-visible .g-poll-empty-ico{ outline:2px solid var(--accent, #6366f1); outline-offset:2px; }
+
+/* 年度回顧入口（2026-12-14 從分帳首頁搬到群組首頁） */
+html body .recap-entry{ display:flex; align-items:center; gap:14px; margin-bottom:14px; padding:14px 16px; border-radius:16px; background:color-mix(in srgb, var(--btn-primary) 55%, #0E0F22); color:#F5F4FF; text-decoration:none; overflow:hidden; position:relative; }
+html body .recap-entry-mark{ width:42px; height:42px; flex:none; }
+html body .recap-entry-mark .s1{ fill:color-mix(in srgb, var(--btn-primary) 62%, #fff); }
+html body .recap-entry-mark .s2{ fill:#F0B8C8; }
+html body .recap-entry-mark .s3{ fill:var(--btn-primary); }
+html body .recap-entry-text{ min-width:0; flex:1; }
+html body .recap-entry-title{ font-size:16px; font-weight:700; line-height:1.35; }
+html body .recap-entry-go{ flex:none; font-size:20px; color:color-mix(in srgb, var(--btn-primary) 25%, #fff); }
+html body .recap-entry-title{ display:block; }
+
+html body .recap-entry.hidden{ display:none; }
+html body .g-bill .recap-entry{ margin:0 0 18px; }

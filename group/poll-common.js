@@ -38,6 +38,7 @@
     const ties = top.filter((x)=> x.yes === top[0].yes && x.maybe === top[0].maybe);
     if(ties.length > 1 && p.tiebreak) return T("poll.diceWin", { o: name(p.tiebreak) });
     if(ties.length > 1) return T("poll.tie", { list: ties.slice(0, 3).map(name).join("、") + (ties.length > 3 ? "…" : "") });
+    if(p.ranked || p.bracket) return T("poll.rankWin", { o: name(top[0]), n: top[0].yes });
     return p.kind === "date" ? T("poll.dateWin", { d: name(top[0]), n: top[0].yes }) : T("poll.choiceWin", { o: name(top[0]), n: top[0].yes });
   }
   // 這個投票現在的狀態：要你投、等別人、已揭曉

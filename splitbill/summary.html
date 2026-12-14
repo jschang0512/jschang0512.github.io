@@ -32,17 +32,17 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=7544fdd594">
-<link rel="stylesheet" href="summary.css?v=20c15c9e20">
-<script src="holiday.js?v=6eb9208a44"></script>
+<link rel="stylesheet" href="shared.css?v=03475248d4">
+<link rel="stylesheet" href="summary.css?v=bcce6d6baa">
+<script src="holiday.js?v=f4fc21720b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.js?v=07992e2f8a"></script>
+<script src="i18n.js?v=9d1b893539"></script>
 <script src="currencies.js?v=c27fd3c1f8"></script>
 <script src="motion.js?v=c960fb49b3"></script>
-<script src="version.js?v=67d17a9983"></script>
+<script src="version.js?v=e45e22b938"></script>
 <script src="notif-text.js?v=3c45327550"></script>
-<script src="shared-ui.js?v=1c2b58fec8"></script>
-<script src="paipai.js?v=9bb7a3d4bc"></script>
+<script src="shared-ui.js?v=4ddbc55f78"></script>
+<script src="paipai.js?v=0e107a1151"></script>
 <script src="home-dash.js?v=3358733109"></script>
 <script src="claim.js?v=13ff201603"></script>
 <script src="theme.js?v=01d7c0a8c1" defer></script>
@@ -213,19 +213,6 @@ if("serviceWorker" in navigator){
     </div><!-- /sb-home-main -->
     <div class="sb-home-side">
 <!-- 年度回顧入口：放在帳務之後，不擋最重要的帳務狀態 -->
-    <a class="recap-entry hidden" id="recapEntry" href="recap.html">
-      <svg class="recap-entry-mark" viewBox="60 90 392 392" aria-hidden="true">
-        <path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/>
-        <path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/>
-        <path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>
-      </svg>
-      <span class="recap-entry-text">
-        <span class="recap-entry-title" id="recapEntryTitle"></span>
-        <span class="recap-entry-hint" data-i18n="summary.recapCardHint">花最多的類別、最貴的一筆，一張一張看</span>
-      </span>
-      <span class="recap-entry-go" aria-hidden="true">›</span>
-    </a>
-
       <!-- 全組每個人的淨額（帳務狀態只看跟你有關的）：預設收起來，手機上不佔版面 -->
       <details class="card hd-fold-card" id="balanceFold">
         <summary class="hd-fold-sum"><span data-i18n="summary.balanceCompareTitle">全組每個人的淨額</span></summary>

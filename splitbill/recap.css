@@ -135,7 +135,7 @@ html body.rc-page{ margin:0; min-height:100dvh; background:var(--rc-night-2); co
 
 /* logo 大圓縮在右上角（底邊約在卡片寬的 46%），有大圓的卡片內文從它下面開始，不會碰到 */
 .rc-disk{ position:absolute; width:64cqw; height:64cqw; right:-22cqw; top:-18cqw; transform:rotate(var(--turn,0deg)); opacity:.22; pointer-events:none; }
-.rc-disk path{ fill:var(--disk,#fff); }
+.rc-disk :is(path, circle){ fill:var(--disk,#fff); }
 .rc-disk .s2{ fill:var(--disk-2,var(--disk,#fff)); }
 .rc-slide.is-cream .rc-disk, .rc-slide.is-mist .rc-disk{ opacity:.5; --disk:#fff; }
 /* 卡片上緣留白 84px（矮螢幕 70px），大圓底邊 46cqw，再多留一點 */
@@ -537,3 +537,9 @@ html.rc-vt::view-transition-new(rc-stage){ animation:rcVtNew .6s cubic-bezier(.4
 @keyframes rcLine{ to{ transform:none; opacity:1; } }
 .rc-slide.is-on .rc-orbit-count{ animation:rcCount .5s var(--rc-pop) 1.85s forwards; }
 @keyframes rcCount{ from{ opacity:0; transform:translate(-50%,-50%) scale(.3); } to{ opacity:1; transform:translate(-50%,-50%); } }
+
+/* 旅遊卡：這一年的行程名稱 */
+.rc-list{ list-style:none; margin:18px 0 14px; padding:0; display:grid; gap:8px; max-width:30ch; }
+.rc-list li{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:9px 14px; border-radius:14px; background:color-mix(in srgb, currentColor 10%, transparent); font-size:16px; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+.rc-list li small{ flex:none; font-size:13px; font-weight:600; opacity:.75; font-variant-numeric:tabular-nums; }
+.rc-list li.is-more{ background:none; padding:2px 14px; font-size:13px; font-weight:600; opacity:.75; }

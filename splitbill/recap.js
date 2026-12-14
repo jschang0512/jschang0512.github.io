@@ -10,9 +10,12 @@
   const yearsEl = document.getElementById("rcYears");
   const prevBtn = document.getElementById("rcPrev");
   const nextBtn = document.getElementById("rcNext");
-  const LOGO_PATHS = '<path class="s1" d="M256,238 L118.5,138.1 A170,170 0 0,1 393.5,138.1 Z"/><path class="s2" d="M271.6,265 L426.9,195.9 A170,170 0 0,1 289.4,434.1 Z"/><path class="s3" d="M240.4,265 L222.6,434.1 A170,170 0 0,1 85.1,195.9 Z"/>';
+  // 回顧是整個群組的，標誌用群組的三顆圓點
+  const LOGO_PATHS = '<circle class="s1" cx="256" cy="172" r="76"/><circle class="s2" cx="337.4" cy="313" r="76"/><circle class="s3" cx="174.6" cy="313" r="76"/>';
+  const LOGO_VIEW = "60 46 392 392";
   const MIN_EXPENSES = 3;
   const TRAVEL_TYPES = ["transit", "car", "flight", "hotel", "ticket"];
+  const HOME = window.SB_RECAP_HOME || "summary.html";
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // 載入中：派派在轉、下面三顆點跳，資料多的群組等比較久也知道還在跑
@@ -20,7 +23,7 @@
     const status = document.getElementById("rcStatus");
     if(!status) return;
     const usePai = typeof sbPieMascotSVG === "function" && !(window.sbNagMode && sbNagMode() === "off");
-    const art = usePai ? sbPieMascotSVG(0, "smile", true) : `<svg viewBox="60 90 392 392">${LOGO_PATHS}</svg>`;
+    const art = usePai ? sbPieMascotSVG(0, "smile", true) : `<svg viewBox="${LOGO_VIEW}">${LOGO_PATHS}</svg>`;
     status.insertAdjacentHTML("afterbegin", `<div class="rc-load-pai" aria-hidden="true">${art}</div>`);
     status.insertAdjacentHTML("beforeend", '<p class="rc-load-dots" aria-hidden="true"><i></i><i></i><i></i></p>');
   })();
@@ -28,7 +31,7 @@
   function showStatus(title, text, withBack){
     track.innerHTML = `<section class="rc-slide rc-status is-on">
       <h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>
-      ${withBack ? `<a class="rc-btn" href="summary.html">${escapeHtml(t("recap.emptyBack"))}</a>` : ""}
+      ${withBack ? `<a class="rc-btn" href="${HOME}">${escapeHtml(t("recap.emptyBack"))}</a>` : ""}
     </section>`;
     progress.innerHTML = "";
     prevBtn.hidden = nextBtn.hidden = true;
@@ -69,6 +72,42 @@
       rows.push(...(data || []));
       if(!data || data.length < PAGE) return rows;
     }
+  }
+
+  // 旅遊、活動、投票：回顧多三張卡。任何一個抓不到都當作沒有，不讓整頁失敗
+  async function fetchGroupLife(groupId, myId){
+    const safe = async (q) => { try{ const { data, error } = await q; return error ? [] : (data || []); }catch(e){ return []; } };
+    const [trips, events, polls, myVotes] = await Promise.all([
+      safe(sb.from("trips").select("id,title,start_date,end_date").eq("group_id", groupId)),
+      safe(sb.from("events").select("id,title,event_date,status,created_by").eq("group_id", groupId)),
+      safe(sb.from("polls").select("id,title,kind,created_at,created_by").eq("group_id", groupId)),
+      safe(sb.from("poll_votes").select("poll_id").eq("member_id", myId))
+    ]);
+    const evIds = events.map(e => e.id);
+    const regs = evIds.length ? await safe(sb.from("event_registrations").select("event_id,member_id,status").in("event_id", evIds).eq("status", "going")) : [];
+    return { trips, events, polls, myVotes, regs };
+  }
+  function groupLifeFor(life, year, myId){
+    if(!life) return null;
+    const y = String(year);
+    const dayDiff = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000) + 1;
+    const trips = life.trips.filter(tr => (tr.start_date || "").slice(0, 4) === y)
+      .map(tr => ({ title: tr.title || "", days: tr.end_date ? Math.max(1, dayDiff(tr.start_date, tr.end_date)) : 1, start: tr.start_date }))
+      .sort((a, b) => a.start < b.start ? -1 : 1);
+    const events = life.events.filter(e => (e.event_date || "").slice(0, 4) === y && e.status !== "cancelled");
+    const going = {};
+    life.regs.forEach(r => { going[r.event_id] = (going[r.event_id] || 0) + 1; });
+    const mine = new Set(life.regs.filter(r => r.member_id === myId).map(r => r.event_id));
+    const bigEvent = events.slice().sort((a, b) => (going[b.id] || 0) - (going[a.id] || 0))[0];
+    const polls = life.polls.filter(p => (p.created_at || "").slice(0, 4) === y);
+    const voted = new Set(life.myVotes.map(v => v.poll_id));
+    return {
+      trips, tripDays: trips.reduce((n, tr) => n + tr.days, 0),
+      longest: trips.slice().sort((a, b) => b.days - a.days)[0] || null,
+      events: events.length, eventsGoing: events.filter(e => mine.has(e.id)).length, eventsMade: events.filter(e => e.created_by === myId).length,
+      bigEvent: bigEvent && going[bigEvent.id] > 1 ? { title: bigEvent.title, n: going[bigEvent.id] } : null,
+      polls: polls.length, pollsVoted: polls.filter(p => voted.has(p.id)).length, pollsMade: polls.filter(p => p.created_by === myId).length
+    };
   }
 
   // 留言只是回顧的其中一張，抓不到也不該讓整頁失敗
@@ -277,7 +316,7 @@
   }
 
   function disk(turn, extra){
-    return `<svg class="rc-disk" viewBox="60 90 392 392" style="--turn:${turn}deg;${extra || ""}" aria-hidden="true">${LOGO_PATHS}</svg>`;
+    return `<svg class="rc-disk" viewBox="${LOGO_VIEW}" style="--turn:${turn}deg;${extra || ""}" aria-hidden="true">${LOGO_PATHS}</svg>`;
   }
 
   // 大字一個字一個字跳出來；螢幕閱讀器讀的是整段，不是一個一個字
@@ -336,7 +375,7 @@
     return `<div class="rc-receipt" aria-hidden="true">
       <div class="rc-printer"></div>
       <div class="rc-paper-clip"><div class="rc-paper">
-        <p class="rc-paper-head">SPLITBILL</p>
+        <p class="rc-paper-head">GROUPS</p>
         <p class="rc-paper-sub">${escapeHtml(String(year))} · ${escapeHtml(myName || "")}</p>
         <ol class="rc-paper-lines">${lines}</ol>
         <p class="rc-paper-total" style="--l:${cats.length}"><span>${escapeHtml(t("recap.receiptCount"))}</span><b>${stats.count}</b></p>
@@ -462,6 +501,42 @@
       <p class="rc-cover-year">${letters(String(year))}</p>
       <h1 class="rc-cover-title rc-rise" style="--i:6">${escapeHtml(t("recap.coverTitle", { name: myName }))}</h1>
     `, foot:`<p class="rc-hint rc-rise" style="--i:8">${escapeHtml(t("recap.coverHint"))}${swipedBefore() ? "" : '<span class="rc-swipe" aria-hidden="true"><i></i></span>'}</p>` }));
+
+    // ---------- 先看這一年一起做了什麼：旅遊、活動、投票（封面後的前三張）----------
+    const life = ctx.life;
+    if(life && life.trips.length){
+      const names = life.trips.slice(0, 4).map(tr => `<li>${escapeHtml(tr.title)}<small>${escapeHtml(t("recap.tripDays", { n: tr.days }))}</small></li>`).join("");
+      out.push(card({ tone:"is-ocean", layout:"money", turn:190, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.tripsLabel"))}</p>
+        <ul class="rc-list rc-rise" style="--i:2">${names}${life.trips.length > 4 ? `<li class="is-more">${escapeHtml(t("recap.andMore", { n: life.trips.length - 4 }))}</li>` : ""}</ul>
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam">${escapeHtml(t("recap.tripsValue", { n: life.trips.length }))}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${t("recap.tripsDetail", { days: `<b>${life.tripDays}</b>` })}</p>
+          ${life.longest && life.trips.length > 1 ? `<p class="rc-detail rc-rise" style="--i:5">${t("recap.tripsLongest", { title: `<b>${escapeHtml(life.longest.title)}</b>`, n: life.longest.days })}</p>` : ""}
+        </div>
+      `, foot: pai("recap.paiTrips", {}, "joy") }));
+    }
+    if(life && life.events){
+      out.push(card({ tone:"is-plum", layout:"money", turn:330, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.eventsLabel"))}</p>
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam">${escapeHtml(t("recap.eventsValue", { n: life.events }))}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${t(life.eventsGoing ? "recap.eventsGoing" : "recap.eventsNone", { n: `<b>${life.eventsGoing}</b>` })}</p>
+          ${life.eventsMade ? `<p class="rc-detail rc-rise" style="--i:5">${t("recap.eventsMade", { n: `<b>${life.eventsMade}</b>` })}</p>` : ""}
+          ${life.bigEvent ? `<p class="rc-detail rc-rise" style="--i:6">${t("recap.eventsBig", { title: `<b>${escapeHtml(life.bigEvent.title)}</b>`, n: life.bigEvent.n })}</p>` : ""}
+        </div>
+      `, foot: pai("recap.paiEvents", {}, "joy") }));
+    }
+    if(life && life.polls){
+      out.push(card({ tone:"is-mist", layout:"money", turn:100, body:`
+        <p class="rc-label rc-rise">${escapeHtml(t("recap.pollsLabel"))}</p>
+        <div class="rc-bottom">
+          <p class="rc-big rc-slam">${escapeHtml(t("recap.pollsValue", { n: life.polls }))}</p>
+          <p class="rc-detail rc-rise" style="--i:4">${t("recap.pollsVoted", { n: `<b>${life.pollsVoted}</b>` })}</p>
+          ${life.pollsMade ? `<p class="rc-detail rc-rise" style="--i:5">${t("recap.pollsMade", { n: `<b>${life.pollsMade}</b>` })}</p>` : ""}
+        </div>
+      `, foot: pai(life.pollsVoted >= life.polls ? "recap.paiPollsAll" : "recap.paiPolls", {}, "smirk") }));
+    }
 
     // ---------- 第一章：錢都去哪了 ----------
 
@@ -913,7 +988,7 @@
     c.fillStyle = SOFT;
     c.font = `700 30px ${FONT}`;
     c.textAlign = "left";
-    c.fillText("SPLITBILL", PAD, 132);
+    c.fillText("GROUPS", PAD, 132);
     c.textAlign = "right";
     c.font = `600 30px ${FONT}`;
     c.fillText(truncate(c, ctx.groupName, INNER - 260), W - PAD, 132);
@@ -1273,7 +1348,7 @@
   document.addEventListener("keydown", e => {
     if(e.key === "ArrowRight"){ e.preventDefault(); goTo(index + 1); }
     else if(e.key === "ArrowLeft"){ e.preventDefault(); goTo(index - 1); }
-    else if(e.key === "Escape") location.href = "summary.html";
+    else if(e.key === "Escape") location.href = HOME;
   });
   window.addEventListener("resize", fitBigText);
 
@@ -1285,21 +1360,21 @@
   (async function boot(){
     // 開放期間以外直接回首頁；網址加 ?preview=1 可以提前看
     if(!recapYearFor(new Date()) && new URLSearchParams(location.search).get("preview") !== "1"){
-      location.replace("summary.html");
+      location.replace(HOME);
       return;
     }
     try{
       const { data:{ session } } = await sb.auth.getSession();
       if(!session || !session.user){
-        location.href = "index.html?redirect=recap.html";
+        location.href = window.SB_RECAP_LOGIN || "index.html?redirect=recap.html";
         return;
       }
       const { MEMBERS, memberById, myMember } = await loadGroupMembers(sb, session.user, true);
       if(!myMember || !myMember.group_id){
-        location.href = "summary.html";
+        location.href = HOME;
         return;
       }
-      const [rows, repayments, feedback] = await Promise.all([fetchAllExpenses(myMember.group_id), fetchAllRepayments(myMember.group_id), fetchFeedback(myMember.group_id)]);
+      const [rows, repayments, feedback, life] = await Promise.all([fetchAllExpenses(myMember.group_id), fetchAllRepayments(myMember.group_id), fetchFeedback(myMember.group_id), fetchGroupLife(myMember.group_id, myMember.id)]);
       const conv = await buildConverter(rows.concat(repayments));
       const member = id => MEMBERS.find(m => m.id === id);
       const groupName = (myMember.groups && myMember.groups.name) || "";
@@ -1316,7 +1391,7 @@
       }
 
       function show(year){
-        mount({ stats: statsByYear[year], year, groupName, myName: myMember.name, myId: myMember.id, base: conv.base, conv, member, memberById });
+        mount({ stats: statsByYear[year], life: groupLifeFor(life, year, myMember.id), year, groupName, myName: myMember.name, myId: myMember.id, base: conv.base, conv, member, memberById });
         yearsEl.querySelectorAll(".rc-year").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.year) === year)));
       }
       if(years.length > 1){

@@ -7,6 +7,52 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1035",
+    date: "2026-12-14",
+    "zh-Hant": [
+      "投票多了三種方式：排序（排前三名算分）、滑卡（右滑可以、左滑不行）、對決（兩兩淘汰選出冠軍）",
+      "可以開「否決票」：每人一張「我絕對不要」，被否決的選項直接出局",
+      "挑地點可以搜尋位置：打店名就會跳出建議（也可以打「店名 地區」），投票頁會有地圖標出每個候選地點，還能看離你多遠、一鍵導航",
+      "挑日期可以選每天、只要平日、只要週末，或在月曆上自己勾要的日子",
+      "選項可以放圖片；投票結束 3 個月後圖片會自動刪除",
+      "截止時間多了「1 小時」「明天中午」；「自訂」可以直接點哪一天、幾點，下面會寫還有多久",
+      "群組首頁改成：分帳 → 活動與投票／旅遊行程 → 最近動態 → 設定；沒有活動時點那一塊就到活動頁",
+      "年度回顧搬到群組首頁，放在分帳上面（12/15 起出現）；一開始先看這一年的旅遊、活動和投票，再看分帳",
+      "群組設定多了「一般」：深色模式、語言、節日裝飾、下載 App 和版本都在這裡，所有功能共用",
+      "節日裝飾全部重畫成繪本風：手繪墨線、淡水彩天空和紙紋，角色都有小臉；群組和分帳的每一頁都一樣，手機上插畫排在頁首下方，不會擋到標題",
+      "派派現在遍佈整個 App：群組首頁、投票、活動、成員、群組設定都有派派，會提醒你還沒投的投票、還沒報名的活動、快出發的旅遊；派派的設定搬到群組設定的「一般」",
+      "年度回顧換成群組的標誌，收據印的是 GROUPS，入口少了一行說明；節日頁首插畫改在頁首下方，底部用漸層淡進頁面；子頁面標題確實置中"
+    ],
+    "ja": [
+      "投票方法が3つ増えました：順位（上位3つに点数）、スワイプ（右でOK・左でNG）、トーナメント（2つずつ勝ち抜き）",
+      "「拒否票」を使えるように：1人1枚の「これだけは無理」で、その選択肢は脱落",
+      "場所の投票で位置を検索できるように：店名を入力すると候補が出ます（「店名 地域」でも可）。投票ページの地図に候補地を表示し、現在地からの距離やナビも",
+      "日程の投票で、毎日・平日のみ・週末のみ、またはカレンダーで日付を自分で選べるように",
+      "選択肢に画像を付けられます。投票終了から3か月で画像は自動削除",
+      "締め切りに「1時間」「明日の正午」を追加。「日時を指定」では日付と時刻をタップで選べ、残り時間も表示",
+      "年間ふりかえりはグループのホームの割り勘の上に移動（12/15 から表示）。最初にこの一年の旅行・イベント・投票、そのあと割り勘",
+      "グループ設定に「一般」を追加：ダークモード・言語・季節の飾り・アプリのダウンロードとバージョンはここで全機能共通に。",
+      "季節の飾りを絵本風に描き直し：手描きの線、淡い水彩の空と紙の質感、キャラクターには顔も。グループと割り勘の全ページで同じ見た目、スマホではイラストをヘッダーの下に並べてタイトルを隠さない",
+      "パイパイがアプリ全体に：グループのホーム・投票・イベント・メンバー・グループ設定にも登場し、未投票の投票・未登録のイベント・もうすぐの旅行を教えてくれます。パイパイの設定はグループ設定の「一般」へ",
+      "年間ふりかえりはグループのマークに、レシートは GROUPS に。季節のイラストはヘッダーの下に移し、下はグラデーションでページになじむように。サブページのタイトルを中央に",
+      "グループのホームを 割り勘 → イベントと投票／旅行 → 最近の動き → 設定 の順に。イベントがないときはそのカードからイベントページへ"
+    ],
+    "en": [
+      "Three new ways to vote: Ranked (points for your top three), Swipe (right for yes, left for no) and Head-to-head (knockout to a champion)",
+      "Turn on Veto: everyone gets one “absolutely not”, and a vetoed option is out",
+      "Place polls can search for locations: suggestions appear as you type a name (or “name area”), and the poll shows them on a map, with distance from you and directions",
+      "Date polls can use every day, weekdays only, weekends only, or days you pick on a calendar",
+      "Options can have pictures; they're deleted automatically 3 months after the poll ends",
+      "New deadlines: 1 hour and Tomorrow noon; Custom lets you tap a day and a time and shows how long is left",
+      "Your year in review moved to the group home, above Split bill (from Dec 15). It opens with this year's trips, events and polls, then your bills",
+      "Group settings has a new General tab for dark mode, language, holiday decorations, the app download and version, shared by every feature",
+      "Holiday decorations are redrawn as a picture book: hand-drawn ink lines, soft watercolor skies and paper grain, with little faces on the characters. Every group and Split bill page looks the same, and on phones the art sits below the header so it never covers the title",
+      "Pie is now everywhere: the group home, polls, events, members and group settings. Pie reminds you about polls you haven’t voted in, events you haven’t joined and trips coming up. Pie settings moved to the General tab in group settings",
+      "The year in review uses the group mark and its receipt says GROUPS. Holiday art now sits below the header and fades into the page, and sub-page titles are truly centered",
+      "The group home now goes Split bill → Events & polls / Trips → Recent activity → Settings; with no events yet, the card opens the events page"
+    ]
+  },
+  {
     version: "1034",
     date: "2026-12-14",
     "zh-Hant": [

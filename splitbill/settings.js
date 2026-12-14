@@ -123,7 +123,7 @@ if(backBtn){
   setInterval(()=>{ if(isSessionExpired()) forceLogout(); else refreshLoginTime(); }, 5 * 60 * 1000);
 
   // ---------- 分頁切換 ----------
-  const SETTINGS_TAB_IDS = { account: "settingsTabAccount", group: "settingsTabGroup", prefs: "settingsTabPrefs" };
+  const SETTINGS_TAB_IDS = { account: "settingsTabAccount", group: "settingsTabGroup", prefs: "settingsTabPrefs", general: "settingsTabGeneral" };
   function updateSettingsTabIndicator(){
     const tabsContainer = document.getElementById("settingsTabs");
     const indicator = document.getElementById("settingsTabIndicator");

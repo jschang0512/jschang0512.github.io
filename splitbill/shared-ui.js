@@ -1663,7 +1663,7 @@ function sbLoadReleaseNotes(){
   if(window.SB_RELEASE_NOTES) return Promise.resolve(window.SB_RELEASE_NOTES);
   return new Promise(resolve => {
     const s = document.createElement("script");
-    s.src = typeof sbAsset === "function" ? sbAsset("release-notes.js") : "release-notes.js";
+    s.src = typeof sbAssetUrl === "function" ? sbAssetUrl("release-notes.js") : "release-notes.js";
     s.onload = () => resolve(window.SB_RELEASE_NOTES || []);
     s.onerror = () => resolve([]);
     document.head.appendChild(s);
@@ -1884,7 +1884,6 @@ document.addEventListener("click", e => {
           (typeof currencyFlagImgHTML === "function" && currencyFlagImgHTML(c.code)) || sbIcon("globe"), c.label, `<span class="sb-side-bal" data-bal="${c.code}"></span>`) + (c.code === curCode ? subHTML : "")).join("")}
       <p class="sb-side-label">${escapeHtml(t("nav.tools"))}</p>
       ${link("recurring.html", "recurring", sbIcon("repeat"), t("recurring.title"))}
-      ${typeof recapYearFor === "function" && recapYearFor(new Date()) ? link("recap.html", "recap", sbIcon("sparkle"), t("nav.recap")) : ""}
       <div class="sb-side-profile"><div class="sb-side-profile-me"></div></div>
       <button type="button" class="sb-side-notif" hidden><span class="sb-side-ico">${sbIcon("bell")}</span><span class="sb-side-text">${escapeHtml(t("shared.notifLabel"))}</span><span class="sb-side-badge" hidden></span></button>
       <div class="sb-side-foot">
@@ -2469,8 +2468,13 @@ function sbNagMoney(amount, currency){
 
 // 標題旁的 logo：派派有話要說時變成帶表情的派派，點了展開那張卡片；沒事時恢復成一般 logo
 // 派派提醒沒關的話，沒事時也不會變回一般 logo，而是打瞌睡／微笑的派派（paipai.js）
+// 主畫面頁首的標題列（群組首頁的登入畫面也有 .app-header，不能抓到那個）
+function sbMainTitleRow(){
+  return document.querySelector(".app-header.g-head > .title-row, .app-header:has(> .header-utility-row) > .title-row") || document.querySelector(".app-header .title-row");
+}
+window.sbMainTitleRow = sbMainTitleRow;
 function sbNagSetLogo(level, mood, onClick, idle){
-  const row = document.querySelector(".app-header .title-row");
+  const row = sbMainTitleRow();
   const logo = row && row.querySelector(".app-logo");
   if(!row || !logo) return;
   let btn = row.querySelector(".sb-title-pie");
@@ -2514,7 +2518,7 @@ window.sbNagLoadNudgeStats = sbNagLoadNudgeStats;
 
 // 標題旁的「零欠款第 N 天」小標籤（少於 3 天不顯示）
 function sbNagSetStreak(n){
-  const row = document.querySelector(".app-header .title-row");
+  const row = sbMainTitleRow();
   if(!row) return;
   let chip = row.querySelector(".sb-title-streak");
   if(!(n >= 3)){ if(chip) chip.remove(); return; }

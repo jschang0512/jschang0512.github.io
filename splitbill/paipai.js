@@ -45,7 +45,7 @@
 
   // ---------- 泡泡 ----------
   let bubbleEl = null, bubbleTimer = null;
-  function headerPie(){ return document.querySelector(".app-header .title-row .sb-title-pie"); }
+  function headerPie(){ const row = typeof sbMainTitleRow === "function" ? sbMainTitleRow() : null; return row ? row.querySelector(".sb-title-pie") : document.querySelector(".app-header .title-row .sb-title-pie"); }
   function blocked(){
     const a = document.activeElement;
     if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
@@ -365,7 +365,7 @@
     store.set("sb-pai-unlocked", open.length);
     const o = open[open.length - 1];
     say(t("pai.outfitUnlocked", { item: t("pai.outfit." + o.id) }), { mood: "joy", hold: 6000,
-      action: document.getElementById("paiDex") ? null : { label: t("pai.outfitGo"), fn: () => { location.href = "settings.html#paiDex"; } } });
+      action: document.getElementById("paiDex") ? null : { label: t("pai.outfitGo"), fn: () => { location.href = "/group/settings.html?tab=general#paiDex"; } } });
   }
 
   function boot(){
@@ -456,7 +456,7 @@
     if(!photosP){
       photosP = new Promise(done => {
         const el = document.createElement("script");
-        el.src = typeof sbAsset === "function" ? sbAsset("pai-photos.js") : "pai-photos.js";
+        el.src = typeof sbAssetUrl === "function" ? sbAssetUrl("pai-photos.js") : "pai-photos.js";
         el.onload = () => done(window.sbPaiPhotosModule || null);
         el.onerror = () => { photosP = null; done(null); };
         document.head.appendChild(el);
@@ -502,6 +502,23 @@
     if(item) setTimeout(() => say(item.text, { mood: item.mood, auto: true, onShown: () => mark(item.key) }), 1200);
   }
 
+  // ---------- 群組首頁：旅遊、投票、活動挑一件講 ----------
+  // ctx：{ trip:{ title, live, day, left }, pollsTodo, pollTitle, eventTodo:{ title } }
+  function groupMoments(ctx){
+    if(mode() === "off" || !ctx) return;
+    const T = today();
+    const once = (key, every) => { const d = store.get("sb-pai-m-" + key, null); return !d || dayNum(T) - dayNum(d) >= every; };
+    const mark = key => store.set("sb-pai-m-" + key, T);
+    const list = [];
+    const tr = ctx.trip;
+    if(tr && tr.live) list.push({ key: "g-trip-live", every: 1, mood: "joy", text: t("pai.gTripLive", { trip: tr.title, n: tr.day }) });
+    if(ctx.pollsTodo) list.push({ key: "g-polls", every: 1, mood: "stare", text: ctx.pollsTodo === 1 ? t("pai.gPoll", { title: ctx.pollTitle }) : t("pai.gPolls", { n: ctx.pollsTodo }) });
+    if(ctx.eventTodo) list.push({ key: "g-event", every: 2, mood: "sideeye", text: t("pai.gEvent", { title: ctx.eventTodo.title }) });
+    if(tr && !tr.live && tr.left != null && tr.left <= 7) list.push({ key: "g-trip-soon", every: 1, mood: "sweet", text: tr.left === 1 ? t("pai.gTripTomorrow", { trip: tr.title }) : t("pai.gTripSoon", { trip: tr.title, n: tr.left }) });
+    const item = list.find(x => once(x.key, x.every));
+    if(item) setTimeout(() => say(item.text, { mood: item.mood, auto: true, onShown: () => mark(item.key) }), 1200);
+  }
+
   // ---------- 震動：App 和支援的 Android 瀏覽器才會震，減少動態時不震 ----------
   function buzz(pattern){
     // 使用者還沒點過頁面時瀏覽器不准震動（還會在主控台報錯），直接略過
@@ -510,5 +527,5 @@
     try { if(!reduced() && navigator.vibrate) navigator.vibrate(pattern); } catch(e){}
   }
 
-  window.sbPai = { say, moments, curMoments, recordLine, tap, enableDrag, idleLogo, idleMood, hide, buzz };
+  window.sbPai = { say, moments, curMoments, groupMoments, recordLine, tap, enableDrag, idleLogo, idleMood, hide, buzz };
 })();

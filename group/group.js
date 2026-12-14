@@ -523,6 +523,7 @@
       writeCache();
       renderAll();
       bell();
+      paiMoments();
       // 手機上在最上面往下拉：重讀一次（餘額、活動、投票、行程、動態、通知）
       if(!pullOn && typeof sbEnablePullToRefresh === "function"){ pullOn = true; sbEnablePullToRefresh(async ()=>{ await liveRefresh(); bell(); }); }
       $("home").setAttribute("aria-busy", "false");
@@ -536,6 +537,20 @@
       renderAll();
       if(typeof showToast === "function") showToast(T("group.offline"));
     }
+  }
+
+  // 派派：正在玩的旅遊、還沒投的投票、還沒報名的活動、快出發的旅遊，挑一件講
+  function paiMoments(){
+    if(!window.sbPai || !window.sbPai.groupMoments) return;
+    const G = window.GPoll, me = state.mine.find((m)=> m.group_id === state.active), today = todayISO();
+    const todo = G ? (state.polls || []).filter((p)=> G.state(p) === "todo") : [];
+    const ev = (state.events || []).filter((e)=> e.status === "open" && e.event_date >= today).find((e)=> eventItem(e, me && me.id).todo);
+    const trip = (state.trips || []).filter((tr)=> !tr.archived_at).map((tr)=> ({ tr, s: status(tr) })).filter((x)=> x.s.rank <= 1)
+      .sort((a, b)=> a.s.rank - b.s.rank || (a.tr.start_date || "").localeCompare(b.tr.start_date || ""))[0];
+    window.sbPai.groupMoments({
+      trip: trip ? { title: trip.tr.title, live: !!trip.s.live, day: trip.s.day, left: trip.s.left } : null,
+      pollsTodo: todo.length, pollTitle: todo[0] && todo[0].title, eventTodo: ev ? { title: ev.title } : null
+    });
   }
 
   window.SB_AUTH_PAGE = {
@@ -689,4 +704,17 @@
     const d = document.querySelector("details.g-add[open]");
     if(d){ d.open = false; d.querySelector("summary").focus(); }
   });
+  // 年度回顧入口：跨年前後（12/15–1/15）才出現；網址加 ?preview=1 隨時看得到
+  (function recapEntry(){
+    const el = document.getElementById("recapEntry");
+    if(!el || typeof recapYearFor !== "function") return;
+    const preview = new URLSearchParams(location.search).get("preview") === "1";
+    const year = recapYearFor(new Date()) || (preview ? new Date().getFullYear() : null);
+    if(!year) return;
+    const paint = ()=>{ document.getElementById("recapEntryTitle").textContent = (typeof t === "function" ? t("summary.recapCardTitle", { year }) : ""); };
+    if(preview) el.href = "/group/recap.html?preview=1";
+    paint();
+    document.addEventListener("splitbill-lang-changed", paint);
+    el.classList.remove("hidden");
+  })();
 })();

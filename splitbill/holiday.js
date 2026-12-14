@@ -101,13 +101,12 @@
   const GLYPH_COLORS = { newyear:"#B8891F", lunar:"#C0272D", lantern:"#C2540A", valentine:"#D94C86", dragonboat:"#2F7D5B", qixi:"#6B4FBF", midautumn:"#C9962E", halloween:"#E06A12", christmas:"#1F7A4D" };
   const glyphSVG = (h, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${GLYPHS[h]}</svg>`;
 
-  // 大標下方的小標：倒數期間每頁都有；節日當天只有沒有場景的頁面才放問候語
+  // 大標下方的小標：倒數期間是倒數，節日當天是問候語，每一頁都一樣
   function syncChip(){
     document.querySelectorAll(".sb-holiday-line").forEach(el => el.remove());
-    const row = document.querySelector(".title-row");
+    // 群組首頁的登入畫面也有 .title-row，先找主畫面頁首裡的那個
+    const row = document.querySelector(".app-header.g-head > .title-row, .app-header:has(> .header-utility-row) > .title-row") || document.querySelector(".title-row");
     if(!state || !row || typeof window.t !== "function") return;
-    const hasScene = !!document.querySelector(".app-header > .header-utility-row");
-    if(state.days === 0 && hasScene) return;
     const name = window.t("holiday.name." + state.id);
     const text = state.days === 0 ? window.t("holiday." + state.id)
       : state.days === 1 ? window.t("holiday.tomorrow", { name })
@@ -174,7 +173,7 @@
     if(window.splitbillMountHolidayScene){ window.splitbillMountHolidayScene(h); return; }
     if(!h || document.body.classList.contains("rc-page")) return;
     const s = document.createElement("script");
-    s.src = typeof sbAsset === "function" ? sbAsset("holiday-scene.js") : "holiday-scene.js";
+    s.src = typeof sbAssetUrl === "function" ? sbAssetUrl("holiday-scene.js") : "holiday-scene.js";
     s.onload = () => window.splitbillMountHolidayScene(document.documentElement.getAttribute("data-holiday"));
     document.head.appendChild(s);
   }

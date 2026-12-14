@@ -1,263 +1,315 @@
-// 節日場景：只有節日期間才由 holiday.js 載入。頁首鋪一幅平塗插畫：純色天空，
-// 造型用兩三階同色系做出明暗，再加金線之類的細節；底部是每個節日自己的紋樣
-// 地面，橫向重複到滿版，畫面才收得住。左右插畫分開貼齊兩側，避開中間的標題。
+// 節日場景（繪本風）：只有節日期間才由 holiday.js 載入。
+// 畫法像手繪繪本：淡淡的水彩天空加紙紋，色塊先塗，再用抖動的墨線描一次邊，
+// 線和色塊稍微錯開，像印刷套色沒對準。角色都圓圓的、有小臉和腮紅。
+// 左右插畫分開貼齊兩側，避開中間的標題；手機只留右邊。
 (function holidayScene(){
-  const GOLD = "#F2C14E", CREAM = "#F7F2E6";
+  const GOLD = "#F2C14E", CREAM = "#FFF8EC", BLUSH = "#F4A3A0";
 
-  function lantern(x, cord, s, delay, word){
-    const y = cord + 34 * s, rx = 40 * s, ry = 28 * s;
-    return `<g class="sb-sway" style="transform-origin:${x}px 0;animation-delay:${delay}s">
-      <line x1="${x}" y1="0" x2="${x}" y2="${cord}" stroke="${GOLD}" stroke-width="1.6"/>
-      <path d="M${x - 15 * s} ${cord + 7 * s}l${3 * s} ${-7 * s}h${24 * s}l${3 * s} ${7 * s}z" fill="${GOLD}"/>
-      <ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#C8241C"/>
-      <ellipse cx="${x}" cy="${y}" rx="${rx * .68}" ry="${ry}" fill="#E0392A"/>
-      <ellipse cx="${x}" cy="${y}" rx="${rx * .32}" ry="${ry}" fill="#F0553A"/>
-      <path d="M${x - rx * .78} ${y - ry * .5}q${rx * .78} ${-ry * .34} ${rx * 1.56} 0M${x - rx * .78} ${y + ry * .5}q${rx * .78} ${ry * .34} ${rx * 1.56} 0" fill="none" stroke="${GOLD}" stroke-opacity=".7" stroke-width="1"/>
-      ${word ? `<text x="${x}" y="${y + 8 * s}" text-anchor="middle" font-size="${23 * s}" font-weight="700" fill="${GOLD}">福</text>` : ""}
-      <path d="M${x - 15 * s} ${y + ry - 2 * s}h${30 * s}l${-3 * s} ${7 * s}h${-24 * s}z" fill="${GOLD}"/>
-      <circle cx="${x}" cy="${y + ry + 9 * s}" r="${3 * s}" fill="${GOLD}"/>
-      <path d="M${x - 5 * s} ${y + ry + 12 * s}h${10 * s}l${2 * s} ${20 * s}h${-14 * s}z" fill="#E0392A"/>
+  // 描邊：把同一組形狀再畫一次，只留線，交給 .bk-line 上墨線和抖動
+  const ink = (s, w) => s + `<g class="bk-line"${w ? ` style="stroke-width:${w}px"` : ""}>${s.replace(/\sfill="(?!none)[^"]*"/g, ' fill="none"').replace(/\s(?:fill-)?opacity="[^"]*"/g, "")}</g>`;
+  // 單獨的墨線（線條、嘴巴、繩子）；color 給了就換成彩色蠟筆線
+  const mark = (d, color, w) => `<path class="bk-mark" d="${d}"${color || w ? ` style="${color ? `stroke:${color};` : ""}${w ? `stroke-width:${w}px` : ""}"` : ""}/>`;
+  const face = (x, y, s, mood) => `<g transform="translate(${x} ${y}) scale(${s || 1})">
+      ${mood === "sleep" ? mark("M-9 0q3 3 6 0M3 0q3 3 6 0") : `<circle class="bk-dot" cx="-6" cy="0" r="2"/><circle class="bk-dot" cx="6" cy="0" r="2"/>`}
+      ${mark("M-3 5q3 3 6 0")}
+      <ellipse cx="-11" cy="5" rx="3.6" ry="2.2" fill="${BLUSH}" opacity=".75"/><ellipse cx="11" cy="5" rx="3.6" ry="2.2" fill="${BLUSH}" opacity=".75"/>
     </g>`;
+  const star = (x, y, r, fill) => {
+    let d = "";
+    for(let i = 0; i < 10; i++){
+      const a = (i * 36 - 90) * Math.PI / 180, rr = i % 2 ? r * .48 : r;
+      d += (i ? "L" : "M") + (x + Math.cos(a) * rr).toFixed(1) + " " + (y + Math.sin(a) * rr).toFixed(1);
+    }
+    return ink(`<path d="${d}Z" fill="${fill}"/>`, 1.8);
+  };
+  const sway = (x, delay, body, soft) => `<g class="sb-sway${soft ? " is-soft" : ""}" style="transform-origin:${x}px 0;animation-delay:${delay}s">${body}</g>`;
+  const bob = (delay, body) => `<g class="sb-bob" style="animation-delay:${delay}s">${body}</g>`;
+
+  // ---------- 角色與道具 ----------
+  function tree(x, base, h, fill, light){
+    let out = ink(`<rect x="${x - h * .05}" y="${base - h * .14}" width="${h * .1}" height="${h * .14}" rx="2" fill="#9A6B4F"/>`);
+    for(let k = 2; k >= 0; k--){
+      const top = base - h + k * h * .24, bottom = top + h * .44 - (k === 2 ? h * .1 : 0), w = h * (.17 + .1 * k);
+      out += ink(`<path d="M${x} ${top}C${x + w * .3} ${top + (bottom - top) * .45} ${x + w * .75} ${bottom - 8} ${x + w} ${bottom}Q${x} ${bottom + 9} ${x - w} ${bottom}C${x - w * .75} ${bottom - 8} ${x - w * .3} ${top + (bottom - top) * .45} ${x} ${top}Z" fill="${fill}"/>`);
+      out += `<path d="M${x - w * .1} ${top + 10}C${x - w * .3} ${top + (bottom - top) * .5} ${x - w * .55} ${bottom - 10} ${x - w * .75} ${bottom - 4}" fill="none" stroke="${light}" stroke-width="${Math.max(3, h * .03)}" stroke-linecap="round" opacity=".8"/>`;
+    }
+    return out;
+  }
+  function snowman(x, base){
+    return ink(`<circle cx="${x}" cy="${base - 26}" r="27" fill="${CREAM}"/><circle cx="${x}" cy="${base - 68}" r="19" fill="${CREAM}"/>`)
+      + ink(`<path d="M${x - 17} ${base - 54}q17 9 34 0l2 8q-19 9-38 0z" fill="#D9544D"/><path d="M${x + 8} ${base - 50}l6 18 8-3-6-16z" fill="#D9544D"/>`, 1.8)
+      + ink(`<path d="M${x - 16} ${base - 82}h32l-4-24h-24z" fill="#4B5A73"/><rect x="${x - 22}" y="${base - 86}" width="44" height="6" rx="3" fill="#4B5A73"/>`, 1.8)
+      + `<rect x="${x - 12}" y="${base - 92}" width="24" height="5" fill="#D9544D"/>`
+      + face(x, base - 72, .9) + `<path d="M${x} ${base - 68}l14 3-14 3z" fill="#F08A3C"/>`
+      + `<circle class="bk-dot" cx="${x}" cy="${base - 34}" r="2.4"/><circle class="bk-dot" cx="${x}" cy="${base - 22}" r="2.4"/>`
+      + mark(`M${x - 26} ${base - 34}l-16-10M${x + 26} ${base - 34}l16-12`, "#8A5A3C", 2.4);
+  }
+  function cottage(x, base){
+    return ink(`<rect x="${x + 18}" y="${base - 84}" width="12" height="26" fill="#C77B5A"/>`)
+      + ink(`<rect x="${x - 40}" y="${base - 52}" width="80" height="52" fill="#F3C98B"/>`)
+      + ink(`<path d="M${x - 52} ${base - 48}L${x} ${base - 92}L${x + 52} ${base - 48}z" fill="#D9544D"/>`)
+      + ink(`<path d="M${x - 54} ${base - 47}L${x} ${base - 94}L${x + 54} ${base - 47}q-6 6-13 0t-13 0-14 0-14 0-14 0-14 0-12 0z" fill="${CREAM}"/>`, 1.8)
+      + ink(`<rect x="${x - 28}" y="${base - 38}" width="22" height="20" rx="2" fill="#FFE08A"/><rect x="${x + 8}" y="${base - 34}" width="18" height="34" rx="9" fill="#9A6B4F"/>`, 1.8)
+      + mark(`M${x - 17} ${base - 38}v20M${x - 28} ${base - 28}h22`, null, 1.6)
+      + mark(`M${x + 24} ${base - 92}c-6-8 6-12 0-20s6-12 0-18`, "#B7C4C0", 2.6);
+  }
+  function gift(x, base, w, fill, ribbon){
+    return ink(`<rect x="${x - w / 2}" y="${base - w * .8}" width="${w}" height="${w * .8}" rx="2" fill="${fill}"/><rect x="${x - w * .1}" y="${base - w * .8}" width="${w * .2}" height="${w * .8}" fill="${ribbon}"/>`, 1.8)
+      + ink(`<path d="M${x} ${base - w * .8}c-10-12-20-4-12 2zM${x} ${base - w * .8}c10-12 20-4 12 2z" fill="${ribbon}"/>`, 1.6);
   }
   function blossom(x, y, r, fill){
-    let out = "";
+    let p = "";
     for(let i = 0; i < 5; i++){
       const a = (i * 72 - 90) * Math.PI / 180;
-      out += `<circle cx="${(x + Math.cos(a) * r * .68).toFixed(1)}" cy="${(y + Math.sin(a) * r * .68).toFixed(1)}" r="${(r * .56).toFixed(1)}" fill="${fill}"/>`;
+      p += `<circle cx="${(x + Math.cos(a) * r * .62).toFixed(1)}" cy="${(y + Math.sin(a) * r * .62).toFixed(1)}" r="${(r * .5).toFixed(1)}" fill="${fill}"/>`;
     }
-    out += `<circle cx="${x}" cy="${y}" r="${(r * .42).toFixed(1)}" fill="#F7A8A0"/>`;
-    for(let i = 0; i < 5; i++){
-      const a = (i * 72 - 54) * Math.PI / 180;
-      const px = x + Math.cos(a) * r * .5, py = y + Math.sin(a) * r * .5;
-      out += `<line x1="${x}" y1="${y}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#B3261E" stroke-width=".8"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="1.2" fill="${GOLD}"/>`;
-    }
-    return out;
+    return ink(p, 1.5) + `<circle cx="${x}" cy="${y}" r="${(r * .28).toFixed(1)}" fill="${GOLD}"/>`;
   }
-  // 三層松樹：右半邊深一階當陰影，每層尖端壓一點雪
-  function pine(x, base, h, light, dark, snow){
-    let out = `<rect x="${x - h * .035}" y="${base - h * .12}" width="${h * .07}" height="${h * .12}" fill="#3A2A20"/>`;
-    [[0, .46, .24], [.22, .72, .34], [.46, 1, .44]].forEach(([t, b, w]) => {
-      const top = base - h * .96 + t * h * .96, bottom = base - h * .96 + b * h * .9, half = h * w;
-      out += `<path d="M${x} ${top}L${x + half} ${bottom}H${x - half}Z" fill="${light}"/><path d="M${x} ${top}L${x + half} ${bottom}H${x}Z" fill="${dark}"/>`;
-      if(snow) out += `<path d="M${x} ${top}l${half * .36} ${(bottom - top) * .36}q${-half * .18} ${h * .05} ${-half * .36} 0t${-half * .36} 0z" fill="${CREAM}"/>`;
-    });
-    return out;
+  function lantern(x, cord, s, delay, word, smile){
+    const y = cord + 36 * s, rx = 38 * s, ry = 30 * s;
+    return sway(x, delay, mark(`M${x} 0V${cord}`, null, 1.8)
+      + ink(`<rect x="${x - 13 * s}" y="${cord}" width="${26 * s}" height="${8 * s}" rx="${3 * s}" fill="${GOLD}"/>`, 1.6)
+      + ink(`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#E0533F"/>`)
+      + `<ellipse cx="${x - rx * .42}" cy="${y - ry * .3}" rx="${rx * .2}" ry="${ry * .36}" fill="#FFFFFF" opacity=".28"/>`
+      + mark(`M${x} ${y - ry}c${-rx * .5} ${ry * .5} ${-rx * .5} ${ry * 1.5} 0 ${ry * 2}M${x} ${y - ry}c${rx * .5} ${ry * .5} ${rx * .5} ${ry * 1.5} 0 ${ry * 2}`, "#B8392C", 1.4)
+      + (word ? `<text x="${x}" y="${y + 8 * s}" text-anchor="middle" font-size="${22 * s}" font-weight="700" fill="${GOLD}" font-family="serif">福</text>` : "")
+      + (smile ? face(x, y + 2 * s, s * .9) : "")
+      + ink(`<rect x="${x - 11 * s}" y="${y + ry - 3 * s}" width="${22 * s}" height="${7 * s}" rx="${3 * s}" fill="${GOLD}"/>`, 1.6)
+      + mark(`M${x - 5 * s} ${y + ry + 5 * s}l-2 ${20 * s}M${x} ${y + ry + 5 * s}v${22 * s}M${x + 5 * s} ${y + ry + 5 * s}l2 ${20 * s}`, "#D9483B", 2.2));
   }
-  const HEART = "M0 12C-8-4-34-2-34 20c0 20 22 32 34 44 12-12 34-24 34-44C34-2 8-4 0 12z";
-  function heart(x, cord, s, delay, fill, shade){
-    return `<g class="sb-sway" style="transform-origin:${x}px 0;animation-delay:${delay}s">
-      <line x1="${x}" y1="0" x2="${x}" y2="${cord + 10 * s}" stroke="#FFE3EC" stroke-width="1.4"/>
-      <g transform="translate(${x} ${cord}) scale(${s})">
-        <path d="${HEART}" fill="${fill}"/>
-        <path d="M0 12c12-16 34-14 34 8 0 20-22 32-34 44z" fill="${shade}"/>
-        <path transform="scale(.76) translate(0 7)" d="${HEART}" fill="none" stroke="#C2366E" stroke-opacity=".5" stroke-width="1.6" stroke-dasharray="4 4"/>
-      </g>
-    </g>`;
-  }
-  function ring(x, y, r, n, len, color, dot){
-    let out = "";
-    for(let i = 0; i < n; i++){
-      const a = i / n * Math.PI * 2 + r;
-      const c = Math.cos(a), s = Math.sin(a);
-      out += `<line x1="${(x + c * r * (1 - len)).toFixed(1)}" y1="${(y + s * r * (1 - len)).toFixed(1)}" x2="${(x + c * r).toFixed(1)}" y2="${(y + s * r).toFixed(1)}"/><circle cx="${(x + c * (r + 5)).toFixed(1)}" cy="${(y + s * (r + 5)).toFixed(1)}" r="${dot}" fill="${color}" stroke="none"/>`;
-    }
-    return out;
-  }
-  function burst(x, y, r, a, b, delay){
-    return `<g class="sb-burst" stroke-linecap="round" style="transform-origin:${x}px ${y}px;animation-delay:${delay}s">
-      <g stroke="${a}" stroke-width="1.8">${ring(x, y, r, 18, .42, a, 1.8)}</g>
-      <g stroke="${b}" stroke-width="2.2">${ring(x, y, r * .54, 10, .5, b, 2.2)}</g>
-      <circle cx="${x}" cy="${y}" r="${r * .1}" fill="${a}"/>
-    </g>`;
-  }
-  const BAT = "M0 0c-3-3-3-7-1-9l3 4h4l3-4c2 2 2 6-1 9 8-6 20-6 28 2-6 0-9 3-10 8-3-3-7-4-11-1-2-3-4-4-6-4s-4 1-6 4c-4-3-8-2-11 1-1-5-4-8-10-8 8-8 20-8 28-2z";
-  function pumpkin(x, y, s){
-    return `<g transform="translate(${x} ${y}) scale(${s})">
-      <path d="M2-40c-2-10 2-18 12-20 2 6 0 10-5 12 0 3 0 6 2 8z" fill="#4F7A3A"/>
-      <path d="M12-44c14-6 26 2 22 12-8 2-18-2-22-12z" fill="#6A9A4C"/>
-      <path d="M12-44c8 2 16 6 22 12" fill="none" stroke="#3F6330" stroke-width="1.4"/>
-      <ellipse cx="-42" cy="0" rx="26" ry="36" fill="#C85F14"/><ellipse cx="42" cy="0" rx="26" ry="36" fill="#C85F14"/>
-      <ellipse cx="-24" cy="0" rx="28" ry="42" fill="#E0761C"/><ellipse cx="24" cy="0" rx="28" ry="42" fill="#E0761C"/>
-      <ellipse cx="0" cy="0" rx="26" ry="44" fill="#F28F2E"/>
-      <path d="M-34-8l15-13 7 18zM34-8l-15-13-7 18z" fill="#FFD66B"/><path d="M-5 4l5-8 5 8z" fill="#FFD66B"/>
-      <path d="M-32 14q32 26 64 0l-9 2-5 7-8-6-6 8-6-8-6 8-6-8-8 6-5-7z" fill="#FFD66B"/>
-    </g>`;
-  }
-  function zongzi(x, y, s){
-    return `<g transform="translate(${x} ${y}) scale(${s})">
-      <path d="M0-54C8-54 60 30 60 42c0 8-8 13-16 13h-88c-8 0-16-5-16-13C-60 30-8-54 0-54z" fill="#3E9C78"/>
-      <path d="M0-54C8-54 60 30 60 42c0 8-8 13-16 13H0z" fill="#2F8F72"/>
-      <path d="M-7-42C-22-8-36 20-40 52M0-50V55M7-42C22-8 36 20 40 52M-24-8c6 18 8 38 8 60M24-8c-6 18-8 38-8 60" fill="none" stroke="#1F7558" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M-13-32L20 54M13-32L-20 54" fill="none" stroke="${CREAM}" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M-45 8C-16 19 16 19 45 8" fill="none" stroke="${CREAM}" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M0 14c-8-12-24-10-24 0s16 10 24 0c8-12 24-10 24 0s-16 10-24 0z" fill="none" stroke="${CREAM}" stroke-width="3"/>
-      <circle cx="0" cy="14" r="4.5" fill="${CREAM}"/>
-    </g>`;
-  }
-  function magpie(x, y, s, flip){
-    return `<g transform="translate(${x} ${y}) scale(${flip * s} ${s})">
-      <path d="M-78 34l48-30 12 14-50 28z" fill="#2B2F6B"/>
-      <path d="M-30 8c8-24 36-34 58-20 6 4 8 10 8 16 0 22-24 34-46 30-14-3-24-14-20-26z" fill="#2B2F6B"/>
-      <path d="M-6 20c10 10 32 8 40-8 1 20-22 30-38 24-6-2-6-10-2-16z" fill="#FFFFFF"/>
-      <path d="M-24 6c10-16 30-16 38-3-10 15-26 18-38 3z" fill="#4C6FD0"/>
-      <circle cx="26" cy="-14" r="15" fill="#2B2F6B"/>
-      <path d="M40-18l15 5-15 5z" fill="${GOLD}"/>
-      <circle cx="31" cy="-17" r="2.6" fill="#FFFFFF"/>
-    </g>`;
-  }
-  function tangyuan(x, y, r, fill, shade){
-    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><path d="M${x} ${y - r}a${r} ${r} 0 0 1 0 ${r * 2}a${r * 1.3} ${r * 1.3} 0 0 0 0-${r * 2}z" fill="${shade}"/><circle cx="${x - r * .36}" cy="${y - r * .36}" r="${r * .18}" fill="#FFFFFF"/>`;
+  function tangyuan(x, y, r, fill){
+    return ink(`<path d="M${x - r} ${y}a${r} ${r * .92} 0 0 1 ${r * 2} 0c0 ${r * .5}-${r * .4} ${r * .75}-${r} ${r * .75}s-${r}-${r * .25}-${r}-${r * .75}z" fill="${fill}"/>`, 1.8)
+      + `<ellipse cx="${x - r * .4}" cy="${y - r * .45}" rx="${r * .2}" ry="${r * .12}" fill="#FFFFFF" opacity=".8"/>` + face(x, y - r * .05, r / 22);
   }
   function bowl(x, y, s){
     return `<g transform="translate(${x} ${y}) scale(${s})">
-      <path d="M-24-76c-8-8 8-14 0-24M6-80c-8-8 8-14 0-24M34-74c-8-8 8-14 0-24" fill="none" stroke="${CREAM}" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>
-      ${tangyuan(-34, -42, 20, "#FFF3EE", "#F2DDD6")}${tangyuan(34, -40, 19, CREAM, "#E6DFCF")}${tangyuan(0, -50, 22, "#FFC9D6", "#F7AFC0")}
-      <path d="M-78-30h156c-6 30-30 46-54 46h-48c-24 0-48-16-54-46z" fill="#F7F2E6"/>
-      <path d="M0-30h78c-6 30-30 46-54 46H0z" fill="#E6DFCF"/>
-      <path d="M-80-32h160" stroke="#C8362B" stroke-width="5" stroke-linecap="round"/>
-      <path d="M-54-12q10 10 20 0t20 0 20 0 20 0 20 0 20 0" fill="none" stroke="#3E6FB0" stroke-width="2.4"/>
-      <rect x="-26" y="16" width="52" height="7" rx="3" fill="#D8CFBC"/>
+      ${mark("M-28-74c-8-8 8-14 0-24M4-80c-8-8 8-14 0-24M34-72c-8-8 8-14 0-24", "#C9B8D8", 2.6)}
+      ${tangyuan(-30, -34, 20, "#FFFFFF")}${tangyuan(30, -34, 19, "#FFD1DC")}${tangyuan(0, -46, 21, "#FFF0C8")}
+      ${ink(`<path d="M-76-26h152c-6 32-32 48-58 48h-36c-26 0-52-16-58-48z" fill="#8FB8E0"/>`)}
+      ${mark("M-56-6q8 7 16 0t16 0 16 0 16 0 16 0 16 0 16 0", CREAM, 2.6)}
+      ${ink(`<rect x="-24" y="20" width="48" height="8" rx="4" fill="#6E98C4"/>`, 1.6)}
     </g>`;
   }
-  function cloud(x, y, s, fill, line){
+  function rabbitLantern(x, base, s){
+    return `<g transform="translate(${x} ${base}) scale(${s})">
+      ${mark("M58-66l46-44", "#9A6B4F", 4)}${ink(`<circle cx="104" cy="-110" r="4" fill="${GOLD}"/>`, 1.4)}
+      ${ink(`<path d="M18-92c-6-30 4-46 12-44 8 2 4 26-4 46zM34-88c4-30 18-42 25-38s-4 26-14 42z" fill="${CREAM}"/>`)}
+      <path d="M22-96c-3-18 2-30 6-30M38-92c3-18 11-28 15-26" fill="none" stroke="#F6B3C0" stroke-width="5" stroke-linecap="round"/>
+      ${ink(`<ellipse cx="0" cy="-46" rx="62" ry="40" fill="${CREAM}"/><circle cx="34" cy="-76" r="26" fill="${CREAM}"/>`)}
+      ${mark("M-40-56q20 14 44 0t40 0", "#E0533F", 3.2)}${mark("M-50-36q24 12 52 0", GOLD, 3)}
+      <circle cx="44" cy="-80" r="4" fill="#E0533F"/><ellipse cx="50" cy="-70" rx="4" ry="2.4" fill="${BLUSH}" opacity=".8"/>
+      ${mark("M50-68q4 3 8 0")}
+      ${ink(`<circle cx="-34" cy="-8" r="10" fill="#E0533F"/><circle cx="30" cy="-8" r="10" fill="#E0533F"/>`, 1.8)}
+      <circle cx="-34" cy="-8" r="3" fill="${GOLD}"/><circle cx="30" cy="-8" r="3" fill="${GOLD}"/>
+      ${ink(`<path d="M-62-46c-12-4-16 8-8 14z" fill="${CREAM}"/>`, 1.6)}
+    </g>`;
+  }
+  const HEART = "M0 12C-8-4-34-2-34 20c0 20 22 32 34 44 12-12 34-24 34-44C34-2 8-4 0 12z";
+  function balloon(x, y, s, fill, delay, smile){
+    return bob(delay, mark(`M${x} ${y + 62 * s}c-8 20 8 40-2 ${170 - y - 62 * s}`, null, 1.4)
+      + `<g transform="translate(${x} ${y}) scale(${s})">${ink(`<path d="${HEART}" fill="${fill}"/>`, 2.2 / s)}
+        <ellipse cx="-16" cy="16" rx="6" ry="9" fill="#FFFFFF" opacity=".45" transform="rotate(-20 -16 16)"/>${smile ? face(0, 30, 1.1) : ""}</g>`);
+  }
+  function tulip(x, base, h, fill, lean){
+    return mark(`M${x} ${base}q${lean} ${-h * .5} ${lean * .6} ${-h}`, "#5E9E7A", 3)
+      + ink(`<path d="M${x + lean * .6 - 11} ${base - h}c-2 -14 2-22 4-24l7 8 7-8c2 2 6 10 4 24-2 10-20 10-22 0z" fill="${fill}"/>`, 1.8)
+      + ink(`<path d="M${x} ${base - h * .35}c-14-4-20-14-20-22 10 2 18 10 20 22z" fill="#7DB592"/>`, 1.6);
+  }
+  function envelope(x, y, r){
+    return `<g transform="translate(${x} ${y}) rotate(${r})">
+      ${ink(`<rect x="-48" y="-32" width="96" height="64" rx="4" fill="${CREAM}"/>`)}
+      ${mark("M-48-32L0 6 48-32M-48 32L-12 2M48 32L12 2", null, 1.6)}
+      <g transform="translate(0 -4) scale(.34)">${ink(`<path d="${HEART}" fill="#E8607F"/>`, 5)}</g>
+    </g>`;
+  }
+  function zongzi(x, y, s, smile){
     return `<g transform="translate(${x} ${y}) scale(${s})">
-      <path d="M-70 16a14 14 0 0 1 8-26 24 24 0 0 1 44-10 30 30 0 0 1 52 2 20 20 0 0 1 32 34z" fill="${fill}"/>
-      <path d="M-44 4c0-12 18-14 20-3 1 7-9 9-11 3M16 2c0-12 18-14 20-3 1 7-9 9-11 3" fill="none" stroke="${line}" stroke-width="2.2" stroke-linecap="round"/>
+      ${ink(`<path d="M0-50C10-50 52 26 52 38c0 9-8 14-16 14h-72c-8 0-16-5-16-14C-52 26-10-50 0-50z" fill="#7DB592"/>`, 2.2 / s)}
+      <path d="M-4-40C-16-10-28 14-34 40" fill="none" stroke="#A8D1B5" stroke-width="5" stroke-linecap="round"/>
+      ${mark("M-44 10C-16 20 16 20 44 10", "#C9895B", 4 / s)}${mark("M-14-26L18 50", "#C9895B", 3.4 / s)}
+      ${smile ? face(0, 28, 1.15) : ""}
     </g>`;
   }
+  function boat(x, y){
+    let rowers = "";
+    [70, 112, 154, 196, 238].forEach((rx, i) => {
+      rowers += ink(`<path d="M${rx - 10} ${y - 10}v-12q10-10 20 0v12z" fill="${["#5B8FD1", "#F0A04B", "#5E9E7A", "#E8607F", "#8E7CC3"][i]}"/><circle cx="${rx}" cy="${y - 30}" r="9" fill="#F6D3B3"/>`, 1.6)
+        + `<circle class="bk-dot" cx="${rx + 3}" cy="${y - 31}" r="1.4"/>` + mark(`M${rx + 8} ${y - 18}l-22 44`, "#9A6B4F", 2.6);
+    });
+    return bob(0, rowers
+      + ink(`<path d="M24 ${y - 8}h260c-6 22-26 34-50 34H72c-26 0-42-14-48-34z" fill="#E0533F"/>`)
+      + mark(Array.from({ length: 11 }, (_, i) => `M${54 + i * 20} ${y + 4}q10 8 20 0`).join(""), GOLD, 2)
+      + ink(`<path d="M24 ${y - 8}c-14-4-20-18-12-32 4 8 12 14 14 24z" fill="${GOLD}"/>`, 1.8)
+      + ink(`<path d="M278 ${y - 6}c18-4 26-18 24-40 10-2 28 0 38 6 8 4 8 14 0 18-8 4-18 2-24 0 0 12-10 24-30 28z" fill="#E0533F"/>`)
+      + ink(`<path d="M304 ${y - 46}c-4-10-2-18 4-24 6 6 6 14 4 24zM320 ${y - 46}c0-10 4-16 12-20 2 8-2 16-8 22z" fill="${GOLD}"/>`, 1.6)
+      + `<circle cx="326" cy="${y - 38}" r="5" fill="#FFFFFF"/><circle class="bk-dot" cx="327" cy="${y - 38}" r="2.2"/><ellipse cx="334" cy="${y - 28}" rx="4" ry="2.4" fill="${BLUSH}" opacity=".8"/>`);
+  }
+  function bamboo(x, top, base, w, fill){
+    let joints = "";
+    for(let y = top + 40; y < base; y += 44) joints += `M${x - w / 2} ${y}h${w}`;
+    return ink(`<rect x="${x - w / 2}" y="${top}" width="${w}" height="${base - top}" rx="${w / 2}" fill="${fill}"/>`) + mark(joints, null, 1.8);
+  }
+  function leaf(x, y, len, rot, fill){
+    return `<g transform="translate(${x} ${y}) rotate(${rot})">${ink(`<path d="M0 0c${len * .3}-${len * .22} ${len * .7}-${len * .22} ${len} 0-${len * .3} ${len * .22}-${len * .7} ${len * .22}-${len} 0z" fill="${fill}"/>`, 1.6)}${mark(`M4 0h${len * .8}`, null, 1.2)}</g>`;
+  }
+  function magpie(x, y, s, flip){
+    return `<g transform="translate(${x} ${y}) scale(${flip * s} ${s})">
+      ${ink(`<path d="M-30 10l-40 22 10 8 38-18z" fill="#3D4A8A"/>`, 2.2 / s)}
+      ${ink(`<path d="M-32 8c4-26 34-36 56-22 8 5 10 14 8 22-4 22-26 30-46 26-14-3-20-14-18-26z" fill="#3D4A8A"/>`, 2.2 / s)}
+      ${ink(`<path d="M-8 18c10 10 28 8 36-6 0 16-18 26-32 22-6-2-6-10-4-16z" fill="#FFFFFF"/>`, 1.8 / s)}
+      ${ink(`<path d="M-20 4c8-14 24-14 32-4-8 13-22 15-32 4z" fill="#6F8FE0"/>`, 1.8 / s)}
+      ${ink(`<path d="M30-12l14 4-14 5z" fill="${GOLD}"/>`, 1.6 / s)}
+      <circle cx="20" cy="-12" r="3.6" fill="#FFFFFF"/><circle class="bk-dot" cx="21" cy="-12" r="1.8"/><ellipse cx="18" cy="-2" rx="4" ry="2.4" fill="${BLUSH}" opacity=".8"/>
+    </g>`;
+  }
+  function moon(x, y, r, sleepy){
+    return ink(`<circle cx="${x}" cy="${y}" r="${r}" fill="#F7DD8E"/>`, 2.4)
+      + `<circle cx="${x - r * .35}" cy="${y - r * .4}" r="${r * .14}" fill="#EFC968"/><circle cx="${x + r * .45}" cy="${y + r * .35}" r="${r * .18}" fill="#EFC968"/><circle cx="${x + r * .4}" cy="${y - r * .45}" r="${r * .08}" fill="#EFC968"/>`
+      + (sleepy ? face(x - r * .05, y + r * .05, r / 34, "sleep") : "");
+  }
+  function crescent(x, y, r){
+    return ink(`<path d="M${x + r * .3} ${y - r}a${r} ${r} 0 1 0 ${r * .6} ${r * 1.9} ${r * .78} ${r * .78} 0 0 1-${r * .6}-${r * 1.9}z" fill="#F7DD8E"/>`, 2.2)
+      + mark(`M${x - r * .5} ${y - r * .05}q3 3 6 0`) + `<ellipse cx="${x - r * .45}" cy="${y + r * .22}" rx="3.4" ry="2" fill="${BLUSH}" opacity=".8"/>`;
+  }
+  function cloud(x, y, s, fill){
+    return `<g transform="translate(${x} ${y}) scale(${s})">${ink(`<path d="M-64 14a14 14 0 0 1 6-26 22 22 0 0 1 40-10 28 28 0 0 1 48 2 18 18 0 0 1 30 34z" fill="${fill}"/>`, 2.2 / s)}</g>`;
+  }
+  function rabbit(x, base, s, hat){
+    return `<g transform="translate(${x} ${base}) scale(${s})">
+      ${ink(`<path d="M-14-74c-8-28-2-44 6-44s10 22 4 44zM8-72c2-28 12-42 20-40s4 24-6 42z" fill="#FFFFFF"/>`)}
+      <path d="M-10-80c-4-16-2-28 2-30M14-78c2-16 8-26 12-26" fill="none" stroke="#F6B3C0" stroke-width="5" stroke-linecap="round"/>
+      ${ink(`<path d="M-34 0c-6-26 8-44 34-44s40 18 34 44z" fill="#FFFFFF"/><circle cx="0" cy="-58" r="24" fill="#FFFFFF"/>`)}
+      ${face(0, -56, .95)}
+      ${hat ? ink(`<path d="M-24-74c4-16 44-16 48 0-14-4-34-4-48 0z" fill="#B8D46A"/>`, 1.8) + leaf(4, -86, 22, -60, "#5E9E7A") : ""}
+    </g>`;
+  }
+  function mooncake(x, base, r){
+    let sc = "";
+    for(let i = 0; i < 12; i++){
+      const a = i * Math.PI / 6;
+      sc += `<circle cx="${(x + Math.cos(a) * r).toFixed(1)}" cy="${(base - r + Math.sin(a) * r * .9).toFixed(1)}" r="${(r * .24).toFixed(1)}" fill="#D99A4E"/>`;
+    }
+    return ink(sc + `<ellipse cx="${x}" cy="${base - r}" rx="${r}" ry="${r * .9}" fill="#D99A4E"/>`, 1.6)
+      + ink(`<ellipse cx="${x}" cy="${base - r}" rx="${r * .6}" ry="${r * .54}" fill="#E8B46A"/>`, 1.4)
+      + mark(`M${x - r * .25} ${base - r}h${r * .5}M${x} ${base - r * 1.25}v${r * .5}`, "#B8783A", 2);
+  }
+  function pomelo(x, base, r){
+    return ink(`<path d="M${x} ${base - r * 1.9}c${r * .9} 0 ${r} ${r * .7} ${r} ${r * 1.1}0 ${r * .5}-${r * .4} ${r * .8}-${r} ${r * .8}s-${r}-${r * .3}-${r}-${r * .8}c0-${r * .4} ${r * .1}-${r * 1.1} ${r}-${r * 1.1}z" fill="#C6DB72"/>`)
+      + `<ellipse cx="${x - r * .4}" cy="${base - r * 1.2}" rx="${r * .18}" ry="${r * .28}" fill="#FFFFFF" opacity=".4"/>` + leaf(x, base - r * 1.9, r * .9, -40, "#5E9E7A");
+  }
+  function pumpkin(x, base, s, grin){
+    return `<g transform="translate(${x} ${base}) scale(${s})">
+      ${mark("M2-80c-2-10 2-18 10-20", "#5E7A3A", 5 / s)}${leaf(8, -88, 26, -20, "#7DB592")}
+      ${ink(`<ellipse cx="-30" cy="-40" rx="30" ry="38" fill="#EE8A3C"/><ellipse cx="30" cy="-40" rx="30" ry="38" fill="#EE8A3C"/><ellipse cx="0" cy="-40" rx="30" ry="42" fill="#F59E4C"/>`, 2.2 / s)}
+      <path d="M-44-62c-6 10-6 26-2 36" fill="none" stroke="#FFC37A" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+      ${grin ? ink(`<path d="M-24-52l8-12 8 12zM8-52l8-12 8 12zM-22-28q22 18 44 0q-22 8-44 0z" fill="#5A3B2A"/>`, 1.4 / s) : face(0, -40, 1.3 / s * s)}
+    </g>`;
+  }
+  function ghost(x, y, s){
+    return bob(-1, `<g transform="translate(${x} ${y}) scale(${s})">${ink(`<path d="M-26 30v-36c0-18 12-30 26-30s26 12 26 30v36l-9-8-8 8-9-8-9 8-8-8z" fill="#FFFFFF"/>`, 2.2 / s)}${face(0, -6, .95)}${ink(`<path d="M-26 4c-10 2-14-6-10-10 4 2 8 4 10 4z" fill="#FFFFFF"/>`, 1.6 / s)}</g>`);
+  }
+  const BAT = "M0 0c-3-3-3-7-1-9l3 4h4l3-4c2 2 2 6-1 9 8-6 20-6 28 2-6 0-9 3-10 8-3-3-7-4-11-1-2-3-4-4-6-4s-4 1-6 4c-4-3-8-2-11 1-1-5-4-8-10-8 8-8 20-8 28-2z";
+  function bat(x, y, s, delay){
+    return `<g transform="translate(${x} ${y}) scale(${s})"><g class="sb-flap" style="animation-delay:${delay}s">${ink(`<path d="${BAT}" fill="#6C5A86"/>`, 1.4 / s)}</g></g>`;
+  }
+  function burst(x, y, r, colors, delay){
+    let rays = "";
+    for(let i = 0; i < 14; i++){
+      const a = i / 14 * Math.PI * 2 + .2, c = colors[i % colors.length];
+      const x1 = x + Math.cos(a) * r * .35, y1 = y + Math.sin(a) * r * .35, x2 = x + Math.cos(a) * r, y2 = y + Math.sin(a) * r;
+      rays += mark(`M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`, c, 5.5)
+        + `<circle cx="${(x + Math.cos(a) * (r + 7)).toFixed(1)}" cy="${(y + Math.sin(a) * (r + 9)).toFixed(1)}" r="4.2" fill="${c}"/>`;
+    }
+    return `<g class="sb-burst" style="transform-origin:${x}px ${y}px;animation-delay:${delay}s">${rays}${star(x, y, r * .2, GOLD)}</g>`;
+  }
+  function bunting(x1, x2, y, colors){
+    let flags = "", n = Math.floor((x2 - x1) / 30);
+    for(let i = 0; i < n; i++){
+      const fx = x1 + i * 30 + 4, fy = y + Math.sin(i / n * Math.PI) * 18;
+      flags += ink(`<path d="M${fx} ${fy}h22l-11 20z" fill="${colors[i % colors.length]}"/>`, 1.6);
+    }
+    return mark(`M${x1} ${y}Q${(x1 + x2) / 2} ${y + 36} ${x2} ${y}`, null, 1.6) + flags;
+  }
+  function houses(x, base){
+    const H = [[0, 46, "#F3C98B", "#D9544D"], [46, 60, "#BFD6EE", "#5B8FD1"], [92, 40, "#F6C6D2", "#8E7CC3"]];
+    return H.map(([dx, h, wall, roof]) => ink(`<rect x="${x + dx}" y="${base - h}" width="40" height="${h}" fill="${wall}"/><path d="M${x + dx - 4} ${base - h}l24-20 24 20z" fill="${roof}"/>`, 1.8)
+      + ink(`<rect x="${x + dx + 13}" y="${base - h + 12}" width="14" height="12" rx="2" fill="#FFE08A"/>`, 1.4)).join("");
+  }
+
+  // ---------- 畫布 ----------
   const svg = (cls, hang, body) => `<svg class="${cls}" viewBox="0 0 420 180" preserveAspectRatio="${cls.includes("-r") ? "xMax" : "xMin"}${hang ? "YMin" : "YMax"} meet" aria-hidden="true">${body}</svg>`;
   // 手機上右側插畫會靠近標題，離標題最近的小配件先收起來
   const far = body => `<g class="sb-far">${body}</g>`;
-  const tile = (w, h, body) => "url('data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`) + "')";
+  // 地面紋樣：一格一格橫向重複；墨線顏色跟著深淺模式換
+  const tile = (w, h, body, inkColor) => "url('data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body.replace(/INK/g, inkColor)}</svg>`) + "')";
+  const hill = (w, fill, extra) => `<path d="M0 12C${w * .25} 2 ${w * .25} 2 ${w * .5} 8S${w * .75} 14 ${w} 12V90H0z" fill="${fill}"/><path d="M0 12C${w * .25} 2 ${w * .25} 2 ${w * .5} 8S${w * .75} 14 ${w} 12" fill="none" stroke="INK" stroke-width="2.2" stroke-linecap="round"/>${extra || ""}`;
 
   const SCENES = {
-    lunar: {
-      status: "#9E1B1B",
-      ground: { h: 26, w: 52, img: tile(52, 26, `<rect y="13" width="52" height="13" fill="#7A1216"/><g fill="#7A1216" stroke="${GOLD}" stroke-opacity=".75" stroke-width="1.2"><circle cx="0" cy="26" r="24"/><circle cx="52" cy="26" r="24"/><circle cx="26" cy="26" r="24"/></g><g fill="none" stroke="${GOLD}" stroke-opacity=".5" stroke-width="1"><circle cx="26" cy="26" r="16"/><circle cx="26" cy="26" r="8"/></g>`) },
-      left: svg("sb-scene-l", true, `
-        <path d="M0 16c60 6 96 26 150 24 40-2 66 12 104 8" fill="none" stroke="#5A0C10" stroke-width="7" stroke-linecap="round"/>
-        <path d="M78 26c14 18 26 40 54 50M150 40c6 22 24 34 30 58M214 44c10 8 16 18 34 22" fill="none" stroke="#5A0C10" stroke-width="4" stroke-linecap="round"/>
-        ${blossom(52, 24, 13, "#FFE3DC")}${blossom(132, 78, 14, "#FFF1EC")}${blossom(182, 100, 11, "#FFE3DC")}${blossom(250, 66, 12, "#FFF1EC")}${blossom(112, 42, 9, "#FFD3CB")}
-        <circle cx="208" cy="62" r="4" fill="#FFD3CB"/><circle cx="96" cy="54" r="3.5" fill="#FFD3CB"/>`),
-      right: svg("sb-scene-r", true, lantern(344, 18, .98, 0, true) + lantern(246, 6, .74, -1.4, false) + far(lantern(160, 28, .58, -2.6, false)))
-    },
-    midautumn: {
-      status: "#1C2554", particle: "star", count: 8,
-      ground: { h: 30, w: 320, img: tile(320, 30, `<path d="M0 30V20C50 2 110 2 160 16s110 14 160 4v10z" fill="#141B40"/>`) },
-      left: svg("sb-scene-l", false, `
-        <g transform="translate(112 158)"><path d="M-30 0c-14-2-20-16-10-26 8-10 28-10 38-2 4-14 20-16 28-8 8 10 2 22-10 24l2 12z" fill="${CREAM}"/>
-          <path d="M6-30c-6-10-8-26-2-34 8 6 12 22 8 34zM20-34c0-12 6-24 14-28 4 10 0 24-8 32z" fill="${CREAM}"/>
-          <path d="M8-36c-3-6-4-14-2-20 4 5 6 13 5 20zM22-38c1-7 4-14 8-17 1 6-1 13-4 19z" fill="#F3B6B0"/>
-          <circle cx="-36" cy="-14" r="7" fill="#E8E2D2"/><circle cx="24" cy="-20" r="2.2" fill="#141B40"/><path d="M-2 0h12" stroke="#E8E2D2" stroke-width="2"/></g>
-        <g transform="translate(214 150)"><circle r="20" fill="#C98A36"/><g fill="#C98A36">${[...Array(12)].map((_, i) => `<circle cx="${(Math.cos(i * Math.PI / 6) * 20).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 6) * 20).toFixed(1)}" r="4.5"/>`).join("")}</g><circle r="15" fill="#E2A84C"/><circle r="11" fill="none" stroke="#C98A36" stroke-width="1.5"/><path d="M-6 0h12M0-6v12" stroke="#C98A36" stroke-width="2" stroke-linecap="round"/></g>`),
-      right: svg("sb-scene-r", true, `
-        <circle cx="306" cy="74" r="62" fill="#F7DA8C"/>
-        <path d="M306 12a62 62 0 0 1 0 124 74 74 0 0 0 0-124z" fill="#EFC768"/>
-        <g fill="#E3B654"><circle cx="280" cy="58" r="11"/><circle cx="322" cy="96" r="15"/><circle cx="326" cy="46" r="6"/></g>
-        <g fill="#F0CB72"><circle cx="280" cy="58" r="6"/><circle cx="322" cy="96" r="9"/></g>
-        <g class="sb-drift">${cloud(236, 112, .62, "#3A4A94", "#5868B4")}</g>
-        <g class="sb-drift is-slow">${cloud(372, 134, .5, "#2F3D82", "#4C5CA6")}</g>`)
-    },
     christmas: {
-      status: "#14493A", particle: "snow", count: 10,
-      strip: tile(240, 34, `<path d="M0 3Q60 26 120 3T240 3" fill="none" stroke="#0B2F25" stroke-width="2"/><g stroke="#0B2F25" stroke-width="2"><line x1="30" y1="12" x2="30" y2="16"/><line x1="90" y1="12" x2="90" y2="16"/><line x1="150" y1="12" x2="150" y2="16"/><line x1="210" y1="12" x2="210" y2="16"/></g><ellipse cx="30" cy="21" rx="4" ry="6" fill="${GOLD}"/><ellipse cx="90" cy="21" rx="4" ry="6" fill="#E5484D"/><ellipse cx="150" cy="21" rx="4" ry="6" fill="${CREAM}"/><ellipse cx="210" cy="21" rx="4" ry="6" fill="${GOLD}"/>`),
-      ground: { h: 22, w: 200, img: tile(200, 22, `<path d="M0 22V12c30-10 60-10 100 0s70 10 100 0v10z" fill="${CREAM}"/><path d="M0 22v-4c40-6 70-2 100 2s70 2 100-2v4z" fill="#DCE5DF"/>`) },
-      left: svg("sb-scene-l", false, `
-        ${pine(44, 168, 138, "#1B5A47", "#0E3A2D", true)}${pine(118, 170, 92, "#2A7058", "#1B5A47", true)}
-        <g transform="translate(218 168)">
-          <rect x="30" y="-78" width="12" height="28" fill="#6B3F2A"/><rect x="28" y="-82" width="16" height="6" fill="${CREAM}"/>
-          <rect x="-44" y="-46" width="88" height="48" fill="#7A4A30"/><path d="M-44-34h88M-44-22h88M-44-10h88" stroke="#5E3722" stroke-width="1.2"/>
-          <path d="M-56-44L0-84 56-44z" fill="#4A2A1C"/><path d="M-58-42L0-86l58 44c-8 4-14-2-22 2s-14-2-22 1-14-3-22 1-12-2-20 0-14-3-22 0-14 0-8-2z" fill="${CREAM}"/>
-          <rect x="-30" y="-34" width="24" height="24" rx="1" fill="#FFD27A"/><path d="M-18-34v24M-30-22h24" stroke="#7A4A30" stroke-width="2"/>
-          <rect x="10" y="-30" width="20" height="32" rx="1" fill="#3A2A20"/><circle cx="25" cy="-13" r="1.6" fill="${GOLD}"/>
-        </g>`),
-      right: svg("sb-scene-r", false, `
-        ${far(pine(160, 170, 84, "#2A7058", "#1B5A47", true))}${pine(396, 170, 104, "#2A7058", "#1B5A47", true)}
-        ${pine(288, 170, 150, "#1F6650", "#0E3A2D", true)}
-        <path d="M288 2l4 10 11 1-8 7 3 11-10-6-10 6 3-11-8-7 11-1z" fill="${GOLD}"/>
-        <path d="M254 92q34 16 70-4M238 130q50 20 104-6" fill="none" stroke="${GOLD}" stroke-width="1.6"/>
-        ${[[262,98,GOLD],[296,104,"#E5484D"],[316,92,CREAM],[246,136,"#E5484D"],[276,146,GOLD],[310,142,CREAM],[334,128,"#E5484D"]].map(([x, y, c], i) => `<circle class="sb-twinkle" style="animation-delay:${-i * .5}s" cx="${x}" cy="${y}" r="4" fill="${c}"/>`).join("")}`)
+      sky: ["#DCEBE3", "#16261F"], particle: "snow", count: 10,
+      ground: { h: 30, w: 200, body: hill(200, CREAM, `<circle cx="40" cy="24" r="1.6" fill="#B7C4C0"/><circle cx="130" cy="28" r="1.6" fill="#B7C4C0"/>`) },
+      left: svg("sb-scene-l", false, tree(52, 172, 132, "#5E9E7A", "#8CC4A0") + tree(124, 172, 88, "#7DB592", "#A8D6B5") + cottage(232, 172)),
+      right: svg("sb-scene-r", false, far(gift(196, 170, 30, "#E8607F", GOLD) + gift(226, 170, 22, "#5B8FD1", CREAM))
+        + tree(296, 172, 156, "#4F8F6C", "#7DB592")
+        + mark("M262 92q34 18 68-2M246 128q50 22 100-4", GOLD, 2)
+        + [[266, 98, "#E0533F"], [298, 106, GOLD], [322, 94, "#5B8FD1"], [252, 134, GOLD], [282, 146, "#E0533F"], [316, 142, "#5B8FD1"], [338, 128, "#E0533F"]].map(([x, y, c], i) => `<g class="sb-twinkle" style="animation-delay:${-i * .5}s">${ink(`<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`, 1.4)}</g>`).join("")
+        + star(296, 18, 15, GOLD) + snowman(382, 172))
     },
-    halloween: {
-      status: "#3A1F5C", particle: "star", count: 6,
-      ground: { h: 30, w: 66, img: tile(66, 30, `<rect y="22" width="66" height="8" fill="#22123A"/><rect y="10" width="66" height="4" fill="#22123A"/><g fill="#22123A"><path d="M6 30V6l6-6 6 6v24zM39 30V6l6-6 6 6v24z"/></g>`) },
-      left: svg("sb-scene-l", false, pumpkin(96, 126, .92) + pumpkin(216, 142, .58)),
-      right: svg("sb-scene-r", true, `
-        <circle cx="298" cy="78" r="64" fill="#F6B14A"/>
-        <path d="M298 14a64 64 0 0 1 0 128 78 78 0 0 0 0-128z" fill="#EA9A32"/>
-        <g fill="#E58F2C"><circle cx="276" cy="62" r="10"/><circle cx="312" cy="100" r="13"/></g>
-        <path d="M420 170c-34-20-50-34-62-62-6-16-4-28-16-44" fill="none" stroke="#22123A" stroke-width="10" stroke-linecap="round"/>
-        <path d="M358 108c-20-4-34-14-52-14M342 64c-14-6-26-8-36-20M388 140c-24 2-40-2-62 8" fill="none" stroke="#22123A" stroke-width="5" stroke-linecap="round"/>
-        <path d="M306 94c-10 0-18-6-26-4M306 44c-8-2-12-8-20-10" fill="none" stroke="#22123A" stroke-width="2.5" stroke-linecap="round"/>
-        ${far(`<g fill="#22123A"><g transform="translate(176 58)"><path class="sb-flap" d="${BAT}"/></g><g transform="translate(120 96) scale(.7)"><path class="sb-flap" style="animation-delay:-.3s" d="${BAT}"/></g></g>`)}`)
-    },
-    dragonboat: {
-      status: "#1B6B57",
-      ground: { h: 30, w: 96, img: tile(96, 30, `<path d="M0 30V14q24-14 48 0t48 0v16z" fill="#145445"/><path d="M0 30v-6q24-12 48 0t48 0v6z" fill="#0F4537"/><path d="M12 22q12-6 24 0M60 22q12-6 24 0" fill="none" stroke="#7CCBA6" stroke-opacity=".6" stroke-width="1.5" stroke-linecap="round"/>`) },
-      left: svg("sb-scene-l", false, `
-        <g class="sb-bob">
-          <path d="M40 66v-38" stroke="#7A4A30" stroke-width="2.5"/><path d="M41 28l26 7-26 7z" fill="${GOLD}"/>
-          <g fill="#0F4A3C">${[92,134,176,218,260].map(x => `<circle cx="${x}" cy="102" r="7"/><path d="M${x - 8} 128v-12q8-8 16 0v12z"/><path d="M${x - 11} 100q11-9 22 0z" fill="${GOLD}"/>`).join("")}</g>
-          <g stroke="#7A4A30" stroke-width="2.5" stroke-linecap="round">${[92,134,176,218,260].map(x => `<line x1="${x + 6}" y1="116" x2="${x - 16}" y2="164"/>`).join("")}</g>
-          <ellipse cx="50" cy="118" rx="13" ry="10" fill="#A82C22"/><ellipse cx="50" cy="112" rx="13" ry="4" fill="${CREAM}"/>
-          <path d="M14 128h300c-8 22-28 36-52 36H74c-30 0-50-14-60-36z" fill="#D8362B"/>
-          <path d="M24 146h278c-12 12-26 18-42 18H74c-22 0-38-6-50-18z" fill="#B3261E"/>
-          <rect x="14" y="125" width="300" height="5" fill="${GOLD}"/>
-          <g fill="none" stroke="${GOLD}" stroke-opacity=".8" stroke-width="1.4">${[...Array(13)].map((_, i) => `<path d="M${44 + i * 20} 138q10 10 20 0"/>`).join("")}</g>
-          <path d="M14 128c-12-6-16-20-8-34 4 8 12 12 14 22 2 6 0 10-6 12z" fill="${GOLD}"/>
-          <path d="M306 132c20-6 28-22 24-46 10 0 26 4 40 0 8 0 14 4 18 10-6 4-12 6-22 6 2 4 4 6 8 8-8 4-16 2-24-2-2 12-10 26-30 30z" fill="#D8362B"/>
-          <path d="M330 86c-6-6-8-14-6-22 8 2 14 10 16 20zM346 84c-2-8 0-16 6-22 4 6 4 14 2 22z" fill="${GOLD}"/>
-          <path d="M324 104c-12 2-16 12-22 12M328 118c-10 4-14 10-22 12" fill="none" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="362" cy="92" r="4" fill="${CREAM}"/><circle cx="363" cy="92" r="2" fill="#0F4A3C"/>
-        </g>`),
-      right: svg("sb-scene-r", false, `
-        <g><rect x="296" y="-4" width="17" height="170" fill="#2F8F72"/><rect x="306" y="-4" width="7" height="170" fill="#237A61"/>
-        <rect x="350" y="-4" width="21" height="170" fill="#3DA583"/><rect x="363" y="-4" width="8" height="170" fill="#2F8F72"/>
-        <rect x="398" y="-4" width="15" height="170" fill="#2F8F72"/><rect x="407" y="-4" width="6" height="170" fill="#237A61"/></g>
-        <g fill="#145445"><rect x="294" y="48" width="21" height="4" rx="2"/><rect x="294" y="110" width="21" height="4" rx="2"/><rect x="348" y="78" width="25" height="4" rx="2"/><rect x="348" y="136" width="25" height="4" rx="2"/><rect x="396" y="36" width="19" height="4" rx="2"/><rect x="396" y="98" width="19" height="4" rx="2"/></g>
-        <g class="sb-sway is-soft" style="transform-origin:298px 48px"><path d="M298 48c-36-14-76-8-112 18 40 4 80 2 112-18z" fill="#7CCBA6"/><path d="M298 48c-40-2-76 6-112 18" fill="none" stroke="#4FA583" stroke-width="1.4"/><path d="M298 58c-30 2-62 18-84 46 34-8 66-20 84-46z" fill="#5DB592"/><path d="M298 58c-34 12-60 26-84 46" fill="none" stroke="#3F9477" stroke-width="1.4"/></g>
-        ${far(`<line x1="150" y1="0" x2="150" y2="26" stroke="${CREAM}" stroke-width="1.4"/>${zongzi(150, 60, .62)}`)}`)
-    },
-    valentine: {
-      status: "#C2366E",
-      ground: { h: 22, w: 44, img: tile(44, 22, `<rect y="10" width="44" height="12" fill="#A62659"/><circle cx="22" cy="10" r="10" fill="#A62659"/><circle cx="22" cy="9" r="2.5" fill="#FFD9E5"/><circle cx="0" cy="14" r="1.5" fill="#FFD9E5"/><circle cx="44" cy="14" r="1.5" fill="#FFD9E5"/>`) },
-      left: svg("sb-scene-l", false, `
-        <g transform="translate(112 96) rotate(-8)">
-          <rect x="-58" y="-38" width="116" height="76" rx="5" fill="#FFF3EE"/>
-          <path d="M-58 38L-8 2M58 38L8 2" fill="none" stroke="#F0CFCB" stroke-width="2"/>
-          <path d="M-58-38L0 8l58-46z" fill="#FFE0E0"/><path d="M-58-38L0 8l58-46" fill="none" stroke="#F0CFCB" stroke-width="2"/>
-          <path transform="translate(0 -12) scale(.42)" d="${HEART}" fill="#D8245F"/>
-        </g>
-        <g fill="#E46C9B"><path transform="translate(226 44) scale(.3)" d="${HEART}"/><path transform="translate(268 104) scale(.2)" d="${HEART}"/><path transform="translate(30 30) scale(.22)" d="${HEART}"/></g>`),
-      right: svg("sb-scene-r", true, heart(342, 30, 1.25, 0, "#FFFFFF", "#FFD9E5") + heart(244, 14, .84, -1.6, "#FFC2D6", "#FBA7C2") + far(heart(164, 44, .58, -2.8, "#FFFFFF", "#FFD9E5")))
+    lunar: {
+      sky: ["#FBE3D6", "#2A1916"],
+      ground: { h: 30, w: 64, body: `<path d="M0 14a16 16 0 0 1 32 0 16 16 0 0 1 32 0V90H0z" fill="#F2B6A0"/><path d="M0 14a16 16 0 0 1 32 0 16 16 0 0 1 32 0" fill="none" stroke="INK" stroke-width="2"/><path d="M10 16a6 6 0 0 1 12 0M42 16a6 6 0 0 1 12 0" fill="none" stroke="#D9483B" stroke-width="1.8" stroke-linecap="round"/>` },
+      left: svg("sb-scene-l", true, mark("M0 18c60 8 96 26 150 22 40-2 66 14 104 8", "#7A4B3A", 7)
+        + mark("M78 28c14 18 26 40 54 50M150 40c6 22 24 34 30 58M214 46c10 8 16 18 34 22", "#7A4B3A", 4)
+        + blossom(52, 26, 15, "#FFD1CC") + blossom(132, 80, 16, "#FFE4E0") + blossom(182, 102, 12, "#FFD1CC") + blossom(250, 68, 14, "#FFE4E0") + blossom(112, 44, 10, "#F6B3B0")),
+      right: svg("sb-scene-r", true, lantern(344, 18, 1, 0, true) + lantern(248, 6, .74, -1.4, false, true) + far(lantern(164, 28, .56, -2.6, false, true)))
     },
     lantern: {
-      status: "#33205F", particle: "star", count: 8,
-      ground: { h: 24, w: 60, img: tile(60, 24, `<path d="M0 24V12q15-12 30 0t30 0v12z" fill="#241547"/><path d="M0 12q15-12 30 0t30 0" fill="none" stroke="${GOLD}" stroke-opacity=".6" stroke-width="1.2"/>`) },
-      left: svg("sb-scene-l", false, `
-        ${tangyuan(84, 118, 30, "#FFF3EE", "#F2DDD6")}${tangyuan(160, 136, 24, "#FFC9D6", "#F7AFC0")}
-        <g transform="translate(232 128)"><circle r="28" fill="${CREAM}"/><circle r="17" fill="#2E2238"/><circle cx="-5" cy="-5" r="3" fill="#4A3A58"/><path d="M-28-4c10-8 16 2 24-4s14 4 24-2" fill="none" stroke="#33205F" stroke-width="7" stroke-linecap="round"/></g>
-        <path d="M60 60c-7-7 7-12 0-20M104 58c-7-7 7-12 0-20" fill="none" stroke="${CREAM}" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`),
-      right: svg("sb-scene-r", false, bowl(310, 142, .98) + far(tangyuan(176, 136, 22, "#FFC9D6", "#F7AFC0")))
+      sky: ["#EEE1F0", "#1F1828"], particle: "star", count: 8,
+      ground: { h: 28, w: 120, body: hill(120, "#D9C6E8") },
+      left: svg("sb-scene-l", false, bowl(120, 150, 1) + far(tangyuan(236, 150, 18, "#FFD1DC"))),
+      right: svg("sb-scene-r", false, far(lantern(190, 0, .5, -1, false, true)) + rabbitLantern(320, 168, .95))
+    },
+    valentine: {
+      sky: ["#FBE1E8", "#2A1820"], particle: "petal", count: 8,
+      ground: { h: 26, w: 90, body: hill(90, "#F6C6D2", `<path transform="translate(45 26) scale(.12)" d="${HEART}" fill="#E8607F"/>`) },
+      left: svg("sb-scene-l", false, ink(`<path d="M44 172l-6-34h52l-6 34z" fill="#D98A64"/><rect x="34" y="132" width="60" height="10" rx="3" fill="#C77B5A"/>`)
+        + tulip(52, 134, 64, "#E8607F", -8) + tulip(66, 134, 80, "#F4A3B8", 2) + tulip(80, 134, 60, "#E0533F", 10) + envelope(186, 138, -8)),
+      right: svg("sb-scene-r", false, far(balloon(178, 70, .55, "#FFD1DC", -2)) + balloon(262, 34, .78, "#F4A3B8", -1) + balloon(350, 14, 1.05, "#E8607F", 0, true))
+    },
+    dragonboat: {
+      sky: ["#DCEFE8", "#132621"],
+      ground: { h: 30, w: 80, body: `<path d="M0 12q20-10 40 0t40 0V90H0z" fill="#9CCFC2"/><path d="M0 12q20-10 40 0t40 0" fill="none" stroke="INK" stroke-width="2.2" stroke-linecap="round"/><path d="M14 24q8-5 16 0M54 24q8-5 16 0" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity=".8"/>` },
+      left: svg("sb-scene-l", false, boat(0, 150)),
+      right: svg("sb-scene-r", false, bamboo(372, -10, 180, 20, "#7DB592") + bamboo(404, -10, 180, 16, "#5E9E7A")
+        + leaf(372, 40, 56, 200, "#8CC4A0") + leaf(404, 90, 50, 160, "#7DB592")
+        + far(sway(180, -1, mark("M180 0v30") + zongzi(180, 66, .5, false), true)) + zongzi(296, 120, .95, true))
     },
     qixi: {
-      status: "#1E1A4F", particle: "star", count: 10,
-      ground: { h: 20, w: 120, img: tile(120, 20, `<rect y="8" width="120" height="12" fill="#2C2670"/><g fill="#F7F2E6"><circle cx="14" cy="6" r="1.6"/><circle cx="44" cy="12" r="1.2"/><circle cx="76" cy="5" r="1.8"/><circle cx="104" cy="13" r="1.3"/></g>`) },
-      left: svg("sb-scene-l", false, `
-        <path d="M30 150Q170 30 310 150" fill="none" stroke="#3B3390" stroke-width="16" stroke-linecap="round"/>
-        <path d="M30 150Q170 30 310 150" fill="none" stroke="${CREAM}" stroke-width="2" stroke-dasharray="3 12" stroke-linecap="round"/>
-        ${magpie(126, 62, .46, 1)}${magpie(214, 62, .46, -1)}`),
-      right: svg("sb-scene-r", true, `
-        <path d="M340 18a54 54 0 1 0 40 92 44 44 0 0 1-40-92z" fill="#F7DA8C"/>
-        <g fill="#FFC9D6"><path d="M250 44l4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/></g>
-        <g fill="#BFD8FF"><path d="M196 92l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/></g>
-        <path d="M250 60L196 104" stroke="${CREAM}" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="3 5"/>`)
+      sky: ["#E0DDF3", "#17162A"], particle: "star", count: 10,
+      ground: { h: 24, w: 120, body: hill(120, "#C9C3EC", `<circle cx="20" cy="24" r="1.6" fill="#FFFFFF"/><circle cx="84" cy="30" r="1.4" fill="#FFFFFF"/>`) },
+      left: svg("sb-scene-l", false, mark("M30 160Q170 40 310 160", "#B4ADE6", 18) + mark("M30 160Q170 40 310 160", "#FFFFFF", 2.4)
+        + magpie(128, 84, .5, 1) + magpie(212, 84, .5, -1) + `<g transform="translate(170 56) scale(.26)">${ink(`<path d="${HEART}" fill="#F4A3B8"/>`, 7)}</g>`),
+      right: svg("sb-scene-r", true, mark("M340 0v26M240 0v46M290 0v84", null, 1.4) + sway(340, 0, crescent(344, 66, 40), true)
+        + sway(240, -1.5, star(240, 58, 13, GOLD)) + far(sway(290, -2.5, star(290, 96, 10, "#FFD1DC"))))
+    },
+    midautumn: {
+      sky: ["#DCE3F3", "#141A2B"], particle: "star", count: 8,
+      ground: { h: 28, w: 160, body: hill(160, "#BFD6B0") },
+      left: svg("sb-scene-l", false, rabbit(110, 170, .95, true) + mooncake(210, 172, 24) + far(pomelo(268, 172, 22))),
+      right: svg("sb-scene-r", true, moon(326, 76, 58, true) + bob(-1, cloud(250, 122, .6, "#FFFFFF")) + far(bob(-2, cloud(380, 146, .44, "#EEF1FA"))))
+    },
+    halloween: {
+      sky: ["#F6E3CC", "#21181F"], particle: "star", count: 6,
+      ground: { h: 34, w: 60, body: `<rect y="16" width="60" height="5" fill="#B08968"/><path d="M10 40V8l6-6 6 6v32zM40 40V8l6-6 6 6v32z" fill="#C9A27E"/><path d="M10 40V8l6-6 6 6v32M40 40V8l6-6 6 6v32M0 16h60M0 21h60" fill="none" stroke="INK" stroke-width="1.8" stroke-linejoin="round"/><path d="M0 28q15-6 30 0t30 0V90H0z" fill="#A9C48A"/>` },
+      left: svg("sb-scene-l", false, pumpkin(96, 172, .95, true) + pumpkin(206, 172, .6, false) + far(ink(`<path d="M262 172l6-16h12l6 16z" fill="#8E7CC3"/>`) + mark("M266 156c-2-14 18-14 16 0", "#8E7CC3", 3))),
+      right: svg("sb-scene-r", true, moon(320, 70, 50, false) + ghost(244, 96, .9) + far(bat(160, 50, .9, 0) + bat(196, 92, .6, -.3)) + bat(388, 130, .7, -.6))
     },
     newyear: {
-      status: "#1B2458", particle: "star", count: 8,
-      ground: { h: 34, w: 220, img: tile(220, 34, `<path d="M0 34V18h22V8h26v14h18V2h24v18h20V12h30v10h22V6h26v16h32v12z" fill="#10173F"/><g fill="${GOLD}"><rect x="28" y="14" width="4" height="4"/><rect x="38" y="20" width="4" height="4"/><rect x="72" y="8" width="4" height="4"/><rect x="82" y="16" width="4" height="4"/><rect x="72" y="24" width="4" height="4"/><rect x="118" y="18" width="4" height="4"/><rect x="130" y="24" width="4" height="4"/><rect x="168" y="12" width="4" height="4"/><rect x="180" y="20" width="4" height="4"/></g>`) },
-      left: svg("sb-scene-l", true, burst(108, 70, 54, GOLD, "#F2A7C3", 0) + burst(250, 50, 32, "#8FD0EC", CREAM, -2.2)),
-      right: svg("sb-scene-r", true, burst(308, 72, 62, GOLD, "#8FD0EC", -1.1) + far(burst(160, 46, 34, "#F2A7C3", GOLD, -3.1)))
+      sky: ["#DEE4F4", "#151A2B"], particle: "star", count: 8,
+      ground: { h: 30, w: 150, body: hill(150, "#C7D2EA") },
+      strip: { h: 40, w: 300, body: `<path d="M0 4Q150 40 300 4" fill="none" stroke="INK" stroke-width="1.6"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const x = 10 + i * 32, y = 4 + Math.sin((x + 11) / 300 * Math.PI) * 17; return `<path d="M${x} ${y}h22l-11 18z" fill="${["#E8607F", GOLD, "#5B8FD1", "#7DB592"][i % 4]}" stroke="INK" stroke-width="1.4" stroke-linejoin="round"/>`; }).join("")}` },
+      left: svg("sb-scene-l", false, burst(100, 60, 44, [GOLD, "#E8607F"], 0) + far(burst(236, 44, 28, ["#5B8FD1", "#7DB592"], -2.2)) + houses(40, 172)),
+      right: svg("sb-scene-r", false, burst(320, 62, 50, ["#E8607F", GOLD, "#5B8FD1"], -1.1) + far(burst(186, 50, 30, [GOLD, "#7DB592"], -3.1)) + houses(270, 172))
     }
   };
 
@@ -267,34 +319,45 @@
       const side = i % 2 === 0;
       const x = side ? (i * 37 + 7) % 24 : 76 + (i * 29 + 3) % 24, y = (i * 53 + 11) % 62;
       const dur = 7 + (i * 5) % 9, delay = -((i * 7) % 12);
-      const size = 2 + (i * 3) % 4;
+      const size = 3 + (i * 3) % 4;
       html += `<i class="sb-p sb-p-${type}${side ? " is-left" : ""}" style="--x:${x}%;--y:${y}%;--s:${size}px;--drift:${((i % 2) ? 1 : -1) * (10 + (i * 7) % 26)}px;animation-duration:${dur}s;animation-delay:${delay}s"></i>`;
     }
     return html;
   }
 
-  // 結清彩蛋：畫面中央出現節日主角，由暗轉亮，周圍散開幾顆平塗的小點。
+  // 抖動墨線用的濾鏡，整份文件放一份就好（彈窗裡的主角也用得到）
+  function ensureDefs(){
+    if(document.getElementById("bk-defs")) return;
+    const d = document.createElement("div");
+    d.id = "bk-defs";
+    d.setAttribute("aria-hidden", "true");
+    d.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+    d.innerHTML = `<svg width="0" height="0"><filter id="bk-wob" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+    document.body.appendChild(d);
+  }
+
+  // 結清彩蛋與記帳成功：畫面中央出現節日主角
   const EMBLEMS = {
-    lunar: () => lantern(100, 36, 1.5, 0, true),
-    lantern: () => bowl(100, 140, 1.1),
-    christmas: () => pine(100, 186, 158, "#1F6650", "#0E3A2D", true) + `<path d="M100 8l6 14 15 1-11 10 4 15-14-8-14 8 4-15-11-10 15-1z" fill="${GOLD}"/>`,
-    midautumn: () => `<circle cx="100" cy="100" r="76" fill="#F7DA8C"/><path d="M100 24a76 76 0 0 1 0 152 92 92 0 0 0 0-152z" fill="#EFC768"/><g fill="#E3B654"><circle cx="72" cy="80" r="14"/><circle cx="120" cy="126" r="18"/></g>`,
-    halloween: () => pumpkin(100, 112, 1.25),
-    dragonboat: () => zongzi(100, 106, 1.45),
-    valentine: () => `<g transform="translate(100 62) scale(1.5)"><path d="${HEART}" fill="#E23D76"/><path d="M0 12c12-16 34-14 34 8 0 20-22 32-34 44z" fill="#C2285F"/></g>`,
-    qixi: () => magpie(44, 118, .92, 1) + magpie(156, 118, .92, -1) + `<path transform="translate(100 52) scale(.34)" d="${HEART}" fill="#F2A7C3"/>`,
-    newyear: () => `<g stroke-linecap="round"><g stroke="${GOLD}" stroke-width="3">${ring(100, 100, 78, 18, .42, GOLD, 3)}</g><g stroke="#F2A7C3" stroke-width="3.5">${ring(100, 100, 42, 10, .5, "#F2A7C3", 3.5)}</g><circle cx="100" cy="100" r="9" fill="${GOLD}"/></g>`
+    lunar: () => lantern(100, 30, 1.7, 0, true),
+    lantern: () => rabbitLantern(92, 178, 1),
+    christmas: () => tree(100, 190, 168, "#5E9E7A", "#8CC4A0") + star(100, 22, 18, GOLD) + [[78, 110, "#E0533F"], [122, 128, GOLD], [96, 154, "#5B8FD1"], [134, 166, "#E0533F"]].map(([x, y, c]) => ink(`<circle cx="${x}" cy="${y}" r="7" fill="${c}"/>`, 1.6)).join(""),
+    midautumn: () => moon(100, 100, 78, true),
+    halloween: () => pumpkin(100, 176, 1.5, true),
+    dragonboat: () => zongzi(100, 108, 1.6, true),
+    valentine: () => `<g transform="translate(100 56) scale(1.7)">${ink(`<path d="${HEART}" fill="#E8607F"/>`, 1.5)}<ellipse cx="-16" cy="16" rx="6" ry="9" fill="#FFFFFF" opacity=".45" transform="rotate(-20 -16 16)"/>${face(0, 30, .9)}</g>`,
+    qixi: () => magpie(46, 128, .9, 1) + magpie(154, 128, .9, -1) + `<g transform="translate(100 44) scale(.5)">${ink(`<path d="${HEART}" fill="#F4A3B8"/>`, 4)}</g>`,
+    newyear: () => burst(100, 100, 74, ["#E8607F", GOLD, "#5B8FD1", "#7DB592"], 0)
   };
-  // 記帳成功的彈出視窗：節日當天，勾勾換成節日主角
   window.splitbillHolidayDressReceipt = function(pop){
     const h = document.documentElement.getAttribute("data-holiday");
-    const mark = pop.querySelector(".sb-record-mark");
-    if(!h || !EMBLEMS[h] || !mark) return;
+    const markEl = pop.querySelector(".sb-record-mark");
+    if(!h || !EMBLEMS[h] || !markEl) return;
+    ensureDefs();
     pop.classList.add("is-holiday");
-    mark.innerHTML = `<svg viewBox="0 0 200 200" aria-hidden="true">${EMBLEMS[h]()}</svg>`;
+    markEl.innerHTML = `<svg class="bk-art" viewBox="0 0 200 200" aria-hidden="true">${EMBLEMS[h]()}</svg>`;
   };
 
-  const SPARK_COLORS = [GOLD, "#F2A7C3", "#8FD0EC", CREAM];
+  const SPARK_COLORS = [GOLD, "#F4A3B8", "#8FB8E0", "#A8D6B5"];
   window.splitbillHolidayCelebrate = function(){
     const h = document.documentElement.getAttribute("data-holiday");
     if(!h || !EMBLEMS[h] || document.querySelector(".sb-moment")) return;
@@ -303,6 +366,7 @@
       document.addEventListener("splitbill-record-closed", window.splitbillHolidayCelebrate, { once:true });
       return;
     }
+    ensureDefs();
     const el = document.createElement("div");
     el.className = "sb-moment";
     el.setAttribute("role", "status");
@@ -311,22 +375,24 @@
       const a = i / 14 * Math.PI * 2, r = 130 + (i % 3) * 26;
       sparks += `<i style="--dx:${(Math.cos(a) * r).toFixed(0)}px;--dy:${(Math.sin(a) * r).toFixed(0)}px;background:${SPARK_COLORS[i % 4]}"></i>`;
     }
-    el.innerHTML = `<div class="sb-moment-stage">${sparks}<svg viewBox="0 0 200 200" aria-hidden="true">${EMBLEMS[h]()}</svg></div><p></p>`;
+    el.innerHTML = `<div class="sb-moment-stage">${sparks}<svg class="bk-art" viewBox="0 0 200 200" aria-hidden="true">${EMBLEMS[h]()}</svg></div><p></p>`;
     el.lastElementChild.textContent = t("holiday.settled");
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 2800);
   };
 
-  let observer = null;
-  let headerObserver = null;
+  let observer = null, headerObserver = null, themeObserver = null;
+  // 登入畫面也有 .app-header，要找的是主畫面的頁首
+  const findHeader = () => document.querySelector(".app-header.g-head, .app-header:has(> .header-utility-row)");
   function placeHeight(scene){
-    const header = document.querySelector(".app-header");
-    if(header) scene.style.setProperty("--scene-h", Math.round(header.getBoundingClientRect().bottom + window.scrollY + parseFloat(getComputedStyle(header).marginBottom) - 12) + "px");
+    const header = findHeader();
+    if(header) scene.style.setProperty("--scene-h", Math.round(header.getBoundingClientRect().bottom + window.scrollY + parseFloat(getComputedStyle(header).marginBottom) + 16) + "px");
   }
   function onResize(){
     const scene = document.querySelector(".sb-scene");
     if(scene) placeHeight(scene);
   }
+  const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
 
   window.splitbillMountHolidayScene = function(h){
     document.querySelectorAll(".sb-scene").forEach(el => el.remove());
@@ -335,21 +401,24 @@
     window.removeEventListener("resize", onResize);
     document.body.classList.remove("sb-has-scene");
     const def = h && SCENES[h];
-    // 只有登入後的主畫面有場景；登入頁和條款頁的版面不同，維持配色就好
-    const header = document.querySelector(".app-header");
-    if(!def || !header || !header.querySelector(":scope > .header-utility-row")) return;
+    // 每個有頁首的主畫面都有場景；登入頁和條款頁的版面不同，維持配色就好
+    const header = findHeader();
+    if(!def || !header) return;
+    ensureDefs();
 
+    const dark = isDark(), inkColor = dark ? "#EDE3D3" : "#3B2F2A";
     const scene = document.createElement("div");
     scene.className = "sb-scene";
     scene.setAttribute("aria-hidden", "true");
-    scene.innerHTML = (def.strip ? `<div class="sb-scene-strip" style="background-image:${def.strip}"></div>` : "")
+    scene.style.setProperty("--scene-sky", def.sky[dark ? 1 : 0]);
+    scene.innerHTML = (def.strip ? `<div class="sb-scene-strip" style="height:${def.strip.h}px;background-image:${tile(def.strip.w, def.strip.h, def.strip.body, inkColor)}"></div>` : "")
       + def.left + def.right + (def.particle ? particles(def.particle, def.count) : "")
-      + `<div class="sb-scene-ground" style="height:${def.ground.h}px;background-image:${def.ground.img}"></div>`;
+      + `<div class="sb-scene-ground" style="height:${def.ground.h + 28}px;background-image:${tile(def.ground.w, 90, def.ground.body, inkColor)}"></div><div class="sb-scene-grain"></div>`;
     document.body.classList.add("sb-has-scene");
     document.body.insertBefore(scene, document.body.firstChild);
     placeHeight(scene);
     window.addEventListener("resize", onResize);
-    // 匯率小字等內容晚一點才出現，頁首變高時場景要跟著長
+    // 匯率小字、成員頭像等內容晚一點才出現，頁首變高時場景要跟著長
     if("ResizeObserver" in window){
       headerObserver = new ResizeObserver(onResize);
       headerObserver.observe(header);
@@ -359,7 +428,15 @@
       observer = new IntersectionObserver(entries => scene.classList.toggle("is-paused", !entries[0].isIntersecting));
       observer.observe(scene);
     }
+    // 切深淺模式時重畫：天空和墨線顏色要換
+    if(!themeObserver){
+      themeObserver = new MutationObserver(() => {
+        const cur = document.documentElement.getAttribute("data-holiday");
+        if(document.querySelector(".sb-scene") && cur) window.splitbillMountHolidayScene(cur);
+      });
+      themeObserver.observe(document.documentElement, { attributes:true, attributeFilter:["data-theme"] });
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if(meta) meta.setAttribute("content", def.status);
+    if(meta) meta.setAttribute("content", def.sky[dark ? 1 : 0]);
   };
 })();
