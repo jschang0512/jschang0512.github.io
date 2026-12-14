@@ -46,7 +46,7 @@ window.SB_RELEASE_NOTES = [
       "群組設定多了「一般」：深色模式、語言、節日裝飾、下載 App 和版本都在這裡，所有功能共用",
       "節日裝飾全部重畫成繪本風：手繪墨線、淡水彩天空和紙紋，角色都有小臉；群組和分帳的每一頁都一樣，手機上插畫排在頁首下方，不會擋到標題",
       "派派現在遍佈整個 App：群組首頁、投票、活動、成員、群組設定都有派派，會提醒你還沒投的投票、還沒報名的活動、快出發的旅遊；派派的設定搬到群組設定的「一般」",
-      "年度回顧換成群組的標誌，封面是「你與群組的一年」，收據統整這一年的記帳、旅遊、活動、投票和你花了多少；節日頁首插畫改在頁首下方，底部用漸層淡進頁面；子頁面標題確實置中"
+      "年度回顧換成群組的標誌，封面是「你與群組的一年」，收據統整這一年的記帳、旅遊、活動和投票；節日頁首插畫改在頁首下方，底部用漸層淡進頁面；子頁面標題確實置中"
     ],
     "ja": [
       "投票方法が3つ増えました：順位（上位3つに点数）、スワイプ（右でOK・左でNG）、トーナメント（2つずつ勝ち抜き）",
@@ -59,7 +59,7 @@ window.SB_RELEASE_NOTES = [
       "グループ設定に「一般」を追加：ダークモード・言語・季節の飾り・アプリのダウンロードとバージョンはここで全機能共通に。",
       "季節の飾りを絵本風に描き直し：手描きの線、淡い水彩の空と紙の質感、キャラクターには顔も。グループと割り勘の全ページで同じ見た目、スマホではイラストをヘッダーの下に並べてタイトルを隠さない",
       "パイパイがアプリ全体に：グループのホーム・投票・イベント・メンバー・グループ設定にも登場し、未投票の投票・未登録のイベント・もうすぐの旅行を教えてくれます。パイパイの設定はグループ設定の「一般」へ",
-      "年間ふりかえりはグループのマークに。表紙は「あなたとグループの一年」、レシートには一年の記録・旅行・イベント・投票と出費をまとめて。季節のイラストはヘッダーの下に移し、下はグラデーションでページになじむように。サブページのタイトルを中央に",
+      "年間ふりかえりはグループのマークに。表紙は「あなたとグループの一年」、レシートには一年の記録・旅行・イベント・投票をまとめて。季節のイラストはヘッダーの下に移し、下はグラデーションでページになじむように。サブページのタイトルを中央に",
       "グループのホームを 割り勘 → イベントと投票／旅行 → 最近の動き → 設定 の順に。イベントがないときはそのカードからイベントページへ"
     ],
     "en": [
@@ -73,7 +73,7 @@ window.SB_RELEASE_NOTES = [
       "Group settings has a new General tab for dark mode, language, holiday decorations, the app download and version, shared by every feature",
       "Holiday decorations are redrawn as a picture book: hand-drawn ink lines, soft watercolor skies and paper grain, with little faces on the characters. Every group and Split bill page looks the same, and on phones the art sits below the header so it never covers the title",
       "Pie is now everywhere: the group home, polls, events, members and group settings. Pie reminds you about polls you haven’t voted in, events you haven’t joined and trips coming up. Pie settings moved to the General tab in group settings",
-      "The year in review uses the group mark, the cover reads “Your year with” your group, and the receipt sums up the year’s bills, trips, events, polls and what you spent. Holiday art now sits below the header and fades into the page, and sub-page titles are truly centered",
+      "The year in review uses the group mark, the cover reads “Your year with” your group, and the receipt sums up the year’s bills, trips, events and polls. Holiday art now sits below the header and fades into the page, and sub-page titles are truly centered",
       "The group home now goes Split bill → Events & polls / Trips → Recent activity → Settings; with no events yet, the card opens the events page"
     ]
   },

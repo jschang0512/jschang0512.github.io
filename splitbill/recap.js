@@ -380,9 +380,9 @@
 
   // 封面主圖：自己這一年的類別圓餅，跟分享圖的圓餅同一套
   // 封面：年度收據從印表機口一格一格吐出來，最後撕下來歪一點
-  // 封面的收據：這一年整個群組一起做了什麼（記帳、旅遊、活動、投票），最後一行是你這一年花了多少
+  // 封面的收據：這一年整個群組一起做了什麼（記帳、旅遊、活動、投票）。花了多少留到後面的卡片才揭曉
   function receipt(ctx){
-    const { stats, year, myName, base } = ctx;
+    const { stats, year, myName } = ctx;
     const life = ctx.life || {};
     const rows = [
       ["#F76707", t("recap.rcBills"), t("recap.rcBillsN", { n: stats.count })],
@@ -397,7 +397,6 @@
         <p class="rc-paper-head">GROUPS</p>
         <p class="rc-paper-sub">${escapeHtml(String(year))} · ${escapeHtml(myName || "")}</p>
         <ol class="rc-paper-lines">${lines}</ol>
-        <p class="rc-paper-total" style="--l:${rows.length}"><span>${escapeHtml(t("recap.rcSpent"))}</span><b>${escapeHtml(moneyText(base, stats.total))}</b></p>
       </div></div>
     </div>`;
   }

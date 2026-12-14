@@ -1113,7 +1113,6 @@ I18N["ja"] = {
     "recap.rcEventsN": "{n} 件",
     "recap.rcPolls": "投票",
     "recap.rcPollsN": "{n} 件",
-    "recap.rcSpent": "あなたの出費",
     "pai.secTitle": "パイパイ",
     "pai.gTripLive": "「{trip}」{n} 日目！楽しんでね、出費は記録して",
     "pai.gTripSoon": "「{trip}」まであと {n} 日。荷造りはできた？",

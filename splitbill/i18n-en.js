@@ -1113,7 +1113,6 @@ I18N["en"] = {
     "recap.rcEventsN": "{n}",
     "recap.rcPolls": "Polls",
     "recap.rcPollsN": "{n}",
-    "recap.rcSpent": "You spent",
     "pai.secTitle": "Pie",
     "pai.gTripLive": "Day {n} of “{trip}”! Have fun, and log what you spend",
     "pai.gTripSoon": "{n} days until “{trip}”. Packed yet?",
