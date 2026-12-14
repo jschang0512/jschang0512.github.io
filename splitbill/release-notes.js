@@ -7,6 +7,19 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1032",
+    date: "2026-12-14",
+    "zh-Hant": [
+      "群組首頁的區塊標題改成粗體，後面拉一條細線，新增按鈕縮成小圓鈕，各區分得更清楚"
+    ],
+    "ja": [
+      "グループホームのセクション見出しを太字にして細い線を添え、追加ボタンは小さな丸ボタンに。区切りがわかりやすくなりました"
+    ],
+    "en": [
+      "Section headings on the group home are now bold with a thin rule, and add buttons are small round buttons, so sections are easier to tell apart"
+    ]
+  },
+  {
     version: "1031",
     date: "2026-12-14",
     "zh-Hant": [
