@@ -40,13 +40,13 @@
 <link rel="stylesheet" href="../splitbill/shared.css?v=7544fdd594">
 <link rel="stylesheet" href="../splitbill/index.css?v=b771fcd7dc">
 <link rel="stylesheet" href="../splitbill/settings.css?v=4cc7909580">
-<link rel="stylesheet" href="group.css?v=67e1665354">
+<link rel="stylesheet" href="group.css?v=af872f346b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
-<script src="../splitbill/i18n.js?v=19b717f06e"></script>
+<script src="../splitbill/i18n.js?v=a894fb5ec2"></script>
 <script src="../splitbill/currencies.js?v=c27fd3c1f8"></script>
 <script src="../splitbill/motion.js?v=c960fb49b3"></script>
-<script src="../splitbill/version.js?v=298ce4e778"></script>
+<script src="../splitbill/version.js?v=80ba4234bd"></script>
 <script src="../splitbill/shared-ui.js?v=1c2b58fec8"></script>
 <script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
 </head>
@@ -83,7 +83,6 @@
   <!-- 登入後：群組首頁 -->
   <main class="sbs g-home" id="home" aria-busy="true">
     <header class="app-header g-head">
-      <div class="eyebrow" data-i18n="group.eyebrow">群組管理</div>
       <div class="title-row">
         <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
           <circle class="s1 g-dot" cx="256" cy="172" r="76"/>
@@ -107,7 +106,6 @@
           <a class="sbs-btn" id="addExpense" href="/splitbill/currency.html?c=TWD&amp;tab=expense"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="group.addExpense">記一筆</span></a>
         </div>
         <a class="sbs-list g-bill-card" id="splitbillTile" href="/splitbill/summary.html">
-          <span class="sbs-ico" data-c="green" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-receipt)"></span></span>
           <span class="g-bill-body">
             <span class="g-bill-amt" id="balance"></span>
           </span>
@@ -117,11 +115,14 @@
 
       <section class="g-polls" aria-labelledby="pollsTitle">
         <div class="g-sec">
-          <h2 class="sbs-label" id="pollsTitle"><span data-i18n="evp.title">活動與投票</span><span class="g-todo" id="pollTodo" hidden></span></h2>
-          <div class="g-sec-btns">
-            <a class="sbs-btn" id="newEventBtn" href="/group/events.html?new=1" data-i18n-title="events.add" title="開新活動" aria-label="開新活動"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="evp.addEvent">活動</span></a>
-            <a class="sbs-btn" id="newPollBtn" href="/group/poll.html?new=1" data-i18n-title="poll.new" title="發起投票" aria-label="發起投票"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="evp.addPoll">投票</span></a>
-          </div>
+          <h2 class="sbs-label" id="pollsTitle" data-i18n="evp.title">活動與投票</h2>
+          <details class="g-add" id="evpAdd">
+            <summary class="sbs-btn" data-i18n-title="evp.add" title="新增活動或投票" aria-label="新增活動或投票"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span></summary>
+            <div class="g-add-menu">
+              <a id="newEventBtn" href="/group/events.html?new=1"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span><span data-i18n="events.add">開新活動</span></a>
+              <a id="newPollBtn" href="/group/poll.html?new=1"><span class="sb-ico" style="--ico:var(--ico-list)" aria-hidden="true"></span><span data-i18n="poll.new">發起投票</span></a>
+            </div>
+          </details>
         </div>
         <div class="sbs-list" id="pollBox" hidden><ol class="p-list" id="polls" aria-labelledby="pollsTitle"></ol></div>
         <div class="g-poll-empty" id="pollEmpty" hidden>
@@ -168,11 +169,11 @@
         <div class="g-poll-foot"><button type="button" class="g-poll-all g-act-more" id="actMore" aria-controls="actList" aria-expanded="false" hidden></button></div>
       </section>
 
+
       <div class="g-set">
-        <h2 class="sbs-label" data-i18n="group.more">設定</h2>
+        <div class="g-sec"><h2 class="sbs-label" data-i18n="group.more">設定</h2></div>
         <div class="sbs-list">
-          <a class="sbs-row sbs-nav" id="groupSettings" href="/group/settings.html?tab=group">
-            <span class="sbs-ico" data-c="teal" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-users)"></span></span>
+          <a class="sbs-row sbs-row-compact sbs-nav" id="groupSettings" href="/group/settings.html?tab=group">
             <span class="sbs-body"><span class="sbs-title" data-i18n="group.settingsAll">群組與帳號設定</span><span class="sbs-hint" data-i18n="group.settingsHint">邀請碼、個人資料、登出</span></span>
             <span class="sbs-ctl"></span>
           </a>
@@ -184,7 +185,7 @@
 
 <script src="../splitbill/notif-text.js?v=3c45327550"></script>
 <script src="poll-common.js?v=1bd2db5cb3"></script>
-<script src="group.js?v=b7188d3baa"></script>
+<script src="group.js?v=1c28def753"></script>
 <script src="../splitbill/app-banner.js?v=09ab82a837" defer></script>
 <script src="../splitbill/auth.js?v=0e8e45264c"></script>
 <script>

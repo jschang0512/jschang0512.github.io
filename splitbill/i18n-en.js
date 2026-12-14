@@ -1091,6 +1091,7 @@ I18N["en"] = {
     "group.addExpense": "Add expense",
     "group.settingsAll": "Group & account settings",
     "poll.homeTitle": "Polls",
+    "evp.add": "Add an event or poll",
     "common.back": "Back",
     "members.addPh": "Add someone who hasn't signed up",
     "members.removePh": "Delete this member",

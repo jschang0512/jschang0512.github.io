@@ -1116,6 +1116,7 @@ const I18N = {
     "group.addExpense": "記一筆",
     "group.settingsAll": "群組與帳號設定",
     "poll.homeTitle": "投票",
+    "evp.add": "新增活動或投票",
     "common.back": "返回",
     "members.addPh": "新增還沒註冊的成員",
     "members.removePh": "刪除這個成員",
@@ -2678,7 +2679,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "5ec0f765bc", "ja": "da3f17c801"};
+const SB_LANG_V = {"en": "f4a04f7b35", "ja": "2f6db28ad6"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

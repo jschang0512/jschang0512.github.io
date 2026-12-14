@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1033",
+    date: "2026-12-14",
+    "zh-Hant": [
+      "群組首頁更清爽：每區標題前一個小圖示、後面一條線，不再靠顏色區分",
+      "分帳卡改成白底，只有金額帶顏色",
+      "只有一趟行程時，「旅遊行程」標題和「＋」放在大卡上面",
+      "活動與投票只留一個「＋」，點開再選要開活動還是發起投票",
+      "分帳統計的「星期幾」格子在手機上看得到金額，一萬以上會縮寫"
+    ],
+    "ja": [
+      "グループホームをすっきり：各セクションの見出しに小さなアイコンと線を付け、色分けはやめました",
+      "割り勘カードは白地にし、金額だけに色を付けました",
+      "旅行が1件だけのときは「旅行」の見出しと「＋」を大きなカードの上に表示",
+      "イベントと投票の「＋」は1つにまとめ、開いてからイベントか投票かを選べます",
+      "割り勘統計の曜日マスがスマホでも金額まで見えるように。1万以上は省略表記に"
+    ],
+    "en": [
+      "Cleaner group home: each section heading has a small icon and a rule instead of its own color",
+      "The split bill card is now white, with only the amount in color",
+      "With just one trip, the Trips heading and its + sit above the big trip card",
+      "Events & polls now have a single +; open it to choose an event or a poll",
+      "The day-of-week boxes in split bill stats now show the amount on phones, abbreviating 10,000 and up"
+    ]
+  },
+  {
     version: "1032",
     date: "2026-12-14",
     "zh-Hant": [

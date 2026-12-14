@@ -1091,6 +1091,7 @@ I18N["ja"] = {
     "group.addExpense": "記録する",
     "group.settingsAll": "グループとアカウントの設定",
     "poll.homeTitle": "投票",
+    "evp.add": "イベントか投票を追加",
     "common.back": "戻る",
     "members.addPh": "未登録のメンバーを追加",
     "members.removePh": "このメンバーを削除",

@@ -100,9 +100,6 @@
     $("polls").replaceChildren(...shown.map((x)=> x.el));
     $("pollBox").hidden = !shown.length;
     $("pollEmpty").hidden = !!shown.length || !state.live;
-    const todo = all.filter((x)=> x.todo).length;
-    $("pollTodo").hidden = !todo;
-    $("pollTodo").textContent = todo ? T("evp.todo", { n: todo }) : "";
     $("pollsAll").hidden = !(state.polls || []).length;
     $("pollsAll").textContent = T("poll.all");
   }
@@ -681,4 +678,15 @@
   }
   // 這支放在 body 最後、auth.js 之前：畫面元素都在了，auth.js 確認登入之前先把上次的內容畫好
   start();
+})();
+
+/* 「活動與投票」右邊的「＋」小選單：點外面或按 Esc 收起來 */
+(function(){
+  const close = (except)=> document.querySelectorAll("details.g-add[open]").forEach((d)=>{ if(d !== except) d.open = false; });
+  document.addEventListener("click", (e)=> close(e.target.closest && e.target.closest("details.g-add")));
+  document.addEventListener("keydown", (e)=>{
+    if(e.key !== "Escape") return;
+    const d = document.querySelector("details.g-add[open]");
+    if(d){ d.open = false; d.querySelector("summary").focus(); }
+  });
 })();

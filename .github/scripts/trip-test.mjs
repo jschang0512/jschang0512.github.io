@@ -688,10 +688,10 @@ await test('events: the group home lists events with polls — join first, then 
     await p.waitForSelector('#polls .p-row', { timeout: 15000 });
     const st = await p.evaluate(() => ({
       rows: [...document.querySelectorAll('#polls .p-row')].map((a) => [a.querySelector('.sbs-title').textContent, a.getAttribute('href'), (a.querySelector('.p-go, .g-ev-n, .p-ring') || {}).textContent]),
-      badge: document.getElementById('pollTodo').textContent, add: document.getElementById('newEventBtn').getAttribute('href'), empty: !document.getElementById('pollEmpty').hidden }));
+      badge: document.getElementById('pollTodo'), add: document.getElementById('newEventBtn').getAttribute('href'), empty: !document.getElementById('pollEmpty').hidden }));
     ok(st.rows.length === 2 && st.rows[0][0] === '燒肉' && st.rows[0][1] === '/group/events.html?open=e1' && st.rows[0][2] === '報名', 'the event waiting for me comes first: ' + JSON.stringify(st.rows));
     ok(st.rows[1][0] === '夜景' && st.rows[1][2] === '2 人', 'the event I joined shows how many go: ' + JSON.stringify(st.rows[1]));
-    ok(st.badge === '1 件等你' && st.add === '/group/events.html?new=1' && !st.empty, 'badge and buttons: ' + JSON.stringify(st));
+    ok(st.badge === null && st.add === '/group/events.html?new=1' && !st.empty, 'no badge, + menu links: ' + JSON.stringify(st));
     await p.goto(BASE + '/splitbill/events.html?open=e1');
     await p.waitForURL(/\/group\/events\.html\?open=e1$/, { timeout: 15000 });
   } finally { await p.close(); }
@@ -967,6 +967,7 @@ await test('polls: start a blind poll, vote, the rest vote, and the result is re
     await p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false', null, { timeout: 15000 });
     let st = await p.evaluate(() => ({ empty: !document.getElementById('pollEmpty').hidden, list: document.getElementById('pollBox').hidden, href: document.getElementById('newPollBtn').getAttribute('href') }));
     ok(st.empty && st.list && st.href === '/group/poll.html?new=1&g=g1', 'no polls yet: ' + JSON.stringify(st));
+    await p.click('#evpAdd > summary');
     await p.click('#newPollBtn');
     await p.waitForSelector('.p-form', { timeout: 15000 });
     // empty question and one option are caught on the page
@@ -1004,7 +1005,7 @@ await test('polls: start a blind poll, vote, the rest vote, and the result is re
     // the group home: waiting for the others
     await p.goto(BASE + '/group/index.html', { waitUntil: 'load' });
     await p.waitForFunction(() => document.querySelector('#polls .p-row'), null, { timeout: 15000 });
-    st = await p.evaluate(() => ({ row: document.querySelector('#polls .p-row').textContent, ring: document.querySelector('#polls .p-ring')?.textContent, todo: document.getElementById('pollTodo').hidden }));
+    st = await p.evaluate(() => ({ row: document.querySelector('#polls .p-row').textContent, ring: document.querySelector('#polls .p-ring')?.textContent, todo: true }));
     ok(/你投了 · 投完才揭曉/.test(st.row) && st.ring === '1/3' && st.todo, 'home waits: ' + JSON.stringify(st));
     // the others vote: everyone has voted, so the blind poll closes and shows the result
     db.vote(pid, 'm2', [[o[1].id, 1]]); db.vote(pid, 'm3', [[o[0].id, 1]]);

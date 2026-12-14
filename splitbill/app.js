@@ -5256,13 +5256,16 @@
       const wmax = Math.max(...wd, 1);
       const top = wd.indexOf(Math.max(...wd));
       const wkName = i => t("currency.wd" + i);
+      // 格子很窄（手機一格約 44px）：格子裡不放貨幣符號，一萬以上縮寫（1.2萬／1.2万／12K）；完整金額在 title／aria
+      const wdLoc = { "zh-Hant": "zh-TW", ja: "ja-JP", en: "en-US" }[typeof getLang === "function" ? getLang() : "zh-Hant"] || "zh-TW";
+      const wdShort = v => v >= 10000 ? new Intl.NumberFormat(wdLoc, { notation: "compact", maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString(wdLoc);
       const end = wd[5] + wd[6], all = wd.reduce((a, b) => a + b, 0);
       const cells = wd.map((v, i) => {
         const aria = t("currency.wdAria", { d: wkName(i), amt: SYM + formatAmt(v), n: wdN[i] });
         return `<div class="wd-cell${i === top ? " is-top" : ""}${i >= 5 ? " is-end" : ""}${v / wmax > 0.6 ? " is-dark" : ""}" role="img" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}" style="--a:${v > 0 ? (0.14 + v / wmax * 0.86).toFixed(2) : 0}">
-          <span class="wd-d">${escapeHtml(wkName(i))}</span><b>${v > 0 ? SYM + formatAmt(Math.round(v)) : "—"}</b></div>`;
+          <span class="wd-d">${escapeHtml(wkName(i))}</span><b>${v > 0 ? wdShort(v) : "—"}</b></div>`;
       }).join("");
-      weekdayHtml = `<div class="wd-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.wdTitle"))}</span></div>
+      weekdayHtml = `<div class="wd-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.wdTitle"))}</span><span class="wd-unit">${escapeHtml(SYM.trim())}</span></div>
         <div class="wd-row">${cells}</div>
         <p class="cat-bar-hint">${escapeHtml(t("currency.wdSummary", { d: wkName(top), p: Math.round(end / all * 100) + "%" }))}</p></div>`;
     }
