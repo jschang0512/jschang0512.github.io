@@ -333,7 +333,7 @@ function buildPage(day, idx){
     </div>
     ${dayStops(day).length >= 2 ? `<div class="daymap-wrap">
       <div class="daymap-label">${tl("今日移動路線")}</div>
-      <div class="daymap" id="daymap-${idx}"></div>
+      <div class="daymap-box"><div class="daymap" id="daymap-${idx}"></div><button type="button" class="daymap-grow" aria-expanded="false" aria-controls="daymap-${idx}"><span>${tl("放大地圖")}</span></button></div>
       ${daySummary(day)}
     </div>` : `<div class="daymap-wrap no-map">${daySummary(day)}</div>`}
     <div class="timeline">${rows || `<p class="day-empty">${tl("這一天還沒有安排。")}</p>`}</div>
@@ -912,7 +912,7 @@ document.getElementById("utilBar").innerHTML = buildUtilBar();
   const nav = document.getElementById("dayNav"), util = document.getElementById("utilBar"), home = document.querySelector(".home-link");
   const bar = document.createElement("div");
   bar.className = "sb-top";
-  bar.innerHTML = `<a class="sb-home" href="/group/index.html" aria-label="${tl("回群組首頁")}"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="sb-home-lbl">${tl("群組")}</span></a><button type="button" class="sb-menu-btn" aria-expanded="false" aria-controls="utilBar"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sb-menu-lbl">${tl("選單")}</span></button><div class="sb-daypick"><button type="button" class="sb-step" data-step="-1" aria-label="前一天">‹</button><button type="button" class="sb-day-cur" aria-expanded="false" aria-controls="dayNav"><span class="sb-day-num"></span><span class="sb-day-lbl"></span></button><button type="button" class="sb-step" data-step="1" aria-label="後一天">›</button></div><button type="button" class="sb-back" hidden></button>`;
+  bar.innerHTML = `<a class="sb-home" href="/group/index.html" aria-label="${tl("回群組首頁")}"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="sb-home-lbl">${tl("群組")}</span></a><button type="button" class="sb-menu-btn" aria-label="${tl("選單")}" aria-expanded="false" aria-controls="utilBar"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sb-menu-lbl">${tl("選單")}</span></button><div class="sb-daypick"><button type="button" class="sb-step" data-step="-1" aria-label="前一天">‹</button><button type="button" class="sb-day-cur" aria-expanded="false" aria-controls="dayNav"><span class="sb-day-num"></span><span class="sb-day-lbl"></span></button><button type="button" class="sb-step" data-step="1" aria-label="後一天">›</button></div><button type="button" class="sb-back" hidden></button>`;
   document.body.prepend(bar);
   bar.after(util);
   util.after(nav);
@@ -1160,6 +1160,13 @@ function showCardFor(idx, i){
   card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
   dayPins[idx].forEach((p, j)=> p.getElement()?.querySelector(".daypin")?.classList.toggle("hot", j === i));
 }
+// phones start with a short, still map; one tap makes it tall and lets it move, another folds it again
+main.addEventListener("click", (e)=>{
+  const b = e.target.closest(".daymap-grow"); if(!b) return;
+  const wrap = b.closest(".daymap-wrap"), open = wrap.classList.toggle("is-tall");
+  b.setAttribute("aria-expanded", String(open));
+  b.firstElementChild.textContent = tl(open ? "縮小地圖" : "放大地圖");
+});
 function buildDayMap(idx){
   if(dayMaps[idx]) { dayMaps[idx].invalidateSize(); return; }
   const el = document.getElementById("daymap-"+idx);
@@ -1248,8 +1255,11 @@ function buildDayMap(idx){
     L.polyline([[a.lat,a.lng],[b.lat,b.lng]], {color, weight:3, opacity:0.85}).addTo(map);
   }
 
+  // room for the pins, and for the credit line along the bottom of the short phone map
+  const FIT = {paddingTopLeft:[24,18], paddingBottomRight:[24,30], animate:false};
+  map.attributionControl.setPrefix(false);
   // fit every stop in view — everything is already drawn, no animation
-  map.fitBounds(latlngs, {padding:[24,24]});
+  map.fitBounds(latlngs, FIT);
 
   dayMaps[idx] = map;
   // the layout changes size between phone, tablet and computer: redraw and refit when the box does
@@ -1258,7 +1268,7 @@ function buildDayMap(idx){
     new ResizeObserver(()=>{
       if(!el.clientWidth || (el.clientWidth === w && el.clientHeight === h)) return;
       w = el.clientWidth; h = el.clientHeight;
-      map.invalidateSize(); map.fitBounds(latlngs, {padding:[24,24]});
+      map.invalidateSize(); map.fitBounds(latlngs, FIT);
     }).observe(el);
   }
 }

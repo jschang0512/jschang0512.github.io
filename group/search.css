@@ -1,7 +1,7 @@
 /* search.css — 搜尋頁（/group/search.html）；清單列沿用 group.css、poll.css */
 .s-form{ position:sticky; top:0; z-index:5; display:flex; align-items:center; margin:0 0 4px; padding:8px 0; background:var(--bg); }
 .s-form > .sb-ico{ position:absolute; left:14px; width:18px; height:18px; color:var(--ink-soft); pointer-events:none; }
-html body .s-form input{ width:100%; min-width:0; min-height:48px; margin:0; padding:0 48px 0 42px; box-sizing:border-box; border:1px solid var(--card-border); border-radius:14px; background:var(--card); color:var(--ink); font:inherit; font-size:16px; appearance:none; -webkit-appearance:none; }
+html body .s-form input{ width:100%; min-width:0; min-height:48px; margin:0; padding:0 48px 0 42px; box-sizing:border-box; border:1px solid var(--card-border); border-radius:16px; background:var(--card); color:var(--ink); font:inherit; font-size:16px; appearance:none; -webkit-appearance:none; }
 .s-form input::-webkit-search-cancel-button{ display:none; }
 html body .s-form input:focus-visible{ outline:2px solid var(--p-acc, var(--btn-primary)); outline-offset:1px; }
 html body .s-clear{ position:absolute; right:2px; display:grid; place-items:center; width:44px; height:44px; margin:0; padding:0; border:0; background:none; color:var(--ink-soft); font-size:15px; cursor:pointer; }
@@ -13,5 +13,5 @@ html body .s-clear[hidden]{ display:none; }
 .s-hit{ padding:0 1px; border-radius:3px; background:color-mix(in srgb, var(--btn-primary) 22%, transparent); color:inherit; }
 .s-amt{ flex:none; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--ink); }
 .s-foot{ display:flex; justify-content:center; }
-.s-more-note{ margin:8px 6px 0; font-size:12.5px; color:var(--ink-soft); }
+.s-more-note{ margin:8px 6px 0; font-size:13px; color:var(--ink-soft); }
 #main[aria-busy="true"] > section{ opacity:.55; }

@@ -1979,6 +1979,36 @@ await test('search: one box finds everything in the group; late answers lose, hi
   } finally { await p.context().close(); }
 });
 
+await test('trip on a phone: the day map starts small, grows on a tap and folds back with the whole route in view', async () => {
+  const p = await open(TRIPS[0], true);
+  try {
+    const day = await p.evaluate(() => [...document.querySelectorAll('.day-page[id^="day-"]')].findIndex((d) => d.querySelector('.daymap-grow')));
+    ok(day >= 0, 'no day with a map'); await p.evaluate((i) => { location.hash = '#day-' + i; }, day); await p.waitForSelector('#day-' + day + ' .daypin', { timeout: 15000 });
+    const st = () => p.evaluate((i) => { const box = document.querySelector('#daymap-' + i).getBoundingClientRect(), b = document.querySelector('#day-' + i + ' .daymap-grow');
+      return { h: Math.round(box.height), open: b.getAttribute('aria-expanded'), out: [...document.querySelectorAll('#daymap-' + i + ' .daypin')].filter((x) => { const r = x.getBoundingClientRect(); return r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1; }).length }; }, day);
+    const a = await st(); ok(a.h < 120 && a.open === 'false' && !a.out, 'at first: ' + JSON.stringify(a));
+    await p.click('#day-' + day + ' .daymap-grow'); await p.waitForTimeout(500);
+    const b = await st(); ok(b.h > 250 && b.open === 'true' && !b.out, 'opened: ' + JSON.stringify(b));
+    await p.click('#day-' + day + ' .daymap-grow'); await p.waitForTimeout(500);
+    const c = await st(); ok(c.h === a.h && c.open === 'false' && !c.out, 'folded again: ' + JSON.stringify(c));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('Splitbill home: an amount that includes converted money says so; one currency says nothing', async () => {
+  const ex = (id, cur, amount) => ({ id, group_id: 'g1', amount, description: id, expense_date: dayAhead(-3), created_at: dayAhead(-3) + 'T10:00:00Z', created_by: 'm2', currency: cur, category: 'food', payers: [{ member_id: 'm2', amount }], shares: [{ member_id: 'm1', amount: amount / 2 }, { member_id: 'm2', amount: amount / 2 }] });
+  for (const [list, want] of [[[ex('a', 'TWD', 400)], null], [[ex('a', 'TWD', 400), ex('b', 'JPY', 4000)], '含日幣換算'], [[ex('b', 'JPY', 4000)], '日幣換算']]) {
+    const server = pollServer(); server.rest = { expenses: () => list, repayments: () => [], notifications: () => [], feedback: () => [], recurring_expenses: () => [] };
+    const p = await openStubbed('/splitbill/summary.html', true, server, { signedIn: true });
+    try {
+      await p.waitForSelector('.hd-who', { timeout: 15000 });
+      const got = await p.evaluate(() => [...document.querySelectorAll('.hd-who .hd-fx, .hd-net .hd-fx')].map((e) => e.textContent));
+      ok(want ? got.length === 2 && got.every((x) => x === want) : !got.length, want + ' / ' + JSON.stringify(got));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
 await test('copy a trip: new dates, same plans; old flights, tickets and contacts stay behind', async () => {
   const server = fresh();
   server.groups = [{ group_id: 'g1', groups: { name: '美食殿堂' } }];

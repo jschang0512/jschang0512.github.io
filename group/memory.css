@@ -1,21 +1,21 @@
 /* memory.css — 旅行回憶頁（/group/memory.html） */
 .mm-hero{ padding:4px 4px 16px; }
-.mm-q{ margin:8px 0 4px; font-size:28px; font-weight:800; line-height:1.25; overflow-wrap:anywhere; }
-.mm-when{ margin:0; font-size:14.5px; color:var(--ink-soft); }
+.mm-q{ margin:8px 0 4px; font-size:30px; font-weight:800; line-height:1.25; overflow-wrap:anywhere; }
+.mm-when{ margin:0; font-size:15px; color:var(--ink-soft); }
 .mm-open{ display:inline-block; margin-top:8px; padding:4px 0; color:var(--g-acc-ink); font-size:14px; font-weight:700; text-decoration:none; }
 .mm-open:focus-visible, .m-page summary:focus-visible, .mm-exp a:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; border-radius:8px; }
 .mm-total{ display:grid; gap:4px; padding:18px; }
-.mm-k{ font-size:13.5px; line-height:1.5; color:var(--ink-soft); }
+.mm-k{ font-size:14px; line-height:1.5; color:var(--ink-soft); }
 .mm-n{ font-size:30px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.mm-n + .mm-n{ font-size:21px; }
+.mm-n + .mm-n{ font-size:20px; }
 .m-page ul, .m-page ol{ margin:0; padding:0; list-style:none; }
 .m-page .mm-hls{ margin-top:12px; }
 .mm-hls > li{ display:grid; grid-template-columns:32px minmax(0, 1fr) auto; align-items:center; gap:12px; padding:11px 16px; }
 .mm-hls > li + li, .mm-day + .mm-day, .mm-people > li + li, .mm-cats > li + li, .mm-exp + .mm-exp{ border-top:1px solid var(--line); }
 .mm-hl{ display:grid; min-width:0; }
-.mm-hl small, .mm-day-l small{ font-size:12.5px; color:var(--ink-soft); }
-.mm-hl b{ font-size:15.5px; font-weight:700; overflow-wrap:anywhere; }
-.mm-v{ font-size:14.5px; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
+.mm-hl small, .mm-day-l small{ font-size:13px; color:var(--ink-soft); }
+.mm-hl b{ font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+.mm-v{ font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
 .mm-sec{ margin-top:22px; }
 .mm-day > details > summary, .mm-day-plain{ display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:6px 12px; padding:12px 16px; }
 .mm-day > details > summary{ list-style:none; cursor:pointer; }
@@ -23,25 +23,25 @@
 .mm-day > details > summary .mm-v::after{ content:""; display:inline-block; width:6px; height:6px; margin:0 2px 3px 9px; border-right:2px solid var(--ink-soft); border-bottom:2px solid var(--ink-soft); transform:rotate(45deg); }
 .mm-day > details[open] > summary .mm-v::after{ margin-bottom:0; transform:rotate(-135deg); }
 .mm-day-l{ display:grid; gap:1px; min-width:0; }
-.mm-day-l b{ font-size:15.5px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
-.mm-bar{ display:block; height:6px; border-radius:99px; overflow:hidden; background:color-mix(in srgb, var(--line) 70%, transparent); }
+.mm-day-l b{ font-size:16px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
+.mm-bar{ display:block; height:6px; border-radius:999px; overflow:hidden; background:color-mix(in srgb, var(--line) 70%, transparent); }
 .mm-day .mm-bar{ grid-column:1 / -1; }
 .mm-bar i{ display:block; height:100%; border-radius:inherit; background:var(--p-acc); }
 .mm-exps{ padding:0 16px 8px !important; }
-.mm-exp a{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:42px; color:var(--ink); font-size:14.5px; text-decoration:none; }
+.mm-exp a{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:42px; color:var(--ink); font-size:15px; text-decoration:none; }
 .mm-exp a:hover .mm-exp-t{ text-decoration:underline; text-underline-offset:3px; }
 .mm-exp b{ flex:none; font-weight:600; font-variant-numeric:tabular-nums; }
 .mm-exp-t{ min-width:0; overflow-wrap:anywhere; }
 .mm-exp.is-edit{ display:flex; align-items:center; gap:12px; padding:9px 14px 9px 16px; }
 .mm-exp.is-edit .mm-exp-t{ flex:1; display:grid; font-size:15px; }
-.mm-exp.is-edit small{ font-size:12.5px; color:var(--ink-soft); }
+.mm-exp.is-edit small{ font-size:13px; color:var(--ink-soft); }
 html body .mm-exp .sbs-btn{ flex:none; margin:0; }
 .mm-people > li{ display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:12px; padding:12px 16px; }
 .mm-p{ display:grid; gap:5px; min-width:0; }
-.mm-p small{ font-size:12.5px; color:var(--ink-soft); }
+.mm-p small{ font-size:13px; color:var(--ink-soft); }
 .mm-p-h{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
 .mm-p-h b{ min-width:0; font-size:15px; font-weight:700; overflow-wrap:anywhere; }
-.mm-p-h .mm-v{ flex:none; font-size:13.5px; }
+.mm-p-h .mm-v{ flex:none; font-size:14px; }
 .mm-cats > li{ display:grid; gap:7px; padding:12px 16px; }
 .mm-note{ margin:0 4px 10px; font-size:13px; line-height:1.5; color:var(--ink-soft); }
 .mm-manage{ margin-top:24px; }

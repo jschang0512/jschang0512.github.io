@@ -34,6 +34,8 @@ const TRIP_WORDS = {
   "交通": ["交通費", "Fares"],
   "住宿：{0}": ["宿泊：{0}", "Staying at {0}"],
   "今日移動路線": ["今日のルート", "Today's route"],
+  "放大地圖": ["地図を広げる", "Expand map"],
+  "縮小地圖": ["地図を縮める", "Shrink map"],
   "這一天還沒有安排。": ["この日はまだ予定がありません。", "Nothing planned for this day yet."],
   "今晚住": ["今夜の宿", "Tonight"],
   "下一天": ["次の日", "Next day"],

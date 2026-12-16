@@ -40,3 +40,5 @@ jobs:
         run: node splitbill/tests/pai-sync-test.mjs
       - name: Minified files match their sources
         run: node splitbill/tests/min-fresh-test.mjs
+      - name: One set of sizes, corners and shadows
+        run: node splitbill/tests/style-scale-test.mjs

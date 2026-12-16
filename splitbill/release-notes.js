@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1049",
+    date: "2026-12-17",
+    "zh-Hant": [ "群組、分帳、行程的字級、圓角和陰影統一成同一套", "首頁的金額如果包含外幣，旁邊會寫「含日幣換算」", "深色模式的「收到了」等幾處太淡的字改清楚了", "手機上的行程地圖先縮小，點一下放大" ],
+    ja: [ "グループ・割り勘・旅程の文字サイズ、角丸、影を統一しました", "ホームの金額に外貨が含まれるときは「換算込み」と表示します", "ダークモードの「受け取った」など、読みにくい文字を見やすくしました", "スマホの旅程の地図は小さく表示され、タップで広がります" ],
+    en: [ "Groups, Splitbill and trips now share one set of text sizes, corners and shadows", "Amounts on the home page say when they include converted foreign currency", "Text that was hard to read, such as the “Received” button in dark mode, is clearer", "On phones the trip map starts small; tap to expand it" ]
+  },
+  {
     version: "1048",
     date: "2026-12-17",
     "zh-Hant": [ "群組首頁的分帳上面多了搜尋：帳目、還款、活動、投票、想去清單和行程一次找", "行程的「⋯」可以「複製成新行程」：選新的出發日，安排、景點和行李清單照搬" ],

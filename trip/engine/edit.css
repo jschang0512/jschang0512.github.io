@@ -21,7 +21,7 @@
 .te-dayname { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .te-step {
   width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent;
-  color: var(--m-ink); font-size: 22px; line-height: 1; cursor: pointer;
+  color: var(--m-ink); font-size: 24px; line-height: 1; cursor: pointer;
 }
 .te-step:hover:not(:disabled) { background: var(--m-fill); }
 .te-step:disabled { color: var(--m-check); cursor: default; }
@@ -78,7 +78,7 @@
 .te-r-k b { color: var(--m-acc); font-variant-numeric: tabular-nums; margin-right: 6px; }
 .te-r-t { font-size: 15px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .te-r-t.strong { font-weight: 700; }
-.te-r-edit { align-self: stretch; border: 0; background: transparent; color: var(--m-ink-soft); font-size: 17px; cursor: pointer; border-radius: 0 var(--m-r-sm) var(--m-r-sm) 0; }
+.te-r-edit { align-self: stretch; border: 0; background: transparent; color: var(--m-ink-soft); font-size: 18px; cursor: pointer; border-radius: 0 var(--m-r-sm) var(--m-r-sm) 0; }
 .te-r-edit:hover, .te-grip:hover { color: var(--m-ink); }
 .te-empty { padding: 18px; text-align: center; font-size: 14px; color: var(--m-ink-faint); border: 1px dashed var(--m-line); border-radius: var(--m-r-sm); }
 
@@ -107,7 +107,7 @@
 .te-hist { margin-top: 14px; }
 
 .te-panel-top { display: flex; align-items: center; gap: 10px; margin: -2px 0 14px; }
-.te-panel-top b { font-size: 17px; }
+.te-panel-top b { font-size: 18px; }
 .te-back { min-height: 36px; padding: 0 10px 0 4px; border: 0; background: transparent; color: var(--m-acc); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .te-form { display: grid; gap: 12px; }
 .te-form > .te-sub { margin-bottom: -4px; }
@@ -134,7 +134,7 @@
 .te-toast {
   position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 5;
   display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); box-sizing: border-box;
-  padding: 10px 10px 10px 18px; border-radius: 22px; background: var(--m-ink); color: var(--m-on-ink);
+  padding: 10px 10px 10px 18px; border-radius: 20px; background: var(--m-ink); color: var(--m-on-ink);
   font-size: 14px; line-height: 1.45; box-shadow: var(--m-shadow-up);
   opacity: 0; pointer-events: none; transform: translate(-50%, 8px);
   transition: opacity .2s var(--m-ease), transform .2s var(--m-ease);
@@ -145,7 +145,7 @@
 
 .te-ask { max-width: 340px; padding: 20px; border: 0; border-radius: var(--m-r); background: var(--m-card); color: var(--m-ink); box-shadow: var(--m-pop); }
 .te-ask::backdrop { background: rgba(10, 12, 16, .45); }
-.te-ask-t { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.te-ask-t { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
 .te-ask-d { margin: 0 0 16px; font-size: 14px; line-height: 1.55; color: var(--m-ink-soft); }
 .te-ask-b { display: flex; justify-content: flex-end; gap: 8px; }
 
@@ -256,7 +256,7 @@
 @keyframes te-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .te-chev { transition: none; } .te-row > .te-form { animation: none; } }
 .te-more { border: 1px solid var(--m-hair); border-radius: var(--m-r-sm); padding: 0 12px; }
-.te-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--m-ink-soft); list-style: none; }
+.te-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--m-ink-soft); list-style: none; }
 .te-more > summary::-webkit-details-marker { display: none; }
 .te-more > summary::before { content: "›"; font-size: 16px; transition: transform .2s ease; }
 .te-more[open] > summary::before { transform: rotate(90deg); }
@@ -292,10 +292,10 @@ html.te-editing .te-toast { position: fixed; }
 .te-group-t + * { clear: both; }
 .te-grid-st { grid-template-columns: minmax(0, 1fr) 96px; }
 .te-group .te-loc { margin-top: 0; padding: 8px 10px; }
-.te-group .te-field label { font-size: 12.5px; }
+.te-group .te-field label { font-size: 13px; }
 /* 建議的分段標題：說明＋標題＋「套用」，一眼看懂是一顆可以按的建議 */
 .te-chip.te-idea { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; height: auto; padding: 10px 12px; border-style: solid; border-radius: var(--m-r-sm); text-align: left; }
-.te-idea-k { grid-column: 1; font-size: 11.5px; font-weight: 600; color: var(--m-ink-soft); }
+.te-idea-k { grid-column: 1; font-size: 12px; font-weight: 600; color: var(--m-ink-soft); }
 .te-idea-v { grid-column: 1; font-size: 15px; font-weight: 600; color: var(--m-ink); overflow-wrap: anywhere; }
 .te-idea-go { grid-column: 2; grid-row: 1 / span 2; padding: 6px 12px; border-radius: 999px; background: var(--m-acc-soft); color: var(--m-acc); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .te-group .te-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -303,7 +303,7 @@ html.te-editing .te-toast { position: fixed; }
 /* 位置：狀態和兩顆按鈕擠在同一行 */
 .te-group .te-loc { padding: 6px 8px 6px 12px; }
 .te-group .te-loc-row { flex-wrap: nowrap; gap: 6px; }
-.te-group .te-loc-s { flex: 1 1 auto; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.te-group .te-loc-s { flex: 1 1 auto; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .te-group .te-loc-row .te-btn, .te-group .te-loc-row button { flex: none; min-height: 32px; padding: 0 10px; font-size: 13px; }
 
 /* ---------- 分段＝一大塊：分段標題當這塊的標題，後面的行程收在同一塊淡色底板裡 ---------- */
@@ -321,7 +321,7 @@ html.te-editing .te-toast { position: fixed; }
 .te-row.dragging::before { display: none; }
 /* 分段標題這一列：不像一張卡，像這一大段的標題 */
 .te-row.t-section.seg-head:not(.is-open) { border: 0; background: transparent; min-height: 52px; }
-.te-row.t-section.seg-head .te-r-k { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--m-acc); }
+.te-row.t-section.seg-head .te-r-k { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--m-acc); }
 .te-row.t-section.seg-head .te-r-t { font-size: 18px; font-weight: 700; color: var(--m-ink); }
 .te-row.seg-head::before, .te-row.in-seg::before { inset: -5px -8px; }
 .te-row.seg-head::before { top: -8px; }
@@ -346,7 +346,7 @@ html[data-theme="dark"] .te-row.t-section.seg-head .te-r-k { color: color-mix(in
 /* ---------- 每一段底部的「加到這一段」：在底板裡面，跟這一段同一個顏色 ---------- */
 .te-seg-add { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 4px 0; list-style: none; }
 .te-seg-add-k { margin-right: 2px; font-size: 12px; font-weight: 700; color: var(--m-ink-soft); white-space: nowrap; }
-.te-seg-add .te-chip { min-height: 34px; padding: 0 12px; font-size: 13.5px; background: var(--m-card); border-style: solid; }
+.te-seg-add .te-chip { min-height: 34px; padding: 0 12px; font-size: 14px; background: var(--m-card); border-style: solid; }
 .te-seg-add[data-seg="0"] { --seg-c: #2F7BEA; } .te-seg-add[data-seg="1"] { --seg-c: #2E9D63; } .te-seg-add[data-seg="2"] { --seg-c: #EE7D24; }
 .te-seg-add[data-seg="3"] { --seg-c: #DB4C82; } .te-seg-add[data-seg="4"] { --seg-c: #1497A8; }
 .te-seg-add.in-seg::before { content: ""; position: absolute; z-index: -1; inset: -5px -8px; pointer-events: none; background: color-mix(in srgb, var(--seg-c) 13%, var(--m-paper)); }

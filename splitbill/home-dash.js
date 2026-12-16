@@ -18,13 +18,14 @@
   // ---------------- 1. 帳務狀態 ----------------
   function statusCard(el, o){
     const items = typeof sbNagItems === "function" ? sbNagItems(o.myId, o.expenses, o.repayments) : [];
-    const people = {};
+    const people = {}, curs = {};
     let owe = 0, owed = 0, foreign = false;
     items.forEach(it => {
       const other = it.iOwe ? it.creditor : it.debtor;
       const v = twd(it.amount, it.currency);
       if(it.currency !== "TWD") foreign = true;
-      const p = people[other] || (people[other] = { id: other, owe: 0, owed: 0, days: 0, score: 0, best: null, bestV: 0, paid: 0, total: 0 });
+      const p = people[other] || (people[other] = { id: other, owe: 0, owed: 0, days: 0, score: 0, best: null, bestV: 0, paid: 0, total: 0, cur: {} });
+      p.cur[it.currency || "TWD"] = 1; curs[it.currency || "TWD"] = 1;
       if(it.iOwe){ p.owe += v; owe += v; } else { p.owed += v; owed += v; }
       if(it.score > p.score){ p.score = it.score; p.days = it.days; }
       if(v > p.bestV){ p.bestV = v; p.best = it; }
@@ -37,6 +38,12 @@
       .sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
     const net = owed - owe;
     const pending = (o.repayments || []).filter(r => r.to_member === o.myId && r.confirm_status === "pending").length;
+    // 金額裡有換算過的外幣就直接寫出來，才不會跟單一幣別的數字（派派、各幣別頁）對不起來
+    const fxNote = cur => {
+      const f = Object.keys(cur).filter(c => c !== "TWD");
+      if(!f.length) return "";
+      return `<span class="hd-fx">${esc(T(cur.TWD ? "dash.fxIncl" : "dash.fxOnly", { cur: f.length === 1 ? T("currencyName." + f[0]) : T("dash.fxMany") }))}</span>`;
+    };
     const name = id => (o.memberById && o.memberById[id]) || "?";
     const member = id => (o.members || []).find(m => m.id === id) || { id, name: name(id) };
 
@@ -50,7 +57,7 @@
     const max = Math.max(owe, owed, 1);
     const needle = 50 + (net / max) * 50;
     const headline = Math.abs(net) < 1 ? T("dash.net.even") : net < 0 ? T("dash.net.owe", { amt: money(-net) }) : T("dash.net.owed", { amt: money(net) });
-    let html = `<p class="hd-net ${net < -0.5 ? "neg" : net > 0.5 ? "pos" : ""}">${esc(headline)}</p>
+    let html = `<p class="hd-net ${net < -0.5 ? "neg" : net > 0.5 ? "pos" : ""}">${esc(headline)}${Math.abs(net) < 1 ? "" : fxNote(curs)}</p>
       <div class="hd-scale" role="img" aria-label="${esc(T("dash.owe", { amt: money(owe) }) + "，" + T("dash.owed", { amt: money(owed) }))}">
         <div class="hd-scale-track"></div>
         <div class="hd-scale-fill neg" style="--w:${(owe / max) * 50}%"></div>
@@ -81,7 +88,7 @@
       return `<a class="hd-who" data-pid="${esc(p.id)}" ${url ? `href="${esc(url)}"` : ""} aria-label="${esc(aria)}" style="--d:${i * 70}ms">
         <span class="hd-who-p">${typeof renderAvatarHTML === "function" ? renderAvatarHTML(member(p.id), "avatar-sm") : ""}<span class="hd-who-name">${esc(name(p.id))}</span></span>
         <span class="hd-who-track" aria-hidden="true"><span class="hd-who-half neg">${iOwe ? bar : ""}</span><span class="hd-who-half pos">${iOwe ? "" : bar}</span></span>
-        <span class="hd-who-v"><b class="${iOwe ? "neg" : "pos"}">${esc(amt)}</b>${p.days >= 1 ? `<span class="hd-age lv${Math.min(lv, 3)}${p.id === paiRow ? " has-pai" : ""}">${p.id === paiRow && typeof sbPieMascotSVG === "function" ? sbPieMascotSVG(slim.level, slim.mood) : ""}${esc(T("dash.days", { n: p.days }))}</span>` : ""}</span></a>`;
+        <span class="hd-who-v"><b class="${iOwe ? "neg" : "pos"}">${esc(amt)}</b>${fxNote(p.cur)}${p.days >= 1 ? `<span class="hd-age lv${Math.min(lv, 3)}${p.id === paiRow ? " has-pai" : ""}">${p.id === paiRow && typeof sbPieMascotSVG === "function" ? sbPieMascotSVG(slim.level, slim.mood) : ""}${esc(T("dash.days", { n: p.days }))}</span>` : ""}</span></a>`;
     }).join("");
     html += `<div class="hd-who-head" aria-hidden="true"><span></span><span class="hd-who-cols"><span>${esc(T("dash.colIOwe"))}</span><span>${esc(T("dash.colOwesMe"))}</span></span><span></span></div>
       <div class="hd-whos">${rows}</div>${extra > 0 ? `<p class="hd-more">${esc(T("dash.more", { n: extra }))}</p>` : ""}

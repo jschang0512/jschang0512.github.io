@@ -402,6 +402,9 @@ I18N["en"] = {
     "dash.settledSub": "Nobody owes you, and you owe nobody",
     "dash.owe": "You owe {amt}",
     "dash.owed": "Owed to you {amt}",
+    "dash.fxIncl": "incl. {cur}, converted",
+    "dash.fxOnly": "converted from {cur}",
+    "dash.fxMany": "other currencies",
     "dash.approx": "Foreign currencies converted to TWD at approximate rates",
     "dash.pending": "{n} repayment(s) waiting for you to confirm",
     "dash.youOwe": "You owe {amt}",
@@ -2561,6 +2564,7 @@ I18N["en"] = {
 
     "currency.settleTitle": "Suggested Repayments",
     "currency.settleHint": "Pick one to auto-fill the repayment form below",
+    "currency.repayDate": "Payment date",
     "currency.repayFormTitleDefault": "Record a Repayment",
     "currency.repayFromLabel": "Who's Paying",
     "currency.repayToLabel": "Who's Receiving",

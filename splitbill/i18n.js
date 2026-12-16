@@ -428,6 +428,9 @@ const I18N = {
     "dash.settledSub": "沒有人欠你，你也沒欠任何人",
     "dash.owe": "欠別人 {amt}",
     "dash.owed": "別人欠你 {amt}",
+    "dash.fxIncl": "含{cur}換算",
+    "dash.fxOnly": "{cur}換算",
+    "dash.fxMany": "外幣",
     "dash.approx": "外幣以約略匯率換成臺幣",
     "dash.pending": "{n} 筆還款等你確認",
     "dash.youOwe": "你欠 {amt}",
@@ -2586,6 +2589,7 @@ const I18N = {
 
     "currency.settleTitle": "建議還款方式",
     "currency.settleHint": "選擇其中一筆會自動幫你填好下面的還款表單",
+    "currency.repayDate": "還款日期",
     "currency.repayFormTitleDefault": "記錄還款",
     "currency.repayFromLabel": "誰還錢",
     "currency.repayToLabel": "誰收錢",
@@ -2766,7 +2770,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "2b01bf7712", "ja": "be2c19187b"};
+const SB_LANG_V = {"en": "d52575e9fc", "ja": "cf670e487a"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

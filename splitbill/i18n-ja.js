@@ -402,6 +402,9 @@ I18N["ja"] = {
     "dash.settledSub": "貸しも借りもありません",
     "dash.owe": "借り {amt}",
     "dash.owed": "貸し {amt}",
+    "dash.fxIncl": "{cur}の換算込み",
+    "dash.fxOnly": "{cur}を換算",
+    "dash.fxMany": "外貨",
     "dash.approx": "外貨はおおよそのレートで台湾ドル換算",
     "dash.pending": "{n} 件の返済が確認待ち",
     "dash.youOwe": "借り {amt}",
@@ -2561,6 +2564,7 @@ I18N["ja"] = {
 
     "currency.settleTitle": "推奨精算方法",
     "currency.settleHint": "いずれかを選択すると、下の返済フォームが自動入力されます",
+    "currency.repayDate": "返済日",
     "currency.repayFormTitleDefault": "返済を記録",
     "currency.repayFromLabel": "誰が返すか",
     "currency.repayToLabel": "誰が受け取るか",
