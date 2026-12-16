@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1046",
+    date: "2026-12-17",
+    "zh-Hant": [ "「關於」頁和隱私權政策更新：通知只在 App 內的鈴鐺，並寫明通知和投票照片保留多久" ],
+    "ja": [ "「アプリについて」とプライバシーポリシーを更新：通知はアプリ内のベルのみで、通知と投票写真の保存期間を明記しました" ],
+    "en": [ "Updated the About page and privacy policy: notifications stay in the in-app bell, and how long notifications and poll photos are kept is spelled out" ]
+  },
+  {
     version: "1045",
     date: "2026-12-16",
     "zh-Hant": [
