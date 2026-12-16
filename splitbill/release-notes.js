@@ -7,6 +7,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1040",
+    date: "2026-12-16",
+    "zh-Hant": [
+      "編輯投票可以改更多設定：提早定案、誰可以投、複選最多幾個、截止前提醒和數字的單位",
+      "投過票的人不能從名單拿掉；中途加進來的人會收到通知"
+    ],
+    "ja": [
+      "投票の編集で変えられる設定が増えました：早めに決定、投票できる人、複数選択の上限、締め切り前のリマインド、数字の単位",
+      "投票済みの人はリストから外せません。途中で加えた人には通知が届きます"
+    ],
+    "en": [
+      "Editing a poll now covers more settings: end early, who can vote, the pick limit, the deadline reminder and a number’s unit",
+      "People who already voted can’t be removed; anyone you add gets a notification"
+    ]
+  },
+  {
     version: "1039",
     date: "2026-12-15",
     "zh-Hant": [

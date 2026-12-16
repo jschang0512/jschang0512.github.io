@@ -1047,6 +1047,70 @@
     return { el, custom, at: value, valid, kind: ()=> kind, focus: ()=> date.focus(), onChange: (f)=> listeners.push(f) };
   }
 
+  /* ---------- 發起和編輯共用的設定 ---------- */
+  const chipRow = (cls, label, items, cur, onPick)=>{
+    const row = h("div", { class: "p-closes " + cls, role: "radiogroup", "aria-label": label },
+      items.map(([v, text])=> h("button", { type: "button", role: "radio", class: "p-close", "data-v": v == null ? "" : String(v), "aria-checked": String(v === cur), text })));
+    row.addEventListener("click", (e)=>{ const b = e.target.closest(".p-close"); if(!b) return; const v = b.dataset.v === "" ? null : b.dataset.v; row.querySelectorAll(".p-close").forEach((x)=> x.setAttribute("aria-checked", String(x === b))); onPick(v); });
+    return row;
+  };
+  // 每人最多選幾個（複選才有）
+  function maxPicksBox(cur){
+    let v = cur == null ? null : Number(cur);
+    const items = [[null, T("poll.maxNone")], ...[...new Set([2, 3, 4, 5].concat(v || []))].sort((a, b)=> a - b).map((n)=> [n, String(n)])];
+    const el = h("div", { class: "p-subset", hidden: "" }, h("p", { class: "p-subset-t", text: T("poll.maxPicks") }),
+      chipRow("p-maxpicks", T("poll.maxPicks"), items, v, (x)=>{ v = x == null ? null : Number(x); }));
+    return { el, value: ()=> v };
+  }
+  // 提早定案：有一個選項的票數到了就直接結束（0＝過半數）
+  function thresholdBox(cur, extra){
+    let v = cur == null ? null : Number(cur);
+    const hint = h("p", { class: "p-sub", "aria-live": "polite" });
+    const paint = ()=>{ hint.textContent = (v == null ? T("poll.thrNoneHint") : v === 0 ? T("poll.thrMajorityHint") : T("poll.thrNHint", { n: v })) + (v != null && extra ? "\n" + extra : ""); };
+    const ns = [...new Set([2, 3, 5].concat(v || []))].sort((a, b)=> a - b);
+    const el = h("div", { class: "p-field" }, h("label", { text: T("poll.threshold") }),
+      chipRow("p-thr", T("poll.threshold"), [[null, T("poll.thrNone")], ["majority", T("poll.thrMajority")], ...ns.map((n)=> [n, T("poll.thrN", { n })])], v === 0 ? "majority" : v,
+        (x)=>{ v = x == null ? null : x === "majority" ? 0 : Number(x); paint(); }), hint);
+    paint();
+    return { el, value: ()=> v };
+  }
+  // 誰可以投：所有人，或指定的人（只列有帳號的成員）。picked＝一開始選了誰（null＝所有人）；locked＝投過票、不能拿掉的人
+  function whoBox(gid, picked, locked){
+    let who = picked ? "some" : "all", people = null;
+    const on = new Set(picked || []);
+    const list = h("div", { class: "p-who-list", role: "group", "aria-label": T("poll.whoPick"), hidden: "" });
+    const hint = h("p", { class: "p-sub", "aria-live": "polite" });
+    const el = h("div", { class: "p-field" }, h("label", { text: T("poll.who") }),
+      chipRow("p-who", T("poll.who"), [["all", T("poll.whoAll")], ["some", T("poll.whoSome")]], who, (v)=>{ who = v; paint(); }), list, hint);
+    function paint(){
+      list.hidden = who !== "some";
+      hint.classList.toggle("is-bad", who === "some" && !!people && !on.size);
+      hint.textContent = who !== "some" ? T("poll.whoAllHint") : !people ? T("poll.whoLoading") : !on.size ? T("poll.whoNone") : T("poll.whoN", { n: on.size }) + (people.some((m)=> locked && locked.has(m.id)) ? "\n" + T("poll.whoLocked") : "");
+    }
+    sb.from("members").select("id, name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null).then(({ data })=>{
+      if(!data) return;
+      people = data.filter((m)=> m.user_id).map((m)=> ({ id: m.id, name: m.nickname || m.name, avatar: m.avatar_url }));
+      const ids = new Set(people.map((m)=> m.id));
+      if(picked) on.forEach((id)=>{ if(!ids.has(id)) on.delete(id); }); else ids.forEach((id)=> on.add(id));
+      list.replaceChildren(...people.map((m)=>{
+        const b = h("button", { type: "button", class: "p-who-b", "aria-pressed": String(on.has(m.id)), "data-m": m.id }, avatar(m, "sm"), h("span", { text: m.name }));
+        if(locked && locked.has(m.id)) b.disabled = true;
+        b.addEventListener("click", ()=>{ if(on.has(m.id)) on.delete(m.id); else on.add(m.id); b.setAttribute("aria-pressed", String(on.has(m.id))); paint(); });
+        return b;
+      }));
+      paint();
+    }, ()=>{});
+    paint();
+    return { el, bad: ()=> who === "some" && !on.size, focus: ()=> list.querySelector("button:not(:disabled)")?.focus(),
+      // undefined＝名單還沒讀到，不要動；null＝所有人
+      value: ()=> who !== "some" ? null : !people ? undefined : on.size < people.length ? [...on] : null };
+  }
+  function remindSwitch(id, on){
+    const inp = h("input", { type: "checkbox", id, role: "switch" }); inp.checked = !!on;
+    return h("label", { class: "p-switch", for: id },
+      h("span", { class: "p-switch-t" }, h("span", { class: "p-switch-name", text: T("poll.optRemind") }), h("span", { class: "p-switch-hint", text: T("poll.optRemindHint") })), inp);
+  }
+
   // 發起人改名稱和設定：複選（一般投票才有）、盲投、匿名（開了就不能關）、截止時間
   function editPoll(d){
     const plain = (d.kind === "choice" || d.kind === "place") && !d.ranked && !d.swipe && !d.bracket && !d.score && !d.points;
@@ -1060,6 +1124,13 @@
     const multi = plain ? sw("peMulti", "poll.optMulti", "poll.optMultiHint", d.multi) : null;
     const blind = sw("peBlind", "poll.optBlind", "poll.optBlindHint", d.blind);
     const anon = sw("peAnon", "poll.optAnon", d.anonymous ? "poll.anonLocked" : "poll.optAnonHint", d.anonymous, d.anonymous);
+    const maxPick = plain ? maxPicksBox(d.max_picks) : null;
+    const canThr = d.kind === "date" || d.kind === "yesno" || plain || d.swipe;
+    const thr = canThr ? thresholdBox(d.threshold, (d.voters || []).length ? T("poll.thrEditHint") : "") : null;
+    const voters = whoBox(d.group_id, d.limited ? d.eligible : null, new Set(d.voters || []));
+    const unit = d.kind === "number" ? h("input", { id: "peUnit", type: "text", maxlength: "12", autocomplete: "off", placeholder: T("poll.unitPh"), value: d.unit || "" }) : null;
+    const remind = remindSwitch("peRemind", d.closes_at ? d.remind_before : true);
+    const remindBox = h("div", { class: "sbs-list p-switches p-remind-box" }, remind);
     // 截止：跟發起時一樣的選法；原本有截止時間就停在「自訂」那天那時
     const picker = closePicker(d.closes_at ? new Date(d.closes_at) : null);
     const err = h("p", { class: "g-err", role: "alert" });
@@ -1068,27 +1139,41 @@
     const form = h("form", { class: "p-edit-form", novalidate: "" },
       h("p", { class: "p-duel-step", id: "peHead", text: T("poll.editTitle") }),
       h("div", { class: "p-field" }, h("label", { for: "peTitle", text: T("poll.question") }), title),
-      h("div", { class: "sbs-list p-switches" }, multi, blind, anon),
-      h("div", { class: "p-field" }, h("label", { text: T("poll.closeLabel") }), picker.el, picker.custom), err,
+      unit ? h("div", { class: "p-field" }, h("label", { for: "peUnit", text: T("poll.unit") }), unit) : null,
+      h("div", null, h("div", { class: "sbs-list p-switches" }, multi, blind, anon), maxPick && maxPick.el),
+      thr && thr.el, voters.el,
+      h("div", { class: "p-field" }, h("label", { text: T("poll.closeLabel") }), picker.el, picker.custom, remindBox), err,
       h("div", { class: "p-edit-acts" }, cancel, go));
+    const paintEdit = ()=>{ if(maxPick) maxPick.el.hidden = !multi.querySelector("input").checked; remindBox.hidden = !picker.at(); };
+    if(multi) multi.querySelector("input").addEventListener("change", paintEdit);
+    picker.onChange(paintEdit); paintEdit();
     const dlg = h("dialog", { class: "p-duel p-edit-dlg", "aria-labelledby": "peHead" }, form);
     cancel.addEventListener("click", ()=> dlg.close());
     dlg.addEventListener("close", ()=> dlg.remove());
     form.addEventListener("input", ()=>{ err.textContent = ""; });
+    form.addEventListener("click", (e)=>{ if(e.target.closest(".p-close, .p-who-b")) err.textContent = ""; });
     form.addEventListener("submit", async (e)=>{
       e.preventDefault();
       const q = title.value.trim();
       if(!q){ err.textContent = T("poll.needTitle"); title.focus(); return; }
-      if(picker.kind() === "custom" && !picker.valid()){ err.textContent = T("poll.closeTooSoon"); picker.focus(); return; }
+      // 截止時間沒動就不送：改個題目不該讓「截止前提醒」再發一次，快截止時也還能改別的
+      const sameClose = !!d.closes_at && picker.kind() === "custom" && !!picker.at() && Math.floor(picker.at() / 6e4) === Math.floor(Date.parse(d.closes_at) / 6e4);
+      if(!sameClose && picker.kind() === "custom" && !picker.valid()){ err.textContent = T("poll.closeTooSoon"); picker.focus(); return; }
+      if(voters.bad()){ err.textContent = T("poll.whoNone"); voters.focus(); return; }
       const close = picker.at();
+      const more = { remind: !!close && remind.querySelector("input").checked };
+      if(thr) more.threshold = thr.value();
+      if(maxPick) more.max_picks = multi.querySelector("input").checked ? maxPick.value() : null;
+      if(unit) more.unit = unit.value.trim();
+      if(voters.value() !== undefined) more.voters = voters.value();
       go.disabled = true;
       let res;
       try{ res = await sb.rpc("edit_poll", { p_poll: P.id, p_title: q, p_multi: multi ? multi.querySelector("input").checked : null,
-        p_blind: blind.querySelector("input").checked, p_anonymous: anon.querySelector("input").checked, p_closes_at: close ? close.toISOString() : null, p_set_close: true }); }catch(x){ res = { error: x }; }
+        p_blind: blind.querySelector("input").checked, p_anonymous: anon.querySelector("input").checked, p_closes_at: close ? close.toISOString() : null, p_set_close: !sameClose, p_more: more }); }catch(x){ res = { error: x }; }
       go.disabled = false;
       const code = res.error ? "" : res.data;
       if(code !== "OK"){
-        err.textContent = T(code === "MULTI_TAKEN" ? "poll.editMultiTaken" : code === "ANON_LOCKED" ? "poll.anonLocked" : code === "BAD_CLOSE" ? "poll.closeTooSoon" : code === "CLOSED" ? "poll.closedNow" : "poll.saveFailed");
+        err.textContent = T(code === "MULTI_TAKEN" ? "poll.editMultiTaken" : code === "MAX_TAKEN" ? "poll.editMaxTaken" : code === "VOTER_VOTED" ? "poll.editVoterVoted" : code === "BAD_VOTERS" ? "poll.whoNone" : code === "ANON_LOCKED" ? "poll.anonLocked" : code === "BAD_CLOSE" ? "poll.closeTooSoon" : code === "CLOSED" ? "poll.closedNow" : "poll.saveFailed");
         return;
       }
       dlg.close();
@@ -1140,7 +1225,7 @@
     setTitle("poll.newTitle");
     $("back").href = "/group/index.html";
     main.setAttribute("aria-busy", "false");
-    const S = { kind: KINDS.includes(qs.get("kind")) ? qs.get("kind") : "choice", close: "none", mode: "plain", uploads: new Set(), thr: null, maxPicks: null, who: "all", voters: new Set(), people: [] };
+    const S = { kind: KINDS.includes(qs.get("kind")) ? qs.get("kind") : "choice", close: "none", mode: "plain", uploads: new Set() };
     const err = h("p", { class: "g-err p-form-err", role: "alert" });
 
     // 種類：下拉選單（按鈕顯示目前的種類，點開列出全部）
@@ -1271,48 +1356,14 @@
     }
     modeChips.addEventListener("click", (e)=>{ const b = e.target.closest(".p-mode"); if(!b) return; S.mode = b.dataset.m; paintMode(); });
     // 複選：每人最多選幾個
-    const chipRow = (cls, label, items, cur, onPick)=>{
-      const row = h("div", { class: "p-closes " + cls, role: "radiogroup", "aria-label": label },
-        items.map(([v, text])=> h("button", { type: "button", role: "radio", class: "p-close", "data-v": v == null ? "" : String(v), "aria-checked": String(v === cur), text })));
-      row.addEventListener("click", (e)=>{ const b = e.target.closest(".p-close"); if(!b) return; const v = b.dataset.v === "" ? null : b.dataset.v; row.querySelectorAll(".p-close").forEach((x)=> x.setAttribute("aria-checked", String(x === b))); onPick(v); });
-      return row;
-    };
-    const maxBox = h("div", { class: "p-subset", hidden: "" }, h("p", { class: "p-subset-t", text: T("poll.maxPicks") }),
-      chipRow("p-maxpicks", T("poll.maxPicks"), [[null, T("poll.maxNone")], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], null, (v)=>{ S.maxPicks = v == null ? null : Number(v); }));
+    const maxPick = maxPicksBox(null), maxBox = maxPick.el;
     multi.querySelector("input").addEventListener("change", ()=> paintKind());
     // 提早定案：有一個選項的票數到了就直接結束
-    const thrHint = h("p", { class: "p-sub", "aria-live": "polite" });
-    const thrBox = h("div", { class: "p-field" }, h("label", { text: T("poll.threshold") }),
-      chipRow("p-thr", T("poll.threshold"), [[null, T("poll.thrNone")], ["majority", T("poll.thrMajority")], [2, T("poll.thrN", { n: 2 })], [3, T("poll.thrN", { n: 3 })], [5, T("poll.thrN", { n: 5 })]], null,
-        (v)=>{ S.thr = v == null ? null : v === "majority" ? 0 : Number(v); paintThr(); }), thrHint);
-    function paintThr(){ thrHint.textContent = S.thr == null ? T("poll.thrNoneHint") : S.thr === 0 ? T("poll.thrMajorityHint") : T("poll.thrNHint", { n: S.thr }); }
-    // 誰可以投：所有人，或指定的人（只列有帳號的成員）
-    const whoList = h("div", { class: "p-who-list", role: "group", "aria-label": T("poll.whoPick"), hidden: "" });
-    const whoHint = h("p", { class: "p-sub", "aria-live": "polite" });
-    const whoBox = h("div", { class: "p-field" }, h("label", { text: T("poll.who") }),
-      chipRow("p-who", T("poll.who"), [["all", T("poll.whoAll")], ["some", T("poll.whoSome")]], "all", (v)=>{ S.who = v; paintWho(); }), whoList, whoHint);
-    function paintWho(){
-      whoList.hidden = S.who !== "some";
-      if(S.who === "some" && !whoList.children.length){
-        whoList.replaceChildren(...S.people.map((m)=>{
-          const b = h("button", { type: "button", class: "p-who-b", "aria-pressed": String(S.voters.has(m.id)), "data-m": m.id }, avatar(m, "sm"), h("span", { text: m.name }));
-          b.addEventListener("click", ()=>{ if(S.voters.has(m.id)) S.voters.delete(m.id); else S.voters.add(m.id); b.setAttribute("aria-pressed", String(S.voters.has(m.id))); paintWho(); });
-          return b;
-        }));
-      }
-      whoHint.classList.toggle("is-bad", S.who === "some" && !S.voters.size);
-      whoHint.textContent = S.who !== "some" ? T("poll.whoAllHint") : !S.people.length ? T("poll.whoLoading") : S.voters.size ? T("poll.whoN", { n: S.voters.size }) : T("poll.whoNone");
-    }
-    sb.from("members").select("id, name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null).then(({ data })=>{
-      S.people = (data || []).filter((m)=> m.user_id).map((m)=> ({ id: m.id, name: m.nickname || m.name, avatar: m.avatar_url }));
-      S.voters = new Set(S.people.map((m)=> m.id));
-      whoList.replaceChildren(); paintWho();
-    }, ()=>{});
+    const thr = thresholdBox(null), thrBox = thr.el;
+    const voters = whoBox(gid, null, null);
     // 截止：常用的幾個，或「自訂」一個日期＋一個時間
     const picker = closePicker(null);
-    const remind = h("label", { class: "p-switch", for: "pRemind" },
-      h("span", { class: "p-switch-t" }, h("span", { class: "p-switch-name", text: T("poll.optRemind") }), h("span", { class: "p-switch-hint", text: T("poll.optRemindHint") })),
-      h("input", { type: "checkbox", id: "pRemind", role: "switch", checked: "" }));
+    const remind = remindSwitch("pRemind", true);
     const remindBox = h("div", { class: "sbs-list p-switches p-remind-box", hidden: "" }, remind);
     const closeChips = picker.el, customBox = picker.custom;
     const closeHint = h("p", { class: "p-sub", "aria-live": "polite" });
@@ -1324,7 +1375,7 @@
       optBox, dateBox, ynBox, numBox, modeBox,
       h("div", { class: "p-field" }, h("label", { for: "pNote", text: T("poll.note") }), note),
       h("div", { class: "p-field" }, h("label", { text: T("poll.settings") }), h("div", { class: "sbs-list p-switches" }, multi, veto, allowAdd, blind, anon), maxBox),
-      thrBox, whoBox,
+      thrBox, voters.el,
       h("div", { class: "p-field" }, h("label", { text: T("poll.closeLabel") }), closeChips, customBox, closeHint, remindBox),
       err, go);
     main.replaceChildren(form);
@@ -1539,7 +1590,7 @@
         : blindOn ? T("poll.closeNoneBlind") : T("poll.closeNoneHint");
     }
     picker.onChange(paintClose);    blind.querySelector("input").addEventListener("change", paintClose);
-    paintKind(); paintMode(); paintClose(); paintThr(); paintWho();
+    paintKind(); paintMode(); paintClose();
     // 從活動表單「日期／地點還沒定？」來的：問題先填好
     if(qs.get("title")) title.value = qs.get("title").slice(0, 120);
     form.addEventListener("input", ()=>{ err.textContent = ""; });
@@ -1578,7 +1629,7 @@
       }
       const at = picker.at();
       if(picker.kind() === "custom" && !picker.valid()){ err.textContent = T("poll.closeTooSoon"); picker.focus(); return; }
-      if(S.who === "some" && !S.voters.size){ err.textContent = T("poll.whoNone"); whoList.querySelector("button")?.focus(); return; }
+      if(voters.bad()){ err.textContent = T("poll.whoNone"); voters.focus(); return; }
       const opt = S.kind === "choice" || S.kind === "place", plain = opt && S.mode === "plain";
       const label = go.textContent;
       go.disabled = true; go.textContent = T("poll.creating");
@@ -1590,9 +1641,9 @@
         p_ranked: opt && S.mode === "ranked", p_swipe: opt && S.mode === "swipe", p_bracket: opt && S.mode === "bracket",
         p_veto: plain && veto.querySelector("input").checked,
         p_score: opt && S.mode === "score", p_points: opt && S.mode === "points",
-        p_threshold: thrBox.hidden ? null : S.thr,
-        p_voters: S.who === "some" && S.voters.size < S.people.length ? [...S.voters] : null,
-        p_max_picks: plain && multi.querySelector("input").checked ? S.maxPicks : null,
+        p_threshold: thrBox.hidden ? null : thr.value(),
+        p_voters: voters.value() || null,
+        p_max_picks: plain && multi.querySelector("input").checked ? maxPick.value() : null,
         p_remind: !!at && remind.querySelector("input").checked,
         p_unit: S.kind === "number" ? unit.value.trim() || null : null,
         p_abstain: S.kind === "yesno" && abstainSw.querySelector("input").checked });

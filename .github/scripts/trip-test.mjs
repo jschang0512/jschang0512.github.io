@@ -704,10 +704,14 @@ function pollEngine(me = 'm1') {
       db.vote(p.id, db.me, vs.map((x) => [x.o, x.v, p.kind === 'number' ? x.n : null])); return 'OK'; },
     remind_poll: (b) => { db.calls.push(['remind', b]); return elig(db.polls.find((x) => x.id === b.p_poll)).filter((m) => m !== db.me && !voters(b.p_poll).includes(m)).length; },
     edit_poll: (b) => { db.calls.push(['edit', b]); const p = db.polls.find((x) => x.id === b.p_poll); if (!p) return 'GONE'; if (p.created_by !== db.me) return 'FORBIDDEN'; if (!isOpen(p)) return 'CLOSED';
-      const multi = p.kind !== 'date' && !p.ranked && !p.swipe && !p.bracket && (b.p_multi ?? p.multi);
+      const m = b.p_more || {}, had = elig(p); const multi = p.kind !== 'date' && !p.ranked && !p.swipe && !p.bracket && (b.p_multi ?? p.multi);
       if (p.multi && !multi) { const n = {}; db.votes.filter((v) => v.poll_id === p.id).forEach((v) => { n[v.member_id] = (n[v.member_id] || 0) + 1; }); if (Object.values(n).some((x) => x > 1)) return 'MULTI_TAKEN'; }
       if (p.anonymous && b.p_anonymous === false) return 'ANON_LOCKED';
       if (b.p_set_close && b.p_closes_at && Date.parse(b.p_closes_at) <= Date.now() + 60e3) return 'BAD_CLOSE';
+      const max = multi ? ('max_picks' in m ? m.max_picks : p.max_picks) : null, cnt = {}; db.votes.filter((v) => v.poll_id === p.id).forEach((v) => { cnt[v.member_id] = (cnt[v.member_id] || 0) + 1; });
+      if (max && Object.values(cnt).some((x) => x > max)) return 'MAX_TAKEN';
+      const vo = 'voters' in m ? m.voters : p.voter_ids; if (vo && had.some((e) => !vo.includes(e) && cnt[e])) return 'VOTER_VOTED';
+      Object.assign(p, { max_picks: max, voter_ids: vo, threshold: 'threshold' in m ? m.threshold : p.threshold, unit: 'unit' in m ? m.unit || null : p.unit, remind_before: 'remind' in m ? m.remind : p.remind_before });
       Object.assign(p, { title: b.p_title.trim(), multi, blind: b.p_blind ?? p.blind, anonymous: p.anonymous || !!b.p_anonymous, closes_at: b.p_set_close ? b.p_closes_at : p.closes_at }); return 'OK'; },
     close_poll: (b) => { db.polls.find((x) => x.id === b.p_poll).closed_at = new Date().toISOString(); return 'OK'; },
     delete_poll: (b) => { db.polls = db.polls.filter((x) => x.id !== b.p_poll); return 'OK'; },
@@ -1287,6 +1291,48 @@ await test('polls: the starter edits the title and settings; anonymous cannot be
     await p.waitForSelector('.p-opt', { timeout: 15000 });
     ok(!(await p.$('.p-edit')), 'others cannot edit');
   } finally { await p.context().close(); db.me = 'm1'; }
+});
+
+await test('polls: the starter edits the early end, who can vote, the pick limit, the reminder and the unit', async () => {
+  const server = pollServer(), db = server.db;
+  const base = { p_group_id: 'g1', p_note: null, p_blind: false, p_anonymous: false, p_allow_add: false, p_closes_at: null };
+  const pid = db.rpc.create_poll({ ...base, p_kind: 'choice', p_title: '買什麼', p_multi: true, p_options: ['A', 'B', 'C'], p_voters: ['m1', 'm2'], p_max_picks: 4 });
+  const oo = db.options.filter((x) => x.poll_id === pid).map((x) => x.id);
+  db.vote(pid, 'm2', oo.map((o) => [o, 1]));
+  const p = await openStubbed('/group/poll.html?id=' + pid, true, server, { signedIn: true });
+  const dlg = '.p-edit-dlg ', open = async () => { await p.click('.p-owner .p-edit'); await p.waitForSelector(dlg + '.p-who-b', { state: 'attached' }); };
+  const save = () => p.click(dlg + 'button[type=submit]'), shut = () => p.waitForFunction(() => !document.querySelector('.p-edit-dlg'), null, { timeout: 5000 });
+  const err = (re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('.p-edit-dlg .g-err')?.textContent || ''), re, { timeout: 5000 });
+  try {
+    await p.waitForSelector('.p-owner .p-edit', { timeout: 15000 });
+    await open();
+    const st = await p.evaluate(() => ({ max: document.querySelector('.p-edit-dlg .p-maxpicks [aria-checked="true"]').dataset.v, thr: document.querySelector('.p-edit-dlg .p-thr [aria-checked="true"]').dataset.v, who: document.querySelector('.p-edit-dlg .p-who [aria-checked="true"]').dataset.v, on: [...document.querySelectorAll('.p-edit-dlg .p-who-b')].map((b) => b.dataset.m + b.getAttribute('aria-pressed') + b.disabled).join() }));
+    ok(st.max === '4' && st.thr === '' && st.who === 'some' && st.on === 'm1truefalse,m2truetrue,m3falsefalse', 'starts from the poll, and a voter is locked: ' + JSON.stringify(st));
+    ok(!(await p.isVisible(dlg + 'label[for="peRemind"]')), 'no reminder without a deadline');
+    await p.click(dlg + '.p-maxpicks .p-close[data-v="2"]'); await save(); await err('超過這個上限');
+    await p.click(dlg + '.p-maxpicks .p-close[data-v="3"]');
+    ok((await p.textContent(dlg + '.g-err')) === '', 'the error clears on a new choice');
+    await p.click(dlg + '.p-thr .p-close[data-v="3"]');
+    ok(/直接結束並公布/.test(await p.textContent(dlg + '.p-thr + .p-sub')), 'warns that saving can end the poll');
+    await p.click(dlg + '.p-who-b[data-m="m1"]'); await p.click(dlg + '.p-who-b[data-m="m3"]');
+    await p.click(dlg + '.p-close[data-k="3d"]');
+    ok(await p.isChecked('#peRemind'), 'reminder shows once there is a deadline');
+    if (process.env.SHOT_DIR) { await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); document.querySelector('.p-edit-dlg').scrollTop = 0; }); await p.setViewportSize({ width: 375, height: 1500 }); await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT_DIR + '/edit-more.png' }); await p.evaluate(() => document.documentElement.removeAttribute('data-theme')); }
+    await save(); await shut();
+    const x = db.polls.find((y) => y.id === pid);
+    ok(x.max_picks === 3 && x.threshold === 3 && JSON.stringify(x.voter_ids) === '["m2","m3"]' && x.remind_before && x.closes_at, 'saved: ' + JSON.stringify(x));
+    await open(); await p.fill('#peTitle', '要買什麼'); await save(); await shut();
+    const last = db.calls.filter((c) => c[0] === 'edit').pop()[1];
+    ok(last.p_set_close === false && last.p_more.remind === true, 'an untouched deadline is not sent again: ' + JSON.stringify(last));
+    const nid = db.rpc.create_poll({ ...base, p_kind: 'number', p_title: '預算', p_multi: false, p_options: [], p_unit: '元' });
+    await p.goto(BASE + '/group/poll.html?id=' + nid, { waitUntil: 'load' });
+    await p.waitForSelector('.p-owner .p-edit', { timeout: 15000 });
+    await open();
+    ok((await p.inputValue('#peUnit')) === '元' && !(await p.$(dlg + '.p-thr')) && !(await p.$(dlg + '.p-maxpicks')), 'a number poll only offers its own settings');
+    await p.fill('#peUnit', '美元'); await save(); await shut();
+    await p.waitForFunction(() => document.querySelector('.p-num-u')?.textContent === '美元', null, { timeout: 5000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
 });
 
 await test('polls: a yes/no poll with abstain ends as soon as a majority agrees; the home row says it passed', async () => {

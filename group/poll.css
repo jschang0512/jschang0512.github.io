@@ -561,6 +561,8 @@ html body .p-who-b{ display:inline-flex; align-items:center; gap:8px; min-height
   background:var(--card); box-shadow:none; color:var(--ink-soft); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
 html body .p-who-b[aria-pressed="true"]{ border-color:var(--p-acc); background:color-mix(in srgb, var(--p-acc) 9%, var(--card)); color:var(--ink); }
 html body .p-who-b[aria-pressed="false"] .p-av{ filter:grayscale(1); opacity:.5; }
+.p-edit-form .p-sub{ white-space:pre-line; }
+html body .p-who-b:disabled{ cursor:default; opacity:.75; }
 html body .p-who-b:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
 /* 是／否的預覽 */
 .p-yn-preview{ display:flex; gap:8px; margin-bottom:10px; }
