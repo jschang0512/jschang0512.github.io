@@ -2,7 +2,7 @@
 .mm-hero{ padding:4px 4px 16px; }
 .mm-q{ margin:8px 0 4px; font-size:28px; font-weight:800; line-height:1.25; overflow-wrap:anywhere; }
 .mm-when{ margin:0; font-size:14.5px; color:var(--ink-soft); }
-.mm-open{ display:inline-block; margin-top:8px; padding:4px 0; color:var(--p-acc); font-size:14px; font-weight:700; text-decoration:none; }
+.mm-open{ display:inline-block; margin-top:8px; padding:4px 0; color:var(--g-acc-ink); font-size:14px; font-weight:700; text-decoration:none; }
 .mm-open:focus-visible, .m-page summary:focus-visible, .mm-exp a:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; border-radius:8px; }
 .mm-total{ display:grid; gap:4px; padding:18px; }
 .mm-k{ font-size:13.5px; line-height:1.5; color:var(--ink-soft); }
@@ -45,5 +45,5 @@ html body .mm-exp .sbs-btn{ flex:none; margin:0; }
 .mm-cats > li{ display:grid; gap:7px; padding:12px 16px; }
 .mm-note{ margin:0 4px 10px; font-size:13px; line-height:1.5; color:var(--ink-soft); }
 .mm-manage{ margin-top:24px; }
-.mm-manage > summary{ cursor:pointer; }
+html body .mm-manage > summary.sbs-label{ cursor:pointer; padding-top:8px; padding-bottom:8px; }
 .mm-h3{ margin:14px 4px 8px; font-size:14px; font-weight:700; }

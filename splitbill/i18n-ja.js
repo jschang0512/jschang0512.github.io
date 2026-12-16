@@ -1476,6 +1476,8 @@ I18N["ja"] = {
     "members.admin": "管理者",
     "members.unregistered": "未登録",
     "members.settled": "貸し借りなし",
+    "members.balFail": "金額を読み込めません",
+    "group.loadFailed": "読み込めませんでした。接続を確認してもう一度お試しください。",
     "members.owed": "受け取り {amount}",
     "members.owes": "支払い {amount}",
     "members.events": "イベント参加 {n} 回",

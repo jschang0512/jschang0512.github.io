@@ -35,7 +35,7 @@
   }
 
   async function start(){
-    if(!window.supabase){ fail("poll.loadFailed"); return; }
+    if(!window.supabase){ fail("group.loadFailed"); return; }
     sb = window.supabase.createClient(SB_URL, SB_KEY);
     const { data } = await sb.auth.getSession();
     if(!data || !data.session){
@@ -46,7 +46,7 @@
   }
   async function load(){
     const { data, error } = await sb.rpc("trip_memory", { p_slug: slug });
-    if(error){ if(D) say(T("poll.loadFailed")); else fail("poll.loadFailed"); return; }
+    if(error){ if(D) say(T("group.loadFailed")); else fail("group.loadFailed"); return; }
     if(!data){ fail("mem.none"); return; }
     D = data;
     main.setAttribute("aria-busy", "false");
@@ -152,5 +152,5 @@
   }
 
   document.addEventListener("splitbill-lang-changed", ()=>{ if(D) render(); });
-  start().catch(()=> fail("poll.loadFailed"));
+  start().catch(()=> fail("group.loadFailed"));
 })();

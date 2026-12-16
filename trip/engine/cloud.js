@@ -204,6 +204,25 @@
     }catch(e){}
     return null;
   }
+  /* 登入超過一小時就過期，這一頁平常沒有載 supabase-js，要自己換新的；不換的話「大家一起帶」和聯絡方式會不見。
+     最多等 4 秒：換不到（沒網路、真的登出了）就當訪客看 */
+  let renewing = null;
+  function renew(){
+    const tk = token();
+    if(tk || !signedIn()) return Promise.resolve(tk);
+    if(!renewing){
+      const job = (async ()=>{
+        if(!window.supabase) await new Promise((ok, no)=>{ const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+        const sbc = cloud.sb || (cloud.sb = window.supabase.createClient(SB_URL, SB_KEY));
+        const { data: { session } } = await sbc.auth.getSession();
+        return session && session.access_token || null;
+      })().catch(()=> null);
+      renewing = Promise.race([job, new Promise((r)=> setTimeout(r, 4000, null))]);
+      job.finally(()=>{ renewing = null; });
+    }
+    return renewing;
+  }
+  window.TRIP_RENEW = renew;
   async function rpc(name, args, tk){
     const headers = { apikey: SB_KEY, "Content-Type": "application/json" };
     if(tk) headers.Authorization = "Bearer " + tk;
@@ -213,7 +232,7 @@
     return res.json();
   }
   async function fetchTrip(tk){
-    const rows = await rpc("get_trip", { p_slug: slug }, tk === undefined ? token() : tk);
+    const rows = await rpc("get_trip", { p_slug: slug }, tk === undefined ? await renew() : tk);
     return rows && rows[0] || null;
   }
   cloud.fetchTrip = fetchTrip;
@@ -297,7 +316,7 @@
     }
     pendingRefresh = null;
     try{
-      const rec = await fetchTrip(token());
+      const rec = await fetchTrip();
       if(!rec) return;
       saveCache(rec);
       const name = who || rec.updated_by_name || "";

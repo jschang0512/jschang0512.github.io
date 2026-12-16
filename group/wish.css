@@ -7,14 +7,14 @@ html body .w-form input{ width:100%; min-width:0; min-height:44px; margin:0; pad
 html body .w-form input:focus-visible{ outline:2px solid var(--p-acc); outline-offset:1px; }
 .w-form .g-err:empty, .w-picked[hidden], .w-form .p-geo:empty{ display:none; }
 .w-picked{ display:flex; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--ink-soft); }
-.w-picked .sb-ico{ flex:none; color:var(--p-acc); }
+.w-picked .sb-ico{ flex:none; color:var(--g-acc-ink); }
 .w-chips{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
 .w-form .w-chips{ margin:2px 0 4px; }
 html body .w-chip{ min-height:36px; width:auto; margin:0; padding:0 14px; border:1px solid var(--card-border); border-radius:999px; background:var(--card); box-shadow:none; color:var(--ink); font:inherit; font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; }
-html body .w-chip[aria-pressed="true"], html body .w-chip[aria-checked="true"]{ border-color:var(--p-acc); background:color-mix(in srgb, var(--p-acc) 12%, var(--card)); color:var(--p-acc); }
+html body .w-chip[aria-pressed="true"], html body .w-chip[aria-checked="true"]{ border-color:var(--p-acc); background:color-mix(in srgb, var(--p-acc) 12%, var(--card)); color:var(--g-acc-ink); }
 html body .w-chip:focus-visible, html body .w-want:focus-visible, html body .w-topoll:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
 .w-last{ display:flex; align-items:center; gap:8px; margin:0 0 14px; padding:10px 14px; border-radius:14px; background:color-mix(in srgb, var(--p-acc) 9%, var(--card)); font-size:14px; line-height:1.45; }
-.w-last .sb-ico{ flex:none; color:var(--p-acc); }
+.w-last .sb-ico{ flex:none; color:var(--g-acc-ink); }
 .w-row + .w-row{ border-top:1px solid var(--line); }
 .w-main{ display:flex; align-items:center; gap:12px; min-height:64px; padding:8px 6px 8px 14px; box-sizing:border-box; }
 .w-row.is-done .w-main{ padding-right:14px; }
@@ -28,7 +28,7 @@ html body .w-want{ flex:none; display:inline-flex; align-items:center; gap:6px; 
 html body .w-want[aria-pressed="true"]{ border-color:var(--p-acc); background:var(--p-acc); color:var(--btn-primary-fg, #fff); }
 .w-main .g-more{ position:static; transform:none; flex:none; }
 html body .w-menu .sbs-btn{ margin:0; text-decoration:none; }
-html body .w-topoll{ display:flex; align-items:center; gap:6px; width:auto; margin:10px 0 0 auto; padding:8px; border:0; background:none; box-shadow:none; color:var(--p-acc); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+html body .w-topoll{ display:flex; align-items:center; gap:6px; width:auto; margin:10px 0 0 auto; padding:8px; border:0; background:none; box-shadow:none; color:var(--g-acc-ink); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
 .w-done{ margin-top:22px; }
 .w-done > summary{ cursor:pointer; }
 /* 自訂類別 */

@@ -28,7 +28,7 @@
   const mapUrl = (w)=> "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(w.lat != null ? w.name + " " + (w.address || w.lat + "," + w.lng) : w.name);
 
   async function start(){
-    if(!window.supabase){ fail("poll.loadFailed"); return; }
+    if(!window.supabase){ fail("group.loadFailed"); return; }
     sb = window.supabase.createClient(SB_URL, SB_KEY);
     const { data } = await sb.auth.getSession();
     if(!data || !data.session){
@@ -38,7 +38,7 @@
     W.gid = qs.get("g");
     if(!W.gid || !UUID.test(W.gid)) W.gid = (await sb.rpc("my_group_id")).data;
     if(!W.gid){ fail("poll.noGroup"); return; }
-    if(!(await load())){ fail("poll.loadFailed"); return; }
+    if(!(await load())){ fail("group.loadFailed"); return; }
     if(qs.get("draw") && open().length > 1) drawDialog();
   }
   async function load(){
@@ -310,5 +310,5 @@
 
   document.addEventListener("splitbill-lang-changed", ()=>{ if(W.d) render(); });
   document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible" && W.d && !document.querySelector("dialog[open]")) load(); });
-  start().catch(()=> fail("poll.loadFailed"));
+  start().catch(()=> fail("group.loadFailed"));
 })();

@@ -126,6 +126,13 @@
   function place(el, btn){
     const r = btn.getBoundingClientRect();
     const w = el.offsetWidth, gutter = 12;
+    // 群組首頁的電腦版：她下面是成員那一排，左邊是空的，泡泡就放左邊
+    if(document.getElementById("crew") && innerWidth >= 900 && r.left - w - 12 > 150){
+      el.classList.add("is-side");
+      el.style.left = (r.left - w - 12 + scrollX) + "px";
+      el.style.top = (r.top + r.height / 2 - el.offsetHeight / 2 + scrollY) + "px";
+      return;
+    }
     const cx = r.left + r.width / 2;
     const left = Math.max(gutter, Math.min(innerWidth - w - gutter, cx - w / 2));
     el.style.left = (left + scrollX) + "px";

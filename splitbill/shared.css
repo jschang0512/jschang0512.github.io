@@ -5785,6 +5785,8 @@ html body .sb-pai-bubble::before{
   background:linear-gradient(var(--card), var(--card)) var(--bg-canvas, #fff); border-left:1px solid var(--card-border, var(--line)); border-top:1px solid var(--card-border, var(--line));
   transform:rotate(45deg);
 }
+html body .sb-pai-bubble.is-side{ transform-origin:100% 50%; }
+html body .sb-pai-bubble.is-side::before{ top:calc(50% - 6px); left:auto; right:-6px; transform:rotate(135deg); }
 html body .sb-pai-bubble p{ margin:0; font-size:14px; font-weight:600; line-height:1.45; }
 html body .sb-pai-bubble-act{
   flex:none; min-height:32px; padding:0 12px; border:0; border-radius:10px; white-space:nowrap; cursor:pointer;

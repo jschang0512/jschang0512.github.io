@@ -91,7 +91,7 @@
 
   /* ---------- 開始 ---------- */
   async function start(){
-    if(!window.supabase){ fail("poll.loadFailed"); return; }
+    if(!window.supabase){ fail("group.loadFailed"); return; }
     sb = window.supabase.createClient(SB_URL, SB_KEY);
     window.sb = sb;
     const { data } = await sb.auth.getSession();
@@ -104,7 +104,7 @@
     const r = await sb.rpc("my_group_id");
     gid = r.data;
     if(!gid){ fail("poll.noGroup"); return; }
-    if(!(await load())){ fail("poll.loadFailed"); return; }
+    if(!(await load())){ fail("group.loadFailed"); return; }
     // 從認領通知點進來：打開那位還沒註冊的成員
     const want = new URLSearchParams(location.search).get("claim");
     if(want){
@@ -132,6 +132,7 @@
     S.all = mem.data || [];
     S.members = S.all.filter((m)=> !m.merged_into);
     S.admins = new Set((adm.data || []).map((a)=> a.user_id));
+    S.balFail = !!bal.error || !Array.isArray(bal.data);   // 沒讀到不等於沒欠款
     S.bal = {};
     (bal.data || []).forEach((b)=>{ if(Math.abs(Number(b.balance)) >= 0.01) (S.bal[b.member_id] = S.bal[b.member_id] || []).push({ cur: b.currency, amt: Number(b.balance) }); });
     S.links = links.data || [];
@@ -344,6 +345,7 @@
   }
 
   function balText(m){
+    if(S.balFail) return T("members.balFail");
     const list = S.bal[m.id];
     if(!list || !list.length) return T("members.settled");
     const owed = list.filter((x)=> x.amt > 0).map((x)=> money(x.amt, x.cur));
@@ -449,7 +451,7 @@
         if(!(await confirmBox(T(direct ? "claim.confirmDirect" : "claim.confirm", { name: nameOf(m) })))) return false;
         return sb.rpc("request_member_claim", { p_placeholder: m.id });
       }));
-      if(!pend && !S.bal[m.id]) danger.push(act("members.removePh", "trash", async ()=>{
+      if(!pend && !S.balFail && !S.bal[m.id]) danger.push(act("members.removePh", "trash", async ()=>{
         if(!(await confirmBox(T("claim.removeConfirm", { name: nameOf(m) })))) return false;
         return sb.rpc("remove_placeholder_member", { p_member: m.id });
       }, true));
@@ -485,5 +487,5 @@
       h("ul", { class: "sbs-list m-left-list" }, ...list.map((m)=> h("li", null, avatar({ id: m.id, name: nameOf(m), avatar: m.avatar_url }, "sm"), h("span", { text: nameOf(m) })))));
   }
 
-  start();
+  start().catch(()=> fail("group.loadFailed"));
 })();

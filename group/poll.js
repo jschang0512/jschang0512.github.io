@@ -80,12 +80,14 @@
     P.numv = d.kind === "number" && d.mine && d.mine[0] && d.mine[0].n != null ? Number(d.mine[0].n) : null;
     P.numBad = false;
   }
-  // 選項的圖片放在私人 bucket：拿一小時有效的網址（拿過的記著）
+  // 選項的圖片放在私人 bucket：拿一小時有效的網址（拿過的記著，快到期就換新的）
   async function signImages(opts){
-    const need = (opts || []).map((o)=> o.image).filter((x)=> x && !P.img.has(x));
+    const old = Date.now() - (P.imgAt || 0) > 50 * 60000;
+    const need = (opts || []).map((o)=> o.image).filter((x)=> x && (old || !P.img.has(x)));
     if(!need.length || !sb.storage) return;
     try{
       const { data } = await sb.storage.from("poll-images").createSignedUrls(need, 3600);
+      if(old && data) P.imgAt = Date.now();
       (data || []).forEach((x)=>{ if(x && x.signedUrl) P.img.set(x.path, x.signedUrl); });
     }catch(e){}
   }
@@ -898,7 +900,7 @@
     }
     return h("section", { class: "p-board p-dates" },
       h("div", { class: "p-board-head" },
-        h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? T("poll.cantVote") : T("poll.dateHint") }),
+        h("p", { class: "p-hint", text: !d.open ? T("poll.closedHint") : !canVote ? cantText(d) : T("poll.dateHint") }),
         d.blind && !d.revealed ? h("p", { class: "p-hint is-blind" }, ico("eyeoff"), T("poll.blindHint")) : null),
       legend, h("div", { class: "p-cal" }, cal), quick);
   }
@@ -1203,6 +1205,9 @@
     del.addEventListener("click", ()=> arm(del, T("poll.deleteConfirm"), async ()=>{
       const { data } = await sb.rpc("delete_poll", { p_poll: P.id });
       if(data !== "OK"){ sayBriefly(T("poll.saveFailed")); return; }
+      // 選項的照片跟著刪（只刪得到自己上傳的；刪不掉也不影響）
+      const pics = ((P.d && P.d.options) || []).map((o)=> o.image).filter(Boolean);
+      if(pics.length && sb.storage) try{ await sb.storage.from("poll-images").remove(pics); }catch(e){}
       location.replace("/group/index.html");
     }));
     box.append(del);

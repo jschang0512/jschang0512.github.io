@@ -1501,6 +1501,8 @@ const I18N = {
     "members.admin": "管理員",
     "members.unregistered": "還沒註冊",
     "members.settled": "沒有欠款",
+    "members.balFail": "讀不到金額",
+    "group.loadFailed": "讀不到資料，請檢查網路後再試一次。",
     "members.owed": "應收 {amount}",
     "members.owes": "應付 {amount}",
     "members.events": "參加過 {n} 次活動",
@@ -2887,7 +2889,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "127385155e", "ja": "51df5ab3e7"};
+const SB_LANG_V = {"en": "207d4a2900", "ja": "05c4c56329"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
@@ -2932,6 +2934,8 @@ function t(key, vars){
   const dict = I18N[currentLang] || I18N["zh-Hant"];
   let str = (dict[key] !== undefined) ? dict[key] : (I18N["zh-Hant"][key] !== undefined ? I18N["zh-Hant"][key] : key);
   if(vars){
+    // 英文單複數：{n?vote:votes}，n 是 1 用前面的，其他用後面的
+    str = str.replace(/\{(\w+)\?([^:{}]*):([^{}]*)\}/g, (m, k, one, many) => Number(vars[k]) === 1 ? one : many);
     Object.keys(vars).forEach(k => {
       str = str.replace(new RegExp("\\{" + k + "\\}", "g"), vars[k]);
     });

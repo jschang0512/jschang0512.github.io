@@ -29,14 +29,17 @@
   }
   const snapshot = ()=> JSON.stringify([state.mine, state.active, state.people, state.trips, state.bal]);
   function writeCache(){
-    if(!state.uid) return;
+    if(!state.uid || state.partial) return;   // 不要把空的存起來
     try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, wish: state.wish })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], wish: null, live: false };
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], wish: null, live: false,
+    of: null,         // 上面這些資料是哪個群組的
+    partial: false,   // 主要的資料沒讀到，而且沒有舊的可以先留著：不存到這台裝置
+    switching: false };
   let sb = null;
 
   /* ---------- 畫面 ---------- */
@@ -238,7 +241,6 @@
       if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); opts[(i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length].focus(); }
       else if(e.key === "Escape"){ close(); btn.focus(); }
     });
-    document.addEventListener("click", (e)=>{ if(!box.contains(e.target)) close(); });
     box.replaceChildren(btn, list);
   }
 
@@ -473,24 +475,36 @@
       sb.rpc("wish_list", { p_group_id: gid })
     ]);
   }
+  /* 讀完才放進 state。回傳 false＝等的時候已經換到別的群組，這份不能用。
+     沒讀到的那幾樣：同一個群組就留著原本的（斷線時畫面不會變空），沒有舊的才顯示空的或讀取失敗 */
   async function loadGroup(gid, early){
     const [people, trips, polls, events, act, bal, wish] = await (early || readGroup(gid));
-    useBalances(gid, bal);
-    state.people = people.data || [];
-    state.trips = trips.error ? null : (trips.data || []);
-    state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
-    state.events = events.error || !Array.isArray(events.data) ? [] : events.data;
-    state.act = act.error || !Array.isArray(act.data) ? [] : act.data;
-    state.wish = wish.error || !wish.data || !Array.isArray(wish.data.wishes) ? null : { wishes: wish.data.wishes };
+    if(gid !== state.active) return false;
+    const had = state.of === gid, list = (r)=> !r.error && Array.isArray(r.data);
+    let missed = false, core = false;   // core：成員、行程、餘額其中一樣沒讀到
+    const put = (key, good, value, empty)=>{ if(good) state[key] = value(); else { missed = true; if(key === "people" || key === "trips") core = true; if(!had) state[key] = empty; } };
+    put("people", list(people), ()=> people.data, []);
+    put("trips", list(trips), ()=> trips.data, null);
+    put("polls", list(polls), ()=> polls.data, []);
+    put("events", list(events), ()=> events.data, []);
+    put("act", list(act), ()=> act.data, []);
+    put("wish", !wish.error && wish.data && Array.isArray(wish.data.wishes), ()=> ({ wishes: wish.data.wishes }), null);
+    if(!useBalances(gid, bal)){ missed = core = true; if(!had) state.bal = null; }
+    state.partial = core && (!had || state.partial);
+    state.missed = core;
+    state.of = gid;
+    return true;
   }
   function useBalances(gid, res){
     const me = state.mine.find((m)=> m.group_id === gid);
-    state.bal = me && res && !res.error && Array.isArray(res.data) ? res.data.filter((r)=> r.member_id === me.id) : null;
+    if(gid !== state.active || !me || !res || res.error || !Array.isArray(res.data)) return false;
+    state.bal = res.data.filter((r)=> r.member_id === me.id);
+    return true;
   }
   async function loadBalance(gid){
     let res = null;
     try{ res = await readBalances(); }catch(e){}
-    useBalances(gid, res);
+    return useBalances(gid, res);
   }
   // auth.js 在確認「目前是哪個群組」的同時就呼叫這裡：照這台裝置上次的群組先把資料要回來。
   // 確認後群組一樣就直接用，不一樣就丟掉重抓（RLS 保證只拿得到自己群組的）。
@@ -516,13 +530,12 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "event_registrations" }, poke).subscribe();   // 報名表沒有 group_id；看得到的只有自己群組的（RLS）
   }
   async function liveRefresh(){
-    if(!state.live || !state.active) return;
+    if(!state.live || !state.active || state.switching) return;
     // 正在用的東西（行程的「⋯」選單、新行程表單）先不要被重畫掉，等一下再讀
     if(document.querySelector(".g-menu:not([hidden])") || !$("newTrip").hidden || document.querySelector(".g-gmenu:not([hidden])")){ clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 3000); return; }
     lastLive = Date.now();
     const gid = state.active, before = $("balance").textContent;
-    try{ await loadGroup(gid); }catch(e){ return; }
-    if(gid !== state.active) return;
+    try{ if(!(await loadGroup(gid))) return; }catch(e){ return; }
     writeCache();
     renderAll();
     // 金額變了：閃一下，讓人知道剛更新
@@ -541,8 +554,10 @@
   async function switchGroup(gid, btn){
     btn.disabled = true;
     $("home").classList.add("is-switching");
+    // 換的時候不要同時更新舊群組：餘額是照資料庫裡「目前的群組」算的，會拿到另一個群組的
+    state.switching = true;
     try{ await ready; if(gid !== state.active) await doSwitch(gid, btn); }
-    finally{ btn.disabled = false; $("home").classList.remove("is-switching"); }
+    finally{ state.switching = false; btn.disabled = false; $("home").classList.remove("is-switching"); }
   }
   async function doSwitch(gid, btn){
     const { error } = await sb.rpc("switch_active_group", { p_group_id: gid });
@@ -552,10 +567,11 @@
     const me = state.mine.find((m)=> m.group_id === gid);
     if(me && window.myMember) window.myMember = Object.assign({}, window.myMember, { id: me.id, group_id: gid });
     $("home").setAttribute("aria-busy", "true");
-    await loadGroup(gid);
+    if(!(await loadGroup(gid))) return;
     $("home").setAttribute("aria-busy", "false");
     writeCache();
     renderAll();
+    if(state.missed && typeof showToast === "function") showToast(T("group.offline"));
     liveGroup(gid);
     quickPrepare();
     bell();
@@ -595,6 +611,7 @@
       // 手機上在最上面往下拉：重讀一次（餘額、活動、投票、行程、動態、通知）
       if(!pullOn && typeof sbEnablePullToRefresh === "function"){ pullOn = true; sbEnablePullToRefresh(async ()=>{ await liveRefresh(); bell(); }); }
       $("home").setAttribute("aria-busy", "false");
+      if(state.missed && typeof showToast === "function") showToast(T("group.offline"));
       lastLive = Date.now();
       liveGroup(state.active);
       quickPrepare();
@@ -723,7 +740,7 @@
       if(what === "loaded"){ quick.loaded = true; if(quick.pending){ quick.pending = false; quickOpen(); } return; }
       if(what === "ready"){ quick.layer.classList.add("is-ready"); return; }
       quickHide();
-      if(what === "saved" && sb && state.active){ await loadBalance(state.active); writeCache(); renderAll(); }
+      if(what === "saved" && sb && state.active){ if(await loadBalance(state.active)) writeCache(); renderAll(); }
     });
     document.addEventListener("keydown", (e)=>{ if(e.key === "Escape" && quick.layer && !quick.layer.hidden && !quick.layer.classList.contains("is-ready")){ quick.pending = false; quickHide(); } });
   }
@@ -751,12 +768,20 @@
     document.addEventListener("click", (e)=>{
       if(!e.target.closest(".g-trip-row")) document.querySelectorAll(".g-menu").forEach((m)=>{ m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); });
     });
+    // 點到別的地方就收起換群組的選單（只掛一次；選單每次重畫都是新的）
+    document.addEventListener("click", (e)=>{
+      const box = $("groupSwitch"), list = box.querySelector(".g-gmenu");
+      if(!list || list.hidden || box.contains(e.target)) return;
+      list.hidden = true;
+      const btn = box.querySelector("[aria-expanded]");
+      if(btn) btn.setAttribute("aria-expanded", "false");
+    });
     document.addEventListener("splitbill-lang-changed", renderAll);
     // 先顯示這台裝置上次看到的內容
     if(!document.documentElement.classList.contains("g-out")){
       const c = readCache(tokenUid());
       if(c && c.mine && c.mine.length && !state.live){
-        Object.assign(state, c, { uid: tokenUid(), cached: true });
+        Object.assign(state, c, { uid: tokenUid(), cached: true, of: c.active });
         renderAll();
       } else skeleton();
     }

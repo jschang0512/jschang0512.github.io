@@ -16,8 +16,18 @@
   const lang = ()=>{ try{ return typeof getLang === "function" ? getLang() : (localStorage.getItem("splitbill-lang") || "zh-Hant"); }catch(e){ return "zh-Hant"; } };
   const T = (k, v)=>{ const d = TXT[lang()] || TXT["zh-Hant"]; return String(d[k] || TXT["zh-Hant"][k] || k).replace(/\{(\w+)\}/g, (m, x)=> v && x in v ? v[x] : m); };
   function token(){ try{ const s = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null"); return s && s.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now()) ? s.access_token : null; }catch(e){ return null; } }
+  // 登入超過一小時、這一頁又沒有 supabase-js 幫忙換新的：自己換一次。換不到（沒網路、真的登出了）就回 null
+  const stored = ()=>{ try{ return !!localStorage.getItem(TOKEN_KEY); }catch(e){ return false; } };
+  let renewing = null;
+  function renew(){
+    if(token()) return Promise.resolve(token());
+    if(!stored()) return Promise.resolve(null);
+    if(typeof window.TRIP_RENEW === "function") return window.TRIP_RENEW();   // 行程頁自己有一份
+    if(!window.sb || !window.sb.auth) return Promise.resolve(null);
+    return renewing || (renewing = window.sb.auth.getSession().then(()=> token(), ()=> null).finally(()=>{ renewing = null; }));
+  }
   async function rpc(name, args){
-    const tk = token();
+    const tk = token() || await renew();
     if(!tk) return { error: "signed_out" };
     try{
       const r = await fetch(URL_ + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + tk, "Content-Type": "application/json" }, body: JSON.stringify(args) });
@@ -85,7 +95,7 @@
   }
 
   function mount(box, opts){
-    if(!box || !opts || !opts.kind || !opts.target || !token()) return null;
+    if(!box || !opts || !opts.kind || !opts.target || !(token() || stored())) return null;
     style();
     const S = { data: null, busy: false, drawn: null };
     const root = h("section", { class: "gl" + (opts.compact ? " gl-compact" : ""), "aria-label": opts.title || T("title") });

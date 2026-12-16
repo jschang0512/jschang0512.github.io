@@ -966,13 +966,13 @@ await test('members page: add someone not signed up, "this is me", delete, undo 
 
 await test('group home: recent activity lists who did what', async () => {
   const server = pollServer();
-  const now = Date.now();
+  const now = new Date().setHours(12, 0, 0, 0);   // 固定在中午：半夜跑的時候「5 分鐘前」才不會變成昨天
   server.rpc.group_activity = () => [
     { t: 'expense', at: new Date(now - 5 * 60000).toISOString(), who: 'm2', title: '晚餐', amount: 1200, currency: 'TWD', id: 'x1' },
     { t: 'join', at: new Date(now - 3 * 3600000).toISOString(), who: 'm3', title: '燒肉', id: 'e1' },
     { t: 'poll', at: new Date(now - 2 * 86400000).toISOString(), who: 'm1', title: '吃哪家', id: 'p1' }];
   server.rest = { events: () => [] };
-  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true, time: now });
   try {
     await p.waitForSelector('#actList .g-act-row', { timeout: 15000 });
     const st = await p.evaluate(() => ({
@@ -1806,6 +1806,126 @@ await test('polls: pick dates — tap cycles yes, maybe, no; the best days are f
     const st = await p.evaluate(() => ({ k: document.querySelector('.p-result-k').textContent, v: document.querySelector('.p-result-v').textContent, s: document.querySelector('.p-result-s').textContent,
       best: document.querySelectorAll('.p-day.is-best').length, heat: [...document.querySelectorAll('.p-dheat')].map((x) => x.textContent).join(), faces: document.querySelectorAll('.p-opt .p-av, .p-day .p-av').length }));
     ok(st.k === '目前最多人可以' && /–/.test(st.v) && st.s === '3 / 3 人可以（有人勉強）' && st.best === 3 && st.heat === '1,3,3,3,1' && st.faces === 0, 'dates: ' + JSON.stringify(st));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+/* ---------- v1045：檢查後修的東西 ---------- */
+function twoGroups() {
+  const server = pollServer();
+  server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: 'Alpha' } }, { id: 'm9', group_id: 'g2', groups: { name: 'Beta' } }];
+  server.people.g2 = [{ id: 'm9', group_id: 'g2', name: 'Solo', user_id: 'u1' }];
+  server.bal = [{ member_id: 'm1', currency: 'TWD', balance: -500 }, { member_id: 'm9', currency: 'TWD', balance: 900 }];
+  const trip = (slug, title) => ({ slug, title, path: '/trip/shared/schedule.html?t=' + slug, start_date: dayAhead(40), end_date: dayAhead(42), archived_at: null });
+  server.trips = { g1: [trip('a1', 'AlphaTrip')], g2: [trip('b1', 'BetaTrip')] };
+  server.rest = { events: () => [], notifications: () => [] };
+  return server;
+}
+const homeState = (p) => p.evaluate(() => {
+  const k = Object.keys(localStorage).find((x) => x.startsWith('group-home:')), c = k && JSON.parse(localStorage[k]);
+  return { name: document.querySelector('.g-name').textContent, people: document.querySelectorAll('#people li').length, bal: document.getElementById('balance').textContent,
+    trips: document.getElementById('featured').textContent + document.getElementById('trips').textContent, saved: c && [c.active, c.people.length, c.trips && c.trips.length, c.bal && c.bal.length].join() };
+});
+const wakeUp = (p) => p.evaluate(() => { const o = Date.now; Date.now = () => o() + 25000; document.dispatchEvent(new Event('visibilitychange')); });
+
+await test('group home: losing the connection keeps what was on screen and what was saved', async () => {
+  const p = await openStubbed('/group/index.html', true, twoGroups(), { signedIn: true });
+  try {
+    await p.waitForFunction(() => /500/.test(document.getElementById('balance').textContent), null, { timeout: 15000 });
+    await p.waitForTimeout(1200);
+    const before = await homeState(p);
+    ok(before.people === 3 && /AlphaTrip/.test(before.trips) && before.saved === 'g1,3,1,1', 'loaded: ' + JSON.stringify(before));
+    let tried = 0;
+    await p.context().route(SB, (r) => { tried++; return r.abort(); });
+    await wakeUp(p);
+    await p.waitForTimeout(12000);   // supabase-js 會先自己重試約 7 秒
+    ok(tried > 5, 'it did try to refresh: ' + tried);
+    const after = await homeState(p);
+    ok(JSON.stringify(after) === JSON.stringify(before), 'changed: ' + JSON.stringify(after));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('group home: a slow refresh of the old group never ends up in the new one', async () => {
+  const p = await openStubbed('/group/index.html', true, twoGroups(), { signedIn: true });
+  try {
+    await p.waitForFunction(() => /500/.test(document.getElementById('balance').textContent), null, { timeout: 15000 });
+    await p.waitForTimeout(1200);
+    await p.context().route((u) => SB.test(u.href) && /eq\.g1/.test(u.href), async (r) => { await new Promise((z) => setTimeout(z, 2500)); await r.fallback(); });
+    await wakeUp(p); await p.waitForTimeout(100);
+    await p.click('.g-pick'); await p.click('.g-gopt[data-gid="g2"]');
+    await p.waitForFunction(() => /BetaTrip/.test(document.getElementById('home').textContent), null, { timeout: 8000 });
+    await p.waitForTimeout(4000);
+    await p.evaluate(() => document.dispatchEvent(new CustomEvent('splitbill-lang-changed')));
+    const st = await homeState(p);
+    ok(st.name.includes('Beta') && st.people === 1 && /900/.test(st.bal) && /BetaTrip/.test(st.trips) && !/Alpha/.test(st.trips) && st.saved === 'g2,1,1,1', JSON.stringify(st));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('members page: a balance that could not be read is not shown as settled, and nobody can be removed on it', async () => {
+  for (const fail of [true, false]) {
+    const server = twoGroups();
+    Object.assign(server.rest, { groups: () => ({ id: 'g1', name: 'Alpha', invite_code: 'abcd1234', created_by: 'u1' }), group_admins: () => [], member_claims: () => [],
+      members: () => [{ id: 'm1', name: '甲', user_id: 'u1', left_at: null, merged_into: null }, { id: 'm4', name: '丁', user_id: null, left_at: null, merged_into: null }] });
+    server.rpc.list_invite_links = () => [];
+    server.rpc.member_balances = () => fail ? { __error: 'boom' } : [];
+    const p = await openStubbed('/group/members.html', true, server, { signedIn: true });
+    try {
+      await p.waitForSelector('[data-focus="m-m4"]', { timeout: 15000 });
+      await p.click('[data-focus="m-m4"]');
+      const st = await p.evaluate(() => ({ sub: [...document.querySelectorAll('.m-sub')].map((x) => x.textContent).join('|'), remove: document.querySelectorAll('.m-danger .m-act').length }));
+      ok(fail ? st.sub === '讀不到金額|讀不到金額' && st.remove === 0 : st.sub === '沒有欠款|沒有欠款' && st.remove === 1, 'fail=' + fail + ': ' + JSON.stringify(st));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('trip page: a sign-in from two hours ago is renewed, so the shared bring-list still shows', async () => {
+  for (const good of [true, false]) {
+    const server = fresh(), L = listEngine();
+    server.trip = { version: 3, data: {}, can_edit: true };
+    server.rpc = L.rpc;
+    const p = await openStubbed('/group/icon.svg', true, server);
+    try {
+      let asked = 0; const auth = [];
+      await p.context().route(/\/auth\/v1\/token/, (r) => { asked++; return good ? r.fulfill({ status: 200, contentType: 'application/json', body: fakeSession().replace('a.b.c', 'new.b.c') }) : r.fulfill({ status: 400, contentType: 'application/json', body: '{"code":"refresh_token_not_found","message":"x"}' }); });
+      p.on('request', (r) => { if (/rpc\/list_items/.test(r.url())) auth.push(r.headers().authorization); });
+      await p.context().addInitScript(([k, v]) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem(k, v); } }, [TOKEN_KEY, fakeSession(Date.now() - 2 * 3600000)]);
+      await p.goto(BASE + '/trip/' + TRIPS[0] + '/schedule.html#packing', { waitUntil: 'load' });
+      await p.waitForSelector('#page-packing', { state: 'attached', timeout: 15000 });
+      if (good) await p.waitForSelector('#page-packing .gl:not([hidden])', { timeout: 15000 }); else await p.waitForTimeout(5000);
+      ok(asked >= 1, 'the sign-in was renewed');
+      if (good) ok(auth[0] === 'Bearer new.b.c', 'the new sign-in is used: ' + auth);
+      else ok(!(await p.locator('#page-packing .gl:not([hidden])').count()) && !auth.length && (await p.locator('#page-packing').textContent()).length > 20, 'really signed out: no list, the trip still shows');
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('group home: two even columns on a computer, one ordered column on a phone; long titles and big amounts fit a 320 px screen', async () => {
+  const server = twoGroups();
+  server.bal = [{ member_id: 'm1', currency: 'TWD', balance: -1234567 }];
+  const p = await openStubbed('/group/index.html', false, server, { signedIn: true });
+  try {
+    await p.waitForFunction(() => /1,234,567/.test(document.getElementById('balance').textContent), null, { timeout: 15000 });
+    const box = () => p.evaluate(() => Object.fromEntries(['.g-bill', '.g-polls', '.g-trips', '.g-wish', '.g-set', '.g-amt-n', '#splitbillTile .g-go'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }]; })));
+    const d = await box();
+    ok(d['.g-polls'].x === d['.g-wish'].x && d['.g-trips'].x > d['.g-polls'].r && d['.g-wish'].y - d['.g-polls'].b < 60, 'desktop: ' + JSON.stringify(d));
+    await p.setViewportSize({ width: 320, height: 700 });
+    await p.waitForTimeout(900);
+    const m = await box();
+    ok(m['.g-bill'].y < m['.g-polls'].y && m['.g-polls'].y < m['.g-trips'].y && m['.g-trips'].y < m['.g-wish'].y && m['.g-wish'].y < m['.g-set'].y, 'phone order: ' + JSON.stringify(m));
+    ok(m['.g-amt-n'].r <= m['#splitbillTile .g-go'].x, 'the amount stays clear of the arrow: ' + JSON.stringify(m));
+    await p.evaluate(() => localStorage.setItem('splitbill-lang', 'en'));
+    for (const path of ['/group/settings.html', '/group/memory.html']) {
+      await p.goto(BASE + path, { waitUntil: 'load' });
+      await p.waitForSelector('.sb-title-pie', { timeout: 15000 });
+      await p.waitForTimeout(500);
+      const t = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { back: r('.g-back').right, pie: r('.sb-title-pie').left, pieR: r('.sb-title-pie').right, h: r('.g-set-title').left, hr: r('.g-set-title').right, w: document.documentElement.scrollWidth }; });
+      ok(t.back <= t.pie + 4 && t.pieR <= t.h + 8 && t.hr <= 320 && t.w <= 320, path + ': ' + JSON.stringify(t));
+    }
+    ok(await p.evaluate(() => t('poll.nVotes', { n: 1 }) === '1 vote' && t('poll.nVotes', { n: 2 }) === '2 votes'), 'singular and plural');
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
 });

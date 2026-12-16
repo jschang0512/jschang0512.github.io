@@ -366,13 +366,13 @@ html body .p-row .sbs-hint{ white-space:nowrap; overflow:hidden; text-overflow:e
 .g-poll-empty{ display:flex; align-items:center; gap:12px; padding:12px 14px; border:1.5px dashed var(--card-border); border-radius:16px;
   color:var(--ink); text-decoration:none; transition:border-color .15s ease, background-color .15s ease; }
 .g-poll-empty-ico{ flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:9px; font-size:16px;
-  background:color-mix(in srgb, var(--btn-primary) 11%, transparent); color:var(--btn-primary); }
+  background:color-mix(in srgb, var(--btn-primary) 11%, transparent); color:var(--g-acc-ink); }
 .g-poll-empty b{ display:block; font-size:15px; font-weight:600; }
 .g-poll-empty small{ display:block; margin-top:2px; font-size:12.5px; color:var(--ink-soft); }
 .g-poll-foot{ display:flex; justify-content:flex-end; gap:4px; margin:8px 6px 0 0; }
 .g-poll-all{ display:block; width:max-content; margin:0; padding:4px 6px; border-radius:8px; color:var(--ink-soft); font-size:13px; font-weight:600; text-decoration:none; }
 .g-poll-all::after{ content:" ›"; }
-.g-poll-all:hover{ color:var(--btn-primary); }
+.g-poll-all:hover{ color:var(--g-acc-ink); }
 .g-poll-all:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 .g-poll-all[hidden], .g-poll-empty[hidden], #pollBox[hidden]{ display:none; }
 
@@ -399,7 +399,7 @@ html body .g-bell .notif-bell-btn:hover{ background:rgba(0,0,0,0.1); }
 .g-tabs a:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
 
 /* 活動表單裡「日期／地點還沒定？先讓大家投」 */
-.ev-pollfirst{ display:inline-block; margin:6px 2px 2px; color:var(--btn-primary); font-size:13.5px; font-weight:700; text-decoration:none; }
+.ev-pollfirst{ display:inline-block; margin:6px 2px 2px; color:var(--g-acc-ink); font-size:13.5px; font-weight:700; text-decoration:none; }
 .ev-pollfirst::after{ content:" ›"; }
 .ev-pollfirst:hover{ text-decoration:underline; }
 .ev-pollfirst:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:4px; }
@@ -785,3 +785,32 @@ html body .g-mem-go{ text-decoration:none; }
   .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto auto 1fr auto auto; grid-template-areas:"bill bill" "polls trips" "polls wish" "polls ." "act act" "set set"; }
   .g-grid:has(.g-trips.is-solo){ grid-template-areas:"bill bill" "polls trips" "polls feat" "polls wish" "polls ." "act act" "set set"; }
 }
+
+/* ---------- 2026-12-16 檢查後的修正 ---------- */
+/* 品牌色拿來寫字時用這個：淺色壓深一點、深色調亮一點，對比才夠（4.5:1） */
+html{ --g-acc-ink:color-mix(in srgb, var(--btn-primary) 84%, #000); }
+html[data-theme="dark"]{ --g-acc-ink:color-mix(in srgb, var(--btn-primary) 52%, #fff); }
+/* 左欄：活動與投票、想去清單；右欄：旅遊行程。各排各的，一欄比較短也不會留一大塊空白。
+   手機還是一欄：分帳 → 活動與投票 → 旅遊行程 → 想去清單 → 動態 → 設定 */
+.g-col{ display:contents; }
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference){ .g-col > *{ animation:gUp .55s var(--g-ease) .12s both; } }
+@media (min-width: 640px){
+  .g-col{ display:flex; flex-direction:column; min-width:0; }
+  .g-col > *{ min-width:0; }
+  .g-col-l{ grid-area:left; } .g-col-r{ grid-area:right; }
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))), .g-grid:has(.g-trips.is-solo){
+    grid-template-rows:auto; grid-template-areas:"bill bill" "left right" "act act" "set set"; }
+  .g-grid:has(.g-trips.is-solo) .g-trips{ order:-1; }
+}
+/* 標題太長時讓標題縮，不要把派派擠到返回鍵上 */
+html body .g-set-head .title-row.has-pie{ grid-template-columns:minmax(auto, 1fr) minmax(0, auto) minmax(0, 1fr); }
+@media (max-width: 360px){ html body .app-header.g-set-head .title-row > h1.g-set-title{ font-size:17px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; } }
+@media (max-width: 360px){ html body .app-header.g-set-head:has(> .header-utility-row):has(.has-pie){ grid-template-columns:40px minmax(0, 1fr) 0; } }
+/* 窄手機上的大金額 */
+@media (max-width: 400px){
+  .g-bill .g-bill-card.g-bill-card{ gap:8px; padding-left:16px; padding-right:14px; }
+  .g-bill .g-bill-card .g-bill-amt .g-amt-n{ font-size:clamp(21px, 7.6vw, 30px); }
+}
+/* 派派說話時，泡泡放不到旁邊的話會蓋在成員那一排上：先整排淡出，收起來就回來，不要露一半 */
+.g-home .g-crew{ transition:background-color .15s ease, opacity .18s ease; }
+html body:has(.sb-pai-bubble:not(.is-side):not(.is-out)) .g-home .g-crew{ opacity:0; pointer-events:none; }

@@ -45,9 +45,9 @@ html body .m-link .sbs-title{ font-size:14.5px; }
 .m-sub .is-owed{ color:var(--positive-text, #2E9D63); }
 .m-sub .is-owes{ color:var(--negative-text); }
 .m-badge{ padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:700; line-height:1.6; white-space:nowrap; background:var(--tint, color-mix(in srgb, var(--line) 60%, transparent)); color:var(--ink-soft); }
-.m-badge.is-owner{ background:color-mix(in srgb, #EE7D24 16%, var(--card)); color:color-mix(in srgb, #EE7D24 78%, var(--ink)); }
+.m-badge.is-owner{ background:color-mix(in srgb, #EE7D24 16%, var(--card)); color:color-mix(in srgb, #EE7D24 52%, var(--ink)); }
 .m-badge.is-admin{ background:color-mix(in srgb, var(--btn-primary) 14%, var(--card)); color:color-mix(in srgb, var(--btn-primary) 80%, var(--ink)); }
-.m-badge.is-you{ background:color-mix(in srgb, #2E9D63 14%, var(--card)); color:color-mix(in srgb, #2E9D63 80%, var(--ink)); }
+.m-badge.is-you{ background:color-mix(in srgb, #2E9D63 14%, var(--card)); color:color-mix(in srgb, #2E9D63 60%, var(--ink)); }
 .m-chev{ flex:none; display:grid; place-items:center; color:var(--ink-soft); transform:rotate(-90deg); transition:transform .18s ease; }
 .m-chev .sb-ico{ width:16px; height:16px; }
 .m-row.is-open .m-chev{ transform:rotate(90deg); }
@@ -126,7 +126,7 @@ html body .m-act.is-primary:hover{ background:color-mix(in srgb, var(--btn-prima
 :root[data-theme="dark"] .m-undo{ background:color-mix(in srgb, var(--positive-text, #2E9D63) 10%, var(--card)); }
 
 /* 新增還沒註冊的成員：清單下面一行，按了在原地展開 */
-.m-add-btn{ display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:8px 0 0; padding:0 16px; border:1px dashed var(--card-border); border-radius:14px; background:none; color:var(--btn-primary); font:inherit; font-size:14.5px; font-weight:700; text-align:left; cursor:pointer; }
+.m-add-btn{ display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:8px 0 0; padding:0 16px; border:1px dashed var(--card-border); border-radius:14px; background:none; color:var(--g-acc-ink); font:inherit; font-size:14.5px; font-weight:700; text-align:left; cursor:pointer; }
 .m-add-btn .sb-ico{ width:18px; height:18px; }
 .m-add-btn:hover{ background:color-mix(in srgb, var(--btn-primary) 5%, transparent); }
 .m-add-btn:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }

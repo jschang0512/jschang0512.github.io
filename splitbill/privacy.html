@@ -24,11 +24,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=8a29d183b6">
-<link rel="stylesheet" href="shared.min.css?v=12c2d851d5">
+<link rel="stylesheet" href="shared.min.css?v=bb1d7bc4db">
 <script src="holiday.min.js?v=c90371baea"></script>
-<script src="i18n.min.js?v=b402c90a3c"></script>
-<script src="i18n-legal.min.js?v=aa5d8b7623"></script>
-<script src="version.min.js?v=2f96b7ceff"></script>
+<script src="i18n.min.js?v=0c6c5d24c1"></script>
+<script src="i18n-legal.min.js?v=16f97d5fc8"></script>
+<script src="version.min.js?v=8f27805453"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.js" defer></script>
 </head>
@@ -82,6 +82,10 @@
       <li data-i18n-html="privacy.data.weather"><b>天氣（選用）：</b>取得定位座標後，系統也會用同一組座標向 Open-Meteo 查詢當地天氣，用於標題旁的天氣小徽章和派派的天氣配件；座標不會存進我們的資料庫。</li>
       <li data-i18n-html="privacy.data.groupMessages"><b>群組留言與支出留言：</b>在「群組留言」和每筆支出下留的話，只有同一個群組的成員看得到；你可以刪除自己寫的。</li>
       <li data-i18n-html="privacy.data.events"><b>活動與報名（選用）：</b>群組建立的活動（名稱、時間、地點、說明）和成員的報名狀態，只有同一個群組的成員看得到。</li>
+      <li data-i18n-html="privacy.data.polls"><b>投票（選用）：</b>群組裡發起的投票（題目、選項、說明、連結、地點和照片）和每個人投了什麼，只有同一個群組的成員看得到。設為匿名或「先不看結果」的投票，畫面上不會顯示是誰投的或目前票數，但資料庫仍會記下每一票是誰投的，才能避免重複投票並讓你改票。</li>
+      <li data-i18n-html="privacy.data.wishes"><b>想去清單（選用）：</b>加入的地點（名稱、類別、地址、座標、連結）、是誰加的、誰想去，以及抽籤的結果，只有同一個群組的成員看得到。</li>
+      <li data-i18n-html="privacy.data.trips"><b>旅遊行程、旅行回憶與共用清單（選用）：</b>行程的內容（日期、景點、航班、住宿、行李清單）和修改紀錄；拿到行程連結的人不用登入就能看，所以請不要把不想公開的事寫進行程。成員的聯絡方式只有登入後的群組成員看得到。「旅行回憶」用行程那幾天的帳整理，只有群組成員看得到；「大家一起帶」清單（東西、誰帶、有沒有準備好）也是。</li>
+      <li data-i18n-html="privacy.data.near"><b>離我多遠（選用）：</b>在地點投票按「離我多遠」時才會取得一次位置，只在你的裝置上計算距離並標在地圖上，不會存進資料庫，其他成員也看不到。</li>
       <li data-i18n-html="privacy.data.notifications"><b>站內通知紀錄：</b>當群組內有人新增／編輯支出或還款、或使用「提醒對方」催款功能時，系統會產生一筆通知紀錄（含通知類型、標題、內容文字、已讀／未讀狀態），僅提供給該筆通知對應的接收者本人查看，其他成員無法看見；使用者可隨時將通知標為已讀或刪除；通知會在 30 天後自動刪除。催款提醒功能會記錄同一組債權人／債務人上一次提醒的時間，用以限制 24 小時內僅能提醒一次，避免騷擾。</li>
       <li data-i18n-html="privacy.data.pushTokens"><b>系統推播已停用：</b>自 2026 年 11 月起，Splitbill 不再發送手機或瀏覽器的系統推播通知，所有通知只顯示在 App 內的通知鈴鐺；先前為推播儲存的識別碼（Web Push / FCM Token）已全部刪除，也不再收集。</li>
       <li data-i18n-html="privacy.data.localPrefs"><b>偏好設定：</b>要顯示哪些幣別、目前所在的群組會存在你的帳號裡，換裝置登入也會跟著同步；深色/淺色模式、介面語言、App 下載提示是否已關閉、派派的衣服、看過的表情與提醒強度，以及派派照片在本機的那一份，只存在你的裝置（瀏覽器的 localStorage 與 IndexedDB）。</li>
@@ -122,6 +126,9 @@
       <li data-i18n-html="privacy.thirdParty.supabase"><b>Supabase：</b>提供帳號身份驗證、雲端資料庫與後端安全授權機制。</li>
       <li data-i18n-html="privacy.thirdParty.aiModels"><b>多模態 AI 視覺模型端點（Google Gemini / OpenRouter / OpenAI 等）：</b>用於發票收據文字與結構化金額解析，實際使用哪一個服務商取決於系統或使用者所設定之金鑰類型。</li>
       <li data-i18n-html="privacy.thirdParty.osm"><b>OpenStreetMap Nominatim：</b>用於將定位座標反查為國家/城市名稱，藉此推薦記帳幣別，僅傳送座標、不含帳號或個人識別資訊。</li>
+      <li data-i18n-html="privacy.thirdParty.photon"><b>Photon（photon.komoot.io）與 OpenStreetMap：</b>在投票、想去清單或行程編輯裡搜尋地點時，你輸入的文字會送到 Photon 或 OpenStreetMap Nominatim 查詢；顯示地圖時，瀏覽器會向 OpenStreetMap 下載該範圍的圖片。它們會得知你的 IP 位址和看的地圖範圍，不含帳號資訊。</li>
+      <li data-i18n-html="privacy.thirdParty.unpkg"><b>unpkg：</b>顯示地圖時下載地圖程式庫（Leaflet），僅為靜態檔案載入，不含帳號資訊。</li>
+      <li data-i18n-html="privacy.thirdParty.tripapi"><b>行程頁的即時資訊（Open-Meteo、sunrise-sunset.org、P2P地震情報）：</b>查詢目的地的天氣、日出日落和日本地震資訊，只傳送目的地的座標或公開查詢，不含你的位置或帳號資訊。</li>
       <li data-i18n-html="privacy.thirdParty.openMeteo"><b>Open-Meteo：</b>用定位座標查詢當地天氣（天氣小徽章、派派的天氣配件），只傳送座標，不含帳號或個人識別資訊。</li>
       <li data-i18n-html="privacy.thirdParty.googleMaps"><b>Google 地圖／Google 日曆：</b>只有在你點活動的地點或「加入行事曆」時，才會在新分頁開啟 Google 的網站並帶上活動的地點或時間；沒有點就不會連線。</li>
       <li data-i18n-html="privacy.thirdParty.exchangeRateApi"><b>ExchangeRate-API（open.er-api.com）：</b>提供即時匯率，為公開查詢，只傳送幣別代碼，不涉及任何帳號或個人資訊。</li>
