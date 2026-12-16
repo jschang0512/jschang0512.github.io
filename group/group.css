@@ -11,7 +11,8 @@ html:not(.g-out) #loginScreen{ display:none; }
   --g-green:#2E9D63; --g-blue:#2F7BEA; --g-gray:#7C828D; --g-indigo:#5B5BD6; --g-teal:#1497A8; --g-orange:#EE7D24; --g-pink:#DB4C82;
 }
 .g-home{ padding-bottom:calc(28px + env(safe-area-inset-bottom)); }
-.g-home[aria-busy="true"] .g-body{ opacity:.6; transition:opacity .2s ease; }
+/* 換群組時才調淡（畫面上還是前一個群組的內容）；平常打開先顯示上次存的內容，不調淡、馬上可以按 */
+.g-home.is-switching .g-body{ opacity:.6; transition:opacity .2s ease; }
 
 /* ---------- 頂部：群組名（可切換，不換行）＋成員 ---------- */
 .g-head{ margin-bottom:4px; }
@@ -178,7 +179,7 @@ html body .g-back:focus-visible{ outline:2px solid var(--btn-primary); outline-o
 .g-set-title{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 @media (prefers-reduced-motion: reduce){
-  .g-archived > summary::before, .g-home[aria-busy="true"] .g-body, .g-feat, .g-crew, .g-bill-card{ transition:none; }
+  .g-archived > summary::before, .g-home.is-switching .g-body, .g-feat, .g-crew, .g-bill-card{ transition:none; }
   .g-feat:hover{ transform:none; }
 }
 @media (max-width: 480px){ .g-set-head .g-set-title{ font-size:clamp(22px, 7vw, 30px); } }
@@ -469,7 +470,6 @@ html body .g-empty-btn:active{ transform:scale(.97); }
 .g-skel-bar.is-amt{ width:132px; height:26px; border-radius:8px; }
 .g-people .g-skel-av{ background:var(--g-skel); border-color:var(--bg-canvas, var(--paper)); }
 .g-page{ --g-skel:color-mix(in srgb, var(--line) 75%, transparent); }
-.g-home.is-skel[aria-busy="true"] .g-body{ opacity:1; }
 .g-home.is-skel .g-crew-n, .g-home.is-skel .g-poll-foot, .g-home.is-skel .g-act-more{ visibility:hidden; }
 @media (prefers-reduced-motion: no-preference){
   .g-skel-dot, .g-skel-bar, .g-people .g-skel-av{ background:linear-gradient(90deg, var(--g-skel) 0%, color-mix(in srgb, var(--g-skel) 35%, transparent) 50%, var(--g-skel) 100%) 0 0 / 200% 100%;

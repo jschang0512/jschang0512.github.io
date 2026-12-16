@@ -1336,6 +1336,84 @@ await test('polls: the starter edits the early end, who can vote, the pick limit
   } finally { await p.context().close(); }
 });
 
+await test('group home: opens from the saved page and asks for everything at once', async () => {
+  const server = pollServer(); server.delay = 400;
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  const live = () => p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false', null, { timeout: 20000 });
+  try {
+    await live();
+    const first = Date.now(), seen = [];
+    p.on('request', (r) => { const m = r.url().match(/supabase\.co\/rest\/v1\/(.+?)(\?|$)/); if (m) seen.push([m[1], Date.now()]); });
+    p.on('request', (r) => { if (/turnstile/.test(r.url())) seen.push(['turnstile', 0]); });
+    await p.reload({ waitUntil: 'load' }); await live();
+    const done = Date.now(), at = (n) => seen.find((x) => x[0] === n)?.[1], t0 = at('rpc/my_group_id');
+    for (const n of ['members', 'trips', 'rpc/group_polls', 'events', 'rpc/member_balances', 'rpc/group_activity']) ok(at(n) && at(n) - t0 < 300, n + ' is asked together with my_group_id, not after it: ' + (at(n) - t0) + ' ms');
+    ok(done - t0 < 1100, 'live after about one 400 ms round trip: ' + (done - t0) + ' ms');
+    ok(!seen.some((x) => x[0] === 'turnstile'), 'signed in: no captcha script');
+    // the group changed on another device: the guess is thrown away
+    server.delay = 0; server.active = 'g2'; server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }, { id: 'm9', group_id: 'g2', groups: { name: '測試群' } }];
+    server.people.g2 = [{ id: 'm9', group_id: 'g2', name: '甲', user_id: 'u1' }];
+    await p.reload({ waitUntil: 'load' }); await live();
+    ok(/測試群/.test(await p.textContent('#groupSwitch')), 'shows the group that is really active');
+    ok(!p.errs.length, p.errs.join('; '));
+    void first;
+  } finally { await p.context().close(); }
+});
+
+await test('group home: the saved copy is not gray and can be tapped before the server answers', async () => {
+  const server = pollServer();
+  server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }, { id: 'm9', group_id: 'g2', groups: { name: '測試群' } }];
+  server.people.g2 = [{ id: 'm9', group_id: 'g2', name: '甲', user_id: 'u1' }];
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  const live = () => p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false', null, { timeout: 20000 });
+  const busy = () => p.evaluate(() => document.getElementById('home').getAttribute('aria-busy') === 'true');
+  try {
+    await live();
+    server.delay = 2500;
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await p.waitForFunction(() => /美食殿堂/.test(document.getElementById('groupSwitch').textContent));
+    const st = await p.evaluate(() => ({ op: getComputedStyle(document.querySelector('.g-body')).opacity, off: [...document.querySelectorAll('#home button')].filter((b) => b.disabled && b.offsetParent).length }));
+    ok(st.op === '1' && st.off === 0, 'no gray, nothing locked: ' + JSON.stringify(st));
+    await p.click('#addExpense');
+    ok(await p.evaluate(() => !!document.querySelector('.g-quick:not([hidden]) iframe')) && await busy(), 'quick entry opens over the page while still loading');
+    await p.evaluate(() => window.postMessage({ sbQuick: 'close' }, location.origin));
+    await p.waitForFunction(() => document.querySelector('.g-quick')?.hidden === true);
+    await p.click('.g-pick');
+    ok(await p.evaluate(() => !document.querySelector('.g-gmenu').hidden) && await busy(), 'the group menu opens while still loading');
+    await live();
+    ok(await p.evaluate(() => !document.querySelector('.g-gmenu').hidden), 'and stays open when the same data arrives');
+    server.delay = 2000;
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await p.click('.g-pick'); await p.click('.g-gopt[data-gid="g2"]');
+    ok(await busy(), 'picked another group before the first load was done');
+    await p.waitForFunction(() => /測試群/.test(document.querySelector('.g-pick').textContent) && !document.querySelector('.is-switching'), null, { timeout: 25000 });
+    ok(server.active === 'g2' || server.switched === 'g2' || (await p.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith('group-home:'))[1]).active)) === 'g2', 'the switch is kept');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('group app: saved pages open without the network, with the address kept, and Splitbill updates do not wipe them', async () => {
+  const ctx = await browser.newContext({ locale: 'zh-TW' }), p = await ctx.newPage();
+  try {
+    await p.goto(BASE + '/group/index.html', { waitUntil: 'load' });
+    await p.waitForFunction(async () => { const r = await navigator.serviceWorker.ready; return r.active && r.active.state === 'activated' && (await (await caches.open('groups-assets')).keys()).length > 25; }, null, { timeout: 30000 });
+    await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1500);
+    const names = await p.evaluate(() => caches.keys());
+    ok(names.some((n) => /^groups-v/.test(n)), 'caches: ' + names);
+    await ctx.setOffline(true);
+    await p.goto(BASE + '/group/poll.html?id=abc', { waitUntil: 'load' });
+    const off = await p.evaluate(async () => ({ url: location.pathname + location.search, v: typeof APP_VERSION, poll: !!window.GPoll, supa: !!window.supabase, ext: (await (await caches.open('groups-ext')).keys()).map((x) => x.url), want: localStorage.getItem('splitbill-post-login-redirect') }));
+    ok(off.v === 'string' && off.poll && off.supa && off.want === '../group/poll.html?id=abc', 'poll page works offline from the saved files: ' + JSON.stringify(off));
+    await p.goto(BASE + '/group/', { waitUntil: 'load' });
+    ok(await p.evaluate(() => !!document.getElementById('home') && getComputedStyle(document.body).margin === '0px'), '/group/ opens too, with its styles');
+    await ctx.setOffline(false);
+    await p.goto(BASE + '/splitbill/about.html', { waitUntil: 'load' });
+    await p.evaluate(() => navigator.serviceWorker.register('/splitbill/sw.js', { scope: '/splitbill/' }).then((r) => new Promise((ok) => { const w = r.installing || r.waiting || r.active; if (w.state === 'activated') ok(); w.addEventListener('statechange', () => { if (w.state === 'activated') ok(); }); })));
+    const after = await p.evaluate(() => caches.keys());
+    ok(after.some((n) => /^groups-v/.test(n)) && after.includes('groups-assets') && after.some((n) => /^splitbill-v/.test(n)), 'both apps keep their files: ' + after);
+  } finally { await ctx.close(); }
+});
+
 await test('error log: crashes and refused requests are reported once, scrubbed, and only after signing in', async () => {
   const server = pollServer(), got = []; server.rpc = { ...server.rpc, log_client_error: (b) => { got.push(b); return null; } };
   const boom = () => { setTimeout(() => { throw new Error('boom for pat@example.com "dinner 500" 1234567'); }, 0); };

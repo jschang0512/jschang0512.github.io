@@ -32,6 +32,7 @@
 <link rel="manifest" href="/group/manifest.json">
 <meta name="theme-color" content="#F4F5F7">
 <meta name="apple-mobile-web-app-title" content="Groups">
+<link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -40,15 +41,24 @@
 <link rel="stylesheet" href="../splitbill/shared.min.css?v=12c2d851d5">
 <link rel="stylesheet" href="../splitbill/index.min.css?v=241507bbcb">
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
-<link rel="stylesheet" href="group.min.css?v=c783d37359">
+<link rel="stylesheet" href="group.min.css?v=fbd8d289dd">
 <script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
 <script src="../splitbill/holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
+<script>
+// 登入用的真人驗證：看得到登入表單時才載入（已登入的人不用等它）
+window.loadTurnstile = function(){
+  if(window.loadTurnstile.done) return; window.loadTurnstile.done = true;
+  var s = document.createElement("script"); s.async = true;
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit";
+  document.head.appendChild(s);
+};
+if(document.documentElement.classList.contains("g-out")) document.addEventListener("DOMContentLoaded", window.loadTurnstile);
+</script>
 <script src="../splitbill/i18n.min.js?v=203ab8970f"></script>
 <script src="../splitbill/currencies.min.js?v=8d2fb1ce09"></script>
 <script src="../splitbill/motion.min.js?v=282adb3e12"></script>
-<script src="../splitbill/version.min.js?v=9ee1659c63"></script>
+<script src="../splitbill/version.min.js?v=2c1fb5c9b7"></script>
 <script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
 <script src="../splitbill/paipai.min.js?v=c3040ef376"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
@@ -198,9 +208,9 @@
 
 <script src="../splitbill/notif-text.min.js?v=5a650d9c57"></script>
 <script src="poll-common.min.js?v=02d69fb79e"></script>
-<script src="group.min.js?v=132a4f3ebb"></script>
+<script src="group.min.js?v=099c54defe"></script>
 <script src="../splitbill/app-banner.min.js?v=d6b3d8447d" defer></script>
-<script src="../splitbill/auth.min.js?v=63bcffe625"></script>
+<script src="../splitbill/auth.min.js?v=36ab9cd10c"></script>
 <script>
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>{ navigator.serviceWorker.register("/group/sw.js", { scope: "/group/" }).catch(()=>{}); });

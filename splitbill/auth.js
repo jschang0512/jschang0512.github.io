@@ -333,11 +333,18 @@ function removeFlashGuard(){
   function isRealEmail(email){
     return !!email && !email.endsWith("@splitbill.local");
   }
-  async function loadMembers(){
+  async function loadMembers(guess){
     // 已登入時，先問清楚「目前啟用的群組是哪個」，查詢才只抓那個群組的
     // 名單。不然 RLS 為了讓設定頁的群組切換器能看到「自己在其他群組的
     // 那幾筆」，會連同其他群組、甚至已經退出的舊群組都一起回來，
     // 混進下拉選單/勾選清單裡變成憑空多出來的怪成員。
+    // guess：這台裝置上次的群組。名單先照它一起問，確認真的是這個群組才採用（省一趟往返）
+    const ask = (gid)=>{
+      const q = sb.from("members").select("id,user_id,group_id,name,nickname,email,shown_currencies,left_at,account_deleted_at").order("name");
+      return gid ? q.eq("group_id", gid) : q;
+    };
+    const early = currentUser && guess ? Promise.resolve(ask(guess)) : null;
+    if(early) early.catch(()=>{});
     let activeGroupId = null;
     if(currentUser){
       const { data: gid, error: gidError } = await sb.rpc("my_group_id");
@@ -354,9 +361,7 @@ function removeFlashGuard(){
       }
       activeGroupId = gid;
     }
-    let query = sb.from("members").select("id,user_id,group_id,name,nickname,email,shown_currencies,left_at,account_deleted_at").order("name");
-    if(activeGroupId) query = query.eq("group_id", activeGroupId);
-    const { data, error } = await query;
+    const { data, error } = await (early && activeGroupId === guess ? early : ask(activeGroupId));
     if(error) console.error("讀取成員名單失敗：", error);
     MEMBERS = data || [];
     // 已退出／帳號已銷毀的成員，nickname 已經由資料庫 trigger 直接補上
@@ -814,7 +819,7 @@ function removeFlashGuard(){
     localStorage.removeItem(OAUTH_FLOW_KEY);
 
     try{
-      await loadMembers();
+      await loadMembers(AUTH_PAGE.prefetch ? AUTH_PAGE.prefetch(user, sb) : null);
 
       // 這個人還沒有任何啟用中的群組（剛註冊、或還沒選群組）：
       // 導去選擇/建立群組的畫面，不能照舊往下跑進總覽頁。

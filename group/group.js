@@ -27,6 +27,7 @@
   function readCache(uid){
     try{ return uid ? JSON.parse(localStorage.getItem(CACHE_PREFIX + uid) || "null") : null; }catch(e){ return null; }
   }
+  const snapshot = ()=> JSON.stringify([state.mine, state.active, state.people, state.trips, state.bal]);
   function writeCache(){
     if(!state.uid) return;
     try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act })); }catch(e){}
@@ -224,7 +225,6 @@
       else if(e.key === "Escape"){ close(); btn.focus(); }
     });
     document.addEventListener("click", (e)=>{ if(!box.contains(e.target)) close(); });
-    btn.disabled = !state.live;
     box.replaceChildren(btn, list);
   }
 
@@ -404,6 +404,7 @@
       return;
     }
     menu.querySelectorAll("button").forEach((b)=> b.disabled = true);
+    await ready;
     const { error } = btn.dataset.act === "delete"
       ? await sb.rpc("delete_trip", { p_slug: tr.slug })
       : await sb.rpc("archive_trip", { p_slug: tr.slug, p_archived: !tr.archived_at });
@@ -419,30 +420,47 @@
   }
 
   /* ---------- 讀資料 ---------- */
-  async function loadGroup(gid){
-    const [people, trips, polls, events, act] = await Promise.all([
+  const readMine = (uid)=> sb.from("members").select("id, group_id, groups(name)").eq("user_id", uid).is("left_at", null);
+  const readBalances = ()=> sb.rpc("member_balances", { p_since: null });
+  // 一個群組首頁要的東西，一次全部同時問
+  function readGroup(gid){
+    return Promise.all([
       sb.from("members").select("id, name, nickname, avatar_url, user_id").eq("group_id", gid).is("left_at", null).is("merged_into", null),
       sb.from("trips").select("slug, title, path, start_date, end_date, archived_at").eq("group_id", gid),
       sb.rpc("group_polls", { p_group_id: gid, p_closed: false }),
       sb.from("events").select("id, title, event_date, location, capacity, deadline, status, event_registrations(member_id, status)")
         .eq("group_id", gid).eq("status", "open").gte("event_date", todayISO()).order("event_date", { ascending: true }).limit(20),
       sb.rpc("group_activity", { p_group_id: gid, p_limit: 12 }),
-      loadBalance(gid)
+      Promise.resolve(readBalances()).catch(()=> ({ error: true }))
     ]);
+  }
+  async function loadGroup(gid, early){
+    const [people, trips, polls, events, act, bal] = await (early || readGroup(gid));
+    useBalances(gid, bal);
     state.people = people.data || [];
     state.trips = trips.error ? null : (trips.data || []);
     state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
     state.events = events.error || !Array.isArray(events.data) ? [] : events.data;
     state.act = act.error || !Array.isArray(act.data) ? [] : act.data;
   }
-  async function loadBalance(gid){
+  function useBalances(gid, res){
     const me = state.mine.find((m)=> m.group_id === gid);
-    state.bal = null;
-    if(!me) return;
-    try{
-      const { data, error } = await sb.rpc("member_balances", { p_since: null });
-      if(!error && Array.isArray(data)) state.bal = data.filter((r)=> r.member_id === me.id);
-    }catch(e){}
+    state.bal = me && res && !res.error && Array.isArray(res.data) ? res.data.filter((r)=> r.member_id === me.id) : null;
+  }
+  async function loadBalance(gid){
+    let res = null;
+    try{ res = await readBalances(); }catch(e){}
+    useBalances(gid, res);
+  }
+  // auth.js 在確認「目前是哪個群組」的同時就呼叫這裡：照這台裝置上次的群組先把資料要回來。
+  // 確認後群組一樣就直接用，不一樣就丟掉重抓（RLS 保證只拿得到自己群組的）。
+  let early = null;
+  function prefetch(user, client){
+    sb = client;
+    const c = readCache(user.id), gid = c && c.active || null;
+    early = { uid: user.id, gid, mine: Promise.resolve(readMine(user.id)), group: gid ? readGroup(gid) : null };
+    early.mine.catch(()=>{}); if(early.group) early.group.catch(()=>{});
+    return gid;
   }
 
   /* ---------- 即時更新：有人記帳、還款、改行程、投票，這裡馬上跟著變 ----------
@@ -478,10 +496,17 @@
     if((state.polls || []).some((p)=> p.open && p.closes_at && Date.parse(p.closes_at) <= Date.now())) liveRefresh(); else renderPolls();
   }, 60000);
 
+  // 打開後資料還沒確認完就換群組：等確認完再換（一下子而已），才不會被蓋回去
+  let setReady; const ready = new Promise((r)=>{ setReady = r; });
   async function switchGroup(gid, btn){
     btn.disabled = true;
+    $("home").classList.add("is-switching");
+    try{ await ready; if(gid !== state.active) await doSwitch(gid, btn); }
+    finally{ btn.disabled = false; $("home").classList.remove("is-switching"); }
+  }
+  async function doSwitch(gid, btn){
     const { error } = await sb.rpc("switch_active_group", { p_group_id: gid });
-    if(error){ btn.disabled = false; alert(T("group.switchFailed")); return; }
+    if(error){ alert(T("group.switchFailed")); return; }
     state.active = gid;
     quickDrop();
     const me = state.mine.find((m)=> m.group_id === gid);
@@ -512,16 +537,19 @@
     // 掃邀請碼進來、已經有群組的人：直接到群組設定，邀請碼已經填好
     if(localStorage.getItem("splitbill-pending-invite-code")){ location.replace("/group/settings.html?tab=group"); return; }
     showHome(true);
+    const before = state.cached ? snapshot() : null;
     try{
-      const { data: mine, error } = await sb.from("members").select("id, group_id, groups(name)").eq("user_id", user.id).is("left_at", null);
+      const pre = early && early.uid === user.id ? early : null; early = null;
+      const { data: mine, error } = await (pre ? pre.mine : readMine(user.id));
       if(error) throw error;
       state.mine = mine || [];
       state.active = ctx.member && ctx.member.group_id;
       if(!state.mine.some((m)=> m.group_id === state.active)) state.active = state.mine[0] && state.mine[0].group_id;
-      await loadGroup(state.active);
+      await loadGroup(state.active, pre && pre.gid === state.active ? pre.group : null);
       state.live = true;
       writeCache();
-      renderAll();
+      // 跟畫面上的一樣就不重畫：正在按的東西、開著的選單才不會突然不見
+      if(before === snapshot()){ renderPolls(); renderActivity(); } else renderAll();
       bell();
       paiMoments();
       // 手機上在最上面往下拉：重讀一次（餘額、活動、投票、行程、動態、通知）
@@ -537,6 +565,7 @@
       renderAll();
       if(typeof showToast === "function") showToast(T("group.offline"));
     }
+    setReady();
   }
 
   // 派派：正在玩的旅遊、還沒投的投票、還沒報名的活動、快出發的旅遊，挑一件講
@@ -555,8 +584,9 @@
 
   window.SB_AUTH_PAGE = {
     shared: true,
+    prefetch,
     onSignedIn,
-    onSignedOut(){ clearCaches(); showHome(false); }
+    onSignedOut(){ clearCaches(); showHome(false); if(window.loadTurnstile) window.loadTurnstile(); }
   };
 
   /* ---------- 新行程：每個日期一個空白天，再加一份基本待辦清單；建好直接開「行程設定」 ---------- */
@@ -638,7 +668,7 @@
     const link = $("addExpense");
     if(!link) return;
     link.addEventListener("click", (e)=>{
-      if(e.metaKey || e.ctrlKey || e.shiftKey || !state.live) return;
+      if(e.metaKey || e.ctrlKey || e.shiftKey || !(state.live || state.cached)) return;
       e.preventDefault();
       quickFrame();
       if(!quick.layer.hidden) return;
@@ -686,7 +716,7 @@
     if(!document.documentElement.classList.contains("g-out")){
       const c = readCache(tokenUid());
       if(c && c.mine && c.mine.length && !state.live){
-        Object.assign(state, c, { uid: tokenUid() });
+        Object.assign(state, c, { uid: tokenUid(), cached: true });
         renderAll();
       } else skeleton();
     }

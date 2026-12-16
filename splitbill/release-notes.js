@@ -7,6 +7,19 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1042",
+    date: "2026-12-16",
+    "zh-Hant": [
+      "群組首頁一打開就能按：先顯示手機裡存的畫面，不再灰一段時間，餘額、投票、活動和行程在背景同時更新"
+    ],
+    "ja": [
+      "グループのホームを開いたらすぐ操作できるように：端末に保存した画面を薄くせずに表示し、残高・投票・イベント・旅行は裏でまとめて更新します"
+    ],
+    "en": [
+      "You can tap the group home as soon as it opens: the saved page shows without going gray, while balances, polls, events and trips update in the background"
+    ]
+  },
+  {
     version: "1041",
     date: "2026-12-16",
     "zh-Hant": [
