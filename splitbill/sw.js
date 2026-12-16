@@ -76,6 +76,9 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== ASSET_CACHE).map((k) => caches.delete(k)))
     )
+    .then(() => caches.open(ASSET_CACHE)).then(async (c) => { // v1041 起改用 .min 檔，舊的原始檔不用留
+      for(const k of await c.keys()) if(!/\.min\.(js|css)$/.test(new URL(k.url).pathname)) await c.delete(k);
+    })
   );
   self.clients.claim();
 });

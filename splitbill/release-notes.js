@@ -7,6 +7,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1041",
+    date: "2026-12-16",
+    "zh-Hant": [
+      "第一次打開和更新後的下載量變少，開得更快",
+      "App 出錯時會自動回報錯誤訊息，方便找出問題；不會記錄帳目和留言（隱私權政策已補上說明）"
+    ],
+    "ja": [
+      "初回と更新後のダウンロード量を減らし、表示を速くしました",
+      "アプリでエラーが起きると自動で報告し、不具合を見つけやすくしました。会計やコメントは記録しません（プライバシーポリシーに追記）"
+    ],
+    "en": [
+      "Less to download on the first visit and after updates, so pages open faster",
+      "The app now reports its own errors so problems can be found; expenses and comments are never recorded (see the privacy policy)"
+    ]
+  },
+  {
     version: "1040",
     date: "2026-12-16",
     "zh-Hant": [

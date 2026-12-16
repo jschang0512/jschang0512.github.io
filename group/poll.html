@@ -22,18 +22,19 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../splitbill/theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="../splitbill/shared.css?v=9392265afc">
-<link rel="stylesheet" href="../splitbill/settings.css?v=4cc7909580">
-<link rel="stylesheet" href="group.css?v=4d187c9549">
-<link rel="stylesheet" href="poll.css?v=94c00cbfe9">
-<script src="../splitbill/holiday.js?v=f4fc21720b"></script>
+<link rel="stylesheet" href="../splitbill/theme.min.css?v=8a29d183b6">
+<link rel="stylesheet" href="../splitbill/shared.min.css?v=12c2d851d5">
+<link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
+<link rel="stylesheet" href="group.min.css?v=c783d37359">
+<link rel="stylesheet" href="poll.min.css?v=1fa556ae26">
+<script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
+<script src="../splitbill/holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="../splitbill/i18n.js?v=7ffd15e5ef"></script>
-<script src="../splitbill/version.js?v=771051d5cc"></script>
-<script src="../splitbill/shared-ui.js?v=be7f80b2f1"></script>
-<script src="../splitbill/paipai.js?v=0e107a1151"></script>
-<script src="../splitbill/theme.js?v=01d7c0a8c1" defer></script>
+<script src="../splitbill/i18n.min.js?v=203ab8970f"></script>
+<script src="../splitbill/version.min.js?v=9ee1659c63"></script>
+<script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
+<script src="../splitbill/paipai.min.js?v=c3040ef376"></script>
+<script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
 </head>
 <body class="g-page p-page">
 <script>window.hidePwaSplash = function(){};</script>
@@ -68,8 +69,8 @@
   <p class="p-saved" id="saved" role="status" aria-live="polite"></p>
 </div>
 
-<script src="poll-common.js?v=74f80093d0"></script>
-<script src="poll.js?v=61ea3ee496"></script>
+<script src="poll-common.min.js?v=02d69fb79e"></script>
+<script src="poll.min.js?v=ad6fa5659b"></script>
 <script>
 if("serviceWorker" in navigator){
   window.addEventListener("load", ()=>{ navigator.serviceWorker.register("/group/sw.js", { scope: "/group/" }).catch(()=>{}); });

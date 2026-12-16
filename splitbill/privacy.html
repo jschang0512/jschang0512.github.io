@@ -23,12 +23,13 @@
 <meta name="theme-color" content="#F4F5F7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=599a4d1bd5">
-<link rel="stylesheet" href="shared.css?v=9392265afc">
-<script src="holiday.js?v=f4fc21720b"></script>
-<script src="i18n.js?v=7ffd15e5ef"></script>
-<script src="version.js?v=771051d5cc"></script>
-<script src="theme.js?v=01d7c0a8c1" defer></script>
+<link rel="stylesheet" href="theme.min.css?v=8a29d183b6">
+<link rel="stylesheet" href="shared.min.css?v=12c2d851d5">
+<script src="holiday.min.js?v=c90371baea"></script>
+<script src="i18n.min.js?v=203ab8970f"></script>
+<script src="i18n-legal.min.js?v=aa5d8b7623"></script>
+<script src="version.min.js?v=9ee1659c63"></script>
+<script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.js" defer></script>
 </head>
 <body class="sb-doc-page">
@@ -66,7 +67,7 @@
   </div>
 
   <div class="card legal-card">
-    <div class="legal-updated" data-i18n="privacy.lastUpdated">最後更新：2026 年 12 月 9 日</div>
+    <div class="legal-updated" data-i18n="privacy.lastUpdated">最後更新：2026 年 12 月 16 日</div>
 
     <p data-i18n="privacy.intro">Splitbill（帳務系統）是一套專為朋友、旅遊夥伴或小群體記帳、分攤共同開銷所設計之工具。本文件詳細說明在使用本服務（包含 Web 網頁版、PWA 與 Android App 原生應用程式）時，我們如何收集、使用、保護及共享相關資料。</p>
 
@@ -84,6 +85,7 @@
       <li data-i18n-html="privacy.data.notifications"><b>站內通知紀錄：</b>當群組內有人新增／編輯支出或還款、或使用「提醒對方」催款功能時，系統會產生一筆通知紀錄（含通知類型、標題、內容文字、已讀／未讀狀態），僅提供給該筆通知對應的接收者本人查看，其他成員無法看見；使用者可隨時將通知標為已讀或刪除；通知會在 30 天後自動刪除。催款提醒功能會記錄同一組債權人／債務人上一次提醒的時間，用以限制 24 小時內僅能提醒一次，避免騷擾。</li>
       <li data-i18n-html="privacy.data.pushTokens"><b>系統推播已停用：</b>自 2026 年 11 月起，Splitbill 不再發送手機或瀏覽器的系統推播通知，所有通知只顯示在 App 內的通知鈴鐺；先前為推播儲存的識別碼（Web Push / FCM Token）已全部刪除，也不再收集。</li>
       <li data-i18n-html="privacy.data.localPrefs"><b>偏好設定：</b>要顯示哪些幣別、目前所在的群組會存在你的帳號裡，換裝置登入也會跟著同步；深色/淺色模式、介面語言、App 下載提示是否已關閉、派派的衣服、看過的表情與提醒強度，以及派派照片在本機的那一份，只存在你的裝置（瀏覽器的 localStorage 與 IndexedDB）。</li>
+      <li data-i18n-html="privacy.data.errorLog"><b>錯誤記錄：</b>App 出錯時，系統會自動記下錯誤訊息、所在頁面、App 版本、瀏覽器種類與帳號 ID，只用來找出並修正問題；還沒登入時先留在你的裝置上，登入後才送出。不會記錄帳目、留言或你輸入的內容，最後一次發生的 30 天後自動刪除。</li>
     </ul>
 
     <h3 data-i18n="privacy.androidPermTitle">裝置權限說明（Android 應用程式）</h3>

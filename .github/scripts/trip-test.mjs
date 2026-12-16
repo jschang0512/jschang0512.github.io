@@ -109,7 +109,7 @@ function fakeSession(at = Date.now()) {
     user: { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'member@example.test', app_metadata: {}, user_metadata: {} } });
 }
 // server: { trip: { version, data, can_edit }, saves: [], calls: [], groups, active, people, trips }
-async function openStubbed(path, mobile, server, { signedIn = false, time = null, video = null, dark = false } = {}) {
+async function openStubbed(path, mobile, server, { signedIn = false, time = null, video = null, dark = false, errlog = false } = {}) {
   const ctx = await browser.newContext(Object.assign(mobile
     ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'zh-TW', serviceWorkers: 'block' }
     : { viewport: { width: 1280, height: 800 }, locale: 'zh-TW', serviceWorkers: 'block' },
@@ -150,6 +150,7 @@ async function openStubbed(path, mobile, server, { signedIn = false, time = null
     return json(r, { message: 'not stubbed' }, 404);
   });
   if (signedIn) await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); if (!localStorage.getItem('sb_login_time')) localStorage.setItem('sb_login_time', String(Date.now())); }, [TOKEN_KEY, fakeSession(time ? +time : Date.now())]);
+  if (errlog) await ctx.addInitScript(() => { window.__SB_ERRLOG_TEST = true; });
   if (time) await ctx.clock.install({ time });
   const page = await ctx.newPage();
   page.errs = [];
@@ -1333,6 +1334,48 @@ await test('polls: the starter edits the early end, who can vote, the pick limit
     await p.waitForFunction(() => document.querySelector('.p-num-u')?.textContent === '美元', null, { timeout: 5000 });
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
+});
+
+await test('error log: crashes and refused requests are reported once, scrubbed, and only after signing in', async () => {
+  const server = pollServer(), got = []; server.rpc = { ...server.rpc, log_client_error: (b) => { got.push(b); return null; } };
+  const boom = () => { setTimeout(() => { throw new Error('boom for pat@example.com "dinner 500" 1234567'); }, 0); };
+  let p = await openStubbed('/group/poll.html?g=g1', true, server, { signedIn: true, errlog: true });
+  try {
+    await p.waitForSelector('.sbf-toolbar', { timeout: 15000 });
+    await p.evaluate(boom); await p.evaluate(boom);
+    await p.evaluate(() => { Promise.reject(new TypeError('Failed to fetch')); Promise.reject(new Error('late one')); });
+    await p.evaluate((u) => fetch(u + '/rest/v1/rpc/no_such_thing?secret=1', { method: 'POST', body: '{}' }).then((x) => x.status), 'https://ofevarwtqzvzrvhbanmf.supabase.co');
+    for (let i = 0; i < 40 && got.length < 3; i++) await p.waitForTimeout(150);
+    await p.waitForTimeout(1200);
+    const m = got.map((x) => x.p_message);
+    ok(got.length === 3, 'three different errors, once each, no network noise: ' + JSON.stringify(m));
+    const b = got.find((x) => /boom/.test(x.p_message));
+    ok(/\[email\] "…" #$/.test(b.p_message) && !/pat@|dinner|1234567/.test(JSON.stringify(b)), 'scrubbed: ' + JSON.stringify(b));
+    ok(b.p_page === '/group/poll.html' && /^\d+$/.test(b.p_version) && b.p_stack, 'page without the query, version and stack: ' + b.p_page + ' ' + b.p_version);
+    ok(m.some((x) => /^HTTP 404 rpc\/no_such_thing/.test(x)) && !/secret/.test(JSON.stringify(got)), 'a refused request is logged by name only');
+  } finally { await p.context().close(); }
+  got.length = 0;
+  p = await openStubbed('/group/poll.html?g=g1', true, server, { errlog: true });
+  try {
+    await p.waitForTimeout(500); await p.evaluate(boom); await p.waitForTimeout(1500);
+    ok(!got.length && await p.evaluate(() => JSON.parse(localStorage.getItem('sb-errlog') || '[]').length) >= 1, 'signed out: kept on the device, not sent');
+  } finally { await p.context().close(); }
+});
+
+await test('the privacy, terms and about pages still show their text in all three languages', async () => {
+  for (const [lang, want] of [['zh-Hant', '錯誤記錄'], ['ja', 'エラー記録'], ['en', 'Error records']]) {
+    const ctx = await browser.newContext({ locale: 'zh-TW', serviceWorkers: 'block' });
+    await ctx.addInitScript((l) => localStorage.setItem('splitbill-lang', l), lang);
+    const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    for (const h of ['privacy', 'terms', 'about']) {
+      await p.goto(BASE + '/splitbill/' + h + '.html', { waitUntil: 'load' });
+      const raw = await p.evaluate(() => [...document.querySelectorAll('[data-i18n],[data-i18n-html]')].map((e) => [e.dataset.i18n || e.dataset.i18nHtml, e.textContent]).filter(([k, t]) => t.trim() === k).map((x) => x[0]));
+      ok(!raw.length, lang + ' ' + h + ' untranslated: ' + raw.slice(0, 5));
+      if (h === 'privacy') ok((await p.textContent('[data-i18n-html="privacy.data.errorLog"]')).includes(want), lang + ' privacy text');
+    }
+    ok(!errs.length, errs.join('; '));
+    await ctx.close();
+  }
 });
 
 await test('polls: a yes/no poll with abstain ends as soon as a majority agrees; the home row says it passed', async () => {
