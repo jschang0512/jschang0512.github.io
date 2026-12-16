@@ -160,7 +160,7 @@ TERMS.forEach((c) => {
   });
 });
 ING_ZH.split(' ').forEach((x) => { const [zh, en] = x.split('='), list = en.split(','); TERM_IX.set(zh, { zh: list[0], en: list[0], atc: [], ing: list.join(' '), one: true }); });
-const ingRe = (c) => c.re || (c.re = c.ing ? new RegExp(c.ing.split(' ').map((x) => (x[0] === '*' ? x.slice(1) : '(?:^|[^a-z])' + x)).join('|')) : /$^/);
+const ingRe = (c) => c.re || (c.re = c.ing ? new RegExp(c.ing.split(' ').map((x) => (x[0] === '*' ? x.slice(1) : '(?:^|[^a-z])' + x)).join('|')) : /(?!)/);
 const ASCII = /^[\x20-\x7e]+$/;
 let literalQ = null;      // the query its reader asked to take word for word
 let indQ = null;          // the query whose indication-only matches are unfolded

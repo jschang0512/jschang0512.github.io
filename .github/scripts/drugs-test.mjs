@@ -87,6 +87,11 @@ await test('everyday words: a class name or a Chinese ingredient name finds its 
   ok(/只找/.test(await page.textContent('.fix-note')), 'word for word is not said');
   await page.click('[data-literal=""]');
   ok((await ings()).length === a.length, 'going back to the class');
+  // no ingredient on record is not a match (a class the fixture has nothing of, among everything)
+  await page.selectOption('#scope', 'every'); await type(page, '安眠藥'); await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => last.rows.every((r) => r[N.atc].startsWith('N05C') || r[N.zh].includes('安眠藥')) && last.lic.every((f) => licAtc(f).startsWith('N05C') || String(f[F.zh]).includes('安眠藥'))), 'something outside the class was listed');
+  ok(await page.evaluate(() => !termHit(TERM_IX.get('安眠藥'), '', '')), 'an entry with no ATC code and no ingredient counts as a hit');
+  await page.selectOption('#scope', 'paid');
   await type(page, '秋水仙鹼');
   a = await ings(); ok(a.length && a.every((x) => /COLCHICINE/.test(x)), 'colchicine in Chinese: ' + a[0]);
   await type(page, '二甲雙胍');
