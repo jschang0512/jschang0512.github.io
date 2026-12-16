@@ -1486,28 +1486,15 @@
       if(!box){ box = h("div", { class: "p-geo", role: "listbox", "aria-label": T("poll.findPlace") }); ex.append(box); }
       if(manual || !box.children.length) box.replaceChildren(h("p", { class: "p-sub", text: T("poll.searching") }));
       try{
-        const ask = async (qq, n, at)=> (((await (await fetch("https://photon.komoot.io/api/?limit=" + n + "&q=" + encodeURIComponent(qq) + (at ? "&lat=" + at[1] + "&lon=" + at[0] + "&zoom=12&location_bias_scale=0.1" : ""))).json()).features) || []).filter((x)=> x.geometry && x.geometry.coordinates);
-        let list = await ask(q, 5);
-        // 「一蘭 台北」這種「店名＋地區」查不到：先查地區在哪，再查店名、靠近那裡的排前面
-        const parts = q.split(/\s+/).filter(Boolean);
-        if(!list.length && parts.length > 1){
-          const area = (await ask(parts.slice(1).join(" "), 1))[0];
-          const c = area && area.geometry.coordinates;
-          list = await ask(parts[0], 12, c);
-          if(c) list = list.map((x)=> [x, km([c[1], c[0]], [x.geometry.coordinates[1], x.geometry.coordinates[0]])]).sort((p, r)=> p[1] - r[1]).map((p)=> p[0]);
-          list = list.slice(0, 5);
-        }
+        const list = await window.GPoll.findPlaces(q);
         if(seq !== geoSeq || !box.isConnected) return;
         if(!list.length){ box.replaceChildren(h("p", { class: "p-sub", text: T("poll.noPlace") })); return; }
         box.replaceChildren(...list.map((r)=>{
-          const pr = r.properties || {}, [lng, lat] = r.geometry.coordinates;
-          const name = pr.name || [pr.street, pr.housenumber].filter(Boolean).join(" ") || pr.city || q;
-          const addr = [[pr.street, pr.housenumber].filter(Boolean).join(" "), pr.district, pr.city, pr.state, pr.country]
-            .filter((x, k, a)=> x && x !== name && a.indexOf(x) === k).join(", ");
+          const { name, addr, lat, lng } = r;
           const b = h("button", { type: "button", role: "option", class: "p-geo-b" }, ico("pin"),
             h("span", { class: "p-geo-t" }, h("b", { text: name }), addr ? h("small", { text: addr }) : null));
           b.addEventListener("click", ()=>{
-            li.dataset.lat = String(Math.round(lat * 1e6) / 1e6); li.dataset.lng = String(Math.round(lng * 1e6) / 1e6);
+            li.dataset.lat = String(lat); li.dataset.lng = String(lng);
             li.dataset.addr = (addr || name).slice(0, 300);
             input.value = name.slice(0, 80); li.dataset.picked = input.value.trim();
             box.remove(); paintExtra(li); input.focus();
@@ -1593,6 +1580,20 @@
     paintKind(); paintMode(); paintClose();
     // 從活動表單「日期／地點還沒定？」來的：問題先填好
     if(qs.get("title")) title.value = qs.get("title").slice(0, 120);
+    // 從想去清單「拿來投票」來的：選項先填好（只存在這個分頁，用完就清掉）
+    if(qs.get("wish")) try{
+      const picks = JSON.parse(sessionStorage.getItem("wish-poll") || "[]");
+      sessionStorage.removeItem("wish-poll");
+      if(Array.isArray(picks) && picks.length > 1){
+        optList.replaceChildren(...picks.slice(0, 20).map((w)=>{
+          const li = optRow(String(w.name || "").slice(0, 80));
+          if(w.url){ const u = li.querySelector(".p-url"); u.value = w.url; u.hidden = false; }
+          if(typeof w.lat === "number" && typeof w.lng === "number"){ li.dataset.lat = String(w.lat); li.dataset.lng = String(w.lng); li.dataset.addr = w.address || w.name; li.dataset.picked = w.name; paintExtra(li); }
+          return li;
+        }));
+        renumber();
+      }
+    }catch(e){}
     form.addEventListener("input", ()=>{ err.textContent = ""; });
 
     form.addEventListener("submit", async (e)=>{

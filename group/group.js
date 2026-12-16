@@ -30,13 +30,13 @@
   const snapshot = ()=> JSON.stringify([state.mine, state.active, state.people, state.trips, state.bal]);
   function writeCache(){
     if(!state.uid) return;
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, rep: state.rep, wish: state.wish })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], live: false };
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], rep: [], wish: null, live: false };
   let sb = null;
 
   /* ---------- 畫面 ---------- */
@@ -51,6 +51,7 @@
     renderBalance();
     renderTrips();
     renderPolls();
+    renderWish();
     renderActivity();
     fitTitles();
   }
@@ -97,12 +98,44 @@
       return { rank: st === "todo" ? 0 : st === "wait" ? 1 : 2, at, el: G.row(p, "/group/poll.html?id=" + encodeURIComponent(p.id)), todo: st === "todo" };
     });
     const all = evs.concat(polls).sort((a, b)=> a.rank - b.rank || a.at - b.at);
-    const shown = all.slice(0, 4);
-    $("polls").replaceChildren(...shown.map((x)=> x.el));
-    $("pollBox").hidden = !shown.length;
-    $("pollEmpty").hidden = !!shown.length || !state.live;
+    // 等你回的放到最上面的「等你處理」，這裡只列其他的，不重複
+    renderNow(all.filter((x)=> x.todo).map((x)=> x.el), me && me.id);
+    const shown = all.filter((x)=> !x.todo).slice(0, 4);
+    $("polls").replaceChildren(...(shown.length || !all.length ? shown.map((x)=> x.el) : [h("li", { class: "g-none", text: T("todo.allUp") })]));
+    $("pollBox").hidden = !all.length;
+    $("pollEmpty").hidden = !!all.length || !state.live;
     $("pollsAll").hidden = !(state.polls || []).length;
     $("pollsAll").textContent = T("poll.all");
+  }
+
+  /* 等你處理：別人說已經還你錢（等你按收到了）→ 還沒投的投票、還沒報名的活動 → 你還沒還的錢。處理完就不見；都沒有就整區不顯示。 */
+  function renderNow(waiting, meId){
+    const people = new Map((state.people || []).map((p)=> [p.id, p.nickname || p.name]));
+    const row = (icon, color, title, hint, side, href)=> h("li", { class: "p-row-li" },
+      h("a", { class: "sbs-row sbs-nav p-row is-todo", href, "aria-label": title + "，" + side },
+        h("span", { class: "sbs-ico", "data-c": color, "aria-hidden": "true" }, ico(icon)),
+        h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: title }), hint ? h("span", { class: "sbs-hint", text: hint }) : null),
+        h("span", { class: "p-go", text: side })));
+    const paid = (state.rep || []).filter((r)=> r.to_member === meId && r.confirm_status === "pending").map((r)=>
+      row("wallet", "green", T("rc.todayTitle", { name: people.get(r.from_member) || "?", amount: actMoney(r.amount, r.currency) }), r.payment_date || "", T("todo.confirm"),
+        "/splitbill/currency.html?c=" + encodeURIComponent(r.currency) + "&openRepayment=" + encodeURIComponent(r.id)));
+    const owe = (state.bal || []).filter((r)=>{ const c = typeof CURRENCIES !== "undefined" && CURRENCIES.find((x)=> x.code === r.currency); return Number(r.balance) <= -(c && c.decimals === 0 ? 0.5 : 0.005); });
+    const debt = owe.length ? [row("coins", "orange", T("todo.owe", { amount: owe.map((r)=> actMoney(Math.abs(Number(r.balance)), r.currency)).join("、") }), T("todo.oweHint"), T("todo.pay"), "/splitbill/summary.html")] : [];
+    const list = paid.concat(waiting, debt);
+    $("nowList").replaceChildren(...list);
+    $("nowSec").hidden = !list.length;
+  }
+
+  /* 想去清單：幾個地方、最多人想去的是哪個；超過一個才有「抽一個」 */
+  function renderWish(){
+    const w = state.wish, open = (w && w.wishes || []).filter((x)=> !x.done_at);
+    const g = state.active ? "g=" + encodeURIComponent(state.active) : "";
+    $("wishTile").href = "/group/wish.html" + (g ? "?" + g : "");
+    $("wishDraw").href = "/group/wish.html?draw=1" + (g ? "&" + g : "");
+    $("wishDraw").hidden = open.length < 2;
+    const top = open.slice().sort((a, b)=> b.wants.length - a.wants.length)[0];
+    $("wishMain").textContent = open.length ? T("wish.count", { n: open.length }) : T("wish.homeEmpty");
+    $("wishSub").textContent = !open.length ? T("wish.homeEmptyHint") : top.wants.length > 1 ? T("wish.homeTop", { name: top.name, n: top.wants.length }) : T("wish.homeLatest", { name: open[0].name });
   }
 
   /* 最近動態：30 天內誰記帳、還款、開活動、報名、發起投票（group_activity；改行程太瑣碎，不列），先顯示 5 筆 */
@@ -152,12 +185,13 @@
       const who = nameOf(a.who);
       const p = people.get(a.who);
       const vars = { who, x: a.title || "", to: nameOf(a.to) };
-      const key = { expense: "act.expense", repay: "act.repay", event: "act.event", join: "act.join", poll: "act.poll" }[a.t];
+      const key = { wish: "act.wish", expense: "act.expense", repay: "act.repay", event: "act.event", join: "act.join", poll: "act.poll" }[a.t];
       if(!key) return null;
       const href = a.t === "expense" ? "/splitbill/currency.html?c=" + enc(a.currency || "TWD") + "&openExpense=" + enc(a.id)
         : a.t === "repay" ? "/splitbill/currency.html?c=" + enc(a.currency || "TWD") + "&openRepayment=" + enc(a.id)
         : a.t === "event" || a.t === "join" ? "/group/events.html?open=" + enc(a.id)
-        : a.t === "poll" ? "/group/poll.html?id=" + enc(a.id) : null;
+        : a.t === "poll" ? "/group/poll.html?id=" + enc(a.id)
+        : a.t === "wish" ? "/group/wish.html?g=" + enc(state.active || "") : null;
       const url = p && typeof p.avatar_url === "string" && /^https:\/\//.test(p.avatar_url) ? p.avatar_url : "";
       const av = h("span", { class: "g-act-av", "data-c": tintOf(who), "aria-hidden": "true" }, url ? h("img", { src: url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : initials(who));
       const side = h("span", { class: "g-act-side" }, a.amount != null ? h("span", { class: "g-act-amt", text: actMoney(a.amount, a.currency) }) : null, h("time", { datetime: a.at, title: new Date(a.at).toLocaleString(document.documentElement.lang || "zh-Hant"), text: actTime(a.at) }));
@@ -324,6 +358,7 @@
     const feat = open.find((x)=> x.s.rank <= 1 && SAFE_PATH.test(x.tr.path || ""));
     renderFeatured(feat);
     const rest = open.filter((x)=> x !== feat);
+    renderMemory(sorted);
     ol.replaceChildren(...(rest.length ? rest.map(tripRow) : feat ? [] : [tripsEmpty()]));
     $("tripBox").classList.toggle("is-empty", !rest.length && !!feat);
     // 唯一的一趟已經放在最上面：這區只留一個「＋ 新行程」，不留空標題
@@ -331,6 +366,28 @@
     $("archived").hidden = !shelved.length;
     $("archivedTitle").textContent = T("group.archived", { n: shelved.length });
     $("archivedTrips").replaceChildren(...shelved.map(tripRow));
+  }
+  // 旅行回憶的卡片：剛回來的兩週內，或是往年的今天也在旅行
+  const memoryHref = (tr)=> "/group/memory.html?t=" + encodeURIComponent(tr.slug);
+  function renderMemory(list){
+    const a = $("memCard"), now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let hit = null;
+    for(const { tr, s } of list){
+      if(s.rank !== 3) continue;
+      const st = parse(tr.start_date), en = parse(tr.end_date) || st;
+      if(today - en <= 14 * DAY){ hit = { tr, text: T("mem.justBack") }; break; }
+      for(let y = 1; y <= 30 && !hit; y++){
+        const back = new Date(today.getFullYear() - y, today.getMonth(), today.getDate());
+        if(back < st) break;
+        if(back <= en) hit = { tr, text: T(y === 1 ? "mem.lastYear" : "mem.yearsAgo", { n: y }) };
+      }
+    }
+    a.hidden = !hit;
+    if(!hit) return;
+    a.href = memoryHref(hit.tr);
+    a.replaceChildren(h("span", { class: "sbs-ico", "data-c": "pink", "aria-hidden": "true" }, ico("image")),
+      h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: hit.tr.title }), h("span", { class: "sbs-hint", text: hit.text })),
+      h("span", { class: "g-go", "aria-hidden": "true", text: "›" }));
   }
   // 還沒有行程：一句說明＋「建立第一個行程」（打開上面的新行程表單）
   function tripsEmpty(){
@@ -380,6 +437,7 @@
       h("span", { class: "sbs-ctl" }));
     const more = h("button", { type: "button", class: "g-more", "aria-label": T("group.tripMenu") + "：" + tr.title, "aria-expanded": "false", text: "⋯" });
     const menu = h("div", { class: "g-menu", hidden: "" },
+      s.rank === 3 ? h("a", { class: "sbs-btn g-mem-go", href: memoryHref(tr), text: T("mem.title") }) : null,
       h("button", { type: "button", class: "sbs-btn", "data-act": "archive", text: tr.archived_at ? T("group.unarchive") : T("group.archive") }),
       isShared(tr) ? h("button", { type: "button", class: "sbs-btn g-del", "data-act": "delete", text: T("group.delete") }) : null,
       h("span", { class: "g-menu-msg", role: "status" }));
@@ -387,7 +445,7 @@
       const on = menu.hidden;
       document.querySelectorAll(".g-menu").forEach((m)=>{ m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); });
       menu.hidden = !on; more.setAttribute("aria-expanded", String(on));
-      if(on) menu.querySelector("button").focus();
+      if(on) menu.querySelector("a, button").focus();
     });
     menu.addEventListener("click", (e)=>{
       const b = e.target.closest("button[data-act]");
@@ -431,17 +489,21 @@
       sb.from("events").select("id, title, event_date, location, capacity, deadline, status, event_registrations(member_id, status)")
         .eq("group_id", gid).eq("status", "open").gte("event_date", todayISO()).order("event_date", { ascending: true }).limit(20),
       sb.rpc("group_activity", { p_group_id: gid, p_limit: 12 }),
-      Promise.resolve(readBalances()).catch(()=> ({ error: true }))
+      Promise.resolve(readBalances()).catch(()=> ({ error: true })),
+      sb.from("repayments").select("id, amount, currency, payment_date, from_member, to_member, confirm_status").eq("group_id", gid).eq("confirm_status", "pending").limit(50),
+      sb.rpc("wish_list", { p_group_id: gid })
     ]);
   }
   async function loadGroup(gid, early){
-    const [people, trips, polls, events, act, bal] = await (early || readGroup(gid));
+    const [people, trips, polls, events, act, bal, rep, wish] = await (early || readGroup(gid));
     useBalances(gid, bal);
     state.people = people.data || [];
     state.trips = trips.error ? null : (trips.data || []);
     state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
     state.events = events.error || !Array.isArray(events.data) ? [] : events.data;
     state.act = act.error || !Array.isArray(act.data) ? [] : act.data;
+    state.rep = rep.error || !Array.isArray(rep.data) ? [] : rep.data;
+    state.wish = wish.error || !wish.data || !Array.isArray(wish.data.wishes) ? null : { wishes: wish.data.wishes };
   }
   function useBalances(gid, res){
     const me = state.mine.find((m)=> m.group_id === gid);
@@ -549,7 +611,7 @@
       state.live = true;
       writeCache();
       // 跟畫面上的一樣就不重畫：正在按的東西、開著的選單才不會突然不見
-      if(before === snapshot()){ renderPolls(); renderActivity(); } else renderAll();
+      if(before === snapshot()){ renderPolls(); renderWish(); renderActivity(); } else renderAll();
       bell();
       paiMoments();
       // 手機上在最上面往下拉：重讀一次（餘額、活動、投票、行程、動態、通知）

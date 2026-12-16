@@ -7,6 +7,25 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1043",
+    date: "2026-12-16",
+    "zh-Hant": [
+      "群組首頁最上面多了「等你處理」：還沒投的票、還沒報名的活動、要確認的還款和該還的錢放在一起",
+      "新增「想去清單」：先把想去的地方記下來，可以抽一個、拿去投票或直接開活動，也能抽一位成員",
+      "新增「旅行回憶」：自動整理行程那幾天的帳，看每天去哪、花了多少"
+    ],
+    "ja": [
+      "グループのホームの一番上に「あなたの対応待ち」を追加：未投票、未申込のイベント、確認待ちの返済、支払いをまとめて表示します",
+      "「行きたいリスト」を追加：行きたい場所をメモして、抽選、投票、イベント作成ができます。メンバーの抽選もできます",
+      "「旅の思い出」を追加：旅行期間の支出を自動でまとめ、毎日の行き先と金額を振り返れます"
+    ],
+    "en": [
+      "The group home now starts with “Waiting for you”: polls to vote in, events to join, repayments to confirm and money you owe",
+      "New wish list: save places you want to go, then draw one, put them to a vote or start an event. You can draw a member too",
+      "New trip memories: expenses from the days of a trip are gathered on their own, so you can see where you went and what it cost"
+    ]
+  },
+  {
     version: "1042",
     date: "2026-12-16",
     "zh-Hant": [

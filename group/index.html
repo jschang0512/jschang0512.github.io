@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="../splitbill/shared.min.css?v=12c2d851d5">
 <link rel="stylesheet" href="../splitbill/index.min.css?v=241507bbcb">
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
-<link rel="stylesheet" href="group.min.css?v=fbd8d289dd">
+<link rel="stylesheet" href="group.min.css?v=fd88ef1023">
 <script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
 <script src="../splitbill/holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -55,10 +55,10 @@ window.loadTurnstile = function(){
 };
 if(document.documentElement.classList.contains("g-out")) document.addEventListener("DOMContentLoaded", window.loadTurnstile);
 </script>
-<script src="../splitbill/i18n.min.js?v=203ab8970f"></script>
+<script src="../splitbill/i18n.min.js?v=6019f9056e"></script>
 <script src="../splitbill/currencies.min.js?v=8d2fb1ce09"></script>
 <script src="../splitbill/motion.min.js?v=282adb3e12"></script>
-<script src="../splitbill/version.min.js?v=2c1fb5c9b7"></script>
+<script src="../splitbill/version.min.js?v=f8b8e9a216"></script>
 <script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
 <script src="../splitbill/paipai.min.js?v=c3040ef376"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
@@ -111,6 +111,11 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
     </header>
 
     <div class="g-body g-grid" id="tiles">
+      <section class="g-now" id="nowSec" aria-labelledby="nowTitle" hidden>
+        <div class="g-sec"><h2 class="sbs-label" id="nowTitle"><span data-i18n="todo.title">等你處理</span></h2></div>
+        <div class="sbs-list"><ol class="p-list" id="nowList" aria-labelledby="nowTitle"></ol></div>
+      </section>
+
       <a class="g-feat" id="featured" hidden></a>
 
       <div class="g-bill">
@@ -180,10 +185,23 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
           </form>
           <ol class="g-trip-list" id="trips" aria-labelledby="tripsTitle"></ol>
         </div>
+        <a class="sbs-list g-mem" id="memCard" hidden></a>
         <details class="g-archived" id="archived" hidden>
           <summary class="sbs-label" id="archivedTitle"></summary>
           <div class="sbs-list"><ol class="g-trip-list" id="archivedTrips"></ol></div>
         </details>
+      </section>
+
+      <section class="g-wish" aria-labelledby="wishTitle">
+        <div class="g-sec">
+          <h2 class="sbs-label" id="wishTitle" data-i18n="wish.title">想去清單</h2>
+          <a class="sbs-btn" id="wishDraw" href="/group/wish.html?draw=1" hidden><span class="sb-ico" style="--ico:var(--ico-sparkle)" aria-hidden="true"></span><span data-i18n="wish.drawOne">抽一個</span></a>
+        </div>
+        <div class="sbs-list"><a class="sbs-row sbs-nav p-row" id="wishTile" href="/group/wish.html">
+          <span class="sbs-ico" data-c="pink" aria-hidden="true"><span class="sb-ico" style="--ico:var(--ico-pin)"></span></span>
+          <span class="sbs-body"><span class="sbs-title" id="wishMain"></span><span class="sbs-hint" id="wishSub"></span></span>
+          <span class="g-go" aria-hidden="true">›</span>
+        </a></div>
       </section>
 
       <section class="g-act" aria-labelledby="actTitle" id="actSec" hidden>
@@ -207,8 +225,8 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
 </div>
 
 <script src="../splitbill/notif-text.min.js?v=5a650d9c57"></script>
-<script src="poll-common.min.js?v=02d69fb79e"></script>
-<script src="group.min.js?v=099c54defe"></script>
+<script src="poll-common.min.js?v=42326d5f3d"></script>
+<script src="group.min.js?v=35dfa437cd"></script>
 <script src="../splitbill/app-banner.min.js?v=d6b3d8447d" defer></script>
 <script src="../splitbill/auth.min.js?v=36ab9cd10c"></script>
 <script>

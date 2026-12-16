@@ -754,7 +754,7 @@ await test('events: the group home lists events with polls — join first, then 
   try {
     await p.waitForSelector('#polls .p-row', { timeout: 15000 });
     const st = await p.evaluate(() => ({
-      rows: [...document.querySelectorAll('#polls .p-row')].map((a) => [a.querySelector('.sbs-title').textContent, a.getAttribute('href'), (a.querySelector('.p-go, .g-ev-n, .p-ring') || {}).textContent]),
+      rows: [...document.querySelectorAll('#nowList .p-row, #polls .p-row')].map((a) => [a.querySelector('.sbs-title').textContent, a.getAttribute('href'), (a.querySelector('.p-go, .g-ev-n, .p-ring') || {}).textContent]),
       badge: document.getElementById('pollTodo'), add: document.getElementById('newEventBtn').getAttribute('href'), empty: !document.getElementById('pollEmpty').hidden }));
     ok(st.rows.length === 2 && st.rows[0][0] === '燒肉' && st.rows[0][1] === '/group/events.html?open=e1' && st.rows[0][2] === '報名', 'the event waiting for me comes first: ' + JSON.stringify(st.rows));
     ok(st.rows[1][0] === '夜景' && st.rows[1][2] === '2 人', 'the event I joined shows how many go: ' + JSON.stringify(st.rows[1]));
@@ -1388,6 +1388,114 @@ await test('group home: the saved copy is not gray and can be tapped before the 
     ok(await busy(), 'picked another group before the first load was done');
     await p.waitForFunction(() => /測試群/.test(document.querySelector('.g-pick').textContent) && !document.querySelector('.is-switching'), null, { timeout: 25000 });
     ok(server.active === 'g2' || server.switched === 'g2' || (await p.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith('group-home:'))[1]).active)) === 'g2', 'the switch is kept');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('group home: what waits for me is on top, and goes away when done', async () => {
+  const server = pollServer();
+  server.bal = [{ member_id: 'm1', name: '甲', currency: 'TWD', balance: -800 }, { member_id: 'm2', name: '乙', currency: 'TWD', balance: 800 }];
+  server.rest = { repayments: () => [{ id: 'r1', amount: 300, currency: 'TWD', payment_date: '2026-12-10', from_member: 'm2', to_member: 'm1', confirm_status: 'pending' }, { id: 'r2', amount: 9, currency: 'TWD', payment_date: '2026-12-10', from_member: 'm1', to_member: 'm2', confirm_status: 'pending' }], events: () => [] };
+  server.db.rpc.create_poll({ p_group_id: 'g1', p_kind: 'choice', p_title: '晚餐', p_multi: false, p_blind: false, p_anonymous: false, p_allow_add: false, p_closes_at: null, p_options: ['A', 'B'] });
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#nowList .p-row', { timeout: 15000 });
+    const st = () => p.evaluate(() => ({ now: [...document.querySelectorAll('#nowList .sbs-title')].map((x) => x.textContent), hid: document.getElementById('nowSec').hidden, polls: document.querySelectorAll('#polls .p-row').length, empty: !document.getElementById('pollEmpty').hidden, over: document.documentElement.scrollWidth > innerWidth,
+      top: document.getElementById('nowSec').getBoundingClientRect().top < document.querySelector('.g-bill').getBoundingClientRect().top }));
+    let x = await st();
+    ok(x.now.length === 3 && /乙/.test(x.now[0]) && /300/.test(x.now[0]) && x.now[1] === '晚餐' && /800/.test(x.now[2]) && x.top && !x.over, 'three things, in order: ' + JSON.stringify(x));
+    ok(x.polls === 0 && !x.empty, 'not listed twice, and no "nothing yet" box: ' + JSON.stringify(x));
+    if (process.env.SHOT_DIR) { await p.waitForTimeout(2000); await p.screenshot({ path: process.env.SHOT_DIR + '/now-home.png', fullPage: true }); await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT_DIR + '/now-wide.png', fullPage: true }); await p.setViewportSize({ width: 375, height: 812 }); }
+    const pl = server.db.polls[0], op = server.db.options.filter((o) => o.poll_id === pl.id)[0];
+    server.db.vote(pl.id, 'm1', [[op.id, 1]]); server.bal = []; server.rest.repayments = () => [];
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => document.getElementById('nowSec').hidden && document.querySelector('#polls .p-row'), null, { timeout: 15000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+function wishRpc(server) {
+  const W = server.W = { wishes: [], draw: null, seq: 0, calls: [] }, id = () => '00000000-0000-4000-9000-' + String(++W.seq).padStart(12, '0');
+  Object.assign(server.rpc, {
+    wish_list: () => ({ me: 'm1', admin: false, members: [{ id: 'm1', name: '甲' }, { id: 'm2', name: '乙' }], wishes: W.wishes, draw: W.draw }),
+    wish_add: (b) => { W.calls.push(['add', b]); if (W.wishes.some((w) => w.name === b.p_name)) return { __error: 'dup' }; const w = { id: id(), name: b.p_name, kind: b.p_kind, url: b.p_url, address: b.p_address, lat: b.p_lat, lng: b.p_lng, by: 'm1', at: new Date(Date.now() + W.seq).toISOString(), done_at: null, wants: ['m1'] }; W.wishes.unshift(w); return w.id; },
+    wish_update: (b) => { W.calls.push(['upd', b]); const w = W.wishes.find((x) => x.id === b.p_wish); if (b.p_action === 'want') w.wants.push('m1'); if (b.p_action === 'unwant') w.wants = w.wants.filter((x) => x !== 'm1'); if (b.p_action === 'done') w.done_at = new Date().toISOString(); if (b.p_action === 'undone') w.done_at = null; if (b.p_action === 'remove') W.wishes = W.wishes.filter((x) => x !== w); return 'OK'; },
+    wish_draw: (b) => { W.calls.push(['draw', b]); if (b.p_what === 'member') { W.draw = { at: new Date().toISOString(), by: 'm1', wish: null, member: 'm2' }; return { id: 'm2', n: 2 }; } const l = W.wishes.filter((w) => !w.done_at && w.id !== b.p_skip); W.draw = { at: new Date().toISOString(), by: 'm1', wish: l[0].id, member: null }; return { id: l[0].id, n: l.length }; },
+  });
+  return W;
+}
+await test('wish list: add, want, draw a place or a person, take the top ones to a vote', async () => {
+  const server = pollServer(), W = wishRpc(server), shot = async (n) => { if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/' + n + '.png', fullPage: !/draw/.test(n) }); };
+  const p = await openStubbed('/group/wish.html?g=00000000-0000-4000-8000-0000000000aa', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('.p-empty-t', { timeout: 15000 });
+    await p.click('.sbf-primary');
+    await p.click('.w-form button[type=submit]');
+    ok(/地方名稱/.test(await p.textContent('.w-form .g-err')), 'needs a name');
+    await p.fill('#wName', '<b>一蘭</b>'); await p.fill('#wUrl', 'javascript:alert(1)'); await p.click('.w-form button[type=submit]');
+    ok(/http/.test(await p.textContent('.w-form .g-err')) && !W.calls.length, 'a script link is turned down');
+    await p.fill('#wUrl', 'https://example.test/ramen'); await p.click('.w-form button[type=submit]');
+    await p.waitForSelector('.w-row');
+    ok((await p.textContent('.w-name')) === '<b>一蘭</b>' && (await p.inputValue('#wName')) === '', 'text stays text, and the form is ready for the next one');
+    await p.click('.w-form [data-k=play]'); await p.fill('#wName', '溫泉'); await p.click('.w-form button[type=submit]');
+    await p.waitForFunction(() => document.querySelectorAll('.w-row').length === 2);
+    await p.click('.w-form .btn.secondary');
+    W.wishes.find((w) => w.name === '溫泉').wants.push('m2');
+    await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.w-row');
+    ok((await p.textContent('.w-name')) === '溫泉', 'most wanted first');
+    await p.click('.w-row:nth-child(2) .w-want');
+    await p.waitForFunction(() => document.querySelector('.w-row:nth-child(2) .w-want').getAttribute('aria-pressed') === 'false');
+    await p.waitForTimeout(200); ok(W.calls.at(-1)[1].p_action === 'unwant' && !(await p.$('.w-row:nth-child(2) .w-avs')), 'saved, and my face is gone from the row');
+    await shot('wish-list');
+    // draw
+    await p.click('.w-draw'); await p.click('.w-go');
+    await p.waitForSelector('.w-reel.is-hit', { timeout: 8000 });
+    const first = await p.textContent('.w-reel');
+    await shot('wish-draw');
+    await p.click('.w-go'); await p.waitForFunction((f) => document.querySelector('.w-reel.is-hit') && document.querySelector('.w-reel').textContent !== f, first, { timeout: 8000 });
+    ok(W.calls.at(-1)[1].p_skip, 'the second draw leaves out the first answer');
+    ok(/new=1/.test(await p.getAttribute('.w-acts a', 'href')) && /events\.html/.test(await p.getAttribute('.w-acts a', 'href')), 'leads to an event');
+    await p.click('.w-dlg [data-k=member]'); await p.click('.w-go'); await p.waitForSelector('.w-reel.is-hit', { timeout: 8000 });
+    ok((await p.textContent('.w-reel')) === '乙', 'a member');
+    await p.click('.p-duel-x'); await p.waitForSelector('.w-last');
+    ok(/甲.*乙/.test(await p.textContent('.w-last')), 'everyone sees the last draw: ' + await p.textContent('.w-last'));
+    // been there, and back
+    await p.click('.w-row:nth-child(2) .g-more'); await p.click('.w-row:nth-child(2) .w-menu button:not(.g-del)');
+    await p.waitForSelector('.w-done'); await p.click('.w-done summary'); await p.click('.w-done .sbs-btn');
+    await p.waitForFunction(() => !document.querySelector('.w-done') && document.querySelectorAll('.w-row').length === 2);
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no sideways scroll');
+    await p.click('.w-topoll'); await p.waitForURL(/poll\.html/); await p.waitForFunction(() => document.querySelectorAll('.p-page input[type=text][maxlength="80"]').length >= 2, null, { timeout: 15000 });
+    const opts = await p.evaluate(() => [...document.querySelectorAll('input[type=text][maxlength="80"]')].map((i) => i.value));
+    ok(opts.includes('溫泉') && opts.includes('<b>一蘭</b>'), 'the poll form is filled in: ' + JSON.stringify(opts));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('trip memories: the days\' expenses come in by themselves; earlier ones can be added', async () => {
+  const server = pollServer(), inn = new Set(['e1', 'e2']), one = (m, a) => [{ member_id: m, amount: a }];
+  const ex = [['e0', '2025-11-20', '機票', 'flight', 'TWD', 9000, 'm2'], ['e1', '2025-12-01', '拉麵', 'food', 'JPY', 3000, 'm1'], ['e2', '2025-12-02', '門票<img src=x>', 'ticket', 'JPY', 12000, 'm2']];
+  server.rpc.trip_memory = (b) => b.p_slug !== 'osaka' ? null : ({ me: 'm1', title: '大阪三天', path: '/trip/shared/schedule.html?t=osaka', start: '2025-12-01', end: '2025-12-03', members: [{ id: 'm1', name: '甲' }, { id: 'm2', name: '乙' }],
+    days: [{ theme: '<b>道頓堀</b>', route: '' }, { theme: '環球影城' }, { theme: '回家' }],
+    expenses: ex.map(([id, d, title, cat, cur, amount, who]) => ({ id, d, title, cat, cur, amount, payers: one(who, amount), shares: [...one('m1', amount / 2), ...one('m2', amount / 2)], in: inn.has(id) })) });
+  server.rpc.trip_memory_mark = (b) => { if (b.p_in) inn.add(b.p_expense); else inn.delete(b.p_expense); return 'OK'; };
+  const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  server.trips = { g1: [{ slug: 'osaka', title: '大阪三天', path: '/trip/shared/schedule.html?t=osaka', start_date: d(-6), end_date: d(-3), archived_at: null }] };
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#memCard:not([hidden])', { timeout: 15000 });
+    ok(/剛回來/.test(await p.textContent('#memCard')), 'the home page shows it after the trip');
+    await p.click('#memCard'); await p.waitForSelector('.mm-total', { timeout: 15000 });
+    const txt = () => p.textContent('#main');
+    let x = await txt();
+    ok(/15,000/.test(x) && !/9,000[^]*調整/.test(x.split('每一天')[0]) && /道頓堀/.test(x) && !/<b>/.test(x) && /門票<img/.test(x), 'totals, days and plain text: ' + x.slice(0, 200));
+    ok(/先付最多的人乙/.test(x) && /你的部分 ¥?7,500/.test(x.replace(/JP¥|¥/g, '¥')), 'who paid most, my share: ' + x.slice(0, 260));
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth || !!document.querySelector('#main img[src="x"]'))), 'fits, nothing injected');
+    if (process.env.SHOT_DIR) { await p.waitForTimeout(2000); await p.screenshot({ path: process.env.SHOT_DIR + '/memory.png', fullPage: true }); }
+    await p.click('.mm-manage > summary'); await p.click('.mm-manage .sbs-btn');
+    await p.waitForFunction(() => /9,000/.test(document.querySelector('.mm-total').textContent), null, { timeout: 8000 });
+    ok(/出發前/.test(await p.textContent('.mm-days')), 'the flight is listed before day 1');
+    await p.goto(BASE + '/group/memory.html?t=nope'); await p.waitForSelector('.p-empty');
+    ok(/找不到/.test(await txt()), 'not a member, or no such trip');
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
 });

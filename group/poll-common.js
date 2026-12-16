@@ -154,5 +154,31 @@
     }
   };
 
-  window.GPoll = { snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring, ynName, numFmt, median, kindIcon };
+  // 找地點（photon，OpenStreetMap 的資料）：投票和想去清單共用。回 [{ name, addr, lat, lng }]，連不上就丟錯
+  function km(a, b){
+    const r = Math.PI / 180, x = Math.sin((b[0] - a[0]) * r / 2), y = Math.sin((b[1] - a[1]) * r / 2);
+    return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a[0] * r) * Math.cos(b[0] * r) * y * y));
+  }
+  async function findPlaces(q){
+    const ask = async (qq, n, at)=> (((await (await fetch("https://photon.komoot.io/api/?limit=" + n + "&q=" + encodeURIComponent(qq) + (at ? "&lat=" + at[1] + "&lon=" + at[0] + "&zoom=12&location_bias_scale=0.1" : ""))).json()).features) || []).filter((x)=> x.geometry && x.geometry.coordinates);
+    let list = await ask(q, 5);
+    // 「一蘭 台北」這種「店名＋地區」查不到：先查地區在哪，再查店名、靠近那裡的排前面
+    const parts = q.split(/\s+/).filter(Boolean);
+    if(!list.length && parts.length > 1){
+      const area = (await ask(parts.slice(1).join(" "), 1))[0];
+      const c = area && area.geometry.coordinates;
+      list = await ask(parts[0], 12, c);
+      if(c) list = list.map((x)=> [x, km([c[1], c[0]], [x.geometry.coordinates[1], x.geometry.coordinates[0]])]).sort((p, r)=> p[1] - r[1]).map((p)=> p[0]);
+      list = list.slice(0, 5);
+    }
+    return list.map((r)=>{
+      const pr = r.properties || {}, [lng, lat] = r.geometry.coordinates;
+      const name = pr.name || [pr.street, pr.housenumber].filter(Boolean).join(" ") || pr.city || q;
+      const addr = [[pr.street, pr.housenumber].filter(Boolean).join(" "), pr.district, pr.city, pr.state, pr.country]
+        .filter((x, k, a)=> x && x !== name && a.indexOf(x) === k).join(", ");
+      return { name, addr, lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+    });
+  }
+
+  window.GPoll = { findPlaces, snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring, ynName, numFmt, median, kindIcon };
 })();

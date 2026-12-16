@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem("splitbill-theme");
+    if(t !== "dark" && t !== "light") t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  }catch(e){}
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>想去清單</title>
+<link rel="icon" href="/group/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/group/apple-touch-icon.png">
+<link rel="manifest" href="/group/manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../splitbill/theme.min.css?v=8a29d183b6">
+<link rel="stylesheet" href="../splitbill/shared.min.css?v=12c2d851d5">
+<link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
+<link rel="stylesheet" href="group.min.css?v=fd88ef1023">
+<link rel="stylesheet" href="poll.min.css?v=1fa556ae26">
+<link rel="stylesheet" href="wish.min.css?v=f455b43b75">
+<script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
+<script src="../splitbill/holiday.min.js?v=c90371baea"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="../splitbill/i18n.min.js?v=6019f9056e"></script>
+<script src="../splitbill/currencies.min.js?v=8d2fb1ce09"></script>
+<script src="../splitbill/version.min.js?v=f8b8e9a216"></script>
+<script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
+<script src="../splitbill/paipai.min.js?v=c3040ef376"></script>
+<script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
+</head>
+<body class="g-page p-page w-page">
+<script>window.hidePwaSplash = function(){};</script>
+
+<div class="wrap">
+  <div class="app-header g-set-head">
+    <div class="header-utility-row">
+      <a class="g-back" id="back" href="/group/index.html" data-i18n="group.home">群組首頁</a>
+    </div>
+    <div class="title-row">
+      <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><circle class="s1 g-dot" cx="256" cy="172" r="76"/><circle class="s2 g-dot" cx="337.4" cy="313" r="76"/><circle class="s3 g-dot" cx="174.6" cy="313" r="76"/></svg>
+      <h1 class="g-set-title" id="pageTitle" data-i18n="wish.title">想去清單</h1>
+    </div>
+  </div>
+
+  <main class="sbs p-main" id="main" aria-busy="true" aria-live="polite">
+    <div class="p-loading" aria-hidden="true"><span class="p-skel"></span><span class="p-skel"></span><span class="p-skel short"></span></div>
+  </main>
+  <p class="p-saved" id="saved" role="status" aria-live="polite"></p>
+</div>
+
+<script src="poll-common.min.js?v=42326d5f3d"></script>
+<script src="wish.min.js?v=f59cff6563"></script>
+<script>
+if("serviceWorker" in navigator){
+  window.addEventListener("load", ()=>{ navigator.serviceWorker.register("/group/sw.js", { scope: "/group/" }).catch(()=>{}); });
+}
+</script>
+</body>
+</html>
