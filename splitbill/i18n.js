@@ -1093,6 +1093,32 @@ const I18N = {
     "poll.whoLocked": "投過票的人不能拿掉。",
     "poll.thrEditHint": "如果已經有選項達到，存檔後就會直接結束並公布結果。",
     "act.wish": "{who} 想去「{x}」",
+    "search.title": "搜尋",
+    "search.ph": "帳目、活動、投票、行程、地點",
+    "search.hint": "找得到帳目（含備註和留言）、還款、活動、投票、想去清單和行程。金額、日期、人名也可以，例如「小王 拉麵」。",
+    "search.none": "找不到符合的內容",
+    "search.noneHint": "換短一點的字，或少打一個詞試試。",
+    "search.found": "找到 {n} 筆",
+    "search.showAll": "顯示 {n} 筆",
+    "search.tooMany": "只列出最近的 {n} 筆，多打幾個字可以縮小範圍。",
+    "search.k_expense": "帳目",
+    "search.k_repay": "還款",
+    "search.k_event": "活動",
+    "search.k_poll": "投票",
+    "search.k_wish": "想去清單",
+    "search.k_trip": "行程",
+    "search.noName": "未命名",
+    "search.comment": "留言：{x}",
+    "search.repay": "{a} 還給 {b}",
+    "search.cancelled": "已取消",
+    "search.ended": "已結束",
+    "search.open": "進行中",
+    "search.been": "去過了",
+    "search.dayN": "第 {n} 天",
+    "group.copyTrip": "複製成新行程",
+    "group.copyName": "{x}（複製）",
+    "group.copyNote": "會從「{x}」複製 {n} 天的安排、景點和行李清單，回程日自動算好。舊的航班、班機時間和聯絡人不會帶過來。",
+    "group.copyFailed": "讀不到這趟的內容，請稍後再試",
     "wish.title": "想去清單",
     "wish.count": "{n} 個想去的地方",
     "wish.homeTop": "最多人想去：{name}（{n} 人）",
@@ -2739,7 +2765,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "22fd0d9842", "ja": "765ab969c8"};
+const SB_LANG_V = {"en": "2a629fd75f", "ja": "9f268222f2"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

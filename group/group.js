@@ -113,6 +113,7 @@
   function renderWish(){
     const w = state.wish, open = (w && w.wishes || []).filter((x)=> !x.done_at);
     const g = state.active ? "g=" + encodeURIComponent(state.active) : "";
+    $("findBtn").href = "/group/search.html" + (g ? "?" + g : "");
     $("wishTile").href = "/group/wish.html" + (g ? "?" + g : "");
     $("wishDraw").href = "/group/wish.html?draw=1" + (g ? "&" + g : "");
     $("wishDraw").hidden = open.length < 2;
@@ -420,6 +421,7 @@
     const more = h("button", { type: "button", class: "g-more", "aria-label": T("group.tripMenu") + "：" + tr.title, "aria-expanded": "false", text: "⋯" });
     const menu = h("div", { class: "g-menu", hidden: "" },
       s.rank === 3 ? h("a", { class: "sbs-btn g-mem-go", href: memoryHref(tr), text: T("mem.title") }) : null,
+      h("button", { type: "button", class: "sbs-btn", "data-act": "copy", text: T("group.copyTrip") }),
       h("button", { type: "button", class: "sbs-btn", "data-act": "archive", text: tr.archived_at ? T("group.unarchive") : T("group.archive") }),
       isShared(tr) ? h("button", { type: "button", class: "sbs-btn g-del", "data-act": "delete", text: T("group.delete") }) : null,
       h("span", { class: "g-menu-msg", role: "status" }));
@@ -445,6 +447,15 @@
     }
     menu.querySelectorAll("button").forEach((b)=> b.disabled = true);
     await ready;
+    if(btn.dataset.act === "copy"){
+      const { data, error } = await sb.rpc("get_trip", { p_slug: tr.slug });
+      const src = Array.isArray(data) ? data[0] : data;
+      menu.querySelectorAll("button").forEach((b)=> b.disabled = false);
+      if(error || !src || !src.data || !Array.isArray(src.data.days) || !src.data.days.length || src.data.days.length > 60){ msg.textContent = T("group.copyFailed"); return; }
+      menu.hidden = true; menu.previousElementSibling.setAttribute("aria-expanded", "false");
+      openCopy(tr.title, src.data);
+      return;
+    }
     const { error } = btn.dataset.act === "delete"
       ? await sb.rpc("delete_trip", { p_slug: tr.slug })
       : await sb.rpc("archive_trip", { p_slug: tr.slug, p_archived: !tr.archived_at });
@@ -667,15 +678,46 @@
       TRIP: { title, dests: [], start, end, dateRange: ymd(start) + (end !== start ? "～" + ymd(end) : ""), departISO: start + "T08:00:00+08:00" }
     };
   }
+  // 複製：每天的安排、景點、行李清單照搬，日期從新的出發日往後排；舊的航班、班次時間、優惠券和聯絡人不帶
+  function copiedTrip(src, title, start){
+    const d = JSON.parse(JSON.stringify(src)), first = parse(start);
+    const at = (n)=> new Date(first.getFullYear(), first.getMonth(), first.getDate() + n);
+    const iso = (x)=> x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+    const end = iso(at(d.days.length - 1)), blank = blankTrip(title, start, end);
+    d.days.forEach((day, n)=>{
+      day.date = blank.days[n].date;
+      (day.items || []).forEach((it)=>{ if(it && it.mode === "air") Object.assign(it, { ft: "", tt: "", line: "", price: "", transfer: "" }); });
+    });
+    Object.values(d.INFO || {}).forEach((x)=>{ if(x) delete x.coupon; });
+    d.TRIP = Object.assign({}, d.TRIP, { title, start, end, dateRange: blank.TRIP.dateRange, departISO: blank.TRIP.departISO });
+    d.FLIGHTS = blank.FLIGHTS;
+    d.CONTACTS = [];
+    return { data: d, end };
+  }
+  let openCopy = ()=>{};
   function setupNewTrip(){
+    let from = null;   // 正在複製哪一趟：{ title, data }
+    const note = $("ntCopy");
+    const setFrom = (x)=>{
+      from = x; note.hidden = !x; $("ntEnd").disabled = !!x;
+      note.textContent = x ? T("group.copyNote", { x: x.title, n: x.data.days.length }) : "";
+    };
+    const copyEnd = ()=>{ if(from) $("ntEnd").value = $("ntStart").value ? copiedTrip(from.data, "x", $("ntStart").value).end : ""; };
     const form = $("newTrip"), btn = $("newTripBtn"), err = $("ntErr");
-    const toggle = (on)=>{ form.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if(on) $("ntTitle").focus(); else { form.reset(); err.textContent = ""; } };
+    const toggle = (on)=>{ form.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if(on) $("ntTitle").focus(); else { form.reset(); err.textContent = ""; setFrom(null); } };
+    openCopy = (title, data)=>{
+      toggle(false); setFrom({ title, data });
+      form.hidden = false; btn.setAttribute("aria-expanded", "true");
+      $("ntTitle").value = T("group.copyName", { x: title }).slice(0, 120);
+      form.scrollIntoView({ block: "center" }); $("ntTitle").focus({ preventScroll: true }); $("ntTitle").select();
+    };
     btn.addEventListener("click", ()=> toggle(form.hidden));
     $("ntCancel").addEventListener("click", ()=> toggle(false));
     form.addEventListener("input", ()=>{ err.textContent = ""; });
-    $("ntStart").addEventListener("change", ()=>{ if(!$("ntEnd").value || $("ntEnd").value < $("ntStart").value) $("ntEnd").value = $("ntStart").value; });
+    $("ntStart").addEventListener("change", ()=>{ if(from){ copyEnd(); return; } if(!$("ntEnd").value || $("ntEnd").value < $("ntStart").value) $("ntEnd").value = $("ntStart").value; });
     form.addEventListener("submit", async (e)=>{
       e.preventDefault();
+      copyEnd();
       const title = $("ntTitle").value.trim(), start = $("ntStart").value, end = $("ntEnd").value;
       if(!title){ err.textContent = T("group.ntNeedTitle"); $("ntTitle").focus(); return; }
       if(!start || !end){ err.textContent = T("group.ntNeedDates"); return; }
@@ -684,7 +726,7 @@
       if(!sb || !state.active){ err.textContent = T("group.ntFailed"); return; }
       const go = $("ntGo"), label = go.textContent;
       go.disabled = true; go.textContent = T("group.creating");
-      const { data: slug, error } = await sb.rpc("create_trip", { p_group_id: state.active, p_title: title, p_start: start, p_end: end, p_data: blankTrip(title, start, end) });
+      const { data: slug, error } = await sb.rpc("create_trip", { p_group_id: state.active, p_title: title, p_start: start, p_end: end, p_data: from ? copiedTrip(from.data, title, start).data : blankTrip(title, start, end) });
       go.disabled = false; go.textContent = label;
       if(error || !slug){ err.textContent = /too_many/.test(error && error.message || "") ? T("group.ntTooMany") : T("group.ntFailed"); return; }
       try{ sessionStorage.setItem("trip-edit-reopen", "settings"); }catch(x){}

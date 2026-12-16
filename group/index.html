@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="../splitbill/shared.min.css?v=bb1d7bc4db">
 <link rel="stylesheet" href="../splitbill/index.min.css?v=241507bbcb">
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
-<link rel="stylesheet" href="group.min.css?v=3374877e00">
+<link rel="stylesheet" href="group.min.css?v=e24aaeefb7">
 <script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
 <script src="../splitbill/holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -55,10 +55,10 @@ window.loadTurnstile = function(){
 };
 if(document.documentElement.classList.contains("g-out")) document.addEventListener("DOMContentLoaded", window.loadTurnstile);
 </script>
-<script src="../splitbill/i18n.min.js?v=7fc032989c"></script>
+<script src="../splitbill/i18n.min.js?v=66962ff8e1"></script>
 <script src="../splitbill/currencies.min.js?v=8d2fb1ce09"></script>
 <script src="../splitbill/motion.min.js?v=282adb3e12"></script>
-<script src="../splitbill/version.min.js?v=f10cf4847f"></script>
+<script src="../splitbill/version.min.js?v=92b6d74150"></script>
 <script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
 <script src="../splitbill/paipai.min.js?v=a95ccc4267"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
@@ -77,6 +77,7 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
 <div class="wrap">
   <!-- 通知鈴鐺（投票、活動、記帳的通知都在這裡；跟 Splitbill 同一份），放在深色模式按鈕左邊 -->
   <div class="g-bell" id="notificationBellContainer"></div>
+  <a class="g-find" id="findBtn" href="/group/search.html" data-i18n-title="search.title" aria-label="搜尋"><span class="sb-ico" style="--ico:var(--ico-search)" aria-hidden="true"></span></a>
   <div class="lang-switcher" id="langSwitcher">
     <button type="button" class="lang-switch-toggle" id="langSwitchToggle" aria-haspopup="true" aria-expanded="false">
       <span id="langSwitchCurrentLabel">中</span>
@@ -188,6 +189,7 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
             <div class="g-field wide"><label for="ntTitle" data-i18n="group.ntTitle">行程名稱</label><input id="ntTitle" name="title" type="text" maxlength="120" data-i18n-placeholder="group.ntTitlePh" placeholder="沖繩四天三夜" autocomplete="off" required></div>
             <div class="g-field"><label for="ntStart" data-i18n="group.ntStart">出發日</label><input id="ntStart" name="start" type="date" required></div>
             <div class="g-field"><label for="ntEnd" data-i18n="group.ntEnd">回程日</label><input id="ntEnd" name="end" type="date" required></div>
+            <p class="g-copy-note wide" id="ntCopy" hidden></p>
             <p class="g-err wide" id="ntErr" role="alert"></p>
             <div class="g-new-b wide">
               <button type="button" class="btn secondary small" id="ntCancel" data-i18n="common.cancel">取消</button>
@@ -226,7 +228,7 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
 
 <script src="../splitbill/notif-text.min.js?v=5a650d9c57"></script>
 <script src="poll-common.min.js?v=42326d5f3d"></script>
-<script src="group.min.js?v=198f6bf770"></script>
+<script src="group.min.js?v=a5d6af95ee"></script>
 <script src="../splitbill/app-banner.min.js?v=d6b3d8447d" defer></script>
 <script src="../splitbill/auth.min.js?v=36ab9cd10c"></script>
 <script>

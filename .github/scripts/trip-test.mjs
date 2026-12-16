@@ -1930,6 +1930,89 @@ await test('group home: two even columns on a computer, one ordered column on a 
   } finally { await p.context().close(); }
 });
 
+await test('search: one box finds everything in the group; late answers lose, hits open the right place', async () => {
+  const server = pollServer(), G = '00000000-0000-4000-8000-0000000000aa', asked = [];
+  const shot = async (p, n) => { if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/' + n + '.png' }); };
+  const y = new Date().getFullYear(), ex = (i) => ({ t: 'expense', n: 47, id: 'x' + i, title: i ? '拉麵 ' + i : '<img src=x onerror="window.__pwn=1">拉麵', day: (y - 1) + '-08-19', amount: 1200, currency: 'JPY', who: '甲', note: '', comment: i === 1 ? '這間拉麵排很久' : null });
+  server.rpc.group_search = (b) => { asked.push(b); if (b.p_q === '壞') return { __error: 'boom' }; if (b.p_q !== '拉麵') return [];
+    return [...Array(7).keys()].map(ex).concat([
+      { t: 'repay', n: 1, id: 'r1', from: '甲', to: '乙', day: y + '-03-01', amount: 500, currency: 'TWD', note: '拉麵錢' },
+      { t: 'event', n: 1, id: 'e1', title: '吃拉麵', day: y + '-04-01', place: '中山', status: 'cancelled' },
+      { t: 'poll', n: 1, id: 'p1', title: '晚餐', at: y + '-05-01T10:00:00Z', options: '拉麵、壽司', ended: true },
+      { t: 'wish', n: 1, id: 'w1', title: '拉麵店', place: '', done: false },
+      { t: 'trip', n: 2, slug: 'fukuoka', title: '九州', path: '/trip/fukuoka/schedule.html', day_no: 2, theme: '市區', day: '2026-08-18', spot: '午餐 拉麵' },
+      { t: 'trip', n: 2, slug: 'z', title: '壞路徑拉麵', path: 'javascript:alert(1)', day_no: null, day: '2026-08-18' }]); };
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#tiles:not([hidden])', { timeout: 15000 });
+    await p.waitForFunction(() => /g=/.test(document.getElementById('findBtn').href));
+    const b = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { find: r('#findBtn'), lang: r('#langSwitcher'), w: document.documentElement.scrollWidth }; });
+    ok(b.find.left > b.lang.right && b.w <= 375, 'the search button has room: ' + JSON.stringify(b));
+    await shot(p, 'search-home');
+    await p.goto(BASE + '/group/search.html?g=' + G, { waitUntil: 'load' });
+    await p.waitForSelector('.p-empty');
+    ok(!asked.length, 'nothing is asked before typing');
+    await p.fill('#q', '沒有'); await p.waitForSelector('.p-empty-t');
+    await p.fill('#q', '壞'); await p.waitForFunction(() => /讀不到/.test(document.getElementById('main').textContent));
+    await p.fill('#q', '拉麵'); await p.waitForSelector('.s-list');
+    ok(asked.at(-1).p_group_id === G && asked.at(-1).p_q === '拉麵', 'asked: ' + JSON.stringify(asked.at(-1)));
+    const st = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#main h2')].map((x) => x.textContent), vis: [...document.querySelectorAll('#main section:first-child li')].filter((l) => l.offsetHeight).length,
+      href: [...document.querySelectorAll('#main a')].map((a) => a.getAttribute('href')), t: document.querySelector('#main .sbs-title').textContent, sub: document.querySelectorAll('#main .sbs-hint')[1].textContent, amt: document.querySelector('.s-amt').textContent,
+      mark: document.querySelector('#main mark').textContent, pwn: window.__pwn, wide: document.documentElement.scrollWidth > innerWidth, say: document.getElementById('qStatus').textContent, url: location.search }));
+    ok(st.heads.join() === '帳目 47,活動 1,投票 1,想去清單 1,行程 2,還款 1' && st.vis === 5, 'sections: ' + st.heads.join() + ' shown ' + st.vis);
+    ok(st.t.startsWith('<img') && !st.pwn && st.mark === '拉麵' && !st.href.some((h) => /javascript/.test(h)), 'text stays text, and a bad path is left out');
+    ok(st.sub.includes((y - 1) + '/8/19') && st.sub.includes('留言：這間拉麵') && /¥1,200/.test(st.amt), 'the line under it: ' + st.sub + ' ' + st.amt);
+    ok(st.href.includes('/trip/fukuoka/schedule.html#day-2') && st.href.includes('/group/poll.html?id=p1') && st.href.some((h) => /openRepayment=r1/.test(h)) && st.href.some((h) => /openExpense=x1/.test(h)), 'links: ' + st.href.join(' '));
+    ok(/53/.test(st.say), 'says how many: ' + st.say);
+    ok(!st.wide && !/拉麵|%E6/.test(st.url), 'fits, and the words stay out of the address');
+    await shot(p, 'search-list');
+    await p.click('.g-act-more');
+    ok((await p.evaluate(() => [...document.querySelectorAll('#main section:first-child li')].filter((l) => l.offsetHeight).length)) === 7 && /只列出最近的 7 筆/.test(await p.textContent('.s-more-note')), 'show all, and say the rest are not listed');
+    await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.s-list');
+    ok((await p.inputValue('#q')) === '拉麵', 'coming back keeps the words');
+    // a slow old answer must not replace a newer one
+    server.delay = 900; await p.fill('#q', '沒有'); await p.waitForTimeout(400); server.delay = 0; await p.fill('#q', '拉麵'); await p.waitForTimeout(1300);
+    ok(!!(await p.$('.s-list')), 'the late answer was dropped');
+    await p.click('#qClear'); await p.waitForSelector('.p-empty'); ok((await p.inputValue('#q')) === '' && await p.isHidden('#qClear'), 'cleared');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('copy a trip: new dates, same plans; old flights, tickets and contacts stay behind', async () => {
+  const server = fresh();
+  server.groups = [{ group_id: 'g1', groups: { name: '美食殿堂' } }];
+  server.active = 'g1'; server.people = { g1: [{ name: '甲', user_id: 'u1' }] };
+  server.trips = { g1: [{ slug: 'old1', title: '九州', path: '/trip/shared/schedule.html?t=old1', start_date: '2025-12-30', end_date: '2025-12-31', archived_at: null }] };
+  const day = (date, theme) => ({ date, theme, route: '', hotel: '博多飯店', items: [{ type: 'transit', mode: 'air', from: '桃園', to: '福岡', ft: '06:55', tt: '10:35', line: 'IT246', price: 'NT$1', transfer: '' }, { type: 'activity', tag: 'sight', text: '太宰府', time: '13:00', map: '太宰府' }] });
+  server.trip = { version: 4, can_edit: true, data: { days: [day('12/30（二）', '抵達'), day('12/31（三）', '市區')], INFO: { 太宰府: { intro: '神社', coupon: '九折券' } }, COORDS: { 太宰府: [33.5, 130.5] }, PACKING: [{ cat: '文件', items: ['護照'] }],
+    FLIGHTS: [{ date: '12/30（二）', note: '去程', entries: [{ flight: 'IT246' }] }], CONTACTS: [{ name: '小王', phone: '0900' }], LODGING: [], WEATHER_CITIES: [], TRIP: { title: '九州', dests: ['福岡'], start: '2025-12-30', end: '2025-12-31', dateRange: 'x', departISO: '2025-12-30T06:55:00+08:00' } } };
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('.g-trip-row', { timeout: 15000 });
+    const y = new Date().getFullYear() + 2;
+    await p.click('.g-trip-row .g-more');
+    if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/copy-menu.png' });
+    await p.click('[data-act=copy]'); await p.waitForSelector('#newTrip:not([hidden]) #ntCopy:not([hidden])');
+    ok((await p.inputValue('#ntTitle')) === '九州（複製）' && await p.isDisabled('#ntEnd') && /2 天/.test(await p.textContent('#ntCopy')), 'the form says what is copied');
+    await p.click('#ntGo'); ok(/出發/.test(await p.textContent('#ntErr')) && !server.created, 'needs a start date');
+    await p.fill('#ntStart', y + '-02-28'); await p.dispatchEvent('#ntStart', 'change');
+    const end = y % 4 === 0 ? y + '-02-29' : y + '-03-01';
+    ok((await p.inputValue('#ntEnd')) === end, 'the return date: ' + await p.inputValue('#ntEnd'));
+    if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/copy-form.png' });
+    // cancel forgets the copy
+    await p.click('#ntCancel'); await p.click('#newTripBtn'); ok(await p.isHidden('#ntCopy') && !(await p.isDisabled('#ntEnd')) && (await p.inputValue('#ntTitle')) === '', 'a plain new trip is plain again');
+    await p.click('#ntCancel'); await p.click('.g-trip-row .g-more'); await p.click('[data-act=copy]'); await p.waitForSelector('#ntCopy:not([hidden])');
+    await p.fill('#ntTitle', '九州二訪'); await p.fill('#ntStart', y + '-02-28');
+    await Promise.all([p.waitForNavigation({ timeout: 15000 }), p.click('#ntGo')]);
+    const c = server.created, d = c.p_data, raw = JSON.stringify(d);
+    ok(c.p_title === '九州二訪' && c.p_start === y + '-02-28' && c.p_end === end && d.days[0].date.startsWith('2/28（') && d.TRIP.start === c.p_start && d.TRIP.title === '九州二訪' && d.TRIP.dests[0] === '福岡', 'dates: ' + raw.slice(0, 200));
+    ok(!/IT246|06:55|10:35|0900|九折券|12\/3/.test(raw), 'something old came along: ' + raw);
+    ok(d.days[1].theme === '市區' && d.days[0].items[1].time === '13:00' && d.days[0].items[0].from === '桃園' && d.PACKING[0].items[0] === '護照' && d.COORDS.太宰府 && d.INFO.太宰府.intro === '神社', 'the plans came along');
+    await p.waitForSelector('dialog.te[open]', { timeout: 15000 });
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
 await browser.close();
 console.log(failed ? `${failed} trip test(s) failed.` : 'All trip tests passed.');
 process.exit(failed ? 1 : 0);

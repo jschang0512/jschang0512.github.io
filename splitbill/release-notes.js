@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1047",
+    date: "2026-12-17",
+    "zh-Hant": [ "群組首頁右上角多了搜尋：帳目、還款、活動、投票、想去清單和行程一次找", "行程的「⋯」可以「複製成新行程」：選新的出發日，安排、景點和行李清單照搬" ],
+    "ja": [ "グループのホーム右上に検索を追加：支払い、返済、イベント、投票、行きたいリスト、旅行をまとめて探せます", "旅行の「⋯」から「コピーして新しい旅行を作る」：新しい出発日を選ぶと、予定、スポット、持ち物リストを引き継ぎます" ],
+    "en": [ "Search at the top right of the group home: expenses, repayments, events, polls, the wish list and trips in one place", "“Copy to a new trip” in a trip’s ⋯ menu: pick a new start date and keep the plans, places and packing list" ]
+  },
+  {
     version: "1046",
     date: "2026-12-17",
     "zh-Hant": [ "「關於」頁和隱私權政策更新：通知只在 App 內的鈴鐺，並寫明通知和投票照片保留多久" ],
