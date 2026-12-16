@@ -1069,6 +1069,7 @@ I18N["en"] = {
     "poll.thrEditHint": "If an option is already there, saving ends the poll and shows the result.",
     "act.wish": "{who} wants to go to “{x}”",
     "search.title": "Search",
+    "search.home": "Search expenses, events, trips…",
     "search.ph": "Expenses, events, polls, trips, places",
     "search.hint": "Finds expenses (notes and comments too), repayments, events, polls, the wish list and trips. Amounts, dates and names work as well, such as “Amy ramen”.",
     "search.none": "Nothing found",

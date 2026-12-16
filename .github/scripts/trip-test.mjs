@@ -1946,9 +1946,10 @@ await test('search: one box finds everything in the group; late answers lose, hi
   try {
     await p.waitForSelector('#tiles:not([hidden])', { timeout: 15000 });
     await p.waitForFunction(() => /g=/.test(document.getElementById('findBtn').href));
-    const b = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { find: r('#findBtn'), lang: r('#langSwitcher'), w: document.documentElement.scrollWidth }; });
-    ok(b.find.left > b.lang.right && b.w <= 375, 'the search button has room: ' + JSON.stringify(b));
-    await shot(p, 'search-home');
+    const b = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { find: r('#findBtn'), bill: r('.g-bill'), head: r('.g-head'), w: document.documentElement.scrollWidth }; });
+    ok(b.find.top >= b.head.bottom && b.find.bottom <= b.bill.top && b.find.height >= 44 && b.w <= 375, 'the search bar sits above the bill: ' + JSON.stringify(b));
+    await p.waitForTimeout(1200); await shot(p, 'search-home');
+    if (process.env.SHOT_DIR) { await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(500); await shot(p, 'search-home-wide'); await p.setViewportSize({ width: 375, height: 812 }); }
     await p.goto(BASE + '/group/search.html?g=' + G, { waitUntil: 'load' });
     await p.waitForSelector('.p-empty');
     ok(!asked.length, 'nothing is asked before typing');

@@ -1094,6 +1094,7 @@ const I18N = {
     "poll.thrEditHint": "如果已經有選項達到，存檔後就會直接結束並公布結果。",
     "act.wish": "{who} 想去「{x}」",
     "search.title": "搜尋",
+    "search.home": "搜尋帳目、活動、行程…",
     "search.ph": "帳目、活動、投票、行程、地點",
     "search.hint": "找得到帳目（含備註和留言）、還款、活動、投票、想去清單和行程。金額、日期、人名也可以，例如「小王 拉麵」。",
     "search.none": "找不到符合的內容",
@@ -2765,7 +2766,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "2a629fd75f", "ja": "9f268222f2"};
+const SB_LANG_V = {"en": "2b01bf7712", "ja": "be2c19187b"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

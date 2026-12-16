@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="../splitbill/shared.min.css?v=bb1d7bc4db">
 <link rel="stylesheet" href="../splitbill/index.min.css?v=241507bbcb">
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
-<link rel="stylesheet" href="group.min.css?v=e24aaeefb7">
+<link rel="stylesheet" href="group.min.css?v=7e5490bfaa">
 <script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
 <script src="../splitbill/holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -55,10 +55,10 @@ window.loadTurnstile = function(){
 };
 if(document.documentElement.classList.contains("g-out")) document.addEventListener("DOMContentLoaded", window.loadTurnstile);
 </script>
-<script src="../splitbill/i18n.min.js?v=66962ff8e1"></script>
+<script src="../splitbill/i18n.min.js?v=b15b570620"></script>
 <script src="../splitbill/currencies.min.js?v=8d2fb1ce09"></script>
 <script src="../splitbill/motion.min.js?v=282adb3e12"></script>
-<script src="../splitbill/version.min.js?v=92b6d74150"></script>
+<script src="../splitbill/version.min.js?v=d6f10c1497"></script>
 <script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
 <script src="../splitbill/paipai.min.js?v=a95ccc4267"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
@@ -77,7 +77,6 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
 <div class="wrap">
   <!-- 通知鈴鐺（投票、活動、記帳的通知都在這裡；跟 Splitbill 同一份），放在深色模式按鈕左邊 -->
   <div class="g-bell" id="notificationBellContainer"></div>
-  <a class="g-find" id="findBtn" href="/group/search.html" data-i18n-title="search.title" aria-label="搜尋"><span class="sb-ico" style="--ico:var(--ico-search)" aria-hidden="true"></span></a>
   <div class="lang-switcher" id="langSwitcher">
     <button type="button" class="lang-switch-toggle" id="langSwitchToggle" aria-haspopup="true" aria-expanded="false">
       <span id="langSwitchCurrentLabel">中</span>
@@ -118,6 +117,8 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
       </span>
       <span class="recap-entry-go" aria-hidden="true">›</span>
     </a>
+
+    <a class="g-find" id="findBtn" href="/group/search.html"><span class="sb-ico" style="--ico:var(--ico-search)" aria-hidden="true"></span><span class="g-find-t" data-i18n="search.home">搜尋帳目、活動、行程…</span></a>
 
     <div class="g-body g-grid" id="tiles">
       <div class="g-bill">

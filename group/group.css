@@ -393,15 +393,12 @@ html body .g-bell .notif-bell-btn{ width:36px; height:36px; min-height:0; paddin
 html body .g-bell .notif-bell-btn:hover{ background:rgba(0,0,0,0.1); }
 :root[data-theme="dark"] .g-bell .notif-bell-btn{ background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.22); }
 @media (min-width: 900px){ .g-bell{ top:22px; right:calc(max(14px, calc(50% - 490px + 6px)) + 44px); } }
-/* 搜尋：鈴鐺左邊同樣大小的一顆 */
-.g-find{ position:absolute; top:14px; right:102px; z-index:300; width:36px; height:36px; box-sizing:border-box; border-radius:50%; display:grid; place-items:center;
-  background:rgba(0,0,0,0.05); border:1px solid rgba(0,0,0,0.12); color:var(--ink); text-decoration:none; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
-.g-find .sb-ico{ width:17px; height:17px; }
-.g-find:hover{ background:rgba(0,0,0,0.1); }
+/* 搜尋：年度回顧下面、分帳上面的一條，按下去到搜尋頁 */
+html body .g-find{ display:flex; align-items:center; gap:10px; min-height:46px; margin:14px 0 0; padding:0 14px; box-sizing:border-box; border:1px solid var(--card-border); border-radius:14px; background:var(--card); color:var(--ink-soft); font-size:15px; text-decoration:none; }
+.g-find .sb-ico{ flex:none; width:18px; height:18px; }
+.g-find-t{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .g-find:hover{ border-color:color-mix(in srgb, var(--btn-primary) 45%, var(--card-border)); }
 .g-find:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
-.g-out .g-find{ display:none; }
-:root[data-theme="dark"] .g-find{ background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.22); }
-@media (min-width: 900px){ .g-find{ top:22px; right:calc(max(14px, calc(50% - 490px + 6px)) + 88px); } }
 
 /* 「活動與投票」上方的分頁（活動｜投票） */
 .g-tabs{ display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:4px 0 16px; padding:4px; border-radius:14px; background:color-mix(in srgb, var(--line) 55%, transparent); }
@@ -506,7 +503,6 @@ html body .g-empty-btn:active{ transform:scale(.97); }
   .g-page .lang-switcher{ left:max(14px, calc(50% - 620px + 6px)); }
   .g-page .theme-toggle{ right:max(14px, calc(50% - 620px + 6px)); }
   .g-bell{ right:calc(max(14px, calc(50% - 620px + 6px)) + 44px); }
-  .g-find{ right:calc(max(14px, calc(50% - 620px + 6px)) + 88px); }
 }
 
 /* ---------- 換頁過場（群組首頁、活動、投票、設定之間）：舊頁淡出、新頁淡入往上浮一點；
