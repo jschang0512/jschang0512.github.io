@@ -30,13 +30,13 @@
   const snapshot = ()=> JSON.stringify([state.mine, state.active, state.people, state.trips, state.bal]);
   function writeCache(){
     if(!state.uid) return;
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, rep: state.rep, wish: state.wish })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, wish: state.wish })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], rep: [], wish: null, live: false };
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], wish: null, live: false };
   let sb = null;
 
   /* ---------- 畫面 ---------- */
@@ -98,32 +98,12 @@
       return { rank: st === "todo" ? 0 : st === "wait" ? 1 : 2, at, el: G.row(p, "/group/poll.html?id=" + encodeURIComponent(p.id)), todo: st === "todo" };
     });
     const all = evs.concat(polls).sort((a, b)=> a.rank - b.rank || a.at - b.at);
-    // 等你回的放到最上面的「等你處理」，這裡只列其他的，不重複
-    renderNow(all.filter((x)=> x.todo).map((x)=> x.el), me && me.id);
-    const shown = all.filter((x)=> !x.todo).slice(0, 4);
-    $("polls").replaceChildren(...(shown.length || !all.length ? shown.map((x)=> x.el) : [h("li", { class: "g-none", text: T("todo.allUp") })]));
-    $("pollBox").hidden = !all.length;
-    $("pollEmpty").hidden = !!all.length || !state.live;
+    const shown = all.slice(0, 4);
+    $("polls").replaceChildren(...shown.map((x)=> x.el));
+    $("pollBox").hidden = !shown.length;
+    $("pollEmpty").hidden = !!shown.length || !state.live;
     $("pollsAll").hidden = !(state.polls || []).length;
     $("pollsAll").textContent = T("poll.all");
-  }
-
-  /* 等你處理：別人說已經還你錢（等你按收到了）→ 還沒投的投票、還沒報名的活動 → 你還沒還的錢。處理完就不見；都沒有就整區不顯示。 */
-  function renderNow(waiting, meId){
-    const people = new Map((state.people || []).map((p)=> [p.id, p.nickname || p.name]));
-    const row = (icon, color, title, hint, side, href)=> h("li", { class: "p-row-li" },
-      h("a", { class: "sbs-row sbs-nav p-row is-todo", href, "aria-label": title + "，" + side },
-        h("span", { class: "sbs-ico", "data-c": color, "aria-hidden": "true" }, ico(icon)),
-        h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: title }), hint ? h("span", { class: "sbs-hint", text: hint }) : null),
-        h("span", { class: "p-go", text: side })));
-    const paid = (state.rep || []).filter((r)=> r.to_member === meId && r.confirm_status === "pending").map((r)=>
-      row("wallet", "green", T("rc.todayTitle", { name: people.get(r.from_member) || "?", amount: actMoney(r.amount, r.currency) }), r.payment_date || "", T("todo.confirm"),
-        "/splitbill/currency.html?c=" + encodeURIComponent(r.currency) + "&openRepayment=" + encodeURIComponent(r.id)));
-    const owe = (state.bal || []).filter((r)=>{ const c = typeof CURRENCIES !== "undefined" && CURRENCIES.find((x)=> x.code === r.currency); return Number(r.balance) <= -(c && c.decimals === 0 ? 0.5 : 0.005); });
-    const debt = owe.length ? [row("coins", "orange", T("todo.owe", { amount: owe.map((r)=> actMoney(Math.abs(Number(r.balance)), r.currency)).join("、") }), T("todo.oweHint"), T("todo.pay"), "/splitbill/summary.html")] : [];
-    const list = paid.concat(waiting, debt);
-    $("nowList").replaceChildren(...list);
-    $("nowSec").hidden = !list.length;
   }
 
   /* 想去清單：幾個地方、最多人想去的是哪個；超過一個才有「抽一個」 */
@@ -490,19 +470,17 @@
         .eq("group_id", gid).eq("status", "open").gte("event_date", todayISO()).order("event_date", { ascending: true }).limit(20),
       sb.rpc("group_activity", { p_group_id: gid, p_limit: 12 }),
       Promise.resolve(readBalances()).catch(()=> ({ error: true })),
-      sb.from("repayments").select("id, amount, currency, payment_date, from_member, to_member, confirm_status").eq("group_id", gid).eq("confirm_status", "pending").limit(50),
       sb.rpc("wish_list", { p_group_id: gid })
     ]);
   }
   async function loadGroup(gid, early){
-    const [people, trips, polls, events, act, bal, rep, wish] = await (early || readGroup(gid));
+    const [people, trips, polls, events, act, bal, wish] = await (early || readGroup(gid));
     useBalances(gid, bal);
     state.people = people.data || [];
     state.trips = trips.error ? null : (trips.data || []);
     state.polls = polls.error || !Array.isArray(polls.data) ? [] : polls.data;
     state.events = events.error || !Array.isArray(events.data) ? [] : events.data;
     state.act = act.error || !Array.isArray(act.data) ? [] : act.data;
-    state.rep = rep.error || !Array.isArray(rep.data) ? [] : rep.data;
     state.wish = wish.error || !wish.data || !Array.isArray(wish.data.wishes) ? null : { wishes: wish.data.wishes };
   }
   function useBalances(gid, res){

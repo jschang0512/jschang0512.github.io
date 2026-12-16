@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="../splitbill/shared.min.css?v=12c2d851d5">
 <link rel="stylesheet" href="../splitbill/index.min.css?v=241507bbcb">
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=a93772e821">
-<link rel="stylesheet" href="group.min.css?v=fd88ef1023">
+<link rel="stylesheet" href="group.min.css?v=0c64eae30f">
 <script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
 <script src="../splitbill/holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -55,10 +55,10 @@ window.loadTurnstile = function(){
 };
 if(document.documentElement.classList.contains("g-out")) document.addEventListener("DOMContentLoaded", window.loadTurnstile);
 </script>
-<script src="../splitbill/i18n.min.js?v=6019f9056e"></script>
+<script src="../splitbill/i18n.min.js?v=b402c90a3c"></script>
 <script src="../splitbill/currencies.min.js?v=8d2fb1ce09"></script>
 <script src="../splitbill/motion.min.js?v=282adb3e12"></script>
-<script src="../splitbill/version.min.js?v=f8b8e9a216"></script>
+<script src="../splitbill/version.min.js?v=2f96b7ceff"></script>
 <script src="../splitbill/shared-ui.min.js?v=34d2eb2489"></script>
 <script src="../splitbill/paipai.min.js?v=c3040ef376"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
@@ -110,23 +110,18 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
       </a>
     </header>
 
-    <div class="g-body g-grid" id="tiles">
-      <section class="g-now" id="nowSec" aria-labelledby="nowTitle" hidden>
-        <div class="g-sec"><h2 class="sbs-label" id="nowTitle"><span data-i18n="todo.title">等你處理</span></h2></div>
-        <div class="sbs-list"><ol class="p-list" id="nowList" aria-labelledby="nowTitle"></ol></div>
-      </section>
+    <a class="recap-entry hidden" id="recapEntry" href="/group/recap.html">
+      <svg class="recap-entry-mark" viewBox="60 46 392 392" aria-hidden="true"><circle class="s1" cx="256" cy="172" r="76"/><circle class="s2" cx="337.4" cy="313" r="76"/><circle class="s3" cx="174.6" cy="313" r="76"/></svg>
+      <span class="recap-entry-text">
+        <span class="recap-entry-title" id="recapEntryTitle"></span>
+      </span>
+      <span class="recap-entry-go" aria-hidden="true">›</span>
+    </a>
 
+    <div class="g-body g-grid" id="tiles">
       <a class="g-feat" id="featured" hidden></a>
 
       <div class="g-bill">
-        <a class="recap-entry hidden" id="recapEntry" href="/group/recap.html">
-          <svg class="recap-entry-mark" viewBox="60 46 392 392" aria-hidden="true"><circle class="s1" cx="256" cy="172" r="76"/><circle class="s2" cx="337.4" cy="313" r="76"/><circle class="s3" cx="174.6" cy="313" r="76"/></svg>
-          <span class="recap-entry-text">
-            <span class="recap-entry-title" id="recapEntryTitle"></span>
-          </span>
-          <span class="recap-entry-go" aria-hidden="true">›</span>
-        </a>
-
         <div class="g-sec">
           <h2 class="sbs-label" data-i18n="group.splitbill">分帳</h2>
           <a class="sbs-btn" id="addExpense" href="/splitbill/currency.html?c=TWD&amp;tab=expense"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="group.addExpense">記一筆</span></a>
@@ -226,7 +221,7 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
 
 <script src="../splitbill/notif-text.min.js?v=5a650d9c57"></script>
 <script src="poll-common.min.js?v=42326d5f3d"></script>
-<script src="group.min.js?v=35dfa437cd"></script>
+<script src="group.min.js?v=b3eca3e34d"></script>
 <script src="../splitbill/app-banner.min.js?v=d6b3d8447d" defer></script>
 <script src="../splitbill/auth.min.js?v=36ab9cd10c"></script>
 <script>

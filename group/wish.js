@@ -10,6 +10,11 @@
   const main = $("main"), qs = new URLSearchParams(location.search), UUID = /^[0-9a-f-]{36}$/i;
   const REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const KINDS = { eat: ["utensils", "orange"], play: ["ticket", "blue"], other: ["pin", "gray"] };
+  // 自訂類別存成 "c:名稱"；顏色照名稱固定挑一個，大家看到的一樣
+  const CUSTOM = ["teal", "pink", "indigo", "green", "red"];
+  const kindLook = (k)=> KINDS[k] || (/^c:/.test(k) ? ["tag", CUSTOM[[...k].reduce((a, c)=> a + c.codePointAt(0), 0) % CUSTOM.length]] : KINDS.other);
+  const kindName = (k)=> /^c:/.test(k) ? k.slice(2) : T("wish.k_" + k);
+  const kindsOf = (list)=> ["eat", "play", "other"].concat([...new Set(list.map((w)=> w.kind).filter((k)=> /^c:/.test(k)))].sort((a, b)=> a.localeCompare(b)));
   const W = { gid: null, d: null, filter: "all", adding: false, menu: null, doneOpen: false };
   let sb = null, sayTimer = 0;
 
@@ -59,14 +64,14 @@
     const form = main.querySelector(".w-form");   // 正在填的表單不重畫
     const add = btn("sbf-primary", "plus", T("wish.add"), ()=>{ W.adding = !W.adding; render(); const i = main.querySelector(".w-form input"); if(i) i.focus(); });
     add.setAttribute("aria-expanded", String(W.adding));
-    const kinds = ["all", "eat", "play", "other"].filter((k)=> k === "all" || inKind(list, k).length);
+    const kinds = ["all"].concat(kindsOf(list)).filter((k)=> k === "all" || inKind(list, k).length);
     main.replaceChildren(...[
       h("div", { class: "sbf-toolbar w-bar" }, add,
         list.length > 1 ? btn("btn secondary small w-draw", "sparkle", T("wish.drawOne"), drawDialog) : null),
       W.adding ? form || addForm() : null,
       lastDraw(),
       kinds.length > 2 ? h("div", { class: "w-chips", role: "group", "aria-label": T("wish.filter") }, kinds.map((k)=>{
-        const b = h("button", { type: "button", class: "w-chip", "aria-pressed": String(W.filter === k), text: T("wish.k_" + k) + " " + inKind(list, k).length });
+        const b = h("button", { type: "button", class: "w-chip", "aria-pressed": String(W.filter === k), text: kindName(k) + " " + inKind(list, k).length });
         b.addEventListener("click", ()=>{ W.filter = k; render(); });
         return b;
       })) : null,
@@ -84,7 +89,7 @@
     return h("p", { class: "w-last" }, ico("sparkle"), h("span", { text: T("wish.lastDraw", { who: who ? who.name : "?", what, at: String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0") }) }));
   }
   function row(w){
-    const mine = w.wants.includes(W.d.me), [icon, color] = KINDS[w.kind] || KINDS.other, by = person(w.by);
+    const mine = w.wants.includes(W.d.me), [icon, color] = kindLook(w.kind), by = person(w.by);
     const want = h("button", { type: "button", class: "w-want", "aria-pressed": String(mine), "aria-label": T("wish.want") + "：" + w.name + "，" + T("wish.nWant", { n: w.wants.length }) }, ico("thumb"), h("b", { text: String(w.wants.length) }));
     want.addEventListener("click", ()=>{
       // 先變再送；失敗時重讀
@@ -98,6 +103,7 @@
       w.url ? h("a", { class: "sbs-btn", href: w.url, target: "_blank", rel: "noopener noreferrer", text: T("wish.openLink") }) : null,
       h("a", { class: "sbs-btn", href: mapUrl(w), target: "_blank", rel: "noopener noreferrer", text: T("wish.map") }),
       h("a", { class: "sbs-btn", href: eventUrl(w), text: T("events.add") }),
+      btn("sbs-btn", null, T("wish.setKind"), ()=> kindDialog(w)),
       btn("sbs-btn", null, T("wish.done"), ()=> act(w, "done", T("wish.doneSaid"))),
       w.by === W.d.me || W.d.admin || !w.by ? removeBtn(w) : null);
     const more = h("button", { type: "button", class: "g-more", "aria-label": T("wish.more") + "：" + w.name, "aria-expanded": String(W.menu === w.id), text: "⋯" });
@@ -133,19 +139,66 @@
     return det;
   }
 
+  /* ---------- 類別 ---------- */
+  // 選類別：內建三種、群組用過的自訂類別、「新類別」（點了出現輸入框）。value() 沒填名稱時回 null
+  function kindPicker(first){
+    let kind = first, fresh = false;
+    const chips = h("div", { class: "w-chips", role: "radiogroup", "aria-label": T("wish.kind") });
+    const name = h("input", { type: "text", class: "w-kind-in", maxlength: "12", autocomplete: "off", "aria-label": T("wish.newKind"), placeholder: T("wish.newKindPh"), hidden: "" });
+    const paint = ()=>{
+      const list = kindsOf(W.d.wishes);
+      if(!list.includes(kind)) list.push(kind);
+      const chip = (k, on, text, go)=>{ const b = h("button", { type: "button", class: "w-chip", role: "radio", "aria-checked": String(on), "data-k": k, text }); b.addEventListener("click", go); return b; };
+      chips.replaceChildren(...list.map((k)=> chip(k, !fresh && k === kind, kindName(k), ()=>{ kind = k; fresh = false; paint(); chips.querySelector('[aria-checked="true"]').focus(); })),
+        chip("new", fresh, "＋ " + T("wish.newKind"), ()=>{ fresh = true; paint(); name.focus(); }));
+      name.hidden = !fresh;
+    };
+    paint();
+    return { els: [chips, name], input: name,
+      value(){
+        if(!fresh) return kind;
+        const v = name.value.replace(/\s+/g, " ").trim();
+        if(!v) return null;
+        // 打的就是現有的類別，就用現有的
+        return kindsOf(W.d.wishes).find((k)=> kindName(k).toLowerCase() === v.toLowerCase()) || "c:" + v;
+      },
+      pick(k){ kind = k; fresh = false; name.value = ""; paint(); } };
+  }
+  function kindDialog(w){
+    const pick = kindPicker(w.kind), err = h("p", { class: "g-err", role: "alert" });
+    const go = h("button", { type: "submit", class: "btn w-go", text: T("common.save") });
+    const x = h("button", { type: "button", class: "p-duel-x", "aria-label": T("common.close") }, ico("x"));
+    pick.input.addEventListener("input", ()=>{ err.textContent = ""; });
+    const form = h("form", { class: "w-kind-f", novalidate: "" }, ...pick.els, err, go);
+    const dlg = h("dialog", { class: "p-duel w-dlg", "aria-labelledby": "wKindT" }, h("h2", { id: "wKindT", class: "w-dlg-t", text: w.name }), x, form);
+    form.addEventListener("submit", async (e)=>{
+      e.preventDefault();
+      const k = pick.value();
+      if(!k){ err.textContent = T("wish.needKind"); pick.input.focus(); return; }
+      if(k === w.kind){ dlg.close(); return; }
+      go.disabled = true;
+      const { data, error } = await sb.rpc("wish_set_kind", { p_wish: w.id, p_kind: k });
+      go.disabled = false;
+      if(error || (data !== "OK" && data !== "GONE")){ err.textContent = T("poll.saveFailed"); return; }
+      W.menu = null; dlg.close();
+      if(data === "OK") say(T("wish.kindSaid", { name: kindName(k) }));
+      await load();
+    });
+    x.addEventListener("click", ()=> dlg.close());
+    dlg.addEventListener("close", ()=> dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
   /* ---------- 加入地點 ---------- */
   function addForm(){
-    let kind = W.filter === "all" ? "eat" : W.filter, place = null, seq = 0, tm = 0;
+    const pick = kindPicker(W.filter === "all" ? "eat" : W.filter);
+    let place = null, seq = 0, tm = 0;
     const name = h("input", { type: "text", id: "wName", maxlength: "80", autocomplete: "off", placeholder: T("wish.namePh") });
     const url = h("input", { type: "text", id: "wUrl", maxlength: "500", inputmode: "url", autocomplete: "off", placeholder: "https://…" });
     const err = h("p", { class: "g-err", role: "alert" }), geo = h("div", { class: "p-geo" });
     const picked = h("p", { class: "w-picked", hidden: "" });
     const paintPlace = ()=>{ picked.hidden = !place; picked.replaceChildren(...(place ? [ico("pin"), h("span", { text: place.addr || place.name })] : [])); };
-    const seg = h("div", { class: "w-chips", role: "radiogroup", "aria-label": T("wish.kind") }, ["eat", "play", "other"].map((k)=>{
-      const b = h("button", { type: "button", class: "w-chip", role: "radio", "aria-checked": String(k === kind), "data-k": k, text: T("wish.k_" + k) });
-      b.addEventListener("click", ()=>{ kind = k; seg.querySelectorAll("button").forEach((x)=> x.setAttribute("aria-checked", String(x.dataset.k === k))); });
-      return b;
-    }));
     name.addEventListener("input", ()=>{
       err.textContent = "";
       if(place && name.value.trim() !== place.name){ place = null; paintPlace(); }
@@ -163,18 +216,20 @@
         }));
       }, 400);
     });
-    url.addEventListener("input", ()=>{ err.textContent = ""; });
+    [url, pick.input].forEach((x)=> x.addEventListener("input", ()=>{ err.textContent = ""; }));
     const go = h("button", { type: "submit", class: "btn small", text: T("wish.addGo") });
     const cancel = h("button", { type: "button", class: "btn secondary small", text: T("common.cancel") });
     cancel.addEventListener("click", ()=>{ W.adding = false; render(); });
     const form = h("form", { class: "sbs-list w-form", novalidate: "" },
-      h("label", { for: "wName", text: T("wish.name") }), name, geo, picked, seg,
+      h("label", { for: "wName", text: T("wish.name") }), name, geo, picked, ...pick.els,
       h("label", { for: "wUrl", text: T("wish.link") }), url, err, h("div", { class: "g-new-b" }, cancel, go));
     form.addEventListener("submit", async (e)=>{
       e.preventDefault();
       const n = name.value.trim(), u = url.value.trim();
       if(!n){ err.textContent = T("wish.needName"); name.focus(); return; }
       if(u && !/^https?:\/\/\S+$/i.test(u)){ err.textContent = T("poll.badUrl"); url.focus(); return; }
+      const kind = pick.value();
+      if(!kind){ err.textContent = T("wish.needKind"); pick.input.focus(); return; }
       clearTimeout(tm); seq++;
       go.disabled = true;
       const { error } = await sb.rpc("wish_add", { p_group_id: W.gid, p_name: n, p_kind: kind, p_url: u || null, p_address: place ? place.addr || null : null, p_lat: place ? place.lat : null, p_lng: place ? place.lng : null });
@@ -185,6 +240,7 @@
       W.filter = "all";
       say(T("wish.added", { name: n }));
       await load();
+      pick.pick(kind);
       name.focus();
     });
     return form;
@@ -200,7 +256,7 @@
   /* ---------- 抽籤 ---------- */
   function drawDialog(){
     const list = open(), people = W.d.members.filter((m)=> !m.left);
-    const whats = ["all", "eat", "play", "other"].filter((k)=> k === "all" ? list.length : inKind(list, k).length);
+    const whats = ["all"].concat(kindsOf(list)).filter((k)=> k === "all" ? list.length : inKind(list, k).length);
     if(people.length > 1) whats.push("member");
     let what = whats.includes(W.filter) ? W.filter : whats[0], last = null, busy = false;
     const reel = h("p", { class: "w-reel", role: "status", "aria-live": "polite" }), sub = h("p", { class: "w-reel-sub" });
@@ -210,7 +266,7 @@
     const weighBox = h("label", { class: "w-weigh", for: "wWeigh" }, weigh, h("span", { text: T("wish.weighted") }));
     const pool = ()=> what === "member" ? people.map((m)=> m.name) : inKind(list, what).map((w)=> w.name);
     const seg = h("div", { class: "w-chips", role: "radiogroup", "aria-label": T("wish.drawFrom") }, whats.map((k)=>{
-      const b = h("button", { type: "button", class: "w-chip", role: "radio", "data-k": k, text: T("wish.k_" + k) });
+      const b = h("button", { type: "button", class: "w-chip", role: "radio", "data-k": k, text: kindName(k) });
       b.addEventListener("click", ()=>{ if(busy) return; what = k; last = null; idle(); });
       return b;
     }));

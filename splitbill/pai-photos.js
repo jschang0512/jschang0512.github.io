@@ -29,17 +29,27 @@
   }
   // 私人 bucket 沒有公開網址：用登入身分下載
   const notFound = err => { const st = Number(err && (err.statusCode || err.status || (err.originalError && err.originalError.status))); return st === 400 || st === 404 || /not.?found/i.test(String(err && err.message)); };
+  // 清單要繞過 Storage 的 CDN：就算 cacheControl 是 0，剛寫完的幾十秒內還是會讀到舊的那份
   async function download(c, name){
-    const { data, error } = await c.bucket.download(c.uid + "/" + name); // pai.json 存的時候是 cacheControl 0，每次都會重新跟伺服器確認
+    const fresh = name === "pai.json";
+    const { data, error } = await c.bucket.download(c.uid + "/" + name, fresh ? { cacheNonce: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) } : undefined, fresh ? { cache: "no-store" } : undefined);
     if(error){ if(notFound(error)) return null; throw error; }
     return data;
   }
   async function readManifest(c){
     const blob = await download(c, "pai.json");
-    if(!blob) return EMPTY_MAN(); // 還沒有清單
+    const seen = seenManifest(c);
+    if(!blob) return seen && Date.now() - seen.updated < 120000 ? seen : EMPTY_MAN(); // 還沒有清單（或剛寫完、還讀不到）
     const j = JSON.parse(await blob.text());
-    return j && j.moods ? j : EMPTY_MAN();
+    const man = j && j.moods ? j : EMPTY_MAN();
+    // 讀到的比這台看過的還舊：是快取裡的舊清單。照它做會把剛切好的「我的照片」切回派派，所以用看過的那份
+    if(seen && seen.updated > (man.updated || 0)) return seen;
+    keepManifest(c, man);
+    return man;
   }
+  // 這台看過（讀到或寫出）最新的一份清單
+  function seenManifest(c){ const s = store.get("sb-pai-man", null); return s && s.uid === c.uid && s.man && s.man.moods ? s.man : null; }
+  function keepManifest(c, man){ store.set("sb-pai-man", { uid: c.uid, man }); }
   // 舊版放在公開的 avatars：複製到私人的 pai，全部複製成功才刪舊的。每個帳號在每台裝置只做一次；
   // 中途失敗就下次再來（複製用 upsert，重來不會出錯）。回傳 true＝搬好了（或本來就沒有舊檔）
   let legacyP = null;
@@ -75,6 +85,7 @@
     const blob = new Blob([JSON.stringify(man)], { type: "application/json" });
     const { error } = await c.bucket.upload(c.uid + "/pai.json", blob, { contentType: "application/json", cacheControl: "0", upsert: true });
     if(error) throw error;
+    keepManifest(c, man);
   }
   const pendingDel = () => store.get("sb-pai-del", []);
   function markDeleted(moods){ store.set("sb-pai-del", Array.from(new Set(pendingDel().concat(moods)))); }
@@ -130,7 +141,7 @@
       // 「派派／我的照片」只有這台真的按過才寫上去；只是換照片、調位置時沿用雲端的，
       // 不然還沒同步的那台會把別台剛切好的選擇蓋回去
       if(onDirty || typeof man.on !== "boolean") man.on = sbPaiUsePhotos();
-      man.updated = Date.now();
+      man.updated = Math.max(Date.now(), (man.updated || 0) + 1); // 兩台的時鐘不一樣也要越寫越新
       await writeManifest(c, man);
       store.set("sb-pai-synced", man.updated);
       // 寫的時候使用者又按了一次：這次寫的已經不是最新的，留著 dirty 讓排在後面的那輪再寫

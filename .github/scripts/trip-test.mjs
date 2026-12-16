@@ -754,7 +754,7 @@ await test('events: the group home lists events with polls — join first, then 
   try {
     await p.waitForSelector('#polls .p-row', { timeout: 15000 });
     const st = await p.evaluate(() => ({
-      rows: [...document.querySelectorAll('#nowList .p-row, #polls .p-row')].map((a) => [a.querySelector('.sbs-title').textContent, a.getAttribute('href'), (a.querySelector('.p-go, .g-ev-n, .p-ring') || {}).textContent]),
+      rows: [...document.querySelectorAll('#polls .p-row')].map((a) => [a.querySelector('.sbs-title').textContent, a.getAttribute('href'), (a.querySelector('.p-go, .g-ev-n, .p-ring') || {}).textContent]),
       badge: document.getElementById('pollTodo'), add: document.getElementById('newEventBtn').getAttribute('href'), empty: !document.getElementById('pollEmpty').hidden }));
     ok(st.rows.length === 2 && st.rows[0][0] === '燒肉' && st.rows[0][1] === '/group/events.html?open=e1' && st.rows[0][2] === '報名', 'the event waiting for me comes first: ' + JSON.stringify(st.rows));
     ok(st.rows[1][0] === '夜景' && st.rows[1][2] === '2 人', 'the event I joined shows how many go: ' + JSON.stringify(st.rows[1]));
@@ -1392,24 +1392,19 @@ await test('group home: the saved copy is not gray and can be tapped before the 
   } finally { await p.context().close(); }
 });
 
-await test('group home: what waits for me is on top, and goes away when done', async () => {
+await test('group home: the year in review is above everything, in every layout', async () => {
   const server = pollServer();
-  server.bal = [{ member_id: 'm1', name: '甲', currency: 'TWD', balance: -800 }, { member_id: 'm2', name: '乙', currency: 'TWD', balance: 800 }];
-  server.rest = { repayments: () => [{ id: 'r1', amount: 300, currency: 'TWD', payment_date: '2026-12-10', from_member: 'm2', to_member: 'm1', confirm_status: 'pending' }, { id: 'r2', amount: 9, currency: 'TWD', payment_date: '2026-12-10', from_member: 'm1', to_member: 'm2', confirm_status: 'pending' }], events: () => [] };
   server.db.rpc.create_poll({ p_group_id: 'g1', p_kind: 'choice', p_title: '晚餐', p_multi: false, p_blind: false, p_anonymous: false, p_allow_add: false, p_closes_at: null, p_options: ['A', 'B'] });
   const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
   try {
-    await p.waitForSelector('#nowList .p-row', { timeout: 15000 });
-    const st = () => p.evaluate(() => ({ now: [...document.querySelectorAll('#nowList .sbs-title')].map((x) => x.textContent), hid: document.getElementById('nowSec').hidden, polls: document.querySelectorAll('#polls .p-row').length, empty: !document.getElementById('pollEmpty').hidden, over: document.documentElement.scrollWidth > innerWidth,
-      top: document.getElementById('nowSec').getBoundingClientRect().top < document.querySelector('.g-bill').getBoundingClientRect().top }));
-    let x = await st();
-    ok(x.now.length === 3 && /乙/.test(x.now[0]) && /300/.test(x.now[0]) && x.now[1] === '晚餐' && /800/.test(x.now[2]) && x.top && !x.over, 'three things, in order: ' + JSON.stringify(x));
-    ok(x.polls === 0 && !x.empty, 'not listed twice, and no "nothing yet" box: ' + JSON.stringify(x));
-    if (process.env.SHOT_DIR) { await p.waitForTimeout(2000); await p.screenshot({ path: process.env.SHOT_DIR + '/now-home.png', fullPage: true }); await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT_DIR + '/now-wide.png', fullPage: true }); await p.setViewportSize({ width: 375, height: 812 }); }
-    const pl = server.db.polls[0], op = server.db.options.filter((o) => o.poll_id === pl.id)[0];
-    server.db.vote(pl.id, 'm1', [[op.id, 1]]); server.bal = []; server.rest.repayments = () => [];
-    await p.reload({ waitUntil: 'load' });
-    await p.waitForFunction(() => document.getElementById('nowSec').hidden && document.querySelector('#polls .p-row'), null, { timeout: 15000 });
+    await p.waitForSelector('#polls .p-row', { timeout: 15000 });
+    ok(/去投票/.test(await p.textContent('#polls')) && !(await p.$('#nowSec')), 'the poll to answer is in its own section');
+    for (const [w, hh] of [[375, 812], [800, 900], [1280, 900]]) {
+      await p.setViewportSize({ width: w, height: hh });
+      const x = await p.evaluate(() => { const e = document.getElementById('recapEntry'); e.classList.remove('hidden'); const a = e.getBoundingClientRect(), b = document.getElementById('tiles').getBoundingClientRect(), c = document.querySelector('.g-bill-card').getBoundingClientRect(); return { above: a.bottom <= b.top + 1, same: Math.abs(a.left - c.left) < 2 && Math.abs(a.right - c.right) < 2, over: document.documentElement.scrollWidth > innerWidth }; });
+      ok(x.above && x.same && !x.over, w + ': ' + JSON.stringify(x));
+      if (process.env.SHOT_DIR) { await p.waitForTimeout(2000); await p.screenshot({ path: process.env.SHOT_DIR + '/home-' + w + '.png', fullPage: true }); }
+    }
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
 });
@@ -1420,6 +1415,7 @@ function wishRpc(server) {
     wish_list: () => ({ me: 'm1', admin: false, members: [{ id: 'm1', name: '甲' }, { id: 'm2', name: '乙' }], wishes: W.wishes, draw: W.draw }),
     wish_add: (b) => { W.calls.push(['add', b]); if (W.wishes.some((w) => w.name === b.p_name)) return { __error: 'dup' }; const w = { id: id(), name: b.p_name, kind: b.p_kind, url: b.p_url, address: b.p_address, lat: b.p_lat, lng: b.p_lng, by: 'm1', at: new Date(Date.now() + W.seq).toISOString(), done_at: null, wants: ['m1'] }; W.wishes.unshift(w); return w.id; },
     wish_update: (b) => { W.calls.push(['upd', b]); const w = W.wishes.find((x) => x.id === b.p_wish); if (b.p_action === 'want') w.wants.push('m1'); if (b.p_action === 'unwant') w.wants = w.wants.filter((x) => x !== 'm1'); if (b.p_action === 'done') w.done_at = new Date().toISOString(); if (b.p_action === 'undone') w.done_at = null; if (b.p_action === 'remove') W.wishes = W.wishes.filter((x) => x !== w); return 'OK'; },
+    wish_set_kind: (b) => { W.calls.push(['kind', b]); W.wishes.find((x) => x.id === b.p_wish).kind = b.p_kind; return 'OK'; },
     wish_draw: (b) => { W.calls.push(['draw', b]); if (b.p_what === 'member') { W.draw = { at: new Date().toISOString(), by: 'm1', wish: null, member: 'm2' }; return { id: 'm2', n: 2 }; } const l = W.wishes.filter((w) => !w.done_at && w.id !== b.p_skip); W.draw = { at: new Date().toISOString(), by: 'm1', wish: l[0].id, member: null }; return { id: l[0].id, n: l.length }; },
   });
   return W;
@@ -1460,10 +1456,27 @@ await test('wish list: add, want, draw a place or a person, take the top ones to
     await p.click('.p-duel-x'); await p.waitForSelector('.w-last');
     ok(/甲.*乙/.test(await p.textContent('.w-last')), 'everyone sees the last draw: ' + await p.textContent('.w-last'));
     // been there, and back
-    await p.click('.w-row:nth-child(2) .g-more'); await p.click('.w-row:nth-child(2) .w-menu button:not(.g-del)');
+    await p.click('.w-row:nth-child(2) .g-more'); await p.click('.w-row:nth-child(2) .w-menu button:has-text("去過了")');
     await p.waitForSelector('.w-done'); await p.click('.w-done summary'); await p.click('.w-done .sbs-btn');
     await p.waitForFunction(() => !document.querySelector('.w-done') && document.querySelectorAll('.w-row').length === 2);
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no sideways scroll');
+    // your own types
+    await p.click('.sbf-primary'); await p.fill('#wName', '角落咖啡'); await p.click('.w-form [data-k=new]'); await p.click('.w-form button[type=submit]');
+    ok(/類別名稱/.test(await p.textContent('.w-form .g-err')), 'a new type needs a name');
+    await p.fill('.w-form .w-kind-in', '<i>咖啡廳'); ok(!(await p.textContent('.w-form .g-err')), 'typing clears the message'); await shot('wish-kind'); await p.click('.w-form button[type=submit]');
+    await p.waitForFunction(() => document.querySelectorAll('.w-row').length === 3);
+    await p.waitForSelector('.w-form [data-k^="c:"][aria-checked=true]');
+    ok(W.wishes[0].kind === 'c:<i>咖啡廳', 'saved, and stays picked for the next place');
+    await p.click('.w-form .btn.secondary');
+    await p.click('.w-row:nth-child(1) .g-more'); await p.click('.w-row:nth-child(1) .w-menu button:has-text("改類別")');
+    await p.click('.w-dlg [data-k=new]'); await p.fill('.w-dlg .w-kind-in', '<i>咖啡廳'); await p.click('.w-dlg .w-go');
+    await p.waitForFunction(() => !document.querySelector('dialog') && [...document.querySelectorAll('.w-chip')].some((c) => c.textContent === '<i>咖啡廳 2'));
+    await p.click('.w-chip:has-text("咖啡廳")'); ok((await p.$$('.w-row')).length === 2, 'filter by it');
+    await p.click('.w-draw'); ok((await p.getAttribute('.w-dlg [data-k^="c:"]', 'aria-checked')) === 'true', 'and draw from it');
+    await p.click('.w-go'); await p.waitForSelector('.w-reel.is-hit', { timeout: 8000 });
+    ok(W.calls.at(-1)[1].p_what === 'c:<i>咖啡廳' && !(await p.$('main i, dialog i')), 'the type is sent, and stays plain text');
+    await p.click('.p-duel-x'); await p.waitForFunction(() => !document.querySelector('dialog')); await p.click('.w-chip');
+    await p.waitForTimeout(300); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'still fits');
     await p.click('.w-topoll'); await p.waitForURL(/poll\.html/); await p.waitForFunction(() => document.querySelectorAll('.p-page input[type=text][maxlength="80"]').length >= 2, null, { timeout: 15000 });
     const opts = await p.evaluate(() => [...document.querySelectorAll('input[type=text][maxlength="80"]')].map((i) => i.value));
     ok(opts.includes('溫泉') && opts.includes('<b>一蘭</b>'), 'the poll form is filled in: ' + JSON.stringify(opts));

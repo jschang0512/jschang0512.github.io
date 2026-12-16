@@ -20,16 +20,21 @@ const JPG = "data:image/jpeg;base64,/9j/4AAQ";
 function makeCloud(){
   const files = { avatars: new Map(), pai: new Map() };
   const fail = new Set(); // 讓某個 bucket 的下載失敗，例如 "avatars"
+  const cdn = { stale: "" }; // "plain"：沒帶 cacheNonce 就讀到上一版；"always"：怎麼讀都是上一版
+  const before = new Map();
   const hooks = { upload: null }; // 上傳到一半時插一腳（模擬使用者這時候又按了切換）
   const bucket = name => ({
     async upload(p, blob, opt){
       if(files[name].has(p) && !(opt && opt.upsert)) return { data: null, error: { message: "The resource already exists" } };
+      if(files[name].has(p)) before.set(name + "/" + p, files[name].get(p));
       files[name].set(p, blob);
       if(hooks.upload){ const h = hooks.upload; await h(name, p); }
       return { data: { path: p }, error: null };
     },
-    async download(p){
+    async download(p, opt){
       if(fail.has(name)) return { data: null, error: { message: "network", statusCode: "500" } };
+      const old = before.get(name + "/" + p);
+      if(old && (cdn.stale === "always" || (cdn.stale === "plain" && !(opt && opt.cacheNonce)))) return { data: old, error: null };
       return files[name].has(p) ? { data: files[name].get(p), error: null } : { data: null, error: { message: "Object not found", statusCode: "404" } };
     },
     async remove(ps){ ps.forEach(p => files[name].delete(p)); return { data: [], error: null }; },
@@ -42,7 +47,7 @@ function makeCloud(){
     auth: { async getSession(){ return { data: { session: { user: { id: UID } } } }; } },
     storage: { from: bucket }
   };
-  return { files, fail, hooks, sb };
+  return { files, fail, hooks, cdn, sb };
 }
 const json = async blob => JSON.parse(await blob.text());
 const names = (cloud, b) => [...cloud.files[b].keys()].map(k => k.slice(UID.length + 1)).sort();
@@ -234,6 +239,31 @@ test("A 切到我的照片後，還沒同步的 B 換照片，不能把 A 的選
   assert.equal(a.on, true, "A 不會被切回派派");
   await b.pull();
   assert.equal(b.on, true, "B 跟著變成我的照片");
+});
+
+test("剛寫完就讀到快取裡的舊清單：切到「我的照片」不能跳回派派", async () => {
+  const cloud = makeCloud(), a = makeDevice(cloud); moved(a);
+  a.setPhoto("smile", { src: PNG, free: true, dirty: true });
+  await a.push(["smile"]);
+  cloud.cdn.stale = "always";
+  for(const on of [true, false, true]){
+    await a.toggle(on); await a.pull(); // 設定頁切到「我的照片」就是先寫再讀
+    assert.equal(a.on, on);
+    assert.equal((await json(cloud.files.pai.get(UID + "/pai.json"))).on, on, "雲端存的也是剛按的");
+  }
+  // 讀到舊清單時加的新照片也不能不見
+  a.setPhoto("angry", { src: JPG, dirty: true });
+  await a.push(["angry"]); await a.pull();
+  assert.deepEqual(Object.keys(a.photos).sort(), ["angry", "smile"]);
+});
+
+test("別台讀清單會繞過快取，馬上拿到新的選擇", async () => {
+  const cloud = makeCloud(), a = makeDevice(cloud), b = makeDevice(cloud); moved(a); moved(b);
+  a.setPhoto("smile", { src: PNG, free: true, dirty: true });
+  await a.push(["smile"]); await b.pull();
+  cloud.cdn.stale = "plain";
+  await a.toggle(true); await b.pull();
+  assert.equal(b.on, true);
 });
 
 test("同步到一半又按了切換：最後一次按的才算數", async () => {

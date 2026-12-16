@@ -1133,12 +1133,6 @@ const I18N = {
     "poll.editVoterVoted": "有人剛投了票，不能從名單拿掉",
     "poll.whoLocked": "投過票的人不能拿掉。",
     "poll.thrEditHint": "如果已經有選項達到，存檔後就會直接結束並公布結果。",
-    "todo.title": "等你處理",
-    "todo.confirm": "確認",
-    "todo.owe": "你應付 {amount}",
-    "todo.oweHint": "看要還給誰",
-    "todo.allUp": "都在最上面的「等你處理」",
-    "todo.pay": "去還款",
     "act.wish": "{who} 想去「{x}」",
     "wish.title": "想去清單",
     "wish.count": "{n} 個想去的地方",
@@ -1153,7 +1147,12 @@ const I18N = {
     "wish.k_eat": "吃的",
     "wish.k_play": "玩的",
     "wish.k_other": "其他",
-    "wish.k_member": "抽成員",
+    "wish.newKind": "新類別",
+"wish.newKindPh": "例如：咖啡廳（最多 12 字）",
+"wish.needKind": "請填類別名稱",
+"wish.setKind": "改類別",
+"wish.kindSaid": "已改到「{name}」",
+"wish.k_member": "抽成員",
     "wish.emptyTitle": "還沒有想去的地方",
     "wish.emptyText": "看到想吃的店、想去的景點就加進來。下次約人或排行程時，可以抽一個，也可以拿去投票。",
     "wish.toPoll": "拿前 {n} 名去投票",
@@ -2888,7 +2887,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "012dbcac79", "ja": "4c73ad0945"};
+const SB_LANG_V = {"en": "127385155e", "ja": "51df5ab3e7"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

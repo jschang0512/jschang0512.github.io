@@ -765,24 +765,23 @@ html body .recap-entry-go{ flex:none; font-size:20px; color:color-mix(in srgb, v
 html body .recap-entry-title{ display:block; }
 
 html body .recap-entry.hidden{ display:none; }
-html body .g-bill .recap-entry{ margin:0 0 18px; }
+/* 年度回顧永遠在最上面：放在格線外 */
+html body .g-home .recap-entry{ margin:18px 0 0; }
 
-/* ---------- 2026-12-17 等你處理（最上面）、想去清單（行程下面）、旅行回憶的卡片 ---------- */
-.g-now{ grid-area:now; } .g-wish{ grid-area:wish; }
-.g-now[hidden], .g-mem[hidden], #wishDraw[hidden]{ display:none; }
-html body.g-page .g-home .g-now{ --sec-ico:var(--ico-inbox); } html body.g-page .g-home .g-wish{ --sec-ico:var(--ico-pin); }
-.g-polls .g-none{ padding:14px 16px; font-size:14px; color:var(--ink-soft); }
+/* ---------- 2026-12-17 想去清單（行程下面）、旅行回憶的卡片 ---------- */
+.g-wish{ grid-area:wish; }
+.g-mem[hidden], #wishDraw[hidden]{ display:none; }
+html body.g-page .g-home .g-wish{ --sec-ico:var(--ico-pin); }
 html body .g-wish .p-row{ border-radius:15px; text-decoration:none; }
 html body .g-mem{ display:grid; grid-template-columns:32px minmax(0, 1fr) auto; align-items:center; gap:12px; margin-top:10px; padding:12px 16px; color:inherit; text-decoration:none; }
 html body .g-mem .sbs-title, html body .g-mem .sbs-hint{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html body .g-mem:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 html body .g-mem-go{ text-decoration:none; }
-.g-grid{ grid-template-areas:"now" "bill" "polls" "feat" "trips" "wish" "act" "set"; }
-.g-grid:has(.g-trips.is-solo){ grid-template-areas:"now" "bill" "polls" "trips" "feat" "wish" "act" "set"; }
+.g-grid{ grid-template-areas:"bill" "polls" "feat" "trips" "wish" "act" "set"; }
+.g-grid:has(.g-trips.is-solo){ grid-template-areas:"bill" "polls" "trips" "feat" "wish" "act" "set"; }
 @media (min-width: 640px){
   .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))), .g-grid:has(.g-trips.is-solo){
-    grid-template-rows:auto auto auto auto auto 1fr auto auto; grid-template-areas:"now now" "bill bill" "polls feat" "polls trips" "polls wish" "polls ." "act act" "set set"; }
-  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto auto auto 1fr auto auto; grid-template-areas:"now now" "bill bill" "polls trips" "polls wish" "polls ." "act act" "set set"; }
-  .g-grid:has(.g-trips.is-solo){ grid-template-areas:"now now" "bill bill" "polls trips" "polls feat" "polls wish" "polls ." "act act" "set set"; }
+    grid-template-rows:auto auto auto auto 1fr auto auto; grid-template-areas:"bill bill" "polls feat" "polls trips" "polls wish" "polls ." "act act" "set set"; }
+  .g-grid:not(:has(.g-feat:not([hidden]))){ grid-template-rows:auto auto auto 1fr auto auto; grid-template-areas:"bill bill" "polls trips" "polls wish" "polls ." "act act" "set set"; }
+  .g-grid:has(.g-trips.is-solo){ grid-template-areas:"bill bill" "polls trips" "polls feat" "polls wish" "polls ." "act act" "set set"; }
 }
-.g-now:not([hidden]) ~ .g-bill:has(.recap-entry:not(.hidden)){ margin-top:18px; }

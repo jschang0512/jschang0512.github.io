@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1044",
+    date: "2026-12-16",
+    "zh-Hant": [ "修正派派切換到「我的照片」後又跳回派派", "想去清單可以自己新增類別，已經加入的地點也能改類別", "群組首頁拿掉「等你處理」，還沒投的票和還沒報名的活動回到「活動與投票」，排在最前面", "年度回顧固定放在群組首頁最上面" ],
+    "ja": [ "パイパイを「自分の写真」に切り替えても元に戻ってしまう問題を修正しました", "行きたいリストに自分で種類を追加でき、追加済みの場所の種類も変えられます", "グループのホームから「あなたの対応待ち」をなくし、未投票と未申込は「イベントと投票」の先頭に戻しました", "年間ふりかえりを、グループのホームの一番上に固定しました" ],
+    "en": [ "Fixed: switching Pie to “My photos” no longer jumps back", "Add your own types to the wish list, and change the type of places already on it", "“Waiting for you” is gone from the group home. Polls to vote in and events to join are back at the top of their own section", "The year in review now always sits at the top of the group home" ]
+  },
+  {
     version: "1043",
     date: "2026-12-16",
     "zh-Hant": [

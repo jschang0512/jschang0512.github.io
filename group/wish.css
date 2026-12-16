@@ -31,6 +31,12 @@ html body .w-menu .sbs-btn{ margin:0; text-decoration:none; }
 html body .w-topoll{ display:flex; align-items:center; gap:6px; width:auto; margin:10px 0 0 auto; padding:8px; border:0; background:none; box-shadow:none; color:var(--p-acc); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
 .w-done{ margin-top:22px; }
 .w-done > summary{ cursor:pointer; }
+/* 自訂類別 */
+html body .w-form input[hidden], html body .w-kind-f input[hidden]{ display:none; }
+.w-kind-f{ display:grid; gap:12px; }
+.w-kind-f .g-err:empty{ display:none; }
+html body .w-kind-f input{ width:100%; min-width:0; min-height:44px; margin:0; padding:0 12px; box-sizing:border-box; border:1px solid var(--card-border); border-radius:12px; background:var(--card); color:var(--ink); font:inherit; font-size:16px; }
+html body .w-kind-f input:focus-visible{ outline:2px solid var(--p-acc); outline-offset:1px; }
 /* 抽籤 */
 .w-dlg[open]{ display:grid; gap:12px; width:min(440px, calc(100vw - 24px)); box-sizing:border-box; }
 .w-dlg-t{ margin:0 40px 4px 0; font-size:20px; font-weight:800; }

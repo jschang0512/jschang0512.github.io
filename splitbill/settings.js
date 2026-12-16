@@ -522,7 +522,7 @@ if(backBtn){
         }
       } catch(e){ console.warn("派派照片沒刪乾淨：", e); }
       try { indexedDB.deleteDatabase("sb-pai"); } catch(e){}
-      ["sb-pai-photos", "sb-pai-use-photos", "sb-pai-has-photos", "sb-pai-del", "sb-pai-on-dirty", "sb-pai-synced", "sb-pai-sync-at"].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
+      ["sb-pai-photos", "sb-pai-use-photos", "sb-pai-has-photos", "sb-pai-del", "sb-pai-on-dirty", "sb-pai-synced", "sb-pai-man", "sb-pai-sync-at"].forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
       await sb.auth.signOut();
       location.href = "/group/index.html";
     });
