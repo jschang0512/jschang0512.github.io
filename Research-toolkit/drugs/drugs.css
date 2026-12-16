@@ -454,7 +454,6 @@
   .cards button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .cards b { font-size: 22px; font-family: var(--font-display); font-variant-numeric: tabular-nums; line-height: 1.1; }
   .cards span { font-size: 12px; color: var(--muted); }
-  .cards .zero { opacity: .5; }
   .histo { display: flex; align-items: flex-end; gap: 2px; height: 90px; border-bottom: 1px solid var(--border); margin: 4px 0 2px; }
   .histo i { flex: 1; min-height: 1px; border-radius: 2px 2px 0 0; }
   .histo .dn { background: var(--c-babe); } .histo .upb { background: var(--c-orig); }
@@ -1234,4 +1233,32 @@
     #bTbl .batch-tbl td[colspan] { grid-column: 1 / -1; order: 1; }
     #bTbl .batch-tbl tr.miss .bi { margin-bottom: 6px; }
     #bTbl .batch-tbl .bexp { padding: 6px 0; }
+  }
+  /* everyday words, the wider search, matches only in the indication */
+  .fix-note + .fix-note { margin-top: 6px; }
+  .ing-sum > summary { list-style: none; cursor: pointer; }
+  .ing-sum > summary::-webkit-details-marker { display: none; }
+  .ing-sum > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .ing-sum .is-h .car { align-self: center; transition: transform var(--dur-micro) var(--ease-out); }
+  .ing-sum[open] .is-h .car { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { .ing-sum .is-h .car { transition: none; } }
+  .ind-more { margin: 10px 0; text-align: center; }
+  .wk0 { margin: 0 0 14px; }
+  .mc-add input { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 16px; }
+  /* phones: the filters on one line, the summary on two, so the first drug is in sight */
+  @media (max-width: 640px) {
+    .dr-filters { flex-wrap: nowrap; gap: 6px; }
+    .dr-filters select { flex: 1 1 0; min-width: 0; min-height: 40px; text-overflow: ellipsis; }
+    #btnAdv { flex: none; min-height: 40px; }
+    .dr-filters .spacer { display: none; }
+    .dr-status { gap: 6px 8px; }
+    .dr-status .mini-cls, .dr-status .hint { display: none; }
+    .dr-status .qtype { flex-basis: 100%; order: -1; }
+    .dr-status .n { flex: 1; min-width: 0; }
+    .dr-status .md { order: 5; flex-basis: 100%; }
+    .dr-status .spacer { display: none; }
+    .vmode button { padding: 4px 11px; min-height: 36px; }
+    .vmode button span { display: none; }
+    .dr-status details.menu > summary { min-height: 36px; display: inline-flex; align-items: center; }
+    #nAlerts { display: none; }
   }

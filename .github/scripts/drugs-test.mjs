@@ -76,6 +76,51 @@ await test('an indication finds drugs', async () => {
   await p.waitForSelector('#out .ind-hit', { timeout: 10000 });
   return p;
 });
+await test('everyday words: a class name or a Chinese ingredient name finds its drugs, and can be taken word for word', async () => {
+  const page = await open();
+  const ings = () => page.$$eval('#out ul.res > li .meta', (a) => a.map((x) => x.textContent.toUpperCase()));
+  await type(page, '痛風藥');   // M04: colchicine is the one in the fixture
+  let a = await ings();
+  ok(a.length > 1 && a.every((x) => /COLCHICINE/.test(x)), 'gout drugs: ' + a.slice(0, 3).join(' | '));
+  ok(/痛風藥.*M04/.test(await page.textContent('.fix-note')), 'no note says how it was searched');
+  await page.click('[data-literal="1"]');
+  ok(/只找/.test(await page.textContent('.fix-note')), 'word for word is not said');
+  await page.click('[data-literal=""]');
+  ok((await ings()).length === a.length, 'going back to the class');
+  await type(page, '秋水仙鹼');
+  a = await ings(); ok(a.length && a.every((x) => /COLCHICINE/.test(x)), 'colchicine in Chinese: ' + a[0]);
+  await type(page, '二甲雙胍');
+  a = await ings(); ok(a.length && a.every((x) => /METFORMIN/.test(x)), 'metformin in Chinese: ' + a[0]);
+  await type(page, 'zzqqxx'); await page.waitForSelector('#out .empty-state', { timeout: 10000 });
+  ok(!(await page.$('#out .loading')), 'still looking for something that is not there');
+  return page;
+});
+
+await test('nothing reimbursed has the name: delisted codes and licences are searched, and it says so', async () => {
+  const page = await open();
+  // a word that only the delisted list has
+  const P = JSON.parse(readFileSync(join(FIX, 'nhi-paid.json'))), D = JSON.parse(readFileSync(join(FIX, 'nhi-rest.json')));
+  const paid = JSON.stringify(P.rows).toLowerCase(), word = (JSON.stringify(D.rows.map((r) => r[D.cols.indexOf('en')])).toLowerCase().match(/[a-z]{6,}/g) || []).find((w) => !paid.includes(w));
+  ok(word, 'the fixture has no such word');
+  await type(page, word); await page.waitForTimeout(1500);
+  const b = await page.$('.fix-note [data-scope=every]');   // a near miss was shown instead: the way on is a button
+  if (b) { await b.click(); await page.waitForTimeout(1500); } else await page.waitForSelector('.fix-note.wide', { timeout: 15000 });
+  ok((await page.$$('#out ul.res > li')).length > 0, 'nothing for ' + word);
+  return page;
+});
+
+await test('phone: the filters stay on one line and the first drug is in sight', async () => {
+  const page = await open('', true);
+  await type(page, 'metformin'); await page.waitForTimeout(800);
+  const st = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { s: r('#scope').top, f: r('#fSort').top, row: r('#out ul.res > li').top, wide: document.documentElement.scrollWidth > innerWidth, v: document.querySelector('.vmode button').getAttribute('aria-label') }; });
+  ok(Math.abs(st.s - st.f) < 4 && !st.wide && st.v === '清單', 'layout: ' + JSON.stringify(st));
+  ok(st.row < 812, 'the first drug is below the screen: ' + st.row);
+  await page.click('.ing-sum > summary b'); ok(await page.isVisible('.ing-sum table'), 'the strength table does not unfold');
+  await page.click('#views [data-view=card]'); await page.waitForSelector('#mcAddQ');
+  ok((await page.$eval('#mcAddQ', (e) => e.getBoundingClientRect().height)) >= 44, 'the box for adding a medicine is too small to tap');
+  return page;
+});
+
 await test('table and card views', async () => {
   const p = await open('?view=search');
   await type(p, 'metformin');
