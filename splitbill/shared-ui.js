@@ -1240,8 +1240,8 @@ window.initNotificationBell = initNotificationBell;
 // ============================================================
 // 手機版底部導覽（2026-11）
 // ============================================================
-// 幣別面板：從底部滑出，第一項是「首頁」，接著是要顯示的幣別。
-// current：目前的幣別代碼，或 "SUMMARY"（在首頁）；tabParam：換幣別時要保留的分頁（"&tab=expense"）
+// 幣別面板（v1051）：從右下角的幣別鈕滑出，只列幣別，最後一列「新增或隱藏幣別」去設定。
+// current：目前這頁的幣別代碼（不在幣別頁時傳 null）；tabParam：換幣別時要保留的分頁（"&tab=history"）
 let sbSheetEl = null;
 let sbSheetOpener = null;
 function sbCloseCurrencySheet(){
@@ -1259,8 +1259,6 @@ function sbOpenCurrencySheet(opener, current, tabParam){
   try { shown = JSON.parse(localStorage.getItem("splitbill-shown-currencies") || "null"); } catch(e){}
   shown = shown || ["TWD"];
   const list = CURRENCIES.filter(c => shown.includes(c.code) || c.code === current);
-  const onHome = current === "SUMMARY";
-  const onSettings = current === "SETTINGS";
   const title = escapeHtml(t("currency.switchCurrencyTitle"));
   const el = document.createElement("div");
   el.className = "sb-sheet-backdrop";
@@ -1268,15 +1266,14 @@ function sbOpenCurrencySheet(opener, current, tabParam){
     <div class="sb-sheet" role="dialog" aria-modal="true" aria-label="${title}">
       <div class="sb-sheet-handle" aria-hidden="true"></div>
       <div class="sb-sheet-title">${title}</div>
-      <a class="sb-sheet-item${onHome ? " is-current" : ""}" href="summary.html"${onHome ? ' aria-current="page"' : ""}><span class="sb-sheet-item-ico">${sbIcon("grid")}</span><span class="sb-sheet-item-label">${escapeHtml(t("common.overview"))}</span>${onHome ? sbIcon("check") : ""}</a>
-      <a class="sb-sheet-item${onSettings ? " is-current" : ""}" href="settings.html"${onSettings ? ' aria-current="page"' : ""}><span class="sb-sheet-item-ico">${sbIcon("gear")}</span><span class="sb-sheet-item-label">${escapeHtml(t("common.settings"))}</span>${onSettings ? sbIcon("check") : ""}</a>
-      <div class="sb-sheet-sep" aria-hidden="true"></div>
       ${list.map(c => `<a class="sb-sheet-item${c.code === current ? " is-current" : ""}" href="currency.html?c=${c.code}${tabParam || ""}"${c.code === current ? ' aria-current="page"' : ""}>
           <span class="sb-sheet-item-ico">${currencyFlagImgHTML(c.code) || sbIcon("globe")}</span>
           <span class="sb-sheet-item-label">${escapeHtml(c.label)}</span>
           <span class="sb-sheet-item-code">${c.code}</span>
           ${c.code === current ? sbIcon("check") : ""}
         </a>`).join("")}
+      <div class="sb-sheet-sep" aria-hidden="true"></div>
+      <a class="sb-sheet-item sb-sheet-manage" href="settings.html?open=currencies"><span class="sb-sheet-item-ico">${sbIcon("plus")}</span><span class="sb-sheet-item-label">${escapeHtml(t("nav.manageCurrencies"))}</span></a>
     </div>`;
   document.body.appendChild(el);
   sbSheetEl = el;
@@ -1302,38 +1299,75 @@ function sbBindKeyboardHide(){
 }
 window.sbBindKeyboardHide = sbBindKeyboardHide;
 
-// 首頁與設定頁的底部導覽：群組 · 首頁 · 記一筆 · 設定 · 幣別（幣別頁有自己的一列，見 app.js）
-// 「群組」回到群組首頁 /group/（分帳是群組裡的一個功能，跟旅遊行程並列）
+// 底部導覽（v1051）：每一頁都一樣——首頁 · 總表 · ＋記一筆 · 紀錄 · 幣別▾。
+// 總表和紀錄是「右下角那個幣別」的；在幣別頁就是這一頁的幣別，其他頁是上次用的幣別。
+// 換幣別在右下角，大拇指按得到。幣別頁的分頁切換也只有這一份（點了就按頁面上對應的分頁）。
+function sbNavCurrency(){
+  if(typeof CURRENCY !== "undefined" && CURRENCY) return CURRENCY;
+  let shown = null;
+  try { shown = JSON.parse(localStorage.getItem("splitbill-shown-currencies") || "null"); } catch(e){}
+  shown = (shown && shown.length) ? shown : ["TWD"];
+  const last = localStorage.getItem("sb_last_active_currency");
+  return last && shown.includes(last) ? last : shown[0];
+}
+window.sbNavCurrency = sbNavCurrency;
+function sbOpenAddForm(opts){
+  if(window.sbAddForm) window.sbAddForm.open(opts || {});
+  else location.href = "summary.html?quick=1";
+}
+window.sbOpenAddForm = sbOpenAddForm;
 function sbBuildPageNav(){
   const page = /\/splitbill\//.test(location.pathname) ? (location.pathname.split("/").pop() || "").toLowerCase() : "";   // 只認 Splitbill 自己的頁面（群組首頁也有 settings.html）
-  const current = page === "summary.html" ? "SUMMARY" : page === "settings.html" ? "SETTINGS" : (page === "recurring.html" || page === "events.html") ? "TOOL" : null;
+  const current = page === "summary.html" ? "SUMMARY" : page === "settings.html" ? "SETTINGS" : page === "currency.html" ? "CURRENCY" : (page === "recurring.html" || page === "events.html") ? "TOOL" : null;
   if(!current || document.querySelector(".sb-bottom-nav")) return;
-  const item = (key, icon, label, active) =>
-    `<button type="button" data-nav="${key}"${active ? ' class="active" aria-current="page"' : ""}><span class="sb-nav-ico">${sbIcon(icon)}</span><span>${escapeHtml(label)}</span></button>`;
+  const onCur = current === "CURRENCY";
+  const code = sbNavCurrency();
+  const meta = (typeof CURRENCIES !== "undefined" && CURRENCIES.find(c => c.code === code)) || { code, label: code };
+  const item = (key, icon, label) => `<button type="button" data-nav="${key}"><span class="sb-nav-ico">${icon}</span><span>${escapeHtml(label)}</span></button>`;
   const nav = document.createElement("nav");
-  nav.className = "sb-bottom-nav is-page-nav";
+  nav.className = "sb-bottom-nav sb-nav-v2";
   nav.setAttribute("aria-label", t("nav.mainLabel"));
-  // 幣別切換放最右邊，大拇指最好按
-  nav.innerHTML = item("group", "users", t("nav.group"), false)
-    + item("home", "grid", t("common.overview"), current === "SUMMARY")
-    + item("quick", "zap", t("summary.quickExpFabText"), false)
-    + item("settings", "gear", t("common.settings"), current === "SETTINGS")
-    + `<button type="button" data-nav="currency" aria-haspopup="dialog"><span class="sb-nav-ico">${sbIcon("globe")}</span><span>${escapeHtml(t("nav.currencies"))} ▾</span></button>`;
+  nav.innerHTML = item("home", sbIcon("grid"), t("common.overview"))
+    + item("summary", sbIcon("chart"), t("currency.tab.summary"))
+    + `<button type="button" data-nav="add" class="sb-nav-add" aria-haspopup="dialog"><span class="sb-nav-ico">${sbIcon("plus")}</span><span>${escapeHtml(t("nav.add"))}</span></button>`
+    + item("history", sbIcon("list"), t("currency.tab.history"))
+    + `<button type="button" data-nav="currency" class="sb-nav-currency" aria-haspopup="dialog" aria-label="${escapeHtml(t("nav.currencyBtnAria", { label: meta.label }))}"><span class="sb-nav-ico">${(typeof currencyFlagImgHTML === "function" && currencyFlagImgHTML(code)) || sbIcon("globe")}</span><span>${escapeHtml(code)} ▾</span></button>`;
   document.body.appendChild(nav);
   document.body.classList.add("has-bottom-nav");
+  const activeTab = () => { const a = document.querySelector("#mainAppTabs .app-tab.active"); return a ? a.dataset.tab : null; };
+  const sync = () => {
+    const tab = onCur ? activeTab() : null;
+    nav.querySelectorAll("button[data-nav]").forEach(b => {
+      const k = b.dataset.nav;
+      const on = (k === "home" && current === "SUMMARY") || (onCur && (k === "summary" || k === "history") && tab === k);
+      b.classList.toggle("active", on);
+      if(on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+  };
+  const goTab = (tab) => {
+    const btn = document.querySelector(`#mainAppTabs .app-tab[data-tab="${tab}"]`);
+    if(btn) btn.click();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
   nav.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-nav]");
     if(!b) return;
     const k = b.dataset.nav;
-    if(k === "group"){ location.href = "../group/index.html"; }
-    else if(k === "home"){ if(current === "SUMMARY") window.scrollTo({ top: 0, behavior: "smooth" }); else location.href = "summary.html"; }
-    else if(k === "settings"){ if(current === "SETTINGS") window.scrollTo({ top: 0, behavior: "smooth" }); else location.href = "settings.html"; }
-    else if(k === "currency"){ sbOpenCurrencySheet(b, current, ""); }
-    else if(k === "quick"){
-      const fab = document.getElementById("openQuickExpenseBtn");
-      if(fab) fab.click(); else location.href = "summary.html?quick=1";
+    if(k === "home"){ if(current === "SUMMARY") window.scrollTo({ top: 0, behavior: "smooth" }); else location.href = "summary.html"; }
+    else if(k === "summary" || k === "history"){
+      if(onCur) goTab(k);
+      else location.href = "currency.html?c=" + encodeURIComponent(code) + (k === "history" ? "&tab=history" : "");
+    }
+    else if(k === "add"){ sbOpenAddForm(); }
+    else if(k === "currency"){
+      const tab = onCur ? activeTab() : null;
+      sbOpenCurrencySheet(b, onCur ? code : null, tab === "history" ? "&tab=history" : "");
     }
   });
+  if(onCur){
+    document.querySelectorAll("#mainAppTabs .app-tab").forEach(tab => new MutationObserver(sync).observe(tab, { attributes: true, attributeFilter: ["class"] }));
+  }
+  sync();
   sbBindKeyboardHide();
 }
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", sbBuildPageNav);
@@ -1859,15 +1893,16 @@ document.addEventListener("click", e => {
 
   function build(){
     if(document.querySelector(".sb-side-nav") || typeof sbIcon !== "function") return;
-    let shown = ["TWD"];
-    try { shown = JSON.parse(localStorage.getItem("splitbill-shown-currencies") || "null") || ["TWD"]; } catch(e){}
+    const readShown = () => { try { return JSON.parse(localStorage.getItem("splitbill-shown-currencies") || "null") || ["TWD"]; } catch(e){ return ["TWD"]; } };
     const curCode = here.startsWith("cur:") ? here.slice(4) : null;
-    const list = (typeof CURRENCIES !== "undefined" ? CURRENCIES : []).filter(c => shown.includes(c.code) || c.code === curCode);
+    const listFor = shown => (typeof CURRENCIES !== "undefined" ? CURRENCIES : []).filter(c => shown.includes(c.code) || c.code === curCode);
     const link = (href, key, iconHtml, label, extra) =>
       `<a href="${href}" title="${escapeHtml(label)}" data-key="${key}"${key === here ? ' class="is-current" aria-current="page"' : ""}><span class="sb-side-ico">${iconHtml}</span><span class="sb-side-text">${escapeHtml(label)}</span>${extra || ""}</a>`;
-    // 幣別頁：目前幣別底下列出「總表、支出、還款、紀錄」（電腦版取代頁面上那排分頁）
-    const subTabs = curCode ? Array.from(document.querySelectorAll("#mainAppTabs .app-tab")) : [];
+    // 幣別頁：目前幣別底下列出「總表、紀錄」（電腦版取代頁面上那排分頁；支出、還款在「＋ 記一筆」）
+    const subTabs = curCode ? Array.from(document.querySelectorAll("#mainAppTabs .app-tab:not(.app-tab-hidden)")) : [];
     const subHTML = subTabs.length ? `<div class="sb-side-sub">${subTabs.map((tab, i) => `<button type="button" data-tab="${tab.dataset.tab}" title="${escapeHtml(tab.dataset.i18n ? t(tab.dataset.i18n) : tab.textContent.trim())}"><span>${escapeHtml(tab.dataset.i18n ? t(tab.dataset.i18n) : tab.textContent.trim())}</span><kbd>${i + 1}</kbd></button>`).join("")}</div>` : "";
+    const cursHTML = shown => listFor(shown).map(c => link("currency.html?c=" + encodeURIComponent(c.code), "cur:" + c.code,
+      (typeof currencyFlagImgHTML === "function" && currencyFlagImgHTML(c.code)) || sbIcon("globe"), c.label, `<span class="sb-side-bal" data-bal="${c.code}"></span>`) + (c.code === curCode ? subHTML : "")).join("");
     const nav = document.createElement("nav");
     nav.className = "sb-side-nav";
     nav.setAttribute("aria-label", t("nav.mainLabel"));
@@ -1880,8 +1915,7 @@ document.addEventListener("click", e => {
       <button type="button" class="sb-side-quick" title="${escapeHtml(t("summary.quickExpFabText"))} (N)"><span class="sb-side-ico">${sbIcon("plus")}</span><span class="sb-side-text">${escapeHtml(t("summary.quickExpFabText"))}</span><kbd>N</kbd></button>
       ${link("summary.html", "home", sbIcon("grid"), t("common.overview"), "<kbd>H</kbd>")}
       <p class="sb-side-label">${escapeHtml(t("nav.currencies"))}</p>
-      ${list.map(c => link("currency.html?c=" + encodeURIComponent(c.code), "cur:" + c.code,
-          (typeof currencyFlagImgHTML === "function" && currencyFlagImgHTML(c.code)) || sbIcon("globe"), c.label, `<span class="sb-side-bal" data-bal="${c.code}"></span>`) + (c.code === curCode ? subHTML : "")).join("")}
+      <div class="sb-side-curs">${cursHTML(readShown())}</div>
       <p class="sb-side-label">${escapeHtml(t("nav.tools"))}</p>
       ${link("recurring.html", "recurring", sbIcon("repeat"), t("recurring.title"))}
       <div class="sb-side-profile"><div class="sb-side-profile-me"></div></div>
@@ -1907,8 +1941,8 @@ document.addEventListener("click", e => {
           if(on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
         });
       };
-      nav.querySelector(".sb-side-sub").addEventListener("click", e => {
-        const b = e.target.closest("button[data-tab]");
+      nav.addEventListener("click", e => {
+        const b = e.target.closest(".sb-side-sub button[data-tab]");
         const tab = b && document.querySelector(`#mainAppTabs .app-tab[data-tab="${b.dataset.tab}"]`);
         if(!tab) return;
         tab.click();
@@ -1916,8 +1950,21 @@ document.addEventListener("click", e => {
       });
       subTabs.forEach(tab => new MutationObserver(syncSub).observe(tab, { attributes: true, attributeFilter: ["class"] }));
       syncSub();
+      nav._syncSub = syncSub;
     }
     watchSideBalances(nav);
+    // 顯示哪些幣別是登入後才從帳號讀到的（換新裝置第一次打開時本機還沒有），
+    // 讀到後各頁會呼叫 renderSplitbillNav，那時把這一段重畫，不用等重新整理。
+    let lastShown = JSON.stringify(listFor(readShown()).map(c => c.code));
+    window.sbSideNavRefresh = () => {
+      const codes = JSON.stringify(listFor(readShown()).map(c => c.code));
+      if(codes === lastShown) return;
+      lastShown = codes;
+      nav.querySelector(".sb-side-curs").innerHTML = cursHTML(readShown());
+      if(nav._syncSub) nav._syncSub();
+      loadSideBalances(nav);
+    };
+    addEventListener("storage", e => { if(e.key === "splitbill-shown-currencies") window.sbSideNavRefresh(); });
     // 通知：設定上面獨立一列，點了打開跟鈴鐺同一個通知視窗；未讀數字照抄鈴鐺上的。
     // 鈴鐺是登入後才裝上去的，所以等它出現再接上；電腦版頁首的鈴鐺由 CSS 藏起來。
     const notifRow = nav.querySelector(".sb-side-notif");
@@ -1965,11 +2012,7 @@ document.addEventListener("click", e => {
 // 側邊選單的「記一筆」和鍵盤 N 都用這個。
 // ============================================================
 function sbStartQuickExpense(){
-  const quick = document.getElementById("openQuickExpenseBtn");
-  if(quick){ quick.click(); return; }
-  const fab = document.getElementById("currencyAddExpenseFab");
-  if(fab){ fab.click(); return; }
-  location.href = "summary.html?quick=1";
+  sbOpenAddForm();
 }
 window.sbStartQuickExpense = sbStartQuickExpense;
 
@@ -1994,7 +2037,7 @@ window.sbStartQuickExpense = sbStartQuickExpense;
         <ul class="sb-keys-list">
           ${row(["N"], t("shortcuts.quick"))}
           ${row(["H"], t("shortcuts.home"))}
-          ${row(["1", "2", "3", "4"], t("shortcuts.tabs"))}
+          ${row(["1", "2"], t("shortcuts.tabs"))}
           ${row(["/"], t("shortcuts.search"))}
           ${row(["Esc"], t("shortcuts.close"))}
           ${row(["?"], t("shortcuts.help"))}
@@ -2010,12 +2053,12 @@ window.sbStartQuickExpense = sbStartQuickExpense;
   document.addEventListener("keydown", e => {
     if(e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(e.target)) return;
     if(e.key === "?"){ e.preventDefault(); showHelp(); return; }
-    if(document.querySelector(".calc-modal.show, .calc-modal.open")) return;
+    if(document.querySelector(".calc-modal.show, .calc-modal.open, .af-backdrop")) return;
     const k = e.key.toLowerCase();
     if(k === "n"){ e.preventDefault(); sbStartQuickExpense(); return; }
     if(k === "h"){ if(page !== "summary.html"){ e.preventDefault(); location.href = "summary.html"; } return; }
-    if(page === "currency.html" && /^[1-4]$/.test(e.key)){
-      const tab = document.querySelectorAll("#mainAppTabs .app-tab")[Number(e.key) - 1];
+    if(page === "currency.html" && /^[1-2]$/.test(e.key)){
+      const tab = document.querySelectorAll("#mainAppTabs .app-tab:not(.app-tab-hidden)")[Number(e.key) - 1];
       if(tab){ e.preventDefault(); tab.click(); window.scrollTo({ top: 0, behavior: "auto" }); }
       return;
     }

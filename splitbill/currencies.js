@@ -172,6 +172,8 @@ window.roundToCurrency = roundToCurrency;
  * @param {Array<string>} [shownCodes] - 使用者設定顯示的幣別代碼清單
  */
 function renderSplitbillNav(container, currentCode, shownCodes){
+  // 電腦版左側選單也列幣別：清單變了（例如登入後才讀到帳號的設定）就跟著重畫
+  if(typeof window.sbSideNavRefresh === "function") window.sbSideNavRefresh();
   const el = typeof container === "string" ? document.getElementById(container) : container;
   if(!el) return;
 

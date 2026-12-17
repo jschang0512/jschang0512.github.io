@@ -32,18 +32,19 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=7844c3f20b">
+<link rel="stylesheet" href="shared.min.css?v=69e0af76f2">
 <link rel="stylesheet" href="summary.min.css?v=bec907872b">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=d1354d0250"></script>
-<script src="currencies.min.js?v=8d2fb1ce09"></script>
+<script src="i18n.min.js?v=285a2fc579"></script>
+<script src="currencies.min.js?v=e7ecff89de"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=e7c006a7dc"></script>
+<script src="version.min.js?v=479ed2d0c3"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=34d2eb2489"></script>
-<script src="paipai.min.js?v=a95ccc4267"></script>
+<script src="shared-ui.min.js?v=57efe71b3b"></script>
+<script src="paipai.min.js?v=7a609099bd"></script>
+<script src="add-form.min.js?v=9340ef9ab3"></script>
 <script src="home-dash.min.js?v=03bb3bcd02"></script>
 <script src="claim.min.js?v=b2e0764764"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
@@ -102,8 +103,8 @@ if("serviceWorker" in navigator){
 
   <div class="app-header">
     <div class="header-utility-row">
+      <a class="sb-up" href="../group/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="nav.group">群組</span></a>
       <div id="notificationBellContainer"></div>
-      <button class="btn secondary small" id="logoutBtn" data-i18n="common.logout">登出</button>
     </div>
     <div class="title-row">
       <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
@@ -194,6 +195,7 @@ if("serviceWorker" in navigator){
     <!-- 固定收支：緊接在今日待辦下面（活動在 v1022 搬到群組首頁） -->
     <nav class="home-tools" data-i18n-title="summary.toolsLabel">
       <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定收支</span></a>
+      <a href="settings.html"><span class="sb-ico" style="--ico:var(--ico-gear)" aria-hidden="true"></span><span data-i18n="nav.splitbillSettings">分帳設定</span></a>
     </nav>
 
       <!-- 1. 我的餘額：只顯示有交易紀錄過的幣別 -->
@@ -511,6 +513,6 @@ if("serviceWorker" in navigator){
 </div>
 
 <script>document.getElementById("appFooter").textContent = "菘. v" + APP_VERSION;</script>
-<script src="summary.min.js?v=ce7936631b"></script>
+<script src="summary.min.js?v=a9cbd1a5e4"></script>
 </body>
 </html>

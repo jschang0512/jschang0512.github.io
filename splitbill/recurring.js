@@ -8,7 +8,8 @@
   let myMember = null, memberRows = [], memberById = {};
   let templatesCache = [];
 
-  document.getElementById("backBtn").addEventListener("click", () => {
+  const backBtnEl = document.getElementById("backBtn");
+  if(backBtnEl) backBtnEl.addEventListener("click", () => {
     if(history.length > 1) history.back();
     else location.href = "summary.html";
   });
@@ -660,7 +661,8 @@
     // 照比例的份數、指定金額，切換人或模式時保留著
     const splitVals = { ratio: {}, amount: {} };
 
-    curSel.innerHTML = CURRENCIES.map(c => `<option value="${c.code}">${c.label} (${c.code})</option>`).join("");
+    // 幣別鈕跟「記一筆」一樣只寫代碼，選單裡才有名稱
+    curSel.innerHTML = CURRENCIES.map(c => `<option value="${c.code}">${c.code} ${c.label}</option>`).join("");
     daySel.innerHTML = Array.from({ length: 28 }, (_, i) => i + 1)
       .map(d => `<option value="${d}">${t("currency.recurringMonthlyDayOption", { day: d })}</option>`).join("");
     monthSel.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1)

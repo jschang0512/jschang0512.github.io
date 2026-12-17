@@ -4319,3 +4319,18 @@ html body .repay-prev .rp-note.warn{ background:color-mix(in srgb, #F5A524 16%, 
 :root[data-theme="dark"] .repay-prev .rp-note.warn{ background:color-mix(in srgb, #F5A524 14%, var(--card)); color:#F5C26B; }
 html body .repay-prev .rp-note.info .sb-ico{ color:var(--btn-primary); }
 html body .repay-prev .rp-note.ok{ background:color-mix(in srgb, var(--positive-text) 12%, var(--card)); color:var(--positive-text); }
+
+/* v1051：匯率搬進綠色卡片，最下面一行「匯率 ¥1 ≈ NT$0.2　看匯率走勢 ›」 */
+html body .my-balance{ flex-wrap:wrap; row-gap:6px; }
+html body .my-balance .exchange-rate-hint{
+  flex:1 0 100%; display:flex; align-items:center; justify-content:space-between; gap:8px; width:auto; max-width:none; margin:2px 0 0; padding:6px 0 0;
+  border:0; border-top:1px solid rgba(255, 255, 255, .22); border-radius:0; background:none; box-shadow:none;
+  color:rgba(255, 255, 255, .88); font:500 12px/1.3 var(--font-ui); font-variant-numeric:tabular-nums; text-align:left; cursor:pointer;
+}
+html body .my-balance .exchange-rate-hint.hidden{ display:none; }
+html body .my-balance .exchange-rate-hint::after{ content:none; }
+html body .my-balance .exchange-rate-hint:hover{ background:none; color:#fff; }
+html body .my-balance .exchange-rate-hint .rate-link{ font-weight:600; color:#fff; white-space:nowrap; }
+html body .my-balance .exchange-rate-hint:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+
+html body #mainAppTabs .app-tab-hidden{ display:none !important; }

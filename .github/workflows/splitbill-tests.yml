@@ -42,3 +42,5 @@ jobs:
         run: node splitbill/tests/min-fresh-test.mjs
       - name: One set of sizes, corners and shadows
         run: node splitbill/tests/style-scale-test.mjs
+      - name: Add form reads typed sums
+        run: node splitbill/tests/add-form-test.mjs

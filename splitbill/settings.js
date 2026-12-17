@@ -1643,6 +1643,12 @@ if(backBtn){
     try{
       await loadMembers();
       window.myMember = myMember;
+      // 顯示哪些幣別以帳號存的為準（換新裝置時本機還沒有，只會看到臺幣；直接改勾選還會把別的幣別蓋掉）
+      if(myMember && Array.isArray(myMember.shown_currencies) && myMember.shown_currencies.length){
+        shownCurrencies = myMember.shown_currencies;
+        localStorage.setItem("splitbill-shown-currencies", JSON.stringify(shownCurrencies));
+        renderNavLinks();
+      }
 
       let myAvatar = "";
       if(myMember && myMember.avatar_url){
@@ -1719,6 +1725,11 @@ if(backBtn){
       }
 
       renderSettingsCurrencyList();
+      // 底部幣別面板的「新增或隱藏幣別」（settings.html?open=currencies）：直接打開幣別選單
+      if(new URLSearchParams(location.search).get("open") === "currencies" && currencyModal){
+        history.replaceState(null, "", location.pathname);
+        currencyModal.classList.add("show");
+      }
       sbRetirePush(sb); // 只用站內通知，取消這台裝置以前登記的推播
 
       // 其餘背景資料並行載入，不阻塞主畫面

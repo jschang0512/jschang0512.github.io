@@ -2738,17 +2738,98 @@ const I18N = {
     "currency.aiDirectSave": "確認無誤，立即記帳",
 
     "currency.memberProfileTitle": "成員資料",
-
-
-
-
-
-
-
-
-
-
-
+    "af.title": "記一筆",
+    "af.expense": "支出",
+    "af.repay": "還款",
+    "af.amountAria": "金額",
+    "af.receiptTotal": "收據上的總額",
+    "af.descPh": "項目或店名，例如 晚餐",
+    "af.descAria": "項目或店名",
+    "af.payer": "誰付",
+    "af.split": "怎麼分",
+    "af.date": "日期",
+    "af.today": "今天",
+    "af.yesterday": "昨天",
+    "af.dateOther": "選日期",
+    "af.me": "你",
+    "af.payerMany": "{n} 人一起付",
+    "af.splitEqual": "{n} 人平分",
+    "af.splitEqualPlus": "平分＋{k} 項",
+    "af.splitRatio": "照比例",
+    "af.splitRatioPlus": "照比例＋{k} 項",
+    "af.splitCustom": "每人自己填",
+    "af.splitModeEqual": "平分",
+    "af.splitModeCustom": "每人填金額",
+    "af.splitModeRatio": "照比例",
+    "af.ratioTip": "填份數就好，例如 2:1:1，不用加到 100",
+    "af.ratioUnit": "份",
+    "af.selectAll": "全選",
+    "af.selectNone": "全不選",
+    "af.multiPayer": "不只一個人付？",
+    "af.singlePayer": "只有一個人付",
+    "af.sumOk": "加起來 {sum}，剛好",
+    "af.sumOff": "加起來 {sum}，還差 {diff}",
+    "af.more": "服務費、稅、個人支出、備註",
+    "af.less": "收起",
+    "af.camera": "拍收據",
+    "af.edit": "修改",
+    "af.feeTitle": "服務費／稅",
+    "af.feeNone": "沒有",
+    "af.feeService": "服務費",
+    "af.feeTax": "稅",
+    "af.feeBoth": "都有",
+    "af.feeOwn": "自己填",
+    "af.feeAmountPh": "金額",
+    "af.feeIncluded": "已含在 {total} 裡。",
+    "af.feeByRatio": "照每人吃的比例",
+    "af.feeEqual": "大家平分",
+    "af.ownTitle": "不是大家一起的",
+    "af.ownHint": "照菜單價填",
+    "af.ownItemPh": "品項（選填）",
+    "af.ownAdd": "＋ 再加一項",
+    "af.ownWhose": "誰的",
+    "af.ownDel": "刪掉這項",
+    "af.eachTitle": "每人要付",
+    "af.eachHint": "存之前先看",
+    "af.eachWaiting": "填好金額就會算出來",
+    "af.eachOk": "合計 {total}，跟收據一樣",
+    "af.eachOff": "合計 {sum}，跟收據差 {diff}",
+    "af.noteTitle": "備註",
+    "af.optional": "選填",
+    "af.notePh": "例如 刷誰的卡",
+    "af.sumOwn": "{n} 項不是大家一起的",
+    "af.sumNote": "有備註",
+    "af.save": "記下 {amount}",
+    "af.saveEmpty": "記下這筆",
+    "af.saveRepay": "記下還款 {amount}",
+    "af.saveRepayEmpty": "記下還款",
+    "af.suggest": "一鍵帶入",
+    "af.suggestNone": "這個幣別目前沒有人欠錢",
+    "af.suggestLoading": "正在算誰欠誰…",
+    "af.sugLine": "{from}還{to}",
+    "af.from": "誰還錢",
+    "af.to": "誰收錢",
+    "af.pickPerson": "選一個人",
+    "af.curTitle": "幣別",
+    "af.errAmount": "先填金額",
+    "af.errNobody": "至少要有一個人分",
+    "af.errPayerSum": "付的錢加起來要等於 {total}",
+    "af.errSplitSum": "每人的金額加起來要等於 {total}",
+    "af.errOwnTooMuch": "不是大家一起的加起來比總額還多",
+    "af.errRatio": "至少填一個人的份數",
+    "af.errFee": "服務費／稅不能比總額還多",
+    "af.errSame": "選好誰還錢、誰收錢（不能同一個人）",
+    "af.errNotReady": "還在登入，等一下再試",
+    "af.discardTitle": "還沒存",
+    "af.discardQ": "這筆還沒存，要放棄嗎？",
+    "nav.add": "記一筆",
+    "nav.splitbill": "分帳",
+    "nav.manageCurrencies": "新增或隱藏幣別",
+    "nav.currencyBtnAria": "換幣別，目前 {label}",
+    "currency.myBalanceShort": "我的款項",
+    "currency.rateInCard": "匯率 {rate}",
+    "currency.rateTrendLink": "看匯率走勢",
+    "nav.splitbillSettings": "分帳設定"
   }
 };
 
@@ -2770,7 +2851,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "d52575e9fc", "ja": "cf670e487a"};
+const SB_LANG_V = {"en": "ee885ae2c1", "ja": "16481d147b"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

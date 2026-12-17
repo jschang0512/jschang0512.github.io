@@ -27,16 +27,17 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=7844c3f20b">
-<link rel="stylesheet" href="recurring.min.css?v=17ada834c7">
+<link rel="stylesheet" href="shared.min.css?v=69e0af76f2">
+<link rel="stylesheet" href="recurring.min.css?v=79dd0cc68b">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=d1354d0250"></script>
-<script src="currencies.min.js?v=8d2fb1ce09"></script>
-<script src="version.min.js?v=e7c006a7dc"></script>
-<script src="shared-ui.min.js?v=34d2eb2489"></script>
-<script src="paipai.min.js?v=a95ccc4267"></script>
+<script src="i18n.min.js?v=285a2fc579"></script>
+<script src="currencies.min.js?v=e7ecff89de"></script>
+<script src="version.min.js?v=479ed2d0c3"></script>
+<script src="shared-ui.min.js?v=57efe71b3b"></script>
+<script src="paipai.min.js?v=7a609099bd"></script>
+<script src="add-form.min.js?v=9340ef9ab3"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script>
 if("serviceWorker" in navigator){
@@ -59,8 +60,8 @@ if("serviceWorker" in navigator){
 
   <div class="app-header">
     <div class="header-utility-row">
+      <a class="sb-up" href="summary.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="nav.splitbill">分帳</span></a>
       <div id="notificationBellContainer"></div>
-      <button type="button" class="btn secondary small" id="backBtn" data-i18n="settings.back">‹ 返回</button>
     </div>
     <div class="title-row">
       <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
@@ -99,27 +100,18 @@ if("serviceWorker" in navigator){
       <button type="button" class="calc-close" id="recurringTemplateFormCloseBtn" data-i18n-title="common.close" aria-label="關閉">✕</button>
     </div>
 
-    <section class="sbf-sec">
-      <h3 data-i18n="recurring.secWhat">這是什麼費用</h3>
-      <label for="recurTmplDesc" data-i18n="settings.recurringFormDescLabel">品項名稱</label>
-      <input type="text" id="recurTmplDesc" maxlength="60" data-i18n-placeholder="settings.recurringFormDescPlaceholder" placeholder="例如 房租、Netflix 訂閱">
-      <div class="sbf-chips" id="recurTmplSuggest"></div>
-      <label for="recurTmplCategory" data-i18n="recurring.categoryLabel">類別</label>
-      <div class="select-wrap"><select id="recurTmplCategory"><option value="general" data-i18n="cat.general"></option><option value="food" data-i18n="cat.food"></option><option value="drink" data-i18n="cat.drink"></option><option value="transit" data-i18n="cat.transit"></option><option value="car" data-i18n="cat.car"></option><option value="flight" data-i18n="cat.flight"></option><option value="hotel" data-i18n="cat.hotel"></option><option value="ticket" data-i18n="cat.ticket"></option><option value="shopping" data-i18n="cat.shopping"></option><option value="medical" data-i18n="cat.medical"></option><option value="network" data-i18n="cat.network"></option></select></div>
-    </section>
-
-    <section class="sbf-sec">
-      <h3 data-i18n="recurring.secMoney">金額</h3>
-      <div class="sbf-row">
-        <div>
-          <label for="recurTmplCurrency" data-i18n="settings.recurringFormCurrencyLabel">幣別</label>
-          <div class="select-wrap"><select id="recurTmplCurrency"></select></div>
-        </div>
-        <div>
-          <label for="recurTmplAmount" id="recurTmplAmountLabel" data-i18n="settings.recurringFormAmountLabel">總金額</label>
-          <input type="number" id="recurTmplAmount" min="1" step="any" inputmode="decimal" placeholder="0">
-        </div>
+    <!-- v1051：上半部跟「記一筆」同一個樣子——大大的金額＋幣別、品項＋類別 -->
+    <section class="sbf-sec rf-head">
+      <label class="rf-amt-label" for="recurTmplAmount" id="recurTmplAmountLabel" data-i18n="settings.recurringFormAmountLabel">總金額</label>
+      <div class="af-amt rf-amt">
+        <div class="select-wrap rf-cur"><select id="recurTmplCurrency" data-i18n-title="settings.recurringFormCurrencyLabel" aria-label="幣別"></select></div>
+        <input type="number" class="af-amt-in" id="recurTmplAmount" min="1" step="any" inputmode="decimal" placeholder="0">
       </div>
+      <div class="af-item rf-item">
+        <input type="text" class="af-desc" id="recurTmplDesc" maxlength="60" data-i18n-placeholder="settings.recurringFormDescPlaceholder" placeholder="例如 房租、Netflix 訂閱" data-i18n-title="settings.recurringFormDescLabel" aria-label="品項名稱">
+        <div class="select-wrap rf-cat"><select id="recurTmplCategory" data-i18n-title="recurring.categoryLabel" aria-label="類別"><option value="general" data-i18n="cat.general"></option><option value="food" data-i18n="cat.food"></option><option value="drink" data-i18n="cat.drink"></option><option value="transit" data-i18n="cat.transit"></option><option value="car" data-i18n="cat.car"></option><option value="flight" data-i18n="cat.flight"></option><option value="hotel" data-i18n="cat.hotel"></option><option value="ticket" data-i18n="cat.ticket"></option><option value="shopping" data-i18n="cat.shopping"></option><option value="medical" data-i18n="cat.medical"></option><option value="network" data-i18n="cat.network"></option></select></div>
+      </div>
+      <div class="sbf-chips" id="recurTmplSuggest"></div>
       <label class="sbf-switch-row">
         <span><b data-i18n="recurring.variableLabel">金額每期不同</b><small data-i18n="recurring.variableHint">像水電瓦斯。到期時再填實際金額，上面填大概的就好</small></span>
         <span class="switch-toggle"><input type="checkbox" id="recurTmplVariable"><span class="switch-slider"></span></span>
@@ -229,6 +221,6 @@ if("serviceWorker" in navigator){
 const SUPABASE_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
 </script>
-<script src="recurring.min.js?v=56c050e622"></script>
+<script src="recurring.min.js?v=d68f8e4e5d"></script>
 </body>
 </html>

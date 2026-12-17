@@ -233,7 +233,8 @@
     const rateText = conversionRate >= 1
       ? conversionRate.toLocaleString("zh-TW", { maximumFractionDigits: 2 })
       : conversionRate.toLocaleString("zh-TW", { maximumFractionDigits: 4 });
-    el.textContent = t("currency.exchangeRateHint", {sym: CURRENCY_SYMBOL, rate: rateText});
+    // v1051：放在綠色卡片裡——「匯率 ¥1 ≈ NT$0.2　看匯率走勢 ›」
+    el.innerHTML = `<span>${escapeHtml(t("currency.rateInCard", {rate: CURRENCY_SYMBOL + "1 ≈ NT$" + rateText}))}</span><span class="rate-link">${escapeHtml(t("currency.rateTrendLink"))} ›</span>`;
     el.classList.remove("hidden");
   }
   fetchConversionRate();
@@ -519,40 +520,9 @@
     moveTabIndicator(document.querySelector(".app-tab.active"));
   });
 
-  // 手機版底部導覽列：照著既有的 .app-tab 產生，點了就觸發對應分頁（切換邏輯只有一份）
+  // 手機版底部導覽列改成每頁共用一份（shared-ui.js 的 sbBuildPageNav，v1051）：首頁 · 總表 · ＋ · 紀錄 · 幣別
   const appTabs = Array.from(document.querySelectorAll("#mainAppTabs .app-tab"));
   if(appTabs.length){
-    const NAV_ICON = { summary: "chart", expense: "receipt", repay: "swap", history: "list" };
-    const nav = document.createElement("nav");
-    nav.className = "sb-bottom-nav";
-    nav.setAttribute("aria-label", t("currency.sectionNavLabel"));
-    const curMeta = CURRENCIES.find(c => c.code === CURRENCY);
-    // 幣別切換放最右邊，大拇指最好按
-    nav.innerHTML = appTabs.map(tab => `<button type="button" data-tab="${tab.dataset.tab}"><span class="sb-nav-ico">${sbIcon(NAV_ICON[tab.dataset.tab] || "list")}</span><span>${escapeHtml(tab.dataset.i18n ? t(tab.dataset.i18n) : tab.textContent.trim())}</span></button>`).join("")
-      + `<button type="button" class="sb-nav-currency" aria-haspopup="dialog"><span class="sb-nav-ico">${currencyFlagImgHTML(CURRENCY) || sbIcon("globe")}</span><span>${escapeHtml(curMeta ? curMeta.label : CURRENCY)} ▾</span></button>`;
-    document.body.appendChild(nav);
-    document.body.classList.add("has-bottom-nav");
-    const syncNav = () => {
-      const active = document.querySelector("#mainAppTabs .app-tab.active");
-      nav.querySelectorAll("button").forEach(b => {
-        const on = !!active && b.dataset.tab === active.dataset.tab;
-        b.classList.toggle("active", on);
-        if(on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-      });
-    };
-    nav.addEventListener("click", (e)=>{
-      const b = e.target.closest("button[data-tab]");
-      if(!b) return;
-      const tab = document.querySelector(`#mainAppTabs .app-tab[data-tab="${b.dataset.tab}"]`);
-      if(tab) tab.click();
-      // 已經往下捲過頭的話，回到這個分頁的開頭
-      const panel = document.querySelector(".app-panel.active");
-      if(panel){
-        const top = panel.getBoundingClientRect().top + window.scrollY - 12;
-        if(window.scrollY > top) window.scrollTo({ top, behavior: "auto" });
-      }
-    });
-    appTabs.forEach(tab => tab.addEventListener("click", syncNav));
     // 目前在哪個分頁記在 body 上，CSS 用來決定哪些提醒要收起來
     const syncTabAttr = () => {
       const active = document.querySelector("#mainAppTabs .app-tab.active");
@@ -567,8 +537,6 @@
       const active = document.querySelector("#mainAppTabs .app-tab.active");
       return active && active.dataset.tab !== "summary" ? "&tab=" + encodeURIComponent(active.dataset.tab) : "";
     };
-    nav.querySelector(".sb-nav-currency").addEventListener("click", (e) => sbOpenCurrencySheet(e.currentTarget, CURRENCY, currentTabParam()));
-
     // 頂部的幣別按鈕也保留目前分頁
     const navLinksEl = document.getElementById("navLinks");
     if(navLinksEl){
@@ -582,7 +550,6 @@
     }
 
     sbBindKeyboardHide();
-    syncNav();
   }
 
   // 浮動「記一筆」：切到「支出」分頁、捲到表單、游標放進第一欄；已經在「支出」分頁時收起來
@@ -592,18 +559,8 @@
       const active = document.querySelector(".app-tab.active");
       addExpenseFab.classList.toggle("is-hidden", !!active && active.dataset.tab === "expense");
     };
-    addExpenseFab.addEventListener("click", ()=>{
-      const expTab = document.querySelector('.app-tab[data-tab="expense"]');
-      if(expTab) expTab.click();
-      const panel = document.getElementById("panelExpense");
-      const tabsBar = document.getElementById("mainAppTabs");
-      if(panel){
-        const offset = (tabsBar ? tabsBar.offsetHeight : 0) + 20;
-        const smooth = !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-        window.scrollTo({ top: panel.getBoundingClientRect().top + window.scrollY - offset, behavior: smooth ? "smooth" : "auto" });
-      }
-      setTimeout(()=>{ const f = document.getElementById("expDesc"); if(f) f.focus({ preventScroll: true }); }, 380);
-    });
+    // v1051：記一筆改成跟每一頁同一個面板（add-form.js），上面可以切支出／還款
+    addExpenseFab.addEventListener("click", ()=> sbOpenAddForm({ currency: CURRENCY }));
     document.querySelectorAll(".app-tab").forEach(tab => tab.addEventListener("click", syncAddFab));
     syncAddFab();
   }
@@ -800,6 +757,12 @@
         // 定根本還沒生效，點了也沒反應。改到 setupAiReceiptModal() 之後
         // 處理，詳見下面。
         const requestedTab = new URLSearchParams(location.search).get("tab");
+        // 舊連結的 ?tab=expense／?tab=repay：支出、還款不再是分頁，直接打開「記一筆」面板
+        if(requestedTab === "expense" || requestedTab === "repay"){
+          moveTabIndicator(document.querySelector(".app-tab.active"));
+          setTimeout(() => sbOpenAddForm({ currency: CURRENCY, mode: requestedTab }), 400);
+          return;
+        }
         const tabBtn = requestedTab && document.querySelector(`.app-tab[data-tab="${requestedTab}"]`);
         if(tabBtn) tabBtn.click();
         else moveTabIndicator(document.querySelector(".app-tab.active"));
@@ -876,7 +839,8 @@
 
     const emailReminderCard = document.getElementById("emailReminderCard");
     if(emailReminderCard){
-      emailReminderCard.classList.toggle("hidden", !!(myLatestRow && isRealEmail(myLatestRow.email)));
+      // v1051：沒填 Email 的提醒只放在首頁，幣別頁不再重複
+      emailReminderCard.classList.add("hidden");
     }
 
     if(typeof window.renderNavLinks === "function"){
@@ -1089,7 +1053,11 @@
     const prefillTo = urlParams.get("to");
     const prefillAmt = urlParams.get("amt");
     const prefillNote = urlParams.get("note");
-    if(prefillFrom && prefillTo && prefillAmt){
+    if(prefillFrom && prefillTo && prefillAmt && window.sbAddForm){
+      // v1051：以臺幣結算等跳過來的，直接打開「記一筆」面板的還款
+      sbOpenAddForm({ mode: "repay", currency: CURRENCY, repay: { from: prefillFrom, to: prefillTo, amount: prefillAmt, note: prefillNote || "" } });
+      history.replaceState(null, "", location.pathname + "?c=" + encodeURIComponent(CURRENCY));   // 重新整理不要再跳一次
+    } else if(prefillFrom && prefillTo && prefillAmt){
       const repayTabBtn = document.querySelector('.app-tab[data-tab="repay"]');
       if(repayTabBtn) repayTabBtn.click();
       if(repayFromSel) repayFromSel.value = prefillFrom;
@@ -5599,6 +5567,8 @@
       return bTotal - aTotal;
     });
     tx = fromIds.flatMap(id => groups[id]);
+    // 「記一筆」面板的還款「一鍵帶入」用同一份（不用再抓一次資料）
+    window.sbRepaySuggest = { currency: CURRENCY, tx: tx.map(x => ({ from: x.from, to: x.to, amt: roundToCurrency(x.amt, CURRENCY) })) };
 
     const el = document.getElementById("settleList");
     if(!el) return;
@@ -8300,11 +8270,12 @@ function showPairDetail(
       // 1. 關閉明細
       el.style.display = "none";
 
-      // 2. 切換至還款分頁
+      // 2. v1051：打開「記一筆」面板的還款，帶好誰還誰、多少
+      if(window.sbAddForm){ sbOpenAddForm({ mode: "repay", currency: CURRENCY, repay: { from: fromId, to: toId, amount: amt } }); return; }
+
+      // 3. 自動帶入付款人、收款人與金額（舊的還款分頁，面板沒載到時才用）
       const repayTabBtn = document.querySelector('.app-tab[data-tab="repay"]');
       if(repayTabBtn) repayTabBtn.click();
-
-      // 3. 自動帶入付款人、收款人與金額
       const repayFromEl = document.getElementById("repayFrom");
       const repayToEl = document.getElementById("repayTo");
       const repayAmountEl = document.getElementById("repayAmount");

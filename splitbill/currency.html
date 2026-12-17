@@ -30,20 +30,21 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=7844c3f20b">
-<link rel="stylesheet" href="currency.min.css?v=441a484a77">
+<link rel="stylesheet" href="shared.min.css?v=69e0af76f2">
+<link rel="stylesheet" href="currency.min.css?v=8d2c6f3755">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=d1354d0250"></script>
-<script src="currencies.min.js?v=8d2fb1ce09"></script>
+<script src="i18n.min.js?v=285a2fc579"></script>
+<script src="currencies.min.js?v=e7ecff89de"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=e7c006a7dc"></script>
+<script src="version.min.js?v=479ed2d0c3"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=34d2eb2489"></script>
-<script src="paipai.min.js?v=a95ccc4267"></script>
+<script src="shared-ui.min.js?v=57efe71b3b"></script>
+<script src="paipai.min.js?v=7a609099bd"></script>
+<script src="add-form.min.js?v=9340ef9ab3"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
-<script src="app-banner.js" defer></script>
+<script src="app-banner.min.js?v=d6b3d8447d" defer></script>
 <script>
 if("serviceWorker" in navigator){
   window.addEventListener("load", () => {
@@ -102,8 +103,8 @@ if("serviceWorker" in navigator){
 
   <div class="app-header">
     <div class="header-utility-row">
+      <a class="sb-up" href="../group/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="nav.group">群組</span></a>
       <div id="notificationBellContainer"></div>
-      <button class="btn secondary small" id="logoutBtn" data-i18n="common.logout">登出</button>
     </div>
     <div class="title-row">
       <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true">
@@ -114,7 +115,6 @@ if("serviceWorker" in navigator){
       <h1 id="pageH1" class="page-title-clickable" data-i18n-title="currency.countryInfoHint"></h1>
     </div>
     <div class="nav-links" id="navLinks"></div>
-    <button type="button" class="exchange-rate-hint hidden" id="exchangeRateHint"></button>
   </div>
 
   <div id="configWarning" class="card hidden">
@@ -154,6 +154,7 @@ if("serviceWorker" in navigator){
       <div class="my-balance" id="myBalance">
         <div class="my-balance-label" id="myBalanceLabel"></div>
         <div class="my-balance-amt" id="myBalanceAmt"><span class="skeleton skeleton-light skeleton-mybalance"></span></div>
+        <button type="button" class="exchange-rate-hint hidden" id="exchangeRateHint"></button>
       </div>
       <div class="cur-top-side">
         <div class="cur-summary-only" id="curAlertSlot"></div>
@@ -166,9 +167,10 @@ if("serviceWorker" in navigator){
         <div class="app-tabs main-app-tabs" id="mainAppTabs">
           <div class="tab-indicator"></div>
           <button type="button" class="app-tab active" data-tab="summary" data-i18n="currency.tab.summary">總表</button>
-          <button type="button" class="app-tab" data-tab="expense" data-i18n="currency.tab.expense">支出</button>
-          <button type="button" class="app-tab" data-tab="repay" data-i18n="currency.tab.repay">還款</button>
           <button type="button" class="app-tab" data-tab="history" data-i18n="currency.tab.history">紀錄</button>
+          <!-- v1051：記一筆（支出／還款）改成底部 ＋ 的面板；這兩頁只剩編輯舊紀錄、照片拆單時用，不再是分頁 -->
+          <button type="button" class="app-tab app-tab-hidden" data-tab="expense" data-i18n="currency.tab.expense" tabindex="-1" aria-hidden="true">支出</button>
+          <button type="button" class="app-tab app-tab-hidden" data-tab="repay" data-i18n="currency.tab.repay" tabindex="-1" aria-hidden="true">還款</button>
         </div>
 
     <div class="app-panel active" id="panelSummary">
@@ -1182,11 +1184,11 @@ Object.defineProperty(window, "CURRENCY_LABEL", { get(){ return activeCurrency.l
 const SHOW_CONVERSION = !!activeCurrency.convert;
 
 function applyCurrencyPageLabels(){
-  const heading = t("currency.pageHeading", {currency: CURRENCY_LABEL});
+  const heading = CURRENCY_LABEL;
   document.title = "Splitbill｜" + heading;
   const h1El = document.getElementById("pageH1");
   h1El.textContent = heading;
-  document.getElementById("myBalanceLabel").textContent = t("currency.myBalanceLabel", {currency: CURRENCY_LABEL});
+  document.getElementById("myBalanceLabel").textContent = t("currency.myBalanceShort");
   document.getElementById("expAmountLabel").textContent = t("currency.totalAmountLabel", {currency: CURRENCY_LABEL});
   document.getElementById("repayAmountLabel").textContent = t("currency.repayAmountLabel", {currency: CURRENCY_LABEL});
   // 標題跟「我的款項」標籤都是幣別名稱組出來的動態文字，長度會隨語言、
@@ -1223,6 +1225,6 @@ window.renderNavLinks = function(){
 };
 window.renderNavLinks();
 </script>
-<script src="app.min.js?v=2ae2caf4fb"></script>
+<script src="app.min.js?v=bb67b0196f"></script>
 </body>
 </html>

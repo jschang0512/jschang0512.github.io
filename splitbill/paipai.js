@@ -122,22 +122,28 @@
     bubbleTimer = setTimeout(hide, opts.action ? 8000 : Math.min(7000, 3200 + text.length * 70));
     return true;
   }
-  // 泡泡放在派派正下方，箭頭對著她；靠邊時往內縮，不超出螢幕
+  // 泡泡放在派派旁邊，箭頭對著她。v1051：先試正下方、左邊、右邊，
+  // 挑一個蓋到最少按鈕的位置（以前在群組首頁會蓋住成員頭像那一排，點下去只是關泡泡）
   function place(el, btn){
     const r = btn.getBoundingClientRect();
-    const w = el.offsetWidth, gutter = 12;
-    // 群組首頁的電腦版：她下面是成員那一排，左邊是空的，泡泡就放左邊
-    if(document.getElementById("crew") && innerWidth >= 900 && r.left - w - 12 > 150){
-      el.classList.add("is-side");
-      el.style.left = (r.left - w - 12 + scrollX) + "px";
-      el.style.top = (r.top + r.height / 2 - el.offsetHeight / 2 + scrollY) + "px";
-      return;
-    }
-    const cx = r.left + r.width / 2;
-    const left = Math.max(gutter, Math.min(innerWidth - w - gutter, cx - w / 2));
-    el.style.left = (left + scrollX) + "px";
-    el.style.top = (r.bottom + scrollY + 8) + "px";
-    el.style.setProperty("--arrow", Math.round(cx - left) + "px");
+    const w = el.offsetWidth, h = el.offsetHeight, gutter = 12;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const belowLeft = Math.max(gutter, Math.min(innerWidth - w - gutter, cx - w / 2));
+    const spots = [
+      { cls: "", left: belowLeft, top: r.bottom + 8 },
+      { cls: "is-side", left: r.left - w - 12, top: cy - h / 2 },
+      { cls: "is-side-r", left: r.right + 12, top: cy - h / 2 }
+    ].filter(s => s.left >= gutter && s.left + w <= innerWidth - gutter && s.top >= 4);
+    const taps = Array.from(document.querySelectorAll("a[href], button, input, select, textarea, [role='button'], label"))
+      .filter(n => n !== btn && !btn.contains(n) && !el.contains(n) && n.checkVisibility && n.checkVisibility())
+      .map(n => n.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+    const covered = s => taps.filter(b => b.left < s.left + w && b.right > s.left && b.top < s.top + h && b.bottom > s.top).length;
+    let best = spots[0] || { cls: "", left: belowLeft, top: r.bottom + 8 }, bestN = Infinity;
+    spots.forEach(s => { const n = covered(s); if(n < bestN){ best = s; bestN = n; } });
+    if(best.cls) el.classList.add(best.cls);
+    el.style.left = (best.left + scrollX) + "px";
+    el.style.top = (best.top + scrollY) + "px";
+    if(!best.cls) el.style.setProperty("--arrow", Math.round(cx - best.left) + "px");
   }
   addEventListener("resize", hide);
   // 點到別的地方（例如打開通知、選單）就把泡泡收起來，不要蓋在彈窗上面

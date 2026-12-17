@@ -7,6 +7,40 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1051",
+    date: "2026-12-17",
+    "zh-Hant": [
+      "每一頁的底部都一樣了：首頁、總表、＋記一筆、紀錄，右下角換幣別",
+      "按 ＋ 先選「支出」或「還款」，同一張表單填完；還款可以一鍵帶入該還的金額",
+      "服務費、稅、個人點的東西、備註收在一起，打開就能看到每人要付多少",
+      "幣別頁標題只寫幣別名稱，匯率移到綠色卡片裡",
+      "左上角「‹ 群組」回群組首頁；首頁多了「分帳設定」",
+      "固定收支的表單換成跟記一筆一樣的樣子",
+      "派派說話時不會再擋住按鈕",
+      "電腦版左邊選單的幣別會跟設定一致"
+    ],
+    ja: [
+      "どのページも下のバーが同じになりました：ホーム・総表・＋記録・履歴、右下で通貨切り替え",
+      "＋ で「支出」か「返済」を選んで、ひとつのフォームで入力できます。返済は残りの金額をワンタップで入れられます",
+      "サービス料・税・個人の注文・メモはひとまとめに。開くと一人ずついくらか見えます",
+      "通貨ページのタイトルは通貨名だけに。レートは緑のカードの中へ",
+      "左上の「‹ グループ」でグループのホームへ。ホームに「割り勘の設定」を追加",
+      "定期支出のフォームも記録と同じ見た目になりました",
+      "派派の吹き出しがボタンをふさがなくなりました",
+      "パソコン版の左メニューの通貨が設定と一致するようになりました"
+    ],
+    en: [
+      "Every page now has the same bottom bar: Home, Summary, + Add, History, and the currency switch at the bottom right",
+      "Tap + and choose Expense or Repayment on one form; repayments can fill in what is owed with one tap",
+      "Service charge, tax, personal items and notes sit together, and show what each person pays",
+      "Currency pages are titled with just the currency, and the exchange rate moved into the green card",
+      "“‹ Group” at the top left goes back to the group home; the home page has a Splitbill settings button",
+      "The recurring form now looks like the Add form",
+      "派派’s speech bubble no longer blocks buttons",
+      "The currencies in the desktop side menu now match your settings"
+    ]
+  },
+  {
     version: "1050",
     date: "2026-12-17",
     "zh-Hant": [ "「我的款項」綠色卡片右邊的淡色圖案拿掉了" ],

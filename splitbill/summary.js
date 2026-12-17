@@ -122,7 +122,9 @@ renderNavLinks();
   }
   setInterval(()=>{ if(isSessionExpired()) forceLogout(); else refreshLoginTime(); }, 5 * 60 * 1000);
 
-  document.getElementById("logoutBtn").addEventListener("click", async ()=>{
+  // 登出在群組設定（v1051 頁首只留「‹ 群組」和鈴鐺）；電腦版左側選單的登出也走這裡
+  const logoutBtnEl = document.getElementById("logoutBtn");
+  if(logoutBtnEl) logoutBtnEl.addEventListener("click", async ()=>{
     localStorage.removeItem(LOGIN_TIME_KEY);
     await sb.auth.signOut();
     location.href = "index.html";
@@ -823,7 +825,7 @@ renderNavLinks();
     if(!show) return;
     const hasFriends = (memberRows || []).filter(m => !m.left_at).length > 1;
     document.getElementById("onboardStepInvite").classList.toggle("is-done", hasFriends);
-    document.getElementById("onboardExpenseBtn").onclick = () => document.getElementById("openQuickExpenseBtn").click();
+    document.getElementById("onboardExpenseBtn").onclick = () => sbOpenAddForm();
     document.getElementById("onboardClose").onclick = () => {
       card.classList.add("hidden");
       try{ localStorage.setItem(key, "1"); }catch(e){}
@@ -2136,22 +2138,30 @@ renderNavLinks();
       }
     }
 
-    fabBtn.addEventListener("click", openModal);
+    // v1051：記一筆改用每一頁共用的面板（add-form.js），上面切支出／還款。舊的快速記帳視窗不再打開。
+    fabBtn.addEventListener("click", () => sbOpenAddForm());
     if(closeBtn) closeBtn.addEventListener("click", closeModal);
-    // 從設定頁底部的「記一筆」過來（summary.html?quick=1）：直接打開快速記帳
+    // 從別頁的「記一筆」過來（summary.html?quick=1）：直接打開
     const qs = new URLSearchParams(location.search);
     if(embedded){
-      // 群組首頁先在背景載好這頁（preload=1），按「記一筆」時才叫它打開；同一頁可以重複開
+      // 群組首頁先在背景載好這頁（preload=1），按「記一筆」時才叫它打開；同一頁可以重複開。
+      // 關掉就通知群組首頁收起來；存好了等成功動畫播完再通知
+      document.addEventListener("sb-add-form-closed", (e) => {
+        if(e.detail && e.detail.saved) setTimeout(() => tellParent("saved"), 1300);
+        else setTimeout(() => tellParent("close"), 200);
+      });
       window.addEventListener("message", (e) => {
         if(e.origin !== location.origin || !e.data || !e.data.sbQuickOpen) return;
-        quickSaved = false; openModal(); tellParent("ready");
+        sbOpenAddForm(); tellParent("ready");
       });
       tellParent("loaded");
     }
     if(qs.get("quick") === "1" && qs.get("preload") !== "1"){
       history.replaceState(null, "", location.pathname);
-      setTimeout(() => { openModal(); if(embedded) tellParent("ready"); }, embedded ? 50 : 300);
+      setTimeout(() => { sbOpenAddForm(); if(embedded) tellParent("ready"); }, embedded ? 50 : 300);
     }
+    // 記好一筆就重抓首頁的數字（面板在別的幣別記的也一樣）
+    document.addEventListener("sb-record-saved", () => { loadAndRenderAllBalances(); });
     // 故意不加「點背景關閉」：快速記帳表單填到一半，手機上很容易不小心點到
     // 卡片外面的空白處就整筆消失，只留右上角 ✕ 這個明確的關閉方式。
 
