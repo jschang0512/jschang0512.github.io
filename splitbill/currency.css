@@ -4099,25 +4099,6 @@ html body .split-prev-note.pos{ color:var(--positive-text); }
 html body .split-prev-note.neg{ color:var(--negative-text); }
 @media (prefers-reduced-motion: reduce){ html body .split-prev-bar i{ transition:none; } }
 
-/* 紀錄頁：每日長條（淺＝群組花費、深＝你的分攤） */
-html body .hist-strip{ margin:4px 0 14px; padding:12px 12px 8px; border-radius:16px; background:var(--tint); }
-html body .hs-bars{ display:flex; align-items:flex-end; gap:2px; height:64px; }
-html body .hs-col{ position:relative; flex:1 1 0; min-width:0; height:100%; padding:0; border:0; background:none; cursor:pointer; border-radius:3px 3px 0 0; }
-html body .hs-col.is-empty{ cursor:default; }
-html body .hs-col.is-empty::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:2px; background:var(--line); border-radius:1px; }
-html body .hs-col i{ position:absolute; left:0; right:0; bottom:0; border-radius:3px 3px 0 0; }
-html body .hs-col i.g{ background:var(--btn-primary); opacity:.28; transition:opacity .15s ease; }
-html body .hs-col i.me{ left:22%; right:22%; background:var(--btn-primary); }
-html body .hs-col.is-onpage i.g{ opacity:.5; }
-html body .hs-col:hover i.g{ opacity:.6; }
-html body .hs-col:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
-html body .hs-axis{ display:flex; justify-content:space-between; margin-top:4px; font-size:11px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
-html body .hs-foot{ display:flex; justify-content:space-between; align-items:center; gap:4px 10px; flex-wrap:wrap; margin-top:6px; font-size:11px; color:var(--ink-soft); }
-html body .hs-leg{ display:inline-flex; gap:10px; flex-wrap:wrap; }
-html body .hs-leg > span{ display:inline-flex; align-items:center; gap:4px; }
-html body .hs-leg > span::before{ content:""; width:9px; height:9px; border-radius:2px; background:var(--btn-primary); }
-html body .hs-leg > .g::before{ opacity:.28; }
-html body .hs-leg > .pay::before{ width:9px; height:9px; border-radius:50%; background:transparent; box-shadow:0 0 0 1.5px var(--btn-primary); }
 html body .exp-date-group.is-flash{ animation:histFlash 1.2s ease; border-radius:16px; }
 @keyframes histFlash{ 0%,40%{ box-shadow:0 0 0 3px color-mix(in srgb, var(--btn-primary) 45%, transparent); } 100%{ box-shadow:0 0 0 3px transparent; } }
 
@@ -4263,27 +4244,6 @@ html body .pg-n.is-me circle{ fill:var(--btn-primary); }
 html body .pg-i{ font-size:11px; font-weight:700; fill:#fff; }
 html body .pg-l{ font-size:11px; fill:var(--ink); }
 
-/* 紀錄分頁：趨勢／整年每天切換 */
-html body .hs-modes{ display:flex; justify-content:flex-end; gap:4px; margin:-4px 0 8px; }
-html body .hs-mode{ padding:3px 10px; border:1px solid var(--line); border-radius:999px; background:transparent; font-size:12px; color:var(--ink-soft); cursor:pointer; white-space:nowrap; }
-html body .hs-mode.is-on{ background:var(--btn-primary); border-color:var(--btn-primary); color:#fff; }
-html body .hs-mode:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
-/* 從右邊（最新）開始：rtl 的捲動容器一打開就在最右邊，裡面再轉回 ltr */
-html body .hy-scroll{ overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; direction:rtl; }
-html body .hy-scroll > *{ direction:ltr; margin-left:auto; }
-html body .hy-months{ display:grid; grid-template-columns:repeat(53, 10px); gap:0 2px; width:max-content; font-size:11px; color:var(--ink-soft); margin-bottom:3px; white-space:nowrap; }
-html body .hy-grid{ display:grid; grid-template-rows:repeat(7, auto); grid-auto-flow:column; grid-auto-columns:10px; gap:2px; width:max-content; }
-html body .hy-cell{ display:block; width:10px; height:10px; padding:0; border:0; border-radius:2px; background:var(--line); }
-html body .hy-cell.is-out{ visibility:hidden; }
-html body button.hy-cell{ cursor:pointer; opacity:1; background:var(--btn-primary); }
-html body .hy-cell.l1, html body .hy-leg .l1{ opacity:.3; } html body .hy-cell.l2, html body .hy-leg .l2{ opacity:.5; }
-html body .hy-cell.l3, html body .hy-leg .l3{ opacity:.75; } html body .hy-cell.l4, html body .hy-leg .l4{ opacity:1; }
-html body button.hy-cell:hover{ box-shadow:0 0 0 1.5px var(--ink); }
-html body button.hy-cell:focus-visible{ outline:2px solid var(--ink); outline-offset:1px; }
-html body .hy-leg{ display:inline-flex; align-items:center; gap:3px; }
-html body .hy-leg i{ width:9px; height:9px; border-radius:2px; background:var(--line); }
-html body .hy-leg i[class]{ background:var(--btn-primary); }
-
 /* 支出明細：AI 收據誰吃掉多少 */
 html body .xg{ margin:2px 0 10px; }
 html body .xg-tiles{ display:flex; flex-wrap:wrap; gap:3px; }
@@ -4334,3 +4294,44 @@ html body .my-balance .exchange-rate-hint .rate-link{ font-weight:600; color:#ff
 html body .my-balance .exchange-rate-hint:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
 
 html body #mainAppTabs .app-tab-hidden{ display:none !important; }
+
+/* ---------- v1052 紀錄：一條時間軸 ---------- */
+/* 種類（全部・支出・還款）跟「與我相關」同一排 */
+html body .history-chips-row{ justify-content:flex-start; }
+html body .hist-kind{ display:inline-grid; grid-auto-flow:column; grid-auto-columns:minmax(52px, auto); flex:none; padding:3px; border-radius:999px; background:color-mix(in srgb, var(--ink) 7%, transparent); }
+html body .hist-kind-btn{ min-height:32px; padding:0 12px; border:0; border-radius:999px; background:none; color:var(--ink-soft); font:700 13px/1 var(--font-ui); white-space:nowrap; cursor:pointer; transition:background-color .15s ease, color .15s ease; }
+html body .hist-kind-btn:hover{ color:var(--ink); }
+html body .hist-kind-btn.active{ background:var(--card); color:var(--ink); box-shadow:var(--sh-1); }
+html body .hist-kind-btn:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:1px; }
+html body .history-chips-row .history-multi-chips{ padding:0; }
+html body .history-chips-row .multi-chip{ min-height:38px; display:inline-flex; align-items:center; }
+/* 整列都能點（開明細），鍵盤 Enter 也行 */
+html body #expenseHistory .exp-item{ cursor:pointer; }
+html body #expenseHistory .exp-item:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+/* 滑到底會自己接下一批；這顆按鈕是保險 */
+html body .hist-more{ display:flex; justify-content:center; padding:12px 0 4px; }
+html body .hist-more .btn{ width:auto; }
+html body .hist-end{ margin:12px 0 0; text-align:center; font-size:12px; color:var(--ink-soft); }
+/* 篩選視窗裡的「收據牆」 */
+html body .filter-gallery-btn{ width:100%; display:flex; align-items:center; justify-content:center; gap:6px; margin:18px 0 6px; }
+
+/* 支出明細最下面：編輯・再記一筆一樣的・刪除（捲動時黏在底部） */
+html body .ed-acts{ position:sticky; bottom:-22px; z-index:2; display:flex; flex-wrap:wrap; gap:8px; margin:14px -20px -22px; padding:12px 20px 22px; background:inherit; border-top:1px solid var(--line); }
+html body .ed-acts .btn{ flex:1 1 auto; width:auto; min-width:0; min-height:44px; margin:0; padding:0 12px; white-space:nowrap; }
+@media (max-width:600px){
+  html body .ed-acts{ bottom:-14px; margin:12px -12px -14px; padding:10px 12px 14px; }
+}
+html body .rd-danger{ color:var(--negative-text) !important; }
+
+/* 還款明細（以前每一列的 ✎／✕ 搬到這裡） */
+html body #repayDetailModal .rd-card{ width:95vw; max-width:420px; }
+html body .rd-card .calc-header-name{ display:flex; align-items:center; gap:6px; min-width:0; }
+html body .rd-amt{ margin:6px 0 10px; font-size:30px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; color:var(--ink); }
+html body .rd-pill{ margin:0 0 10px; }
+html body .rd-rows{ border-top:1px solid var(--line); }
+html body .rd-row{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; }
+html body .rd-row span{ flex:none; color:var(--ink-soft); }
+html body .rd-row b{ min-width:0; font-weight:600; color:var(--ink); text-align:right; overflow-wrap:anywhere; }
+html body #repayDetailModal .rc-acts{ margin-top:12px; }
+html body .rd-acts{ display:flex; gap:8px; margin-top:16px; }
+html body .rd-acts .btn{ flex:1 1 0; width:auto; min-width:0; min-height:44px; margin:0; white-space:nowrap; }

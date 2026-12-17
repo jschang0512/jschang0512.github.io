@@ -487,3 +487,12 @@ html body .hd-fold .hd-month-grid{ margin-top:6px; }
 /* 「你欠他／他欠你」欄位標題：窄螢幕不要斷成兩行，字放大一點 */
 .hd-who-head{ font-size:12px; font-weight:600; }
 .hd-who-cols span{ white-space:nowrap; }
+
+/* v1052：派派的提醒接在帳務狀態裡那個人的那一列下面，像那一列講出來的一句話 */
+html body .card #nagCard.is-inrow{ margin:0 0 8px; }
+html body .card #nagCard.is-inrow .sb-nag{ position:relative; gap:10px; padding:12px; border-radius:12px; }
+html body .card #nagCard.is-inrow .sb-nag::before{ content:""; position:absolute; top:-7px; left:22px; width:14px; height:7px; background:inherit; clip-path:polygon(50% 0, 100% 100%, 0 100%); }
+html body .card #nagCard.is-inrow .sb-nag-pie{ width:44px; height:44px; }
+html body .card #nagCard.is-inrow .sb-nag-line{ font-size:14px; }
+html body .hd-who.has-nag:hover, html body .hd-who.has-nag:active{ background:none; }
+html body .sb-nag-scope{ margin-left:6px; }

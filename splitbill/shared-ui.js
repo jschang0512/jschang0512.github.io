@@ -280,6 +280,20 @@ function ddOptionHTML(selectEl, o){
   return (meta && meta.icon ? meta.icon : "") + escapeHtml(o.textContent);
 }
 
+// 讓某個元素的屬性被程式設定時，順便叫一個函式（原本的行為不變）
+function sbHookSetter(el, proto, prop, after){
+  const d = Object.getOwnPropertyDescriptor(proto, prop);
+  if(!d || !d.set) return;
+  Object.defineProperty(el, prop, { configurable: true, enumerable: d.enumerable, get(){ return d.get.call(this); }, set(v){ d.set.call(this, v); after(); } });
+}
+// 同一時間只開一個下拉；點外面就全部收起來（全站一個監聽，不是每個選單各掛一個）
+function sbCloseOtherDropdowns(keep){
+  document.querySelectorAll(".dd-select").forEach(w => { if(w !== keep && w._ddClose) w._ddClose(); });
+}
+document.addEventListener("click", (e) => {
+  document.querySelectorAll(".dd-menu:not(.hidden)").forEach(m => { const w = m.parentNode; if(w && !w.contains(e.target) && w._ddClose) w._ddClose(); });
+});
+
 function enhanceSelect(selectEl){
   if(!selectEl) return;
   if(!selectEl._ddSync){
@@ -291,6 +305,7 @@ function enhanceSelect(selectEl){
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "dd-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
     btn.innerHTML = '<span class="dd-btn-text"></span><span class="dd-caret">▾</span>';
     const textEl = btn.querySelector(".dd-btn-text");
     const menu = document.createElement("div");
@@ -303,9 +318,16 @@ function enhanceSelect(selectEl){
     btn.addEventListener("click", (e)=>{
       e.stopPropagation();
       if(selectEl.disabled) return;
-      menu.classList.contains("hidden") ? openMenu() : closeMenu();
+      if(menu.classList.contains("hidden")){ sbCloseOtherDropdowns(wrap); openMenu(); } else closeMenu();
     });
-    document.addEventListener("click", (e)=>{ if(!wrap.contains(e.target)) closeMenu(); });
+    wrap._ddClose = closeMenu;
+    // v1052：程式直接改 .value / .selectedIndex、或換掉選項（innerHTML、appendChild）時，
+    // 按鈕上的字自己跟著更新，不用每個地方都記得再叫一次 enhanceSelect()
+    let ddQueued = false;
+    const ddLater = () => { if(ddQueued) return; ddQueued = true; queueMicrotask(() => { ddQueued = false; if(selectEl._ddSync) selectEl._ddSync(); }); };
+    sbHookSetter(selectEl, HTMLSelectElement.prototype, "value", ddLater);
+    sbHookSetter(selectEl, HTMLSelectElement.prototype, "selectedIndex", ddLater);
+    new MutationObserver(ddLater).observe(selectEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
 
     selectEl._ddSync = function(){
       menu.innerHTML = "";
@@ -325,12 +347,268 @@ function enhanceSelect(selectEl){
       });
       const cur = selectEl.selectedOptions[0];
       textEl.innerHTML = cur ? ddOptionHTML(selectEl, cur) : "";
+      // 讀螢幕的人聽得到這是哪個欄位：「誰還錢：你」
+      const lb = selectEl.getAttribute("aria-labelledby");
+      const name = selectEl.getAttribute("aria-label") || (lb && document.getElementById(lb) ? document.getElementById(lb).textContent.trim() : "") || (selectEl.labels && selectEl.labels[0] ? selectEl.labels[0].textContent.trim() : "");
+      if(name) btn.setAttribute("aria-label", name + "：" + (cur ? cur.textContent.trim() : ""));
       btn.classList.toggle("disabled", !!selectEl.disabled);
       closeMenu();
     };
   }
   selectEl._ddSync();
 }
+
+// ---------- 日期／時間選擇器（v1052）：全站的 <input type="date|time"> 都換成自己畫的 ----------
+// 跟 enhanceSelect 一樣：真正的 <input> 留著當資料來源（.value、required、表單送出都照舊），
+// 視覺上藏起來，旁邊放一顆按鈕；點了跳出月曆（日期）或時、分兩欄（時間）。
+// 程式直接改 input.value 時按鈕上的字會自己更新。不想換的欄位加 data-native。
+// 投票頁沒載 currencies.js（sbIcon 在那裡），圖示自己畫
+const sbDpIco = (n) => '<span class="sb-ico" style="--ico:var(--ico-' + n + ')" aria-hidden="true"></span>';
+const SB_DP = { pop: null, scrim: null, input: null, btn: null, view: null, onKey: null };
+function sbDpLang(){
+  const l = (typeof currentLang !== "undefined" && currentLang) || document.documentElement.lang || "zh-Hant";
+  return l === "zh-Hant" ? "zh-TW" : l;
+}
+function sbDpParse(s){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+function sbDpIso(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function sbDpLabel(input){
+  const v = input.value;
+  if(input.type === "time") return v ? v.slice(0, 5) : "";
+  const d = sbDpParse(v);
+  if(!d) return "";
+  const lang = sbDpLang();
+  if(/^en/.test(lang)) return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(d);
+  const wk = new Intl.DateTimeFormat(lang, { weekday: "short" }).format(d);
+  return d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0") + "（" + wk + "）";
+}
+function sbDpName(input){
+  const lab = (input.labels && input.labels[0]) ? input.labels[0].textContent.trim() : "";
+  return input.getAttribute("aria-label") || lab || "";
+}
+function sbDpSync(input){
+  const btn = input._dpBtn;
+  if(!btn) return;
+  const txt = sbDpLabel(input);
+  btn.querySelector(".dp-text").textContent = txt || (input.placeholder || t(input.type === "time" ? "dp.pickTime" : "dp.pick"));
+  btn.classList.toggle("is-empty", !txt);
+  btn.disabled = !!input.disabled;
+  const name = sbDpName(input);
+  btn.setAttribute("aria-label", (name ? name + "：" : "") + (txt || t(input.type === "time" ? "dp.pickTime" : "dp.pick")));
+}
+function sbEnhanceDate(input){
+  if(!input || input._dpBtn || input.hasAttribute("data-native") || !input.parentNode) return;
+  const wrap = document.createElement("span");
+  wrap.className = "dp-wrap";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  input.classList.add("dp-native");
+  input.tabIndex = -1;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "dp-btn";
+  btn.setAttribute("aria-haspopup", "dialog");
+  btn.innerHTML = `<span class="dp-ico" aria-hidden="true">${sbDpIco(input.type === "time" ? "clock" : "calendar")}</span><span class="dp-text"></span>`;
+  wrap.appendChild(btn);
+  input._dpBtn = btn;
+  btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if(SB_DP.input === input) sbDpClose(); else sbDpOpen(input); });
+  // 點欄位名稱（<label for>）會點到藏起來的 input：一樣打開
+  input.addEventListener("click", (e) => { e.preventDefault(); if(SB_DP.input !== input) sbDpOpen(input); });
+  input.addEventListener("focus", () => btn.focus());
+  input.addEventListener("invalid", () => { btn.classList.add("is-invalid"); });
+  ["input", "change"].forEach(ev => input.addEventListener(ev, () => { btn.classList.remove("is-invalid"); sbDpSync(input); }));
+  let q = false;
+  const later = () => { if(q) return; q = true; queueMicrotask(() => { q = false; sbDpSync(input); }); };
+  sbHookSetter(input, HTMLInputElement.prototype, "value", later);
+  new MutationObserver(later).observe(input, { attributes: true, attributeFilter: ["disabled", "min", "max", "required", "placeholder", "aria-label"] });
+  sbDpSync(input);
+}
+window.sbEnhanceDate = sbEnhanceDate;
+
+function sbDpSet(input, v){
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  d.set.call(input, v);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  sbDpSync(input);
+}
+function sbDpClose(refocus){
+  const { pop, scrim, input, onKey } = SB_DP;
+  if(!pop) return;
+  pop.remove();
+  if(scrim) scrim.remove();
+  document.removeEventListener("keydown", onKey, true);
+  document.removeEventListener("pointerdown", SB_DP.onDown, true);
+  window.removeEventListener("resize", SB_DP.onResize);
+  window.removeEventListener("scroll", SB_DP.onScroll, true);
+  if(input && input._dpBtn) input._dpBtn.setAttribute("aria-expanded", "false");
+  Object.assign(SB_DP, { pop: null, scrim: null, input: null, view: null });
+  if(refocus && input && input._dpBtn) input._dpBtn.focus({ preventScroll: true });
+}
+function sbDpOpen(input){
+  sbDpClose();
+  if(input.disabled) return;
+  const btn = input._dpBtn;
+  const sheet = window.matchMedia("(max-width: 599px)").matches;
+  const pop = document.createElement("div");
+  pop.className = "dp-pop" + (sheet ? " is-sheet" : "");
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", sbDpName(input) || t(input.type === "time" ? "dp.pickTime" : "dp.pick"));
+  if(sheet){
+    const scrim = document.createElement("div");
+    scrim.className = "dp-scrim";
+    document.body.appendChild(scrim);
+    SB_DP.scrim = scrim;
+  }
+  document.body.appendChild(pop);
+  Object.assign(SB_DP, { pop, input, btn });
+  btn.setAttribute("aria-expanded", "true");
+  if(input.type === "time") sbDpRenderTime(); else {
+    const cur = sbDpParse(input.value) || sbDpParse(input.min && new Date() < sbDpParse(input.min) ? input.min : "") || new Date();
+    SB_DP.view = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    sbDpRenderCal(sbDpIso(cur));
+  }
+  sbDpPlace();
+  SB_DP.onKey = (e) => {
+    if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); sbDpClose(true); }
+    else if(e.key === "Tab" && SB_DP.pop){
+      const f = Array.from(SB_DP.pop.querySelectorAll("button:not(:disabled)")).filter(b => b.tabIndex !== -1);
+      if(!f.length) return;
+      if(e.shiftKey && document.activeElement === f[0]){ e.preventDefault(); f[f.length - 1].focus(); }
+      else if(!e.shiftKey && document.activeElement === f[f.length - 1]){ e.preventDefault(); f[0].focus(); }
+    }
+  };
+  SB_DP.onDown = (e) => { if(SB_DP.pop && !SB_DP.pop.contains(e.target) && !btn.contains(e.target)) sbDpClose(); };
+  SB_DP.onResize = () => sbDpClose();
+  SB_DP.onScroll = (e) => { if(SB_DP.pop && !SB_DP.pop.contains(e.target) && !sheet) sbDpPlace(); };
+  document.addEventListener("keydown", SB_DP.onKey, true);
+  document.addEventListener("pointerdown", SB_DP.onDown, true);
+  window.addEventListener("resize", SB_DP.onResize);
+  window.addEventListener("scroll", SB_DP.onScroll, true);
+  // 照順序找：選好的那天 → 今天 → 這個月第一個能選的（querySelector 只看文件順序，所以一個一個試）
+  const first = [".dp-day.is-sel", ".dp-day.is-today:not(:disabled)", ".dp-day:not(.is-out):not(:disabled)", ".dp-opt.is-sel", ".dp-opt"].map(q => pop.querySelector(q)).find(Boolean);
+  if(first) first.focus({ preventScroll: true });
+}
+// 電腦：貼著按鈕下面（下面放不下就放上面）；手機：從底部滑出
+function sbDpPlace(){
+  const { pop, btn } = SB_DP;
+  if(!pop || pop.classList.contains("is-sheet")) return;
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, g = 8;
+  const left = Math.max(g, Math.min(innerWidth - w - g, r.left));
+  const top = (r.bottom + g + h <= innerHeight - g || r.top - g - h < g) ? r.bottom + g : r.top - g - h;
+  pop.style.left = left + "px";
+  pop.style.top = Math.max(g, top) + "px";
+}
+function sbDpRenderCal(focusIso){
+  const { pop, input, view } = SB_DP;
+  const lang = sbDpLang();
+  const min = sbDpParse(input.min), max = sbDpParse(input.max), sel = input.value, today = sbDpIso(new Date());
+  const y = view.getFullYear(), m = view.getMonth();
+  const title = new Intl.DateTimeFormat(lang, { year: "numeric", month: "long" }).format(view);
+  const wkFmt = new Intl.DateTimeFormat(lang, { weekday: "narrow" });
+  const heads = Array.from({ length: 7 }, (_, i) => `<span class="dp-wk" aria-hidden="true">${escapeHtml(wkFmt.format(new Date(2026, 1, 1 + i)))}</span>`).join("");   // 2026-02-01 是星期日
+  const start = new Date(y, m, 1 - new Date(y, m, 1).getDay());
+  const full = new Intl.DateTimeFormat(lang, { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  let days = "";
+  for(let i = 0; i < 42; i++){
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const iso = sbDpIso(d);
+    const out = d.getMonth() !== m;
+    const off = (min && d < min) || (max && d > max);
+    days += `<button type="button" class="dp-day${out ? " is-out" : ""}${iso === sel ? " is-sel" : ""}${iso === today ? " is-today" : ""}" data-iso="${iso}" tabindex="${iso === focusIso ? 0 : -1}"${off ? " disabled" : ""} aria-label="${escapeHtml(full.format(d))}"${iso === sel ? ' aria-pressed="true"' : ""}${iso === today ? ' aria-current="date"' : ""}>${d.getDate()}</button>`;
+  }
+  const prevOff = min && new Date(y, m, 0) < min, nextOff = max && new Date(y, m + 1, 1) > max;
+  const todayOff = (min && sbDpParse(today) < min) || (max && sbDpParse(today) > max);
+  pop.innerHTML = `
+    <div class="dp-head">
+      <button type="button" class="dp-nav" data-dp="prev" aria-label="${escapeHtml(t("dp.prevMonth"))}"${prevOff ? " disabled" : ""}>${sbDpIco("chevron")}</button>
+      <b class="dp-title" aria-live="polite">${escapeHtml(title)}</b>
+      <button type="button" class="dp-nav dp-next" data-dp="next" aria-label="${escapeHtml(t("dp.nextMonth"))}"${nextOff ? " disabled" : ""}>${sbDpIco("chevron")}</button>
+    </div>
+    <div class="dp-grid">${heads}${days}</div>
+    <div class="dp-foot">
+      ${input.required ? "" : `<button type="button" class="dp-link" data-dp="clear">${escapeHtml(t("dp.clear"))}</button>`}
+      <button type="button" class="dp-link dp-today" data-dp="today"${todayOff ? " disabled" : ""}>${escapeHtml(t("dp.today"))}</button>
+    </div>`;
+  pop.onclick = (e) => {
+    const b = e.target.closest("button");
+    if(!b || b.disabled) return;
+    if(b.dataset.iso){ sbDpSet(input, b.dataset.iso); sbDpClose(true); return; }
+    const a = b.dataset.dp;
+    if(a === "prev" || a === "next"){
+      SB_DP.view = new Date(y, m + (a === "next" ? 1 : -1), 1);
+      sbDpRenderCal(sbDpIso(SB_DP.view));
+      const nb = SB_DP.pop.querySelector(`[data-dp="${a}"]`);
+      const target = nb && !nb.disabled ? nb : SB_DP.pop.querySelector(".dp-day:not(:disabled)");
+      if(target) target.focus();
+    } else if(a === "today"){ sbDpSet(input, today); sbDpClose(true); }
+    else if(a === "clear"){ sbDpSet(input, ""); sbDpClose(true); }
+  };
+  pop.onkeydown = (e) => {
+    const b = e.target.closest(".dp-day");
+    if(!b) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    const d = sbDpParse(b.dataset.iso);
+    let nd = null;
+    if(step) nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
+    else if(e.key === "PageUp" || e.key === "PageDown") nd = new Date(d.getFullYear(), d.getMonth() + (e.key === "PageDown" ? 1 : -1), d.getDate());
+    else if(e.key === "Home") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+    else if(e.key === "End") nd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6 - d.getDay());
+    if(!nd) return;
+    e.preventDefault();
+    const iso = sbDpIso(nd);
+    const there = SB_DP.pop.querySelector(`.dp-day[data-iso="${iso}"]:not(.is-out)`);
+    if(!there){ SB_DP.view = new Date(nd.getFullYear(), nd.getMonth(), 1); sbDpRenderCal(iso); }
+    const f = SB_DP.pop.querySelector(`.dp-day[data-iso="${iso}"]`);
+    if(f){ SB_DP.pop.querySelectorAll(".dp-day").forEach(x => x.tabIndex = -1); f.tabIndex = 0; f.focus(); }
+  };
+}
+// 時間：左邊「時」、右邊「分」（分以 5 分鐘一格；原本的值不在格子上也會列出來）
+function sbDpRenderTime(){
+  const { pop, input } = SB_DP;
+  const [hh, mm] = (input.value || "").split(":");
+  const mins = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+  if(mm && !mins.includes(mm)) mins.push(mm), mins.sort();
+  const col = (kind, list, cur, label) => `<div class="dp-col" role="listbox" aria-label="${escapeHtml(label)}">${list.map(v => `<button type="button" class="dp-opt${v === cur ? " is-sel" : ""}" role="option" aria-selected="${v === cur}" data-${kind}="${v}">${v}</button>`).join("")}</div>`;
+  pop.innerHTML = `
+    <div class="dp-head"><b class="dp-title">${escapeHtml(input.value ? input.value.slice(0, 5) : t("dp.pickTime"))}</b></div>
+    <div class="dp-time">${col("h", Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")), hh, t("dp.hour"))}${col("m", mins, mm, t("dp.minute"))}</div>
+    <div class="dp-foot">${input.required ? "" : `<button type="button" class="dp-link" data-dp="clear">${escapeHtml(t("dp.clear"))}</button>`}<button type="button" class="dp-link dp-today" data-dp="done">${escapeHtml(t("dp.done"))}</button></div>`;
+  pop.querySelectorAll(".dp-col").forEach(c => { const s = c.querySelector(".is-sel"); if(s) c.scrollTop = s.offsetTop - c.clientHeight / 2 + s.offsetHeight / 2; });
+  pop.onclick = (e) => {
+    const b = e.target.closest("button");
+    if(!b) return;
+    const [h0, m0] = (input.value || "").split(":");
+    if(b.dataset.h){ sbDpSet(input, b.dataset.h + ":" + (m0 || "00")); sbDpRenderTime(); const f = SB_DP.pop.querySelector(`[data-h="${b.dataset.h}"]`); if(f) f.focus(); }
+    else if(b.dataset.m){ sbDpSet(input, (h0 || "12") + ":" + b.dataset.m); sbDpClose(true); }
+    else if(b.dataset.dp === "clear"){ sbDpSet(input, ""); sbDpClose(true); }
+    else if(b.dataset.dp === "done") sbDpClose(true);
+  };
+  pop.onkeydown = (e) => {
+    const b = e.target.closest(".dp-opt");
+    if(!b || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const n = e.key === "ArrowDown" ? b.nextElementSibling : b.previousElementSibling;
+    if(n) n.focus();
+  };
+}
+
+// 頁面上所有的下拉和日期／時間欄位（包括之後才畫出來的）都自動換成自己畫的樣子
+function sbEnhanceAllFields(){
+  document.querySelectorAll("select:not([multiple]):not([data-native])").forEach(s => { if(!s._ddSync && s.parentNode) enhanceSelect(s); });
+  document.querySelectorAll("input[type=date]:not([data-native]), input[type=time]:not([data-native])").forEach(sbEnhanceDate);
+}
+(function(){
+  let queued = false;
+  const run = () => { queued = false; sbEnhanceAllFields(); };
+  const start = () => {
+    run();
+    new MutationObserver(() => { if(!queued){ queued = true; requestAnimationFrame(run); } }).observe(document.body, { childList: true, subtree: true });
+  };
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
 
 // ---------- 帳務更動的即時通知小提示卡，跟 app.js 的即時同步共用同一套
 // 元件；settings.html 也拿來當切換/建立/加入群組成功的明顯回饋。
@@ -1872,8 +2150,11 @@ document.addEventListener("click", e => {
       const row = rows.find(r => r.member_id === me.id && r.currency === code);
       const v = row ? Number(row.balance) : 0;
       const c = (typeof CURRENCIES !== "undefined" ? CURRENCIES : []).find(x => x.code === code);
-      const tiny = Math.abs(v) < (c && c.decimals === 0 ? 0.5 : 0.005);
-      el.textContent = tiny ? "" : (v > 0 ? "+" : "−") + (c ? c.symbol : "") + (typeof formatAmt === "function" ? formatAmt(Math.abs(v)) : Math.abs(v).toFixed(0));
+      // 臺幣（和其他沒有小數的幣別）只顯示到元（v1052）
+      const whole = code === "TWD" || (c && c.decimals === 0);
+      const tiny = Math.abs(v) < (whole ? 0.5 : 0.005);
+      const av = whole ? Math.round(Math.abs(v)) : Math.abs(v);
+      el.textContent = tiny ? "" : (v > 0 ? "+" : "−") + (c ? c.symbol : "") + (typeof formatAmt === "function" ? formatAmt(av) : av.toFixed(0));
       el.classList.toggle("is-pos", !tiny && v > 0);
       el.classList.toggle("is-neg", !tiny && v < 0);
     });
@@ -2665,7 +2946,7 @@ function sbRenderNag(el, opts){
     const mood = SB_NAG_MOOD[lineKey] || "sweet";
     const pct = progress.peak > 0 ? Math.round(paid / progress.peak * 100) : 0;
     el.hidden = false;
-    el.innerHTML = '<div class="card sb-nag is-progress" role="status">'
+    el.innerHTML = '<div class="card sb-nag is-progress" role="status" data-other="' + escapeHtml(x.creditor) + '" data-cur="' + escapeHtml(x.currency) + '">'
       + '<div class="sb-nag-pie">' + sbPieMascotSVG(Math.min(sbNagLevel(x.score), 1), mood) + '</div>'
       + '<div class="sb-nag-body"><p class="sb-nag-line">' + escapeHtml(t(lineKey, vars)) + '</p>'
       + '<div class="sb-nag-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>'
@@ -2764,7 +3045,7 @@ function sbRenderNag(el, opts){
   if(!it.iOwe) sbNagStore.set("sb-nag-asked-" + it.key, today);
 
   el.hidden = false;
-  el.innerHTML = '<div class="card sb-nag lv-' + level + (it.iOwe ? "" : " is-creditor") + '" role="status" data-key="' + escapeHtml(it.key) + '">'
+  el.innerHTML = '<div class="card sb-nag lv-' + level + (it.iOwe ? "" : " is-creditor") + '" role="status" data-key="' + escapeHtml(it.key) + '" data-other="' + escapeHtml(other) + '" data-cur="' + escapeHtml(it.currency) + '">'
     + '<div class="sb-nag-pie" title="' + escapeHtml(t("nag.mascotName")) + '">' + sbPieMascotSVG(level, mood) + '</div>'
     + '<div class="sb-nag-body">'
     + '<p class="sb-nag-line">' + escapeHtml(line) + '</p>'

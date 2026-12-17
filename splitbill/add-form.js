@@ -424,9 +424,9 @@
       <p class="af-label">${esc(t("af.suggest"))}</p>
       ${chips}
       <div class="af-ft">
-        <label class="af-sel"><small>${esc(t("af.from"))}</small><select data-k="rFrom">${opts(st.rFrom)}</select></label>
+        <div class="af-sel"><small id="afFromLbl">${esc(t("af.from"))}</small><select data-k="rFrom" aria-labelledby="afFromLbl">${opts(st.rFrom)}</select></div>
         <span class="af-ft-arrow" aria-hidden="true">${ICO.arrow}</span>
-        <label class="af-sel"><small>${esc(t("af.to"))}</small><select data-k="rTo"><option value=""${st.rTo ? "" : " selected"} disabled>${esc(t("af.pickPerson"))}</option>${opts(st.rTo)}</select></label>
+        <div class="af-sel"><small id="afToLbl">${esc(t("af.to"))}</small><select data-k="rTo" aria-labelledby="afToLbl"><option value=""${st.rTo ? "" : " selected"} disabled>${esc(t("af.pickPerson"))}</option>${opts(st.rTo)}</select></div>
       </div>
       ${amountRow("rAmt", t("af.amountAria"))}
       <div class="af-chips af-chips-2">
@@ -764,6 +764,20 @@
     root = null; st = null;
     if(lastFocus && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
   }
+  // 照抄一筆舊支出的付款人和分攤：每人一樣（差不到一個最小單位）就用「平分」給那幾個人，
+  // 不一樣就用「自訂金額」，把每個人當時的份額填回去（服務費、個人自付都已經算在裡面）
+  function applyCopy(c){
+    const ids = new Set(members.map(m => m.id));
+    const pay = (c.payers || []).filter(p => ids.has(p.member_id) && Number(p.amount) > 0);
+    if(pay.length === 1) st.payer = pay[0].member_id;
+    else if(pay.length > 1){ st.payerMode = "multi"; pay.forEach(p => { st.payerAmts[p.member_id] = String(p.amount); }); }
+    const sh = (c.shares || []).filter(s => ids.has(s.member_id) && Number(s.amount) > 0);
+    if(!sh.length) return;
+    const vals = sh.map(s => Number(s.amount));
+    const unit = Math.pow(10, -decimalsOf(st.cur));
+    if(Math.max(...vals) - Math.min(...vals) <= unit * 1.01){ st.splitMode = "equal"; st.parts = new Set(sh.map(s => s.member_id)); }
+    else { st.splitMode = "custom"; sh.forEach(s => { st.custom[s.member_id] = String(s.amount); }); }
+  }
   async function open(opts){
     opts = opts || {};
     if(root){ if(opts.mode && st.mode !== opts.mode){ st.mode = opts.mode; render(); } return; }
@@ -777,6 +791,14 @@
       if(p.note) st.rNote = p.note;
       st.mode = "repay";
     }
+    // 「再記一筆一樣的」：說明、金額、類別照抄，日期是今天；誰付、怎麼分等成員載入後再套
+    if(opts.copy){
+      const c = opts.copy;
+      st.mode = "expense";
+      st.desc = c.desc || "";
+      if(Number(c.amount) > 0) st.amt = String(c.amount);
+      if(c.cat){ st.cat = c.cat; st.catManual = true; }
+    }
     root = shell();
     document.body.appendChild(root);
     document.documentElement.classList.add("af-lock");
@@ -787,6 +809,7 @@
     members = await loadMembers();
     if(!root) return;
     st.parts = new Set(members.map(m => m.id));
+    if(opts.copy) applyCopy(opts.copy);
     if(!st.payer || !members.some(m => m.id === st.payer)) st.payer = members[0] && members[0].id;
     if(!st.rFrom || !members.some(m => m.id === st.rFrom)) st.rFrom = members[0] && members[0].id;
     try { FS = FS || await import("./" + sbAsset("expense-form-shared.js")); } catch(e){}

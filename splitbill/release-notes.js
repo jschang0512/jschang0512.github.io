@@ -7,6 +7,37 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1052",
+    date: "2026-12-17",
+    "zh-Hant": [
+      "紀錄改成一條時間軸，用「全部・支出・還款」切換；滑到底會自己載入更多，不用翻頁",
+      "紀錄每一列不再有 ✎／✕：點一下打開明細，編輯和刪除（可以復原）都在明細裡",
+      "支出明細多了「再記一筆一樣的」",
+      "派派的提醒接在帳務狀態裡那個人的那一列下面，並寫明是「只算臺幣」還是「含日幣換算」",
+      "派派的提醒只在分帳首頁出現；本月累積的線圖收進本月卡片的摺疊裡",
+      "臺幣在清單和總額只顯示到元，角分只在支出明細裡看",
+      "所有下拉選單和日期、時間欄位都換成一致的樣式，手機上從下方滑出"
+    ],
+    ja: [
+      "履歴はひとつのタイムラインに。「すべて・支出・返済」で切り替え、下までスクロールすると続きを読み込みます",
+      "履歴の各行の ✎／✕ をなくしました。タップで詳細が開き、編集と削除（元に戻せます）はそこで",
+      "支出の詳細に「同じ内容でもう一件」を追加",
+      "派派のリマインドは収支状況のその人の行の下に表示し、「台湾ドルのみ」か「円の換算込み」かを書くようにしました",
+      "派派のリマインドは割り勘のホームだけに。今月の累計グラフは今月カードの折りたたみの中へ",
+      "台湾ドルは一覧と合計では元単位まで。小数は支出の詳細でだけ表示します",
+      "プルダウンと日付・時刻の入力欄をすべて同じデザインに。スマホでは下から出ます"
+    ],
+    en: [
+      "History is now one timeline with All, Expenses and Repayments; it loads more as you scroll instead of using pages",
+      "History rows no longer have ✎ and ✕: tap a row to open it, and edit or delete (with undo) from there",
+      "Expense details have an “Add again” button",
+      "派派’s reminder now sits under that person’s row in your balance, and says whether it counts TWD only or includes yen",
+      "派派’s reminder only appears on the Splitbill home; this month’s running-total chart moved into the month card’s fold",
+      "TWD amounts in lists and totals are shown in whole dollars; cents appear only in the expense details",
+      "Every dropdown, date and time field now has the same design, and opens from the bottom on phones"
+    ]
+  },
+  {
     version: "1051",
     date: "2026-12-17",
     "zh-Hant": [

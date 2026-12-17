@@ -474,7 +474,7 @@ const I18N = {
     "dash.paiOn": "派派正在唸這筆",
     "summary.balanceCompareTitle": "全組每個人的淨額",
     "summary.balanceCompareHint": "每個人在這個群組裡，整體是多付還是少付",
-    "dash.foldMore": "每天花費、類別、誰先墊錢",
+    "dash.foldMore": "累積走勢、每天花費、類別、誰先墊錢",
     "summary.recurringOverviewTitle": "我的週期性支出",
     "summary.todayTitle": "今日待辦",
     "summary.todayAutoRecord": "今天會自動記 {amount}",
@@ -2829,7 +2829,25 @@ const I18N = {
     "currency.myBalanceShort": "我的款項",
     "currency.rateInCard": "匯率 {rate}",
     "currency.rateTrendLink": "看匯率走勢",
-    "nav.splitbillSettings": "分帳設定"
+    "nav.splitbillSettings": "分帳設定",
+    "dp.pick": "選日期",
+    "dp.pickTime": "選時間",
+    "dp.today": "今天",
+    "dp.clear": "清除",
+    "dp.prevMonth": "上個月",
+    "dp.nextMonth": "下個月",
+    "dp.hour": "時",
+    "dp.minute": "分",
+    "dp.done": "好了",
+    "currency.histKindAll": "全部",
+    "currency.histKindAria": "紀錄種類",
+    "currency.histMoreLeft": "載入更多（還有 {n} 筆）",
+    "currency.histEnd": "共 {n} 筆，已經到底了",
+    "currency.historyStatsAll": "找到 <b>{count}</b> 筆 · 支出合計 <span class=\"stats-amt\">{total}</span>",
+    "currency.copyExpense": "再記一筆一樣的",
+    "dash.fxOnlyCur": "只算{cur}",
+    "dash.paceHead": "本月累積",
+    "currency.histMine": "與我相關"
   }
 };
 
@@ -2851,7 +2869,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "ee885ae2c1", "ja": "16481d147b"};
+const SB_LANG_V = {"en": "c07dc11682", "ja": "894aad7298"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

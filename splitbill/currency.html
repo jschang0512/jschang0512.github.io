@@ -30,19 +30,19 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=69e0af76f2">
-<link rel="stylesheet" href="currency.min.css?v=8d2c6f3755">
+<link rel="stylesheet" href="shared.min.css?v=3f4d1f946b">
+<link rel="stylesheet" href="currency.min.css?v=fef35d2a52">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=285a2fc579"></script>
+<script src="i18n.min.js?v=6851aa452f"></script>
 <script src="currencies.min.js?v=e7ecff89de"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=479ed2d0c3"></script>
+<script src="version.min.js?v=aded209d8d"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=57efe71b3b"></script>
+<script src="shared-ui.min.js?v=060da86ff3"></script>
 <script src="paipai.min.js?v=7a609099bd"></script>
-<script src="add-form.min.js?v=9340ef9ab3"></script>
+<script src="add-form.min.js?v=e26d86d82e"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.min.js?v=d6b3d8447d" defer></script>
 <script>
@@ -486,13 +486,6 @@ if("serviceWorker" in navigator){
 
     <div class="app-panel" id="panelHistory">
       <div class="card">
-        <div class="history-header-bar">
-          <div class="history-type-toggle">
-            <button type="button" class="history-type-btn active" data-history-type="expense" data-i18n="currency.historyTypeExpense">支出紀錄</button>
-            <button type="button" class="history-type-btn" data-history-type="repay" data-i18n="currency.historyTypeRepay">還款紀錄</button>
-          </div>
-        </div>
-
         <!-- 🔍 歷史紀錄即時搜尋與多維度快捷 Chips -->
         <div class="history-quick-filter-bar" id="historyQuickFilterBar">
           <div class="history-search-row">
@@ -505,23 +498,14 @@ if("serviceWorker" in navigator){
           </div>
 
           <div class="history-chips-row">
-            <!-- 🎛️ 常駐快捷 Chip：真正的篩選開關才放這裡，其餘篩選已收進「進階篩選」。
-                 「收據牆」是動作按鈕（點了開新視窗），不是篩選開關，跟右邊「每頁幾筆」
-                 這類顯示/動作控制放一起，不跟真正的篩選 chip 混在同一排。 -->
-            <div class="history-multi-chips" id="historyMultiChips">
-              <button type="button" class="multi-chip" data-quick="involved" data-i18n="currency.matrixFilterMe">與我相關</button>
+            <!-- 只留一排：種類（全部・支出・還款）＋「與我相關」。其他條件在「篩選」裡。 -->
+            <div class="hist-kind" role="radiogroup" aria-label="紀錄種類">
+              <button type="button" class="hist-kind-btn active" role="radio" aria-checked="true" data-kind="all" data-i18n="currency.histKindAll">全部</button>
+              <button type="button" class="hist-kind-btn" role="radio" aria-checked="false" tabindex="-1" data-kind="expense" data-i18n="common.expense">支出</button>
+              <button type="button" class="hist-kind-btn" role="radio" aria-checked="false" tabindex="-1" data-kind="repay" data-i18n="common.repayment">還款</button>
             </div>
-
-            <div class="history-pagesize-wrap">
-              <button type="button" class="multi-chip" id="receiptGalleryOpenBtn" data-i18n="currency.receiptGalleryBtn">收據牆</button>
-              <span class="history-pagesize-label" data-i18n="currency.perPageLabel">每頁</span>
-              <select class="history-pagesize-select" id="historyPageSizeSelect">
-                <option value="5" data-i18n="currency.perPage5">5 筆</option>
-                <option value="10" data-i18n="currency.perPage10">10 筆</option>
-                <option value="20" data-i18n="currency.perPage20">20 筆</option>
-                <option value="50" data-i18n="currency.perPage50">50 筆</option>
-                <option value="100" data-i18n="currency.perPage100">100 筆</option>
-              </select>
+            <div class="history-multi-chips" id="historyMultiChips">
+              <button type="button" class="multi-chip" data-quick="involved" data-i18n="currency.histMine">與我相關</button>
             </div>
           </div>
 
@@ -667,17 +651,12 @@ if("serviceWorker" in navigator){
       <button type="button" class="calc-close" id="historyFilterCloseBtn">✕</button>
     </div>
     <div class="filter-body-modal" id="filterBody">
-      <span class="filter-type-toggle">
-        <button type="button" class="split-mode-btn active" data-filter-type="expense" data-i18n="common.expense">支出</button>
-        <button type="button" class="split-mode-btn" data-filter-type="repay" data-i18n="common.repayment">還款</button>
-      </span>
       <label data-i18n="currency.dateRangeLabel">日期區間</label>
       <div class="filter-date-row">
         <input type="date" id="filterFrom" lang="en-CA">
         <span class="filter-date-sep">～</span>
         <input type="date" id="filterTo" lang="en-CA">
       </div>
-      <p class="filter-hint" data-i18n="currency.dateRangeHint">預設只顯示近 14 天的紀錄，設定起始日期可以查更久以前的</p>
       <label data-i18n="currency.keywordLabel">關鍵字</label>
       <input type="text" id="filterKeyword" data-i18n-placeholder="currency.keywordPlaceholder" placeholder="支出說明、留言或還款備註">
 
@@ -712,7 +691,7 @@ if("serviceWorker" in navigator){
         <label data-i18n="currency.involvedMultiLabel">應付人（可多選）</label>
         <div class="sb-multi-select" id="filterInvolvedDropdown"></div>
       </div>
-      <div id="filterRepayFields" class="hidden">
+      <div id="filterRepayFields">
         <label data-i18n="currency.repayFromMultiLabel">誰還錢（可多選）</label>
         <div class="sb-multi-select" id="filterRepayFromDropdown"></div>
 
@@ -720,6 +699,7 @@ if("serviceWorker" in navigator){
         <div class="sb-multi-select" id="filterRepayToDropdown"></div>
       </div>
 
+      <button type="button" class="btn secondary filter-gallery-btn" id="receiptGalleryOpenBtn"><span class="sb-ico" style="--ico:var(--ico-image)" aria-hidden="true"></span><span data-i18n="currency.receiptGalleryBtn">收據牆</span></button>
       <button type="button" class="link-btn" id="filterClearBtn" data-i18n="currency.clearAllFilters">清除全部篩選</button>
     </div>
   </div>
@@ -811,13 +791,18 @@ if("serviceWorker" in navigator){
         <span id="expDebtModalName" data-i18n="currency.expDebtDefaultTitle">項目債務明細</span>
       </div>
       <div class="settings-item-label-wrap">
-        <button type="button" class="exp-debt-edit-btn" id="expDebtModalRestoreBtn" data-i18n-title="currency.restoreXcurTitle" title="還原這筆跨幣別轉移" data-i18n="currency.restoreXcur">↺ 還原</button>
         <button type="button" class="exp-debt-edit-btn hidden" id="expDebtModalViewReceiptBtn" data-i18n-title="currency.viewReceiptImg" title="查看收據原圖" data-i18n="currency.viewReceiptImgShort">收據原圖</button>
-        <button type="button" class="exp-debt-edit-btn" id="expDebtModalEditBtn" data-i18n-title="currency.editThisExpenseTitle" title="編輯此筆支出" data-i18n="currency.editShort">✎ 編輯</button>
-        <button type="button" class="calc-close" id="expDebtModalCloseBtn">✕</button>
+        <button type="button" class="calc-close" id="expDebtModalCloseBtn" data-i18n-title="common.close" aria-label="關閉">✕</button>
       </div>
     </div>
     <div class="exp-debt-modal-body" id="expDebtModalBody"></div>
+    <!-- v1052：編輯、再記一筆一樣的、刪除都放在明細最下面（紀錄每一列不再有 ✎／✕） -->
+    <div class="ed-acts" id="expDebtModalActs">
+      <button type="button" class="btn secondary" id="expDebtModalEditBtn" data-i18n="currency.editShort">✎ 編輯</button>
+      <button type="button" class="btn secondary" id="expDebtModalCopyBtn" data-i18n="currency.copyExpense">再記一筆一樣的</button>
+      <button type="button" class="btn secondary rd-danger" id="expDebtModalRestoreBtn" data-i18n="currency.restoreXcur">↺ 還原</button>
+      <button type="button" class="btn secondary rd-danger" id="expDebtModalDeleteBtn" data-i18n="settings.delete">刪除</button>
+    </div>
   </div>
 </div>
 
@@ -1225,6 +1210,6 @@ window.renderNavLinks = function(){
 };
 window.renderNavLinks();
 </script>
-<script src="app.min.js?v=bb67b0196f"></script>
+<script src="app.min.js?v=3793912fc8"></script>
 </body>
 </html>

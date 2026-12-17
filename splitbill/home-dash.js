@@ -17,6 +17,9 @@
 
   // ---------------- 1. 帳務狀態 ----------------
   function statusCard(el, o){
+    // 派派的卡片可能被 summary.js 搬進某一列底下；整張重畫前先把它搬回原位，免得一起被清掉
+    const nagHome = document.getElementById("nagCard");
+    if(nagHome && el.contains(nagHome)) el.before(nagHome);
     const items = typeof sbNagItems === "function" ? sbNagItems(o.myId, o.expenses, o.repayments) : [];
     const people = {}, curs = {};
     let owe = 0, owed = 0, foreign = false;
@@ -173,14 +176,16 @@
       <text class="hd-pace-tx" x="${L}" y="${PH - 5}">1</text>${isCur ? `<text class="hd-pace-tx" x="${X(today).toFixed(1)}" y="${PH - 5}" text-anchor="middle">${esc(T("dash.today"))}</text>` : ""}<text class="hd-pace-tx" x="${PW - Rr}" y="${PH - 5}" text-anchor="end">${dim}</text>
     </svg>
     <div class="hd-pace-legend"><span class="now">${esc(isCur ? T("dash.thisMonth") : T("dash.monthTitle", { m: m + 1, name: base.toLocaleDateString("en-US", { month: "long" }) }))}</span>${lastTotal ? `<span class="last">${esc(T(isCur ? "dash.lastMonth" : "dash.prevMonth"))}</span>` : ""}</div>
-    ${note ? `<p class="hd-pace-note">${esc(note)}</p>` : ""}`;
-    html += pace;
+`;
+    // v1052：「月底大約多少」這句留在外面；本月累積的線圖收進下面的摺疊裡，首頁短一點
+    if(note) html += `<p class="hd-pace-note">${esc(note)}</p>`;
 
     // 日曆、類別、誰先墊錢：手機上預設收起來（這張卡原本有好幾個螢幕高），電腦版預設展開；記住使用者的選擇
     let foldOpen = null;
     try{ foldOpen = localStorage.getItem("sb_fold_month"); }catch(err){}
     const isOpen = foldOpen === null ? window.matchMedia("(min-width: 1100px)").matches : foldOpen === "1";
     html += `<details class="hd-fold"${isOpen ? " open" : ""}><summary class="hd-fold-sum">${esc(T("dash.foldMore"))}</summary>`;
+    html += `<div class="hd-sub-head">${esc(T("dash.paceHead"))}</div>` + pace;
     // 日曆＋類別長條
     html += `<div class="hd-month-grid"><div class="hd-cal-col">${calendarHtml(cur, y, m, dim, today, null, Number(el.dataset.mark))}</div><div class="hd-cat-col">${catHtml(cur, last.filter(e => dayOf(e) <= today), v, isCur)}</div></div>`;
 

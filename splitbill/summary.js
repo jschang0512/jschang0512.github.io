@@ -520,7 +520,9 @@ renderNavLinks();
       const isPos = r.amt > 0.05;
       const isNeg = r.amt < -0.05;
       const cls = isPos ? "pos" : isNeg ? "neg" : "zero";
-      const amtLabel = isPos ? `+${meta.symbol}${formatAmt(r.amt)}` : isNeg ? `-${meta.symbol}${formatAmt(Math.abs(r.amt))}` : t("summary.settledShort");
+      // 臺幣只顯示到元（v1052）
+      const shownAmt = v => meta.code === "TWD" ? Math.round(v) : v;
+      const amtLabel = isPos ? `+${meta.symbol}${formatAmt(shownAmt(r.amt))}` : isNeg ? `-${meta.symbol}${formatAmt(shownAmt(Math.abs(r.amt)))}` : t("summary.settledShort");
       const pct = Math.abs(r.amt) > 0.05 ? Math.max(8, Math.round((Math.abs(r.amt) / max) * 55)) : 0;
       const avatarHtml = `
         <span class="bal-cmp-avatar-wrap">
@@ -880,7 +882,39 @@ renderNavLinks();
     if(!window.sbHomeDash || !myMember) return;
     document.getElementById("myAmtCard").classList.add("has-dash");
     window.sbHomeDash.render({ myId: myMember.id, members: memberRows, memberById, expenses: window.allGroupExpenses || [], repayments: window.allGroupRepayments || [] });
+    placeNag();
   }
+
+  // v1052：派派的卡片接在「帳務狀態」裡那個人的那一列下面（不再另外一張卡在最上面）。
+  // 那一列的金額含外幣換算時，派派講的金額旁邊寫「只算臺幣」，兩個數字才對得起來。
+  function placeNag(){
+    const nag = document.getElementById("nagCard");
+    const home = document.getElementById("hdStatus");
+    if(!nag || !home) return;
+    const card = nag.hidden ? null : nag.querySelector(".sb-nag[data-other]");
+    const row = card && home.querySelector('.hd-who[data-pid="' + CSS.escape(card.dataset.other) + '"]');
+    home.querySelectorAll(".hd-who.has-nag").forEach(r => { if(r !== row) r.classList.remove("has-nag"); });
+    if(!row){
+      if(home.contains(nag)) home.before(nag);
+      nag.classList.remove("is-inrow");
+      return;
+    }
+    if(row.nextElementSibling !== nag) row.after(nag);
+    nag.classList.add("is-inrow");
+    row.classList.add("has-nag");
+    if(row.querySelector(".hd-fx") && !card.querySelector(".sb-nag-scope")){
+      const tag = document.createElement("span");
+      tag.className = "hd-fx sb-nag-scope";
+      tag.textContent = t("dash.fxOnlyCur", { cur: t("currencyName." + (card.dataset.cur || "TWD")) });
+      (card.querySelector(".sb-nag-sub:not([hidden])") || card.querySelector(".sb-nag-line")).appendChild(tag);
+    }
+  }
+  (function watchNag(){
+    const nag = document.getElementById("nagCard");
+    if(!nag || !window.MutationObserver) return;
+    let q = 0;
+    new MutationObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(placeNag); }).observe(nag, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+  })();
 
   function renderNag(){
     if(typeof sbRenderNag !== "function" || !myMember) return;

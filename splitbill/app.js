@@ -1017,14 +1017,8 @@
       const histTab = document.querySelector('.app-tab[data-tab="history"]');
       if(histTab) histTab.click();
       switchHistoryTab("repay");
-      const units = groupRepayments(lastFilteredRepayments || []);
-      const idx = units.findIndex(u => u.items.some(r => r.id === openRepaymentId));
-      if(idx >= 0){
-        repaymentPage = Math.floor(idx / historyPageSize);
-        renderRepaymentHistory(lastFilteredRepayments);
-      }
       setTimeout(()=>{
-        const row = [...document.querySelectorAll("#repaymentHistory [data-rid]")].find(x => x.dataset.rid.split(" ").includes(openRepaymentId));
+        const row = revealInTimeline(x => (x.dataset.rid || "").split(" ").includes(openRepaymentId));
         if(row){
           row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           row.classList.add("sb-flash");
@@ -3000,17 +2994,6 @@
   let cachedExpenses = [];
   let cachedRepayments = [];
 
-  let historyPageSize = Number(localStorage.getItem("sb_history_page_size")) || 5;
-  let expensePage = 0;
-  let repaymentPage = 0;
-  function paginationHTML(page, totalPages){
-    if(totalPages <= 1) return "";
-    return `<div class="pagination">
-      <button type="button" class="btn secondary small pagination-prev" ${page <= 0 ? "disabled" : ""}>${t("common.paginationPrev")}</button>
-      <span class="pagination-info">${t("common.paginationInfo", {page: page + 1, total: totalPages})}</span>
-      <button type="button" class="btn secondary small pagination-next" ${page >= totalPages - 1 ? "disabled" : ""}>${t("common.paginationNext")}</button>
-    </div>`;
-  }
   async function refreshExpenses(){
     const gid = (myMember && myMember.group_id) || (MEMBERS[0] && MEMBERS[0].group_id);
     let expQuery = sb.from("expenses").select("*").order("expense_date", { ascending:false }).order("created_at", { ascending:false });
@@ -3682,30 +3665,17 @@
       }
     }
 
-    const statsWrap = document.getElementById("historyResultStats");
-    const statsText = document.getElementById("historyResultStatsText");
-    if(statsWrap && statsText){
-      if(activeFilterCount > 0 || (isExp && filteredItems.length !== cachedExpenses.length) || (!isExp && filteredItems.length !== cachedRepayments.length)){
-        let totalAmt = 0;
-        filteredItems.forEach(item => {
-          totalAmt += Number(item.amount) || 0;
-        });
-        statsWrap.classList.remove("hidden");
-        statsText.innerHTML = t("currency.historyStatsFound", {count: filteredItems.length, type: isExp ? t("common.expense") : t("common.repayment"), total: SYM+formatAmt(totalAmt)});
-      } else {
-        statsWrap.classList.add("hidden");
-      }
-    }
+    // 「找到幾筆」那行改由 renderTimeline() 寫（它才知道目前是全部、支出還是還款）
+    histFilterCount = activeFilterCount;
   }
+  let histFilterCount = 0;
 
   function applyFiltersAndRenderHistory(){
-    expensePage = 0;
     const filtered = cachedExpenses.filter(passesFilter);
     updateHistoryFilterStats(filtered, true);
     renderHistory(filtered);
   }
   function applyFiltersAndRenderRepayments(){
-    repaymentPage = 0;
     const filtered = cachedRepayments.filter(passesRepayFilter);
     updateHistoryFilterStats(filtered, false);
     renderRepaymentHistory(filtered);
@@ -3773,14 +3743,8 @@
   // 過去——所以統一由這個函式決定順序，讓目前看得到的那個 tab 排在最後
   // 執行，畫面上的統計列文字才會跟目前顯示的清單一致。
   function applyFiltersAndRenderBoth(){
-    const isExpActive = document.querySelector('.history-type-btn[data-history-type="expense"]')?.classList.contains("active");
-    if(isExpActive){
-      applyFiltersAndRenderRepayments();
-      applyFiltersAndRenderHistory();
-    } else {
-      applyFiltersAndRenderHistory();
-      applyFiltersAndRenderRepayments();
-    }
+    applyFiltersAndRenderHistory();
+    applyFiltersAndRenderRepayments();
   }
 
   // 🎛️ 多維度快捷 Chips 事件綁定（常駐區的「與我相關」+ 進階篩選區的其餘 Chips）
@@ -3852,66 +3816,36 @@
   const statsResetBtn = document.getElementById("historyStatsResetBtn");
   if(statsResetBtn) statsResetBtn.addEventListener("click", resetAllHistoryFilters);
 
-  // ---------- 歷史紀錄類型切換（支出 vs 還款） ----------
+  // ---------- 紀錄：全部・支出・還款（同一條時間軸） ----------
+  // type："all" | "expense" | "repay"。篩選視窗只露出跟目前種類有關的欄位。
   function switchHistoryTab(type){
-    const isExp = type === "expense";
-
-    // 1. 更新歷史紀錄切換按鈕
-    document.querySelectorAll(".history-type-btn").forEach(b => {
-      b.classList.toggle("active", b.dataset.historyType === type);
-    });
-
-    // 2. 切換清單顯示
-    const expEl = document.getElementById("expenseHistory");
-    const repEl = document.getElementById("repaymentHistory");
-    if(expEl) expEl.classList.toggle("hidden", !isExp);
-    if(repEl) repEl.classList.toggle("hidden", isExp);
-
-    // 3. 同步上方篩選面板的按鈕與欄位
-    document.querySelectorAll('.split-mode-btn[data-filter-type]').forEach(b => {
-      b.classList.toggle("active", b.dataset.filterType === type);
+    histKind = type === "expense" || type === "repay" ? type : "all";
+    document.querySelectorAll(".hist-kind-btn").forEach(b => {
+      const on = b.dataset.kind === histKind;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
     });
     const expFields = document.getElementById("filterExpenseFields");
     const repFields = document.getElementById("filterRepayFields");
-    if(expFields) expFields.classList.toggle("hidden", !isExp);
-    if(repFields) repFields.classList.toggle("hidden", isExp);
-
-    // 4. 重新渲染對應列表
-    if(isExp){
-      applyFiltersAndRenderHistory();
-    } else {
-      applyFiltersAndRenderRepayments();
-    }
+    if(expFields) expFields.classList.toggle("hidden", histKind === "repay");
+    if(repFields) repFields.classList.toggle("hidden", histKind === "expense");
+    queueTimeline();
   }
-
-  // 綁定歷史紀錄上方按鈕
-  document.querySelectorAll(".history-type-btn").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      switchHistoryTab(btn.dataset.historyType);
-    });
+  document.querySelectorAll(".hist-kind-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => { e.preventDefault(); switchHistoryTab(btn.dataset.kind); });
   });
-
-  // 綁定篩選器上方按鈕
-  document.querySelectorAll('.split-mode-btn[data-filter-type]').forEach(btn => {
-    btn.addEventListener("click", (e) => {
+  const histKindGroup = document.querySelector(".hist-kind");
+  if(histKindGroup){
+    histKindGroup.setAttribute("aria-label", t("currency.histKindAria"));
+    histKindGroup.addEventListener("keydown", (e) => {
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+      const btns = [...histKindGroup.querySelectorAll(".hist-kind-btn")];
+      let i = btns.findIndex(b => b.classList.contains("active"));
+      i = e.key === "Home" ? 0 : e.key === "End" ? btns.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + btns.length) % btns.length;
       e.preventDefault();
-      switchHistoryTab(btn.dataset.filterType);
-    });
-  });
-
-  // ---------- 每頁筆數下拉式選單 ----------
-  const pageSizeSelect = document.getElementById("historyPageSizeSelect");
-  if(pageSizeSelect){
-    pageSizeSelect.value = String(historyPageSize);
-    enhanceSelect(pageSizeSelect);
-    pageSizeSelect.addEventListener("change", () => {
-      historyPageSize = Number(pageSizeSelect.value) || 5;
-      localStorage.setItem("sb_history_page_size", historyPageSize);
-      expensePage = 0;
-      repaymentPage = 0;
-      renderHistory(lastFilteredExpenses);
-      renderRepaymentHistory(lastFilteredRepayments);
+      switchHistoryTab(btns[i].dataset.kind);
+      btns[i].focus();
     });
   }
 
@@ -4048,7 +3982,11 @@
   const receiptLightboxModal = document.getElementById("receiptLightboxModal");
   const receiptLightboxCloseBtn = document.getElementById("receiptLightboxCloseBtn");
   if(receiptGalleryOpenBtn){
-    receiptGalleryOpenBtn.addEventListener("click", openReceiptGallery);
+    receiptGalleryOpenBtn.addEventListener("click", () => {
+      const fm = document.getElementById("historyFilterModal");
+      if(fm) fm.classList.remove("show");
+      openReceiptGallery();
+    });
   }
   if(receiptGalleryCloseBtn && receiptGalleryModal){
     receiptGalleryCloseBtn.addEventListener("click", ()=> receiptGalleryModal.classList.remove("show"));
@@ -4231,285 +4169,123 @@
   let expenseById = {};
   let lastFilteredExpenses = [];
 
-  // ---------- 紀錄頁上方的每日長條：跟著搜尋／篩選結果變，一條＝一天（範圍太長就一週或一個月一條）。
-  // 支出、還款兩個分頁共用：rows＝[{ date, g, me }]，g＝那一筆的金額、me＝跟你有關的部分；
-  // 淺色＝全部、深色＝跟你有關；點一條跳到那天所在的頁面並閃一下 ----------
-  function histStripKeyer(gran){
-    return d => {
-      if(gran === "day") return d;
-      if(gran === "month") return d.slice(0, 7);
-      const x = new Date(Date.parse(d + "T00:00:00")); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return toDateStr(x);
-    };
+  // ---------- 紀錄（v1052）：支出和還款排在同一條時間軸上，上面用「全部・支出・還款」切。
+  // 每一列不再有 ✎／✕：點一下打開明細，編輯、刪除（可以復原）都在明細裡。
+  // 不分頁：先畫 30 筆，滑到底自己再接 30 筆。上面的每日長條圖拿掉了。
+  const HIST_STEP = 30;
+  let histKind = "all";
+  let histShown = HIST_STEP;
+  let histIO = null;
+  let histQueued = false;
+  let lastFilteredRepayments = [];
+  let repaymentById = {};
+  let repayUnitById = {};
+  // 臺幣在清單和小計裡只顯示到元（明細裡才看得到角分）；存的數字不變
+  function fmtList(v){ return CURRENCY === "TWD" ? formatAmt(Math.round(Number(v) || 0)) : formatAmt(v); }
+
+  function expenseRowHTML(e, searchKw, myId){
+      const { title, note } = splitExpenseTitleAndNote(e.description, e.note);
+      const isXcur = isXcurStr(e.description) || isXcurStr(e.note);
+      const xcurId = isXcur ? (extractXcurId(e.description) || extractXcurId(e.note)) : null;
+      const isRecurringGenerated = isRecurringGeneratedStr(e.description) || isRecurringGeneratedStr(e.note);
+      const isAiSplit = Boolean((e.description && (e.description.includes("<!--AI_RECEIPT_DATA:") || e.description.includes("(AI自動拆單)") || e.description.includes("📋 品項明細"))) || (e.note && e.note.includes("<!--AI_RECEIPT_DATA:")));
+      const catMeta = (window.getCategoryMeta && window.getCategoryMeta(title || e.description, e.note, e.category)) || { icon: sbIcon("receipt"), type: "general", name: t("currency.categoryGeneralFallback") };
+      const icon = catMeta.icon;
+      const firstLineNote = note ? note.split("\n")[0].trim() : "";
+      // 頭像列：付錢的人有外框，名字跟搜尋字相符的會標出來；完整名單留給讀螢幕的人和滑鼠提示
+      const payIds = new Set((e.payers || []).map(p => p.member_id));
+      const shareIds = new Set((e.shares || []).map(x => x.member_id));
+      const whoIds = [...payIds].concat([...shareIds].filter(id => !payIds.has(id)));
+      const plainWho = t("currency.paymentPrefix") + ((e.payers || []).map(p => memberById[p.member_id] || "?").join("、") || "—") + "；" + t("currency.owePrefix") + ((e.shares || []).map(x => memberById[x.member_id] || "?").join("、") || "—");
+      const hitName = id => searchKw && String(memberById[id] || "").toLowerCase().includes(searchKw);
+      const WMAX = 7;
+      const whoAv = whoIds.slice(0, WMAX).map(id => `<span class="exp-av${payIds.has(id) ? " is-payer" : ""}${shareIds.has(id) ? "" : " no-share"}${hitName(id) ? " is-hit" : ""}">${renderAvatarHTML({ id, name: memberById[id] }, "avatar-xs")}</span>`).join("")
+        + (whoIds.length > WMAX ? `<span class="exp-av-more">+${whoIds.length - WMAX}</span>` : "");
+      const tm = formatTime(e.created_at, e.expense_date);
+      const whoHtml = `<span class="exp-who" title="${escapeHtml(plainWho)}"><span class="exp-avs" aria-hidden="true">${whoAv}</span><span class="exp-who-by">${t("currency.recordedBy", { name: highlightSearchMatch(memberById[e.created_by] || "?", searchKw) })}${tm ? " " + tm : ""}</span><span class="exp-sr">${escapeHtml(plainWho)}</span></span>`;
+      // C：這筆對你的影響（你付的 − 你的份）
+      const myPaidE = (e.payers || []).filter(p => p.member_id === myId).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+      const myShareE = (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+      const myNetE = myPaidE - myShareE;
+      const mineHtml = !payIds.has(myId) && !shareIds.has(myId) ? `<div class="exp-mine none">${t("currency.rowNone")}</div>`
+        : myNetE > 0.004 ? `<div class="exp-mine pos">${t("currency.rowFront", { amt: SYM + fmtList(myNetE) })}</div>`
+        : myNetE < -0.004 ? `<div class="exp-mine neg">${t("currency.rowOwe", { amt: SYM + fmtList(-myNetE) })}</div>`
+        : `<div class="exp-mine">${t("currency.rowEven")}</div>`;
+      const highlightedTitle = highlightSearchMatch(title, searchKw);
+      const highlightedNote = highlightSearchMatch(firstLineNote.length > 40 ? firstLineNote.slice(0, 38) + "…" : firstLineNote, searchKw);
+      const highlightedAmt = highlightSearchMatch(fmtList(e.amount), searchKw);
+      return `<div class="exp-item" data-id="${e.id}" role="button" tabindex="0" title="${t("currency.clickToViewDebtDetail")}">
+        <div class="exp-cat-badge exp-cat-${catMeta.type}" title="${catMeta.name}"${catMeta.color ? ` style="--cat:${catMeta.color}"` : ""}>${icon}</div>
+        <div class="exp-main">
+          <div class="exp-desc">${highlightedTitle}${isAiSplit ? `<span class="ai-split-badge" style="font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;background:color-mix(in srgb, var(--btn-primary) 14%, var(--paper));color:var(--btn-primary);margin-left:5px;">${t("currency.aiSplitBadge")}</span>` : ""}${isXcur ? `<span class="xcur-badge">${t("currency.xcurBadge")}</span>` : ""}${isRecurringGenerated ? `<span class="recurring-badge">${t("currency.recurringBadge")}</span>` : ""}${cmtBadgeHTML(e.id)}</div>
+          <div class="exp-meta">
+            ${firstLineNote ? `<span class="exp-meta-line" style="color:var(--ink);font-weight:600;opacity:0.9;">${t("currency.notePrefix")}${highlightedNote}</span>` : ""}
+            ${whoHtml}
+            ${commentHitHTML(e.id, searchKw)}
+          </div>
+        </div>
+        <div class="exp-right">
+          <div class="exp-amt">${SYM}${highlightedAmt}${conversionHint(e.amount)}</div>
+          ${mineHtml}
+        </div>
+      </div>`;
   }
-  const HIST_MODE_KEY = "sb_hist_strip_mode";
-  function histStripMode(){ try { return localStorage.getItem(HIST_MODE_KEY) === "year" ? "year" : "bars"; } catch(e){ return "bars"; } }
-  function histModesHTML(mode){
-    return `<div class="hs-modes" role="group">${["bars", "year"].map(m => `<button type="button" class="hs-mode${m === mode ? " is-on" : ""}" data-mode="${m}" aria-pressed="${m === mode}">${escapeHtml(t(m === "year" ? "currency.stripModeYear" : "currency.stripModeBars"))}</button>`).join("")}</div>`;
-  }
-  // 整年每天：一格一天、一欄一週（週一在上），顏色越深那天花越多；用的是篩選後的資料
-  function histYearHTML(rows){
-    const P = d => new Date(d + "T00:00:00");
-    const sum = {};
-    rows.forEach(r => { const b = sum[r.date] || (sum[r.date] = { g: 0, n: 0 }); b.g += r.g; b.n++; });
-    const today = sbIsoDay(new Date());
-    const yearAgo = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return sbIsoDay(d); })();
-    const lastDate = rows.map(r => r.date).sort().pop();
-    const endIso = lastDate >= yearAgo ? (lastDate > today ? lastDate : today) : lastDate;
-    const end = P(endIso);
-    const endW = new Date(end); endW.setDate(endW.getDate() + (6 - (endW.getDay() + 6) % 7));
-    const start = new Date(endW); start.setDate(start.getDate() - 53 * 7 + 1);
-    const startIso = sbIsoDay(start);
-    const inRange = Object.keys(sum).filter(d => d >= startIso && d <= endIso);
-    const max = Math.max(1, ...inRange.map(d => sum[d].g));
-    const lang = typeof getLang === "function" ? getLang() : "zh-Hant";
-    const loc = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
-    const dLbl = iso => P(iso).toLocaleDateString(loc, { month: "numeric", day: "numeric" });
-    let cells = "", months = "";
-    for(let i = 0; i < 53 * 7; i++){
-      const d = new Date(start); d.setDate(d.getDate() + i);
-      const iso = sbIsoDay(d), b = sum[iso];
-      if(d.getDate() === 1 && i % 7 < 7){
-        const w = Math.floor(i / 7);
-        if(w <= 50) months += `<span style="grid-column:${w + 1} / span 3">${escapeHtml(d.toLocaleDateString(loc, { month: "short" }))}</span>`;
+  function repayUnitHTML(u, searchKw, myId){
+      if(u.type === "offset"){
+        const [a, b] = u.items;
+        const isXcur = isXcurStr(a.offset_group) || isXcurStr(a.note);
+        const xcurId = isXcur ? (a.offset_group || extractXcurId(a.note)) : null;
+        return `<div class="exp-item" data-rid="${a.id} ${b ? b.id : ""}" role="button" tabindex="0">
+          <div class="exp-cat-badge" style="background:color-mix(in srgb, #5C7CFA 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-swap)" aria-hidden="true"></span></div>
+          <div class="exp-main">
+            <div class="exp-desc">${highlightSearchMatch(memberById[a.from_member] || "?", searchKw)} ↔ ${highlightSearchMatch(memberById[a.to_member] || "?", searchKw)} ${t("currency.mutualOffset")}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}</div>
+            <div class="exp-meta">${t("currency.recordTimePrefix")}${a.payment_date}${formatTime(a.created_at, a.payment_date) ? " " + formatTime(a.created_at, a.payment_date) : ""}（${highlightSearchMatch(memberById[a.created_by] || "?", searchKw)}）</div>
+          </div>
+          <div class="exp-right">
+            <div class="exp-amt">${SYM}${highlightSearchMatch(fmtList(a.amount), searchKw)}${conversionHint(a.amount)}</div>
+          </div>
+        </div>`;
       }
-      if(iso > endIso){ cells += `<span class="hy-cell is-out" aria-hidden="true"></span>`; continue; }
-      if(!b){ cells += `<span class="hy-cell" aria-hidden="true"></span>`; continue; }
-      const lv = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(b.g / max) * 4)));
-      const aria = t("currency.stripBarAria", { d: dLbl(iso), amt: SYM + formatAmt(b.g), n: b.n });
-      cells += `<button type="button" class="hy-cell l${lv}" data-k="${iso}" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}"></button>`;
-    }
-    const topDay = inRange.sort((a, b) => sum[b].g - sum[a].g)[0];
-    const summary = topDay ? t("currency.yearSummary", { n: inRange.length, d: dLbl(topDay), amt: SYM + formatAmt(sum[topDay].g) }) : "";
-    return `<div class="hist-strip is-year" data-gran="day">
-      ${histModesHTML("year")}
-      <div class="hy-scroll"><div class="hy-months" aria-hidden="true">${months}</div>
-      <div class="hy-grid">${cells}</div></div>
-      <div class="hs-foot"><span>${escapeHtml(summary)}</span><span class="hy-leg" aria-hidden="true">${escapeHtml(t("currency.yearLess"))}<i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>${escapeHtml(t("currency.yearMore"))}</span></div>
-    </div>`;
-  }
-  function histStripHTML(rows, cfg){
-    rows = (rows || []).filter(r => r.date);
-    if(rows.length < 2) return "";
-    if(cfg.year && histStripMode() === "year") return histYearHTML(rows);
-    const dates = rows.map(r => r.date).sort();
-    const dayMs = 86400000, P = d => Date.parse(d + "T00:00:00");
-    const first = dates[0], last = dates[dates.length - 1];
-    const span = Math.round((P(last) - P(first)) / dayMs) + 1;
-    const MAXB = 42;
-    const gran = span <= MAXB ? "day" : span <= MAXB * 7 ? "week" : "month";
-    const keyOf = histStripKeyer(gran);
-    // 從最新那格往回排，最多 MAXB 格（比較舊的就不畫，但列表還是有）
-    const keys = [];
-    const lastD = new Date(P(keyOf(last).length === 7 ? keyOf(last) + "-01" : keyOf(last)));
-    for(let i = 0; i < MAXB; i++){
-      const d = new Date(lastD);
-      if(gran === "day") d.setDate(d.getDate() - i);
-      else if(gran === "week") d.setDate(d.getDate() - i * 7);
-      else d.setMonth(d.getMonth() - i);
-      const k = gran === "month" ? toDateStr(d).slice(0, 7) : toDateStr(d);
-      if(k < keyOf(first)) break;
-      keys.unshift(k);
-    }
-    const sum = {};
-    rows.forEach(r => {
-      const k = keyOf(r.date);
-      const b = sum[k] || (sum[k] = { g: 0, me: 0, n: 0 });
-      b.g += r.g; b.me += r.me; b.n++;
-    });
-    const max = Math.max(1, ...keys.map(k => (sum[k] ? sum[k].g : 0)));
-    const lang = typeof getLang === "function" ? getLang() : "zh-Hant";
-    const loc = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
-    const lbl = k => gran === "month" ? new Date(P(k + "-01")).toLocaleDateString(loc, { year: "2-digit", month: "short" })
-      : new Date(P(k)).toLocaleDateString(loc, { month: "numeric", day: "numeric" });
-    const onPage = new Set([...(cfg.pageDates || [])].filter(Boolean).map(keyOf));
-    const bars = keys.map(k => {
-      const b = sum[k];
-      if(!b) return `<span class="hs-col is-empty" aria-hidden="true"></span>`;
-      const aria = t("currency.stripBarAria", { d: lbl(k) + (gran === "week" ? t("currency.stripWeekSuffix") : ""), amt: SYM + formatAmt(b.g), n: b.n });
-      return `<button type="button" class="hs-col${onPage.has(k) ? " is-onpage" : ""}" data-k="${k}" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}">
-        <i class="g" style="height:${Math.max(6, b.g / max * 100).toFixed(1)}%"></i>${b.me > 0 ? `<i class="me" style="height:${Math.max(3, b.me / max * 100).toFixed(1)}%"></i>` : ""}</button>`;
-    }).join("");
-    return `<div class="hist-strip" data-gran="${gran}">
-      ${cfg.year ? histModesHTML("bars") : ""}
-      <div class="hs-bars">${bars}</div>
-      <div class="hs-axis"><span>${escapeHtml(lbl(keys[0]))}</span><span>${escapeHtml(lbl(keys[keys.length - 1]))}</span></div>
-      <div class="hs-foot"><span>${escapeHtml(t("currency.stripHint_" + gran))}</span><span class="hs-leg"><span class="g">${escapeHtml(cfg.legG)}</span><span class="me">${escapeHtml(cfg.legMe)}</span>${cfg.ring ? `<span class="pay">${escapeHtml(t("currency.payerRingKey"))}</span>` : ""}</span></div>
-    </div>`;
-  }
-  // dates：依列表順序排好的日期（新到舊）；jump(第幾筆) 負責翻頁＋重畫
-  function wireHistStrip(el, dates, jump, rerender){
-    const strip = el.querySelector(".hist-strip");
-    if(!strip) return;
-    const keyOf = histStripKeyer(strip.dataset.gran);
-    strip.querySelectorAll(".hs-mode").forEach(b => b.addEventListener("click", () => {
-      if(b.classList.contains("is-on") || !rerender) return;
-      try { localStorage.setItem(HIST_MODE_KEY, b.dataset.mode); } catch(e){}
-      rerender();
-      const nb = el.querySelector(`.hs-mode[data-mode="${b.dataset.mode}"]`);
-      if(nb) nb.focus({ preventScroll: true });
-    }));
-    strip.querySelectorAll(".hs-col[data-k], .hy-cell[data-k]").forEach(b => b.addEventListener("click", () => {
-      const k = b.dataset.k;
-      const idx = dates.findIndex(d => d && keyOf(d) === k);
-      if(idx < 0) return;
-      const date = dates[idx];
-      jump(idx);
-      const g = el.querySelector(`.exp-date-group[data-date="${CSS.escape(date)}"]`);
-      if(g){
-        g.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-        g.classList.remove("is-flash"); void g.offsetWidth; g.classList.add("is-flash");
-      }
-      const nb = el.querySelector(`.hist-strip [data-k="${CSS.escape(k)}"]`);
-      if(nb) nb.focus({ preventScroll: true });
-    }));
+      const r = u.items[0];
+      const isXcur = isXcurStr(r.note) || isXcurStr(r.offset_group);
+      const xcurId = isXcur ? (r.offset_group || extractXcurId(r.note)) : null;
+      const cleanNote = cleanXcurText(r.note);
+      const rc = repayConfirmBits(r);
+      const amtR = Number(r.amount) || 0;
+      const mineHtml = r.from_member === myId ? `<div class="exp-mine neg">${t("currency.rowPaidOut", { amt: SYM + fmtList(amtR) })}</div>`
+        : r.to_member === myId ? `<div class="exp-mine pos">${t("currency.rowGotBack", { amt: SYM + fmtList(amtR) })}</div>`
+        : `<div class="exp-mine none">${t("currency.rowNone")}</div>`;
+      return `<div class="exp-item" data-rid="${r.id}" role="button" tabindex="0">
+        <div class="exp-cat-badge" style="background:color-mix(in srgb, #40C057 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></div>
+        <div class="exp-main">
+          <div class="exp-desc">${t("currency.repayFromTo", {from: highlightSearchMatch(memberById[r.from_member] || "?", searchKw), to: highlightSearchMatch(memberById[r.to_member] || "?", searchKw)})}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}${rc.pill}</div>
+          <div class="exp-meta">${t("currency.recordTimePrefix")}${r.payment_date}${formatTime(r.created_at, r.payment_date) ? " " + formatTime(r.created_at, r.payment_date) : ""}（${highlightSearchMatch(memberById[r.created_by] || "?", searchKw)}）${cleanNote ? " ・ " + highlightSearchMatch(cleanNote, searchKw) : ""}</div>
+        </div>
+        <div class="exp-right">
+          <div class="exp-amt">${SYM}${highlightSearchMatch(fmtList(r.amount), searchKw)}${conversionHint(r.amount)}</div>
+          ${mineHtml}
+        </div>
+      </div>`;
   }
 
   function renderHistory(expenses){
-    const el = document.getElementById("expenseHistory");
-    if(!el) return;
-    lastFilteredExpenses = expenses;
-    if(!expenses.length){
-      el.innerHTML = cachedExpenses.length
-        ? emptyStateHTML(sbIcon("search"), t("currency.noFilterMatchTitle"), t("currency.noFilterMatchDesc"))
-        : emptyStateHTML(sbIcon("receipt"), t("currency.noExpensesTitle"), t("currency.noExpensesDesc"), "sweet");
-      return;
-    }
-    const totalPages = Math.ceil(expenses.length / historyPageSize);
-    if(expensePage >= totalPages) expensePage = totalPages - 1;
-    if(expensePage < 0) expensePage = 0;
-    const pageItems = expenses.slice(expensePage * historyPageSize, (expensePage + 1) * historyPageSize);
-
+    lastFilteredExpenses = expenses || [];
     expenseById = {};
-    pageItems.forEach(e => { expenseById[e.id] = e; });
-
-    // 按日期分組呈現（手帳質感）
-    const groups = [];
-    let curGroup = null;
-    pageItems.forEach(e => {
-      const d = e.expense_date || t("currency.unspecifiedDate");
-      if(!curGroup || curGroup.date !== d){
-        curGroup = { date: d, items: [], total: 0 };
-        groups.push(curGroup);
-      }
-      curGroup.items.push(e);
-      curGroup.total += Number(e.amount) || 0;
-    });
-
-    const searchKw = liveSearchKeyword || (document.getElementById("filterKeyword") ? document.getElementById("filterKeyword").value.trim().toLowerCase() : "");
-    const myId = myMember && myMember.id;
-
-    const stripRows = expenses.map(e => ({ date: e.expense_date, g: Number(e.amount) || 0,
-      me: (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0) }));
-    el.innerHTML = histStripHTML(stripRows, { pageDates: pageItems.map(e => e.expense_date), legG: t("dash.groupSpend"), legMe: t("dash.myShare"), ring: true, year: true }) + groups.map(g => {
-      const dateTitle = formatDateGroupTitle(g.date);
-      const itemsHtml = g.items.map(e => {
-        const { title, note } = splitExpenseTitleAndNote(e.description, e.note);
-        const canEdit = isExpenseParty(e, myId) || e.created_by === myId;
-        const isXcur = isXcurStr(e.description) || isXcurStr(e.note);
-        const xcurId = isXcur ? (extractXcurId(e.description) || extractXcurId(e.note)) : null;
-        const isRecurringGenerated = isRecurringGeneratedStr(e.description) || isRecurringGeneratedStr(e.note);
-        const isAiSplit = Boolean((e.description && (e.description.includes("<!--AI_RECEIPT_DATA:") || e.description.includes("(AI自動拆單)") || e.description.includes("📋 品項明細"))) || (e.note && e.note.includes("<!--AI_RECEIPT_DATA:")));
-        const catMeta = (window.getCategoryMeta && window.getCategoryMeta(title || e.description, e.note, e.category)) || { icon: sbIcon("receipt"), type: "general", name: t("currency.categoryGeneralFallback") };
-        const icon = catMeta.icon;
-        const firstLineNote = note ? note.split("\n")[0].trim() : "";
-        // 頭像列：付錢的人有外框，名字跟搜尋字相符的會標出來；完整名單留給讀螢幕的人和滑鼠提示
-        const payIds = new Set((e.payers || []).map(p => p.member_id));
-        const shareIds = new Set((e.shares || []).map(x => x.member_id));
-        const whoIds = [...payIds].concat([...shareIds].filter(id => !payIds.has(id)));
-        const plainWho = t("currency.paymentPrefix") + ((e.payers || []).map(p => memberById[p.member_id] || "?").join("、") || "—") + "；" + t("currency.owePrefix") + ((e.shares || []).map(x => memberById[x.member_id] || "?").join("、") || "—");
-        const hitName = id => searchKw && String(memberById[id] || "").toLowerCase().includes(searchKw);
-        const WMAX = 7;
-        const whoAv = whoIds.slice(0, WMAX).map(id => `<span class="exp-av${payIds.has(id) ? " is-payer" : ""}${shareIds.has(id) ? "" : " no-share"}${hitName(id) ? " is-hit" : ""}">${renderAvatarHTML({ id, name: memberById[id] }, "avatar-xs")}</span>`).join("")
-          + (whoIds.length > WMAX ? `<span class="exp-av-more">+${whoIds.length - WMAX}</span>` : "");
-        const tm = formatTime(e.created_at, e.expense_date);
-        const whoHtml = `<span class="exp-who" title="${escapeHtml(plainWho)}"><span class="exp-avs" aria-hidden="true">${whoAv}</span><span class="exp-who-by">${t("currency.recordedBy", { name: highlightSearchMatch(memberById[e.created_by] || "?", searchKw) })}${tm ? " " + tm : ""}</span><span class="exp-sr">${escapeHtml(plainWho)}</span></span>`;
-        // C：這筆對你的影響（你付的 − 你的份）
-        const myPaidE = (e.payers || []).filter(p => p.member_id === myId).reduce((a, p) => a + (Number(p.amount) || 0), 0);
-        const myShareE = (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
-        const myNetE = myPaidE - myShareE;
-        const mineHtml = !payIds.has(myId) && !shareIds.has(myId) ? `<div class="exp-mine none">${t("currency.rowNone")}</div>`
-          : myNetE > 0.004 ? `<div class="exp-mine pos">${t("currency.rowFront", { amt: SYM + formatAmt(myNetE) })}</div>`
-          : myNetE < -0.004 ? `<div class="exp-mine neg">${t("currency.rowOwe", { amt: SYM + formatAmt(-myNetE) })}</div>`
-          : `<div class="exp-mine">${t("currency.rowEven")}</div>`;
-        const highlightedTitle = highlightSearchMatch(title, searchKw);
-        const highlightedNote = highlightSearchMatch(firstLineNote.length > 40 ? firstLineNote.slice(0, 38) + "…" : firstLineNote, searchKw);
-        const highlightedAmt = highlightSearchMatch(formatAmt(e.amount), searchKw);
-        return `<div class="exp-item" data-id="${e.id}" title="${t("currency.clickToViewDebtDetail")}">
-          <div class="exp-cat-badge exp-cat-${catMeta.type}" title="${catMeta.name}"${catMeta.color ? ` style="--cat:${catMeta.color}"` : ""}>${icon}</div>
-          <div class="exp-main">
-            <div class="exp-desc">${highlightedTitle}${isAiSplit ? `<span class="ai-split-badge" style="font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;background:color-mix(in srgb, var(--btn-primary) 14%, var(--paper));color:var(--btn-primary);margin-left:5px;">${t("currency.aiSplitBadge")}</span>` : ""}${isXcur ? `<span class="xcur-badge">${t("currency.xcurBadge")}</span>` : ""}${isRecurringGenerated ? `<span class="recurring-badge">${t("currency.recurringBadge")}</span>` : ""}${cmtBadgeHTML(e.id)}</div>
-            <div class="exp-meta">
-              ${firstLineNote ? `<span class="exp-meta-line" style="color:var(--ink);font-weight:600;opacity:0.9;">${t("currency.notePrefix")}${highlightedNote}</span>` : ""}
-              ${whoHtml}
-              ${commentHitHTML(e.id, searchKw)}
-            </div>
-          </div>
-          <div class="exp-right">
-            <div class="exp-amt">${SYM}${highlightedAmt}${conversionHint(e.amount)}</div>
-            ${mineHtml}
-            ${canEdit ? `<div class="exp-actions">${isXcur ? `${xcurId ? `<button class="exp-xcur-editrate" data-xcur="${xcurId}" title="${t("currency.editRateTitle")}" aria-label="${t("currency.editRateTitle")}">✎</button>` : ""}<button class="exp-del exp-xcur-restore" data-id="${e.id}" title="${t("currency.restoreThisTransferTitle")}" aria-label="${t("currency.restoreAria")}">↺</button>` : `<button class="exp-edit" data-id="${e.id}" title="${t("common.edit")}">✎</button><button class="exp-del" data-id="${e.id}" title="${t("settings.delete")}">✕</button>`}</div>` : ""}
-          </div>
-        </div>`;
-      }).join("");
-
-      return `
-        <div class="exp-date-group" data-date="${escapeHtml(g.date)}">
-          <div class="exp-date-group-header">
-            <div class="exp-date-group-title"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span> ${dateTitle}</div>
-            <div class="exp-date-group-badge">
-              <span class="badge-count">${t("common.countUnit", {count: g.items.length})}</span>
-              <span class="badge-sep">·</span>
-              <span class="badge-subtotal">${t("currency.dailySubtotal")} <b>${SYM}${formatAmt(g.total)}</b></span>
-            </div>
-          </div>
-          ${itemsHtml}
-        </div>
-      `;
-    }).join("") + paginationHTML(expensePage, totalPages);
-    wireHistStrip(el, expenses.map(e => e.expense_date), idx => { expensePage = Math.floor(idx / historyPageSize); renderHistory(expenses); }, () => renderHistory(expenses));
-
-    el.querySelectorAll(".exp-item").forEach(itemEl => {
-      itemEl.addEventListener("click", (evt) => {
-        if(evt.target.closest(".exp-actions") || evt.target.closest("button")) return;
-        const e = expenseById[itemEl.dataset.id];
-        if(!e) return;
-        showExpenseDebtDetail(e);
-      });
-    });
-
-    el.querySelectorAll(".exp-del").forEach(btn=>{
-      btn.addEventListener("click", async (e)=>{
-        e.stopPropagation();
-        const exp = expenseById[btn.dataset.id];
-        const rawDesc = (exp && exp.description) || "";
-        if(isXcurStr(rawDesc)){
-          return handleCrossCurrencyDelete(rawDesc, async ()=>{
-            const { error } = await sb.from("expenses").delete().eq("id", btn.dataset.id);
-            if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
-            await refreshExpenses();
-          });
-        }
-        if(!exp) return;
-        await deleteRowsWithUndo("expenses", exp, refreshExpenses, getFirstLineDesc(exp.description, exp.note));
-      });
-    });
-    el.querySelectorAll(".exp-edit").forEach(btn=>{
-      btn.addEventListener("click", (e)=>{
-        e.stopPropagation();
-        const exp = expenseById[btn.dataset.id];
-        if(exp) startEditExpense(exp);
-      });
-    });
-    el.querySelectorAll(".exp-xcur-editrate").forEach(btn=>{
-      btn.addEventListener("click", (e)=>{
-        e.stopPropagation();
-        if(typeof openXcurRateEditModal === "function") openXcurRateEditModal(btn.dataset.xcur);
-      });
-    });
-    const prevBtn = el.querySelector(".pagination-prev");
-    if(prevBtn) prevBtn.addEventListener("click", ()=>{ expensePage--; renderHistory(lastFilteredExpenses); });
-    const nextBtn = el.querySelector(".pagination-next");
-    if(nextBtn) nextBtn.addEventListener("click", ()=>{ expensePage++; renderHistory(lastFilteredExpenses); });
+    lastFilteredExpenses.forEach(e => { expenseById[e.id] = e; });
+    queueTimeline();
+  }
+  function renderRepaymentHistory(repayments){
+    lastFilteredRepayments = repayments || [];
+    repaymentById = {};
+    lastFilteredRepayments.forEach(r => { repaymentById[r.id] = r; });
+    queueTimeline();
+  }
+  // 篩選一改，支出和還款會各叫一次，合成一次重畫
+  function queueTimeline(resetCount){
+    if(resetCount !== false) histShown = HIST_STEP;
+    if(histQueued) return;
+    histQueued = true;
+    queueMicrotask(() => { histQueued = false; renderTimeline(); });
   }
 
   // 把「一鍵抵銷」產生的兩筆方向相反的還款（同一個 offset_group）
@@ -4534,158 +4310,202 @@
     return units;
   }
 
-  let lastFilteredRepayments = [];
-  let repaymentById = {};
-  function renderRepaymentHistory(repayments){
-    const el = document.getElementById("repaymentHistory");
+  function renderTimeline(){
+    const el = document.getElementById("expenseHistory");
     if(!el) return;
-    lastFilteredRepayments = repayments;
-    if(!repayments.length){
-      el.innerHTML = cachedRepayments.length
-        ? emptyStateHTML(sbIcon("search"), t("currency.noFilterMatchTitle"), t("currency.noFilterMatchDesc"))
-        : emptyStateHTML(sbIcon("wallet"), t("currency.noRepaymentsTitle"), t("currency.noRepaymentsDesc"), "smile");
+    const repEl = document.getElementById("repaymentHistory");
+    if(repEl){ repEl.innerHTML = ""; repEl.classList.add("hidden"); }
+    el.classList.remove("hidden");
+    const myId = myMember && myMember.id;
+    const searchKw = liveSearchKeyword || (document.getElementById("filterKeyword") ? document.getElementById("filterKeyword").value.trim().toLowerCase() : "");
+    const exps = histKind === "repay" ? [] : lastFilteredExpenses;
+    const units = histKind === "expense" ? [] : groupRepayments(lastFilteredRepayments);
+    repayUnitById = {};
+    units.forEach(u => u.items.forEach(r => { repayUnitById[r.id] = u; }));
+    const rows = exps.map(e => ({ e, date: e.expense_date || "", at: e.created_at || "" }))
+      .concat(units.map(u => ({ u, date: u.items[0].payment_date || "", at: u.items[0].created_at || "" })))
+      .sort((a, b) => a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    if(histIO){ histIO.disconnect(); histIO = null; }
+    const statsWrap = document.getElementById("historyResultStats");
+    const statsText = document.getElementById("historyResultStatsText");
+    if(statsWrap && statsText){
+      if(histFilterCount > 0){
+        const spend = exps.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+        const repaid = units.reduce((a, u) => a + (Number(u.items[0].amount) || 0), 0);
+        statsText.innerHTML = histKind === "repay"
+          ? t("currency.historyStatsFound", { count: rows.length, type: t("common.repayment"), total: SYM + fmtList(repaid) })
+          : histKind === "expense"
+          ? t("currency.historyStatsFound", { count: rows.length, type: t("common.expense"), total: SYM + fmtList(spend) })
+          : t("currency.historyStatsAll", { count: rows.length, total: SYM + fmtList(spend) });
+        statsWrap.classList.remove("hidden");
+      } else statsWrap.classList.add("hidden");
+    }
+    if(!rows.length){
+      const anyData = (histKind !== "repay" && cachedExpenses.length) || (histKind !== "expense" && cachedRepayments.length);
+      el.innerHTML = anyData ? emptyStateHTML(sbIcon("search"), t("currency.noFilterMatchTitle"), t("currency.noFilterMatchDesc"))
+        : histKind === "repay" ? emptyStateHTML(sbIcon("wallet"), t("currency.noRepaymentsTitle"), t("currency.noRepaymentsDesc"), "smile")
+        : emptyStateHTML(sbIcon("receipt"), t("currency.noExpensesTitle"), t("currency.noExpensesDesc"), "sweet");
       return;
     }
-    const units = groupRepayments(repayments);
-    const totalPages = Math.ceil(units.length / historyPageSize);
-    if(repaymentPage >= totalPages) repaymentPage = totalPages - 1;
-    if(repaymentPage < 0) repaymentPage = 0;
-    const pageUnits = units.slice(repaymentPage * historyPageSize, (repaymentPage + 1) * historyPageSize);
-
-    repaymentById = {};
-    pageUnits.forEach(u => u.items.forEach(r => { repaymentById[r.id] = r; }));
-
-    const searchKw = liveSearchKeyword || (document.getElementById("filterKeyword") ? document.getElementById("filterKeyword").value.trim().toLowerCase() : "");
-    const myId = myMember && myMember.id;
-
-    // 按日期分組呈現
-    const groups = [];
-    let curGroup = null;
-    pageUnits.forEach(u => {
-      const d = (u.items && u.items[0] && u.items[0].payment_date) || t("currency.unspecifiedDate");
-      if(!curGroup || curGroup.date !== d){
-        curGroup = { date: d, units: [], total: 0 };
-        groups.push(curGroup);
-      }
-      curGroup.units.push(u);
-      curGroup.total += Number(u.items[0].amount) || 0;
+    // 每天的筆數和小計用全部的資料算（不是只算畫出來的那幾筆）
+    const dayTot = {};
+    rows.forEach(x => {
+      const s = dayTot[x.date] || (dayTot[x.date] = { n: 0, spend: 0, repaid: 0 });
+      s.n++;
+      if(x.e) s.spend += Number(x.e.amount) || 0; else s.repaid += Number(x.u.items[0].amount) || 0;
     });
-
-    const unitDate = u => (u.items && u.items[0] && u.items[0].payment_date) || "";
-    const repStripRows = units.map(u => { const x = u.items[0]; const mine = u.items.some(y => y.from_member === myId || y.to_member === myId); return { date: unitDate(u), g: Number(x.amount) || 0, me: mine ? Number(x.amount) || 0 : 0 }; });
-    el.innerHTML = histStripHTML(repStripRows, { pageDates: pageUnits.map(unitDate), legG: t("currency.stripRepayAll"), legMe: t("currency.stripRepayMine") }) + groups.map(g => {
-      const dateTitle = formatDateGroupTitle(g.date);
-      const unitsHtml = g.units.map(u => {
-        if(u.type === "offset"){
-          const [a, b] = u.items;
-          const canEdit = isRepaymentParty(a, myId);
-          const isXcur = isXcurStr(a.offset_group) || isXcurStr(a.note);
-          const xcurId = isXcur ? (a.offset_group || extractXcurId(a.note)) : null;
-          return `<div class="exp-item" data-rid="${a.id} ${b ? b.id : ""}">
-            <div class="exp-cat-badge" style="background:color-mix(in srgb, #5C7CFA 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-swap)" aria-hidden="true"></span></div>
-            <div class="exp-main">
-              <div class="exp-desc">${highlightSearchMatch(memberById[a.from_member] || "?", searchKw)} ↔ ${highlightSearchMatch(memberById[a.to_member] || "?", searchKw)} ${t("currency.mutualOffset")}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}</div>
-              <div class="exp-meta">${t("currency.recordTimePrefix")}${a.payment_date}${formatTime(a.created_at, a.payment_date) ? " " + formatTime(a.created_at, a.payment_date) : ""}（${highlightSearchMatch(memberById[a.created_by] || "?", searchKw)}）</div>
-            </div>
-            <div class="exp-right">
-              <div class="exp-amt">${SYM}${highlightSearchMatch(formatAmt(a.amount), searchKw)}${conversionHint(a.amount)}</div>
-              ${canEdit ? `<div class="exp-actions">${(isXcur && xcurId) ? `<button class="exp-xcur-editrate" data-xcur="${xcurId}" title="${t("currency.editRateTitle")}" aria-label="${t("currency.editRateTitle")}">✎</button>` : ""}<button class="exp-del exp-del-group ${isXcur ? "exp-xcur-restore" : ""}" data-group="${a.offset_group}" title="${isXcur ? t("currency.restoreXcurTransferTitle") : t("currency.deleteOffsetGroupTitle")}" aria-label="${isXcur ? t("currency.restoreAria") : t("settings.delete")}">${isXcur ? "↺" : "✕"}</button></div>` : ""}
-            </div>
-          </div>`;
-        }
-        const r = u.items[0];
-        const canEdit = isRepaymentParty(r, myId) || r.created_by === myId;
-        const isXcur = isXcurStr(r.note) || isXcurStr(r.offset_group);
-        const xcurId = isXcur ? (r.offset_group || extractXcurId(r.note)) : null;
-        const cleanNote = cleanXcurText(r.note);
-        const rc = repayConfirmBits(r);
-        const amtR = Number(r.amount) || 0;
-        const mineHtml = r.from_member === myId ? `<div class="exp-mine neg">${t("currency.rowPaidOut", { amt: SYM + formatAmt(amtR) })}</div>`
-          : r.to_member === myId ? `<div class="exp-mine pos">${t("currency.rowGotBack", { amt: SYM + formatAmt(amtR) })}</div>`
-          : `<div class="exp-mine none">${t("currency.rowNone")}</div>`;
-        return `<div class="exp-item" data-rid="${r.id}">
-          <div class="exp-cat-badge" style="background:color-mix(in srgb, #40C057 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></div>
-          <div class="exp-main">
-            <div class="exp-desc">${t("currency.repayFromTo", {from: highlightSearchMatch(memberById[r.from_member] || "?", searchKw), to: highlightSearchMatch(memberById[r.to_member] || "?", searchKw)})}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}${rc.pill}</div>
-            <div class="exp-meta">${t("currency.recordTimePrefix")}${r.payment_date}${formatTime(r.created_at, r.payment_date) ? " " + formatTime(r.created_at, r.payment_date) : ""}（${highlightSearchMatch(memberById[r.created_by] || "?", searchKw)}）${cleanNote ? " ・ " + highlightSearchMatch(cleanNote, searchKw) : ""}</div>
-            ${rc.acts}
-          </div>
-          <div class="exp-right">
-            <div class="exp-amt">${SYM}${highlightSearchMatch(formatAmt(r.amount), searchKw)}${conversionHint(r.amount)}</div>
-            ${mineHtml}
-            ${canEdit ? `<div class="exp-actions">${isXcur ? `${xcurId ? `<button class="exp-xcur-editrate" data-xcur="${xcurId}" title="${t("currency.editRateTitle")}" aria-label="${t("currency.editRateTitle")}">✎</button>` : ""}<button class="exp-del exp-xcur-restore" data-id="${r.id}" title="${t("currency.restoreThisTransferTitle")}" aria-label="${t("currency.restoreAria")}">↺</button>` : `<button class="exp-edit" data-id="${r.id}" title="${t("common.edit")}">✎</button><button class="exp-del" data-id="${r.id}" title="${t("settings.delete")}">✕</button>`}</div>` : ""}
-          </div>
-        </div>`;
-      }).join("");
-
+    const groups = [];
+    rows.slice(0, histShown).forEach(x => {
+      let g = groups[groups.length - 1];
+      if(!g || g.date !== x.date){ g = { date: x.date, rows: [] }; groups.push(g); }
+      g.rows.push(x);
+    });
+    el.innerHTML = groups.map(g => {
+      const s = dayTot[g.date];
+      const sum = s.spend > 0 ? s.spend : histKind === "repay" ? s.repaid : 0;
       return `
         <div class="exp-date-group" data-date="${escapeHtml(g.date)}">
           <div class="exp-date-group-header">
-            <div class="exp-date-group-title"><span class="sb-ico" style="--ico:var(--ico-calendar)" aria-hidden="true"></span> ${dateTitle}</div>
+            <div class="exp-date-group-title">${sbIcon("calendar")} ${g.date ? formatDateGroupTitle(g.date) : t("currency.unspecifiedDate")}</div>
             <div class="exp-date-group-badge">
-              <span class="badge-count">${t("common.countUnit", {count: g.units.length})}</span>
-              <span class="badge-sep">·</span>
-              <span class="badge-subtotal">${t("currency.dailySubtotal")} <b>${SYM}${formatAmt(g.total)}</b></span>
+              <span class="badge-count">${t("common.countUnit", { count: s.n })}</span>
+              ${sum > 0 ? ` <span class="badge-sep">·</span> <span class="badge-subtotal">${t("currency.dailySubtotal")} <b>${SYM}${fmtList(sum)}</b></span>` : ""}
             </div>
           </div>
-          ${unitsHtml}
-        </div>
-      `;
-    }).join("") + paginationHTML(repaymentPage, totalPages);
-    wireHistStrip(el, units.map(unitDate), idx => { repaymentPage = Math.floor(idx / historyPageSize); renderRepaymentHistory(repayments); });
+          ${g.rows.map(x => x.e ? expenseRowHTML(x.e, searchKw, myId) : repayUnitHTML(x.u, searchKw, myId)).join("")}
+        </div>`;
+    }).join("") + (rows.length > histShown
+      ? `<div class="hist-more"><button type="button" class="btn secondary small hist-more-btn">${escapeHtml(t("currency.histMoreLeft", { n: rows.length - histShown }))}</button></div>`
+      : rows.length > HIST_STEP ? `<p class="hist-end">${escapeHtml(t("currency.histEnd", { n: rows.length }))}</p>` : "");
+    const more = el.querySelector(".hist-more");
+    if(more && "IntersectionObserver" in window){
+      histIO = new IntersectionObserver(ents => {
+        if(!ents.some(x => x.isIntersecting)) return;
+        histIO.disconnect(); histIO = null;
+        histShown += HIST_STEP;
+        renderTimeline();
+      }, { rootMargin: "600px 0px" });
+      histIO.observe(more);
+    }
+  }
+  // 確保某一筆有畫出來（從通知跳過來時用）
+  function revealInTimeline(pred){
+    for(let i = 0; i < 40; i++){
+      const row = [...document.querySelectorAll("#expenseHistory .exp-item")].find(pred);
+      if(row) return row;
+      const total = (histKind === "repay" ? 0 : lastFilteredExpenses.length) + (histKind === "expense" ? 0 : groupRepayments(lastFilteredRepayments).length);
+      if(histShown >= total) return null;
+      histShown += HIST_STEP;
+      renderTimeline();
+    }
+    return null;
+  }
+  (function bindTimeline(){
+    const el = document.getElementById("expenseHistory");
+    if(!el) return;
+    const openRow = (row) => {
+      if(row.dataset.id){ const e = expenseById[row.dataset.id]; if(e) showExpenseDebtDetail(e); }
+      else if(row.dataset.rid){ const u = repayUnitById[row.dataset.rid.split(" ")[0]]; if(u) showRepayDetail(u); }
+    };
+    el.addEventListener("click", (ev) => {
+      if(ev.target.closest(".hist-more-btn")){ histShown += HIST_STEP; renderTimeline(); return; }
+      if(ev.target.closest("button, a, input, select, textarea")) return;   // 還款列上的「收到了」這種按鈕自己處理
+      const row = ev.target.closest(".exp-item");
+      if(row) openRow(row);
+    });
+    el.addEventListener("keydown", (ev) => {
+      if(ev.key !== "Enter" && ev.key !== " ") return;
+      const row = ev.target.closest(".exp-item");
+      if(!row || ev.target !== row) return;
+      ev.preventDefault();
+      openRow(row);
+    });
+  })();
 
-    el.querySelectorAll(".exp-del-group").forEach(btn=>{
-      btn.addEventListener("click", async (e)=>{
-        e.stopPropagation();
-        const group = btn.dataset.group;
-        const items = cachedRepayments.filter(r => r.offset_group === group);
-        if(!items.length) return;
-        const rawNote = (items[0] && items[0].note) || "";
-        if(isXcurStr(group) || isXcurStr(rawNote)){
-          return handleCrossCurrencyDelete(group || rawNote, async ()=>{
-            const { error } = await sb.from("repayments").delete().eq("offset_group", group);
-            if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
-            await refreshExpenses();
-          });
+  // 還款明細（v1052）：以前每一列有 ✎／✕，現在點一下打開這裡，編輯、刪除都在這裡
+  function showRepayDetail(u){
+    const myId = myMember && myMember.id;
+    const a = u.items[0], b = u.items[1];
+    const isOffset = u.type === "offset";
+    const isXcur = isOffset ? (isXcurStr(a.offset_group) || isXcurStr(a.note)) : (isXcurStr(a.note) || isXcurStr(a.offset_group));
+    const xcurId = isXcur ? (a.offset_group || extractXcurId(a.note)) : null;
+    const canEdit = isOffset ? isRepaymentParty(a, myId) : (isRepaymentParty(a, myId) || a.created_by === myId);
+    const title = isOffset ? `${escapeHtml(memberById[a.from_member] || "?")} ↔ ${escapeHtml(memberById[a.to_member] || "?")} ${t("currency.mutualOffset")}`
+      : t("currency.repayFromTo", { from: escapeHtml(memberById[a.from_member] || "?"), to: escapeHtml(memberById[a.to_member] || "?") });
+    const rc = isOffset ? { pill: "", acts: "" } : repayConfirmBits(a);
+    const note = cleanXcurText(a.note);
+    const tm = formatTime(a.created_at, a.payment_date);
+    const row = (k, v) => `<div class="rd-row"><span>${escapeHtml(k)}</span><b>${v}</b></div>`;
+    const old = document.getElementById("repayDetailModal");
+    if(old) old.remove();
+    const m = document.createElement("div");
+    m.className = "calc-modal";
+    m.id = "repayDetailModal";
+    m.innerHTML = `
+      <div class="calc-card card rd-card" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
+        <div class="calc-header">
+          <span class="calc-header-name" id="rdTitle">${sbIcon(isOffset ? "swap" : "wallet")} ${title}</span>
+          <button type="button" class="calc-close" data-rd="close" aria-label="${escapeHtml(t("common.close"))}">✕</button>
+        </div>
+        <div class="rd-amt">${SYM}${formatAmt(a.amount)}${conversionHint(a.amount)}</div>
+        ${rc.pill ? `<div class="rd-pill">${rc.pill}</div>` : ""}
+        <div class="rd-rows">
+          ${row(t("af.date"), escapeHtml(a.payment_date || "—"))}
+          ${row(t("currency.recordedByLabel"), escapeHtml(memberById[a.created_by] || "?") + (tm ? " · " + escapeHtml(tm) : ""))}
+          ${note ? row(t("af.noteTitle"), escapeHtml(note)) : ""}
+          ${isXcur ? row(t("currency.xcurBadge"), escapeHtml(t("currency.convertedToTwd"))) : ""}
+        </div>
+        ${rc.acts}
+        ${canEdit ? `<div class="rd-acts">
+          ${isXcur ? (xcurId ? `<button type="button" class="btn secondary" data-rd="rate">${escapeHtml(t("currency.editRateBtn"))}</button>` : "") + `<button type="button" class="btn secondary rd-danger" data-rd="restore">${escapeHtml(t("currency.restoreXcur"))}</button>`
+            : (isOffset ? "" : `<button type="button" class="btn secondary" data-rd="edit">${escapeHtml(t("currency.editShort"))}</button>`) + `<button type="button" class="btn secondary rd-danger" data-rd="delete">${escapeHtml(t("settings.delete"))}</button>`}
+        </div>` : ""}
+      </div>`;
+    const opener = document.activeElement;
+    document.body.appendChild(m);
+    m.classList.add("show");
+    const close = () => {
+      m.classList.remove("show");
+      setTimeout(() => m.remove(), 200);
+      if(opener && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+    m.addEventListener("click", async (ev) => {
+      if(ev.target === m){ close(); return; }
+      const btn = ev.target.closest("[data-rd]");
+      if(!btn) return;
+      const act = btn.dataset.rd;
+      if(act === "close"){ close(); return; }
+      close();
+      if(act === "edit") startEditRepayment(a);
+      else if(act === "rate"){ if(typeof openXcurRateEditModal === "function") openXcurRateEditModal(xcurId); }
+      else if(act === "restore"){
+        const key = isOffset ? a.offset_group : (a.note || a.offset_group);
+        handleCrossCurrencyDelete(isOffset ? (a.offset_group || a.note) : key, async () => {
+          const q = isOffset ? sb.from("repayments").delete().eq("offset_group", a.offset_group) : sb.from("repayments").delete().eq("id", a.id);
+          const { error } = await q;
+          if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
+          await refreshExpenses();
+        });
+      } else if(act === "delete"){
+        if(isOffset){
+          const items = cachedRepayments.filter(r => r.offset_group === a.offset_group);
+          await deleteRowsWithUndo("repayments", items.length ? items : u.items, refreshExpenses, t("currency.oneClickOffsetRecord"));
+        } else {
+          await deleteRowsWithUndo("repayments", a, refreshExpenses, t("currency.repayFromTo", { from: memberById[a.from_member] || t("summary.someone"), to: memberById[a.to_member] || t("summary.someone") }));
         }
-        await deleteRowsWithUndo("repayments", items, refreshExpenses, t("currency.oneClickOffsetRecord"));
-      });
+      }
     });
-    el.querySelectorAll(".exp-del:not(.exp-del-group)").forEach(btn=>{
-      btn.addEventListener("click", async (e)=>{
-        e.stopPropagation();
-        const rep = repaymentById[btn.dataset.id];
-        const rawNote = (rep && rep.note) || "";
-        if(isXcurStr(rawNote)){
-          return handleCrossCurrencyDelete(rawNote, async ()=>{
-            const { error } = await sb.from("repayments").delete().eq("id", btn.dataset.id);
-            if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
-            await refreshExpenses();
-          });
-        }
-        if(!rep) return;
-        const fromName = memberById[rep.from_member] || t("summary.someone");
-        const toName = memberById[rep.to_member] || t("summary.someone");
-        await deleteRowsWithUndo("repayments", rep, refreshExpenses, t("currency.repayFromTo", {from: fromName, to: toName}));
-      });
+    m.addEventListener("keydown", (ev) => {
+      if(ev.key === "Escape"){ ev.stopPropagation(); close(); return; }
+      if(ev.key !== "Tab") return;   // 焦點留在視窗裡
+      const f = [...m.querySelectorAll("button:not([disabled])")].filter(b => b.checkVisibility ? b.checkVisibility() : true);
+      if(!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if(ev.shiftKey && i <= 0){ ev.preventDefault(); f[f.length - 1].focus(); }
+      else if(!ev.shiftKey && i === f.length - 1){ ev.preventDefault(); f[0].focus(); }
     });
-    el.querySelectorAll(".exp-edit").forEach(btn=>{
-      btn.addEventListener("click", (e)=>{
-        e.stopPropagation();
-        const rep = repaymentById[btn.dataset.id];
-        if(rep) startEditRepayment(rep);
-      });
-    });
-    el.querySelectorAll(".exp-xcur-editrate").forEach(btn=>{
-      btn.addEventListener("click", (e)=>{
-        e.stopPropagation();
-        if(typeof openXcurRateEditModal === "function") openXcurRateEditModal(btn.dataset.xcur);
-      });
-    });
-    const prevBtn = el.querySelector(".pagination-prev");
-    if(prevBtn) prevBtn.addEventListener("click", ()=>{ repaymentPage--; renderRepaymentHistory(lastFilteredRepayments); });
-    const nextBtn = el.querySelector(".pagination-next");
-    if(nextBtn) nextBtn.addEventListener("click", ()=>{ repaymentPage++; renderRepaymentHistory(lastFilteredRepayments); });
+    const first = m.querySelector(".calc-close");
+    if(first) first.focus({ preventScroll: true });
   }
 
   function formatDateGroupTitle(dateStr){
@@ -4989,7 +4809,9 @@
     // 之後下一次渲染自然會補上。
     if(myMember){
       const myAmt = balance[myMember.id] || 0;
-      const myCls = myAmt > 0.05 ? "pos" : myAmt < -0.05 ? "neg" : "zero";
+      // 臺幣的總額只顯示到元（v1052），差不到 0.5 元就當作兩清
+      const tinyBal = CURRENCY === "TWD" ? 0.5 : 0.05;
+      const myCls = myAmt > tinyBal ? "pos" : myAmt < -tinyBal ? "neg" : "zero";
       // 節日彩蛋：只在這次畫面更新是因為多了一筆還款、讓我從有欠款變成結清時才播
       const justSettled = myCls === "zero" && lastMyBalanceCls && lastMyBalanceCls !== "zero"
         && lastRepaymentCount !== null && (repayments || []).length > lastRepaymentCount;
@@ -5003,8 +4825,8 @@
           myBalanceAmtEl.innerHTML = t("summary.settledCheer");
         } else {
           myBalanceAmtEl.innerHTML = myCls === "pos"
-            ? t("summary.owedLabel", {amount: SYM+formatAmt(myAbs)+conversionHint(myAbs)})
-            : t("summary.oweLabel", {amount: SYM+formatAmt(myAbs)+conversionHint(myAbs)});
+            ? t("summary.owedLabel", {amount: SYM+fmtList(myAbs)+conversionHint(myAbs)})
+            : t("summary.oweLabel", {amount: SYM+fmtList(myAbs)+conversionHint(myAbs)});
         }
         myBalanceAmtEl.className = "my-balance-amt " + myCls;
         // 金額文字（例如「精算済み🎉」）是這裡非同步渲染出來的，比頁面
@@ -5046,15 +4868,10 @@
   // 派派（shared-ui.js 的 sbRenderNag）：你欠某人太久就出來情勒；別人欠你太久就問要不要幫你催。
   // 取代以前「上次結清是 N 天前」那條只看還款日期、跟你欠誰無關的提醒。
   function renderSettleReminder(expenses, repayments){
+    // v1052：派派的「該還錢了」卡片只放在分帳首頁（帳務狀態那一列），幣別頁不再出現
     const banner = document.getElementById("settleReminderBanner");
-    if(!banner || !myMember || typeof sbRenderNag !== "function") return;
-    sbRenderNag(banner, {
-      myId: myMember.id, expenses, repayments,
-      nameOf: id => memberById[id], sb,
-      surface: "cur:" + CURRENCY, scope: CURRENCY,
-      onPay: it => openPairFromNag(it.debtor, it.creditor),
-      onNudge: it => openPairFromNag(it.debtor, it.creditor)
-    });
+    if(banner){ banner.innerHTML = ""; banner.classList.add("hidden"); }
+    if(!myMember) return;
     // 派派在這個幣別講一件事（兩清了、別人欠你多少、這個月分到多少）；一次開頁只講一次
     if(!paiCurDone && window.sbPai){
       paiCurDone = true;
@@ -7315,6 +7132,8 @@ function showExpenseDebtDetail(e){
 
   const expDebtModalEditBtn = document.getElementById("expDebtModalEditBtn");
   const expDebtModalRestoreBtn = document.getElementById("expDebtModalRestoreBtn");
+  const expDebtModalCopyBtn = document.getElementById("expDebtModalCopyBtn");
+  const expDebtModalDeleteBtn = document.getElementById("expDebtModalDeleteBtn");
   const isExpXcurDetail = isXcurStr(e.description);
   const expXcurIdDetail = isExpXcurDetail ? extractXcurId(e.description) : null;
   const myId = myMember && myMember.id;
@@ -7355,6 +7174,29 @@ function showExpenseDebtDetail(e){
     } else {
       expDebtModalRestoreBtn.style.display = "none";
     }
+  }
+  // 再記一筆一樣的：跨幣別轉移那種不給抄
+  if(expDebtModalCopyBtn){
+    expDebtModalCopyBtn.style.display = isExpXcurDetail ? "none" : "";
+    expDebtModalCopyBtn.onclick = () => {
+      modal.classList.remove("show");
+      const { title: cTitle } = splitExpenseTitleAndNote(e.description || "", e.note || "");
+      const meta = window.getCategoryMeta ? window.getCategoryMeta(cTitle || e.description, e.note, e.category) : null;
+      if(typeof window.sbOpenAddForm === "function") window.sbOpenAddForm({ currency: CURRENCY, copy: {
+        desc: cTitle || "", amount: Number(e.amount) || 0, cat: e.category || (meta && meta.type) || "",
+        payers: (e.payers || []).map(p => ({ member_id: p.member_id, amount: Number(p.amount) || 0 })),
+        shares: (e.shares || []).map(s => ({ member_id: s.member_id, amount: Number(s.amount) || 0 }))
+      } });
+    };
+  }
+  // 刪除（可以復原）；跨幣別轉移用上面的「還原」
+  if(expDebtModalDeleteBtn){
+    const canDel = (isExpenseParty(e, myId) || e.created_by === myId) && !isExpXcurDetail;
+    expDebtModalDeleteBtn.style.display = canDel ? "" : "none";
+    expDebtModalDeleteBtn.onclick = async () => {
+      modal.classList.remove("show");
+      await deleteRowsWithUndo("expenses", e, refreshExpenses, getFirstLineDesc(e.description, e.note));
+    };
   }
 
   // receipts bucket 不公開，一定要透過 createSignedUrl() 換一次性短效
@@ -8914,6 +8756,9 @@ document.addEventListener("click", async (ev)=>{
   const local = (cachedRepayments || []).find(r => r.id === id);
   if(local){ local.confirm_status = v; local.confirmed_at = new Date().toISOString(); }
   if(window.showToast) showToast(t(v === "confirmed" ? "rc.doneOk" : "rc.doneNo"));
+  // 在還款明細裡按的：確認完就關掉明細
+  const rdm = btn.closest("#repayDetailModal");
+  if(rdm){ rdm.classList.remove("show"); setTimeout(() => rdm.remove(), 200); }
   await refreshExpenses();
 }, true);
 
