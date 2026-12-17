@@ -508,6 +508,59 @@ await test('new dates: the editor offers to add days and write the dates again',
   } finally { await p.context().close(); }
 });
 
+await test('editor pickers: designed dropdown, calendar and time picker instead of the native ones', async () => {
+  const server = fresh();
+  server.trip = { version: 1, can_edit: true, data: { days: [{ date: '3/1（一）', theme: 'A', items: [{ type: 'activity', time: '09:00', text: '散步', tag: 'sight' }] }, { date: '3/2（二）', theme: 'B', items: [] }], INFO: {}, COORDS: {}, TRIP: { title: 'T', start: '2027-03-01', end: '2027-03-02' } } };
+  const p = await openStubbed('/trip/shared/schedule.html?t=tpick#day-0', true, server, { signedIn: true });
+  try {
+    await p.waitForSelector('#day-0.active .day-edit', { timeout: 15000 });
+    await p.click('#day-0 .day-edit');
+    await p.waitForSelector('dialog.te[open] .te-row', { timeout: 15000 });
+    await p.click('.te-row[data-i="0"] .te-r-body');
+    // 類型：原生 select 藏起來，按鈕打開清單（手機從下方滑出），選「用餐」
+    ok(await p.evaluate(() => { const s = document.querySelector('.te-form select[name="tag"]'); return s && s.classList.contains('tp-native') && s.getBoundingClientRect().width <= 1; }), 'the native select is still showing');
+    ok((await p.textContent('.te-form .tp-sel .tp-val')) === '景點', 'the dropdown does not show the current type');
+    await p.click('.te-form .tp-sel');
+    await p.waitForSelector('dialog.te .tp-pop.is-sheet .tp-opt', { timeout: 5000 });
+    ok(await p.evaluate(() => document.activeElement?.getAttribute('aria-selected') === 'true'), 'focus did not go to the chosen option');
+    await p.click('.tp-pop .tp-opt >> text=用餐');
+    ok(!(await p.$('.tp-pop')), 'the list did not close');
+    ok((await p.textContent('.te-form .tp-sel .tp-val')) === '用餐' && (await p.inputValue('.te-form select[name="tag"]')) === 'meal', 'the pick did not reach the form');
+    await p.click('.te-form [type="submit"]');
+    await p.waitForFunction(() => document.querySelector('.te-status')?.textContent === '已儲存', null, { timeout: 8000 });
+    ok(server.saves.at(-1).p_data.days[0].items[0].tag === 'meal', 'the new type was not saved');
+    // 回程日：日曆從那個月打開，出發日有標記；Escape 只關日曆、不關編輯器
+    await p.click('.te-view >> text=行程設定');
+    const whens = await p.$$('.te-card .tp-when');
+    ok(whens.length === 3, 'date/time buttons: ' + whens.length);
+    ok((await p.textContent('.te-card .tp-when >> nth=1')).includes('2027/03/02（二）'), 'the return date button does not show the date');
+    await p.click('.te-card .tp-when >> nth=1');
+    await p.waitForSelector('.tp-cal .tp-day', { timeout: 5000 });
+    ok((await p.textContent('.tp-cal-t')) === '2027 年 3 月', 'calendar month: ' + await p.textContent('.tp-cal-t'));
+    ok(!!(await p.$('.tp-day.is-pair[data-iso="2027-03-01"]')), 'the start date is not marked');
+    await p.keyboard.press('Escape');
+    ok(!(await p.$('.tp-pop')) && await p.isVisible('dialog.te[open]'), 'Escape closed the editor too');
+    await p.click('.te-card .tp-when >> nth=1');
+    await p.waitForSelector('.tp-cal .tp-day', { timeout: 5000 });
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter');
+    ok((await p.inputValue('.te-card [name="end"]')) === '2027-03-04', 'keyboard pick: ' + await p.inputValue('.te-card [name="end"]'));
+    await p.click('.te-fit button');
+    await p.waitForFunction(() => document.querySelector('.te-status')?.textContent === '已儲存', null, { timeout: 8000 });
+    await p.waitForTimeout(200);
+    ok(server.saves.at(-1).p_data.days.length === 4, 'days after the new return date: ' + server.saves.at(-1).p_data.days.length);
+    // 起飛時間：先選時、再選分就存好
+    await p.click('.te-card .tp-when >> nth=2');
+    await p.waitForSelector('.tp-time .tp-opt', { timeout: 5000 });
+    await p.click('.tp-col[data-k="h"] .tp-opt >> text=13');
+    await p.click('.tp-col[data-k="m"] .tp-opt >> text=45');
+    ok((await p.inputValue('.te-card [name="time"]')) === '13:45' && (await p.textContent('.te-card .tp-when >> nth=2')).includes('13:45'), 'time pick: ' + await p.inputValue('.te-card [name="time"]'));
+    await p.waitForFunction(() => document.querySelector('.te-status')?.textContent === '已儲存', null, { timeout: 8000 });
+    await p.waitForTimeout(200);
+    ok(/T13:45/.test(server.saves.at(-1).p_data.TRIP.departISO || ''), 'departure time: ' + server.saves.at(-1).p_data.TRIP.departISO);
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
 await test('holiday: the same picture-book header on the group pages and Splitbill', async () => {
   const server = fresh();
   server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];

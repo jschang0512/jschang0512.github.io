@@ -228,6 +228,7 @@
     dlg.addEventListener("cancel", (e)=>{ e.preventDefault(); back(); });
     document.addEventListener("keydown", (e)=>{
       if(e.key !== "Escape" || !dlg.open || document.querySelector("dialog.te-ask[open]")) return;
+      if(tpOpen){ e.preventDefault(); tpClose(true); return; }
       e.preventDefault(); back();
     });
     dlg.querySelectorAll(".te-step").forEach((b)=> b.addEventListener("click", ()=>{
@@ -344,8 +345,8 @@
     const id = "te-f-" + name + "-" + Math.random().toString(36).slice(2, 7);
     let input;
     if(opts.options){
-      input = h("select", { id, name },
-        opts.options.map(([v, l])=> h("option", { value: v, selected: v === value, text: l })));
+      input = pickSelect(h("select", { id: id + "-n", name },
+        opts.options.map(([v, l])=> h("option", { value: v, selected: v === value, text: l }))), id, label);
     } else if(opts.rich){
       input = richInput(id, name, value, opts);
     } else if(opts.area){
@@ -354,12 +355,242 @@
     } else {
       input = h("input", { id, name, type: opts.type || "text", placeholder: opts.placeholder || "", inputmode: opts.inputmode, autocomplete: "off" });
       input.value = value == null ? "" : value;
+      if(opts.type === "date" || opts.type === "time"){ input.id = id + "-n"; input = pickWhen(input, id, label, opts.type); }
     }
     const lab = opts.rich ? h("label", { id: id + "-l", text: label, onclick: ()=> document.getElementById(id)?.focus() }) : h("label", { for: id, text: label });
     if(opts.rich) input.querySelector(".te-rich").setAttribute("aria-labelledby", id + "-l");
     return h("div", { class: "te-field" + (opts.wide ? " wide" : "") },
       lab, input,
       opts.hint ? h("p", { class: "te-hint", text: opts.hint }) : null);
+  }
+
+  // ---------- 下拉選單、日期、時間：自己畫的樣子，不用瀏覽器原生的 ----------
+  // 原生的 select／input 還留在表單裡（藏起來）負責存值；按鈕和彈出的清單、日曆只是外觀。
+  // 選好就寫回原生欄位、發 input／change 事件，原本讀值和存檔的程式都不用改。
+  // 窄螢幕從下方滑出；寬螢幕貼在按鈕下面（下面放不下就放上面）。都放在編輯器的 dialog 裡（才會在最上層）。
+  const WEEKDAY = "日一二三四五六";
+  const tpPad = (n)=> String(n).padStart(2, "0");
+  const tpIso = (d)=> d.getFullYear() + "-" + tpPad(d.getMonth() + 1) + "-" + tpPad(d.getDate());
+  const tpParse = (s)=>{ const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+  const tpDateText = (s)=>{ const d = tpParse(s); return d ? d.getFullYear() + "/" + tpPad(d.getMonth() + 1) + "/" + tpPad(d.getDate()) + "（" + WEEKDAY[d.getDay()] + "）" : ""; };
+  const tpLong = (d)=> d.getFullYear() + " 年 " + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 星期" + WEEKDAY[d.getDay()];
+  function tpSet(native, v){
+    if(native.value === v) return;
+    native.value = v;
+    native.dispatchEvent(new Event("input", { bubbles: true }));
+    native.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  let tpOpen = null;
+  function tpClose(refocus){
+    if(!tpOpen) return;
+    const o = tpOpen; tpOpen = null;
+    o.pop.remove();
+    if(o.scrim) o.scrim.remove();
+    document.removeEventListener("pointerdown", o.outside, true);
+    window.removeEventListener("resize", o.away);
+    if(o.scroller) o.scroller.removeEventListener("scroll", o.away);
+    o.btn.setAttribute("aria-expanded", "false");
+    if(refocus) o.btn.focus({ preventScroll: true });
+  }
+  function tpShow(btn, pop, title){
+    tpClose(false);
+    const host = btn.closest("dialog") || document.body;
+    const sheet = matchMedia("(max-width: 599px)").matches;
+    let scrim = null;
+    if(sheet){
+      scrim = h("div", { class: "tp-scrim" });
+      pop.classList.add("is-sheet");
+      pop.prepend(h("div", { class: "tp-sheet-head" }, h("span", { class: "tp-grab", "aria-hidden": "true" }), h("p", { class: "tp-sheet-t", text: title })));
+      host.append(scrim);
+    }
+    host.append(pop);
+    if(!sheet){
+      const r = btn.getBoundingClientRect(), ph = pop.offsetHeight, pw = Math.max(r.width, pop.offsetWidth);
+      const below = innerHeight - r.bottom - 8 >= ph || r.top < ph + 8;
+      pop.style.minWidth = r.width + "px";
+      pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pw - 8)) + "px";
+      pop.style.top = Math.max(8, below ? r.bottom + 6 : r.top - ph - 6) + "px";
+    }
+    const outside = (e)=>{ if(!pop.contains(e.target) && !btn.contains(e.target)) tpClose(e.target === scrim); };
+    const away = ()=> tpClose(false);
+    const scroller = sheet ? null : btn.closest(".te-scroll, .te-panel");
+    document.addEventListener("pointerdown", outside, true);
+    window.addEventListener("resize", away);
+    if(scroller) scroller.addEventListener("scroll", away, { passive: true });
+    pop.addEventListener("keydown", (e)=>{
+      if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); tpClose(true); return; }
+      if(e.key !== "Tab" || pop.classList.contains("tp-pop-list")) return;
+      // 日曆、時間：Tab 在裡面繞，不跑出去
+      const f = [...pop.querySelectorAll("button, [tabindex='0']")].filter((x)=> !x.disabled && x.offsetParent !== null);
+      if(!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if(e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); }
+      else if(!e.shiftKey && i === f.length - 1){ e.preventDefault(); f[0].focus(); }
+    });
+    btn.setAttribute("aria-expanded", "true");
+    tpOpen = { pop, scrim, btn, outside, away, scroller };
+  }
+  // 清單（role=listbox）：上下鍵移動、Enter 選、打字跳到那個字開頭的選項、Tab 關掉往下走
+  function tpListKeys(list, pick, e){
+    const items = [...list.querySelectorAll(".tp-opt")];
+    let i = items.indexOf(document.activeElement);
+    if(e.key === "ArrowDown") i = Math.min(items.length - 1, i + 1);
+    else if(e.key === "ArrowUp") i = Math.max(0, i - 1);
+    else if(e.key === "Home") i = 0;
+    else if(e.key === "End") i = items.length - 1;
+    else if(e.key === "Enter" || e.key === " "){ e.preventDefault(); if(i >= 0) pick(items[i]); return; }
+    else if(e.key.length === 1 && !e.ctrlKey && !e.metaKey){
+      const k = e.key.toLowerCase();
+      const n = items.findIndex((x, j)=> j > i && x.textContent.trim().toLowerCase().startsWith(k));
+      const m = n >= 0 ? n : items.findIndex((x)=> x.textContent.trim().toLowerCase().startsWith(k));
+      if(m < 0) return;
+      i = m;
+    } else return;
+    e.preventDefault();
+    if(items[i]){ items[i].focus({ preventScroll: true }); items[i].scrollIntoView({ block: "nearest" }); }
+  }
+  function tpHide(native){
+    native.classList.add("tp-native");
+    native.tabIndex = -1;
+    native.setAttribute("aria-hidden", "true");
+  }
+  function pickSelect(native, id, label){
+    tpHide(native);
+    const val = h("span", { class: "tp-val" });
+    const btn = h("button", { type: "button", id, class: "tp-btn tp-sel", "aria-haspopup": "listbox", "aria-expanded": "false" },
+      val, h("span", { class: "tp-chev", "aria-hidden": "true" }));
+    const paint = ()=>{
+      const o = native.selectedOptions[0];
+      val.textContent = o ? o.textContent : "請選擇";
+      btn.setAttribute("aria-label", label + "：" + val.textContent);
+    };
+    paint();
+    native.addEventListener("change", paint);
+    const open = ()=>{
+      const list = h("div", { class: "tp-list", role: "listbox", "aria-label": label },
+        [...native.options].map((o, i)=> h("div", { class: "tp-opt", role: "option", tabindex: "-1", "aria-selected": o.selected ? "true" : "false", "data-i": i, text: o.textContent })));
+      const pick = (el)=>{
+        const i = Number(el.dataset.i);
+        if(native.selectedIndex !== i){ native.selectedIndex = i; native.dispatchEvent(new Event("input", { bubbles: true })); native.dispatchEvent(new Event("change", { bubbles: true })); }
+        tpClose(true);
+      };
+      list.addEventListener("click", (e)=>{ const o = e.target.closest(".tp-opt"); if(o) pick(o); });
+      list.addEventListener("keydown", (e)=>{ if(e.key === "Tab"){ tpClose(true); return; } tpListKeys(list, pick, e); });
+      tpShow(btn, h("div", { class: "tp-pop tp-pop-list" }, list), label);
+      const cur = list.children[Math.max(0, native.selectedIndex)];
+      if(cur){ cur.focus({ preventScroll: true }); cur.scrollIntoView({ block: "nearest" }); }
+    };
+    btn.addEventListener("click", ()=>{ if(tpOpen && tpOpen.btn === btn) tpClose(true); else open(); });
+    btn.addEventListener("keydown", (e)=>{ if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); open(); } });
+    return h("div", { class: "tp-wrap" }, native, btn);
+  }
+  function pickWhen(native, id, label, kind){
+    tpHide(native);
+    const val = h("span", { class: "tp-val" });
+    const btn = h("button", { type: "button", id, class: "tp-btn tp-when", "aria-haspopup": "dialog", "aria-expanded": "false" },
+      h("span", { class: "tp-ico " + (kind === "time" ? "is-time" : "is-date"), "aria-hidden": "true" }), val);
+    const paint = ()=>{
+      const v = native.value;
+      val.textContent = v ? (kind === "time" ? v : tpDateText(v) || v) : (kind === "time" ? "選時間" : "選日期");
+      btn.classList.toggle("is-empty", !v);
+      btn.setAttribute("aria-label", label + "：" + val.textContent);
+    };
+    paint();
+    native.addEventListener("input", paint);
+    native.addEventListener("change", paint);
+    // 同一張卡片裡另一個日期（出發日／回程日）：沒填時從那個月開始，日曆上標出這段期間
+    const pairOf = ()=> [...(btn.closest(".te-card, form") || document).querySelectorAll('input.tp-native[type="date"]')].find((x)=> x !== native && x.value);
+    const openCal = ()=>{
+      const body = h("div", { class: "tp-body" });
+      const pop = h("div", { class: "tp-pop tp-cal", role: "dialog", "aria-label": label }, body);
+      const today = tpIso(new Date());
+      const draw = (focusIso)=>{
+        const f = tpParse(focusIso) || new Date();
+        const y = f.getFullYear(), m = f.getMonth();
+        const sel = native.value, pair = pairOf(), pv = pair ? pair.value : "";
+        const lo = sel && pv ? (sel < pv ? sel : pv) : "", hi = sel && pv ? (sel < pv ? pv : sel) : "";
+        const first = new Date(y, m, 1);
+        const days = [];
+        for(let i = 0; i < 42; i++){
+          const d = new Date(y, m, 1 - first.getDay() + i), iso = tpIso(d);
+          const cls = ["tp-day"];
+          if(d.getMonth() !== m) cls.push("is-out");
+          if(iso === today) cls.push("is-today");
+          if(lo && iso > lo && iso < hi) cls.push("is-range");
+          if(iso === pv) cls.push("is-pair");
+          if(iso === sel) cls.push("is-sel");
+          days.push(h("button", { type: "button", class: cls.join(" "), "data-iso": iso, tabindex: iso === tpIso(f) ? "0" : "-1",
+            "aria-label": tpLong(d) + (iso === today ? "（今天）" : ""), "aria-pressed": iso === sel ? "true" : "false", text: String(d.getDate()) }));
+        }
+        const step = (n)=>{ const d = new Date(y, m + n, 1); draw(tpIso(new Date(d.getFullYear(), d.getMonth(), Math.min(f.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())))); };
+        body.replaceChildren(
+          h("div", { class: "tp-cal-head" },
+            h("button", { type: "button", class: "tp-nav", "aria-label": "上個月", text: "‹", onclick: ()=>{ step(-1); body.querySelector(".tp-nav").focus(); } }),
+            h("p", { class: "tp-cal-t", "aria-live": "polite", text: y + " 年 " + (m + 1) + " 月" }),
+            h("button", { type: "button", class: "tp-nav", "aria-label": "下個月", text: "›", onclick: ()=>{ step(1); body.querySelectorAll(".tp-nav")[1].focus(); } })),
+          h("div", { class: "tp-wk", "aria-hidden": "true" }, [...WEEKDAY].map((w)=> h("span", { text: w }))),
+          h("div", { class: "tp-grid" }, days),
+          h("div", { class: "tp-foot" },
+            h("button", { type: "button", class: "tp-link", text: "清除", onclick: ()=>{ tpSet(native, ""); tpClose(true); } }),
+            h("button", { type: "button", class: "tp-link is-acc", text: "今天", onclick: ()=>{ tpSet(native, today); tpClose(true); } })));
+      };
+      body.addEventListener("click", (e)=>{ const d = e.target.closest(".tp-day"); if(d){ tpSet(native, d.dataset.iso); tpClose(true); } });
+      body.addEventListener("keydown", (e)=>{
+        const d = e.target.closest(".tp-day");
+        if(!d) return;
+        const cur = tpParse(d.dataset.iso);
+        const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        let next = null;
+        if(move) next = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + move);
+        else if(e.key === "PageUp" || e.key === "PageDown"){ const n = e.key === "PageUp" ? -1 : 1; const last = new Date(cur.getFullYear(), cur.getMonth() + n + 1, 0).getDate(); next = new Date(cur.getFullYear(), cur.getMonth() + n, Math.min(cur.getDate(), last)); }
+        else if(e.key === "Home") next = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() - cur.getDay());
+        else if(e.key === "End") next = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 6 - cur.getDay());
+        if(!next) return;
+        e.preventDefault();
+        const iso = tpIso(next);
+        let b = body.querySelector('.tp-day[data-iso="' + iso + '"]:not(.is-out)');
+        if(!b){ draw(iso); b = body.querySelector('.tp-day[data-iso="' + iso + '"]:not(.is-out)'); }
+        body.querySelectorAll(".tp-day").forEach((x)=>{ x.tabIndex = x === b ? 0 : -1; });
+        if(b) b.focus();
+      });
+      const pair = pairOf();
+      draw(native.value || (pair && pair.value) || today);
+      tpShow(btn, pop, label);
+      const first = body.querySelector(".tp-day.is-sel:not(.is-out)") || body.querySelector('.tp-day[tabindex="0"]');
+      if(first) first.focus({ preventScroll: true });
+    };
+    const openTime = ()=>{
+      const m0 = /^(\d\d):(\d\d)/.exec(native.value || "") || [null, "08", "00"];
+      let hh = m0[1], mm = m0[2];
+      const mins = []; for(let i = 0; i < 60; i += 5) mins.push(tpPad(i));
+      if(!mins.includes(mm)){ mins.push(mm); mins.sort(); }
+      const now = h("p", { class: "tp-time-now", "aria-live": "polite" });
+      const col = (title, vals, cur, key)=> h("div", { class: "tp-colwrap" }, h("p", { class: "tp-col-t", text: title }),
+        h("div", { class: "tp-col tp-list", role: "listbox", "aria-label": title, "data-k": key },
+          vals.map((v)=> h("div", { class: "tp-opt", role: "option", tabindex: "-1", "aria-selected": v === cur ? "true" : "false", "data-v": v, text: v }))));
+      const hours = []; for(let i = 0; i < 24; i++) hours.push(tpPad(i));
+      const body = h("div", { class: "tp-body" }, now, h("div", { class: "tp-cols" }, col("時", hours, hh, "h"), col("分", mins, mm, "m")),
+        h("div", { class: "tp-foot" },
+          h("button", { type: "button", class: "tp-link", text: "取消", onclick: ()=> tpClose(true) }),
+          h("button", { type: "button", class: "tp-link is-acc", text: "好了", onclick: ()=>{ tpSet(native, hh + ":" + mm); tpClose(true); } })));
+      const paintNow = ()=>{ now.textContent = hh + ":" + mm; };
+      paintNow();
+      const pick = (el)=>{
+        const list = el.closest(".tp-col");
+        list.querySelectorAll(".tp-opt").forEach((x)=> x.setAttribute("aria-selected", x === el ? "true" : "false"));
+        if(list.dataset.k === "h"){ hh = el.dataset.v; paintNow(); const mc = body.querySelector('.tp-col[data-k="m"] [aria-selected="true"]'); if(mc) mc.focus(); }
+        else { mm = el.dataset.v; tpSet(native, hh + ":" + mm); tpClose(true); }
+      };
+      body.addEventListener("click", (e)=>{ const o = e.target.closest(".tp-opt"); if(o) pick(o); });
+      body.querySelectorAll(".tp-col").forEach((list)=> list.addEventListener("keydown", (e)=>{ if(e.key !== "Tab") tpListKeys(list, pick, e); }));
+      tpShow(btn, h("div", { class: "tp-pop tp-time", role: "dialog", "aria-label": label }, body), label);
+      body.querySelectorAll(".tp-col").forEach((list)=>{ const s = list.querySelector('[aria-selected="true"]'); if(s) list.scrollTop += s.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - s.offsetHeight) / 2; });
+      const hs = body.querySelector('.tp-col[data-k="h"] [aria-selected="true"]');
+      if(hs) hs.focus({ preventScroll: true });
+    };
+    btn.addEventListener("click", ()=>{ if(tpOpen && tpOpen.btn === btn) tpClose(true); else if(kind === "time") openTime(); else openCal(); });
+    btn.addEventListener("keydown", (e)=>{ if(e.key === "ArrowDown"){ e.preventDefault(); btn.click(); } });
+    return h("div", { class: "tp-wrap" }, native, btn);
   }
 
   // 表單分成幾個小區塊（出發、到達、地點…），每塊一個小標，看起來比較有條理
