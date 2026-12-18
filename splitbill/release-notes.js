@@ -7,6 +7,34 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1053",
+    date: "2026-12-18",
+    "zh-Hant": [
+      "編輯舊的支出和還款，也用跟「記一筆」同一個表單；服務費、個人自付和怎麼分都會照原本的帶回來",
+      "只改說明、日期或備註的話，每個人分到的金額維持原樣，不會重新分零頭",
+      "分帳設定頁多了「派派」，一點直接到群組設定裡的派派設定",
+      "拍收據拆單換成跟「記一筆」一樣的樣子：手機從底部滑上來，「下一步」和「立即記帳」固定在最下面",
+      "派派講話時打開視窗，泡泡會先收起來，不再蓋在視窗上面",
+      "幣別頁和首頁拿掉用不到的舊表單，要下載的檔案小了不少"
+    ],
+    ja: [
+      "過去の支出や返済の編集も「記録する」と同じフォームに。サービス料・自分だけの分・分け方は元のまま読み込まれます",
+      "説明・日付・メモだけを変えた場合、各自の金額はそのまま。端数の割り振りも変わりません",
+      "割り勘の設定画面に「パイパイ」を追加。タップするとグループ設定のパイパイ設定へ移動します",
+      "レシート写真の割り勘も「記録する」と同じ見た目に。スマホでは下から開き、「次へ」「記録する」は常に一番下に表示",
+      "パイパイが話している途中で画面を開くと、吹き出しはいったん隠れ、画面の上に重なりません",
+      "通貨ページとホームから使われていない古いフォームを削除。読み込むファイルがかなり小さくなりました"
+    ],
+    en: [
+      "Editing an old expense or repayment now uses the same form as Add. Service charge, items paid by one person and the split come back as they were",
+      "If you only change the description, date or note, everyone's share stays exactly the same",
+      "Splitbill settings has a new Pie row that takes you straight to Pie's settings in group settings",
+      "Splitting a receipt photo now looks like Add: on a phone it slides up from the bottom, and Next and Save stay at the bottom",
+      "If Pie is talking when you open a window, the speech bubble hides instead of covering the window",
+      "Old unused forms are gone from the currency page and home, so there is noticeably less to download"
+    ]
+  },
+  {
     version: "1052",
     date: "2026-12-17",
     "zh-Hant": [

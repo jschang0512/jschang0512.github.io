@@ -799,6 +799,9 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
       if(backBtn) backBtn.classList.toggle("hidden", index === 0);
       const nextBtn = document.getElementById("aiClaimWizardNextBtn");
       if(nextBtn) nextBtn.classList.toggle("hidden", index === labels.length - 1);
+      // 最後一步的「立即記帳」在同一列（固定在視窗最下面）
+      const saveBtn = document.getElementById("aiReceiptDirectSaveBtn");
+      if(saveBtn) saveBtn.classList.toggle("hidden", index !== labels.length - 1);
     }
 
     document.addEventListener("splitbill-lang-changed", ()=>{

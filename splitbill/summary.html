@@ -32,19 +32,19 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=3f4d1f946b">
-<link rel="stylesheet" href="summary.min.css?v=d3dfea2a54">
+<link rel="stylesheet" href="shared.min.css?v=ed831d1670">
+<link rel="stylesheet" href="summary.min.css?v=2118b1b6c8">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=6851aa452f"></script>
+<script src="i18n.min.js?v=f53571c253"></script>
 <script src="currencies.min.js?v=e7ecff89de"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=aded209d8d"></script>
+<script src="version.min.js?v=d99f9ec423"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
 <script src="shared-ui.min.js?v=060da86ff3"></script>
 <script src="paipai.min.js?v=7a609099bd"></script>
-<script src="add-form.min.js?v=e26d86d82e"></script>
+<script src="add-form.min.js?v=1eaa8674cc"></script>
 <script src="home-dash.min.js?v=9056776929"></script>
 <script src="claim.min.js?v=b2e0764764"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
@@ -271,231 +271,6 @@ if("serviceWorker" in navigator){
   </div><!-- /appScreen -->
 </div><!-- /wrap -->
 
-<!-- ⚡ 一鍵快速記帳彈窗 (iOS 原生 Bottom Sheet) -->
-<div id="quickExpenseModal" class="calc-modal sb-bottom-sheet hidden">
-  <div class="calc-card quick-exp-modal-card">
-    <div class="sb-drag-handle"></div>
-    <div class="calc-header">
-      <div class="quick-exp-modal-title">
-        <span class="quick-exp-modal-title-icon"><span class="sb-ico" style="--ico:var(--ico-zap)" aria-hidden="true"></span></span>
-        <span class="quick-exp-modal-title-text" data-i18n="summary.quickExpModalTitle">快速記帳</span>
-      </div>
-      <button type="button" class="calc-close" id="quickExpenseCloseBtn" data-i18n-title="common.close" aria-label="關閉">✕</button>
-    </div>
-
-    <div class="quick-exp-modal-body">
-
-      <div class="form-wizard-progress" id="quickExpWizardProgress">
-        <div class="form-wizard-dots" id="quickExpWizardDots">
-          <span class="form-wizard-dot active" data-step="0"></span>
-          <span class="form-wizard-dot" data-step="1"></span>
-          <span class="form-wizard-dot" data-step="2"></span>
-          <span class="form-wizard-dot" data-step="3"></span>
-        </div>
-        <div class="form-wizard-step-title" id="quickExpWizardStepTitle">步驟 1 / 4・支出內容</div>
-      </div>
-
-      <div class="exp-form-section sec-content">
-        <div class="exp-form-section-head">
-          <span class="exp-form-section-icon"><span class="sb-ico" style="--ico:var(--ico-receipt)" aria-hidden="true"></span></span>
-          <span class="exp-form-section-title" data-i18n="currency.contentSectionTitle">支出內容</span>
-          <button type="button" class="btn-ai-receipt quick-exp-ai-receipt-btn exp-form-section-action" id="quickExpAiReceiptBtn" data-i18n-title="currency.aiReceiptBtnTitle" title="拍照或上傳發票/收據自動辨識品項與拆單" data-i18n="currency.aiReceiptBtn">AI 拆單</button>
-        </div>
-
-        <!-- 幣別智慧推薦與手動切換 -->
-        <div class="quick-field-label-row">
-          <label for="quickExpCurrencySelect" data-i18n="summary.currencyLabel">幣別</label>
-          <span class="quick-cur-auto-badge" id="quickCurAutoBadge" data-i18n="summary.currencyAutoBadge">依時區自動推薦</span>
-        </div>
-        <div class="select-wrap">
-          <select id="quickExpCurrencySelect" class="quick-exp-currency-select"></select>
-        </div>
-
-        <label for="quickExpDesc" data-i18n="currency.itemNameLabel">項目 / 店名</label>
-        <input type="text" id="quickExpDesc" data-i18n-placeholder="currency.itemNamePlaceholder" placeholder="例如 晚餐、淺草雷門 星巴克">
-
-        <!-- 類別下拉式選單 -->
-        <label for="quickExpCategorySelect" data-i18n="currency.categoryLabel">類別 (自動辨識 / 可手動選擇)</label>
-        <div class="select-wrap exp-category-select-wrap">
-          <select id="quickExpCategorySelect" class="exp-category-select">
-            <option value="general" data-i18n="cat.general">一般支出</option>
-            <option value="food" selected data-i18n="cat.food">美食餐飲</option>
-            <option value="drink" data-i18n="cat.drink">飲料甜點</option>
-            <option value="transit" data-i18n="cat.transit">大眾交通</option>
-            <option value="car" data-i18n="cat.car">租車用油</option>
-            <option value="flight" data-i18n="cat.flight">機票航班</option>
-            <option value="hotel" data-i18n="cat.hotel">住宿溫泉</option>
-            <option value="ticket" data-i18n="cat.ticket">門票娛樂</option>
-            <option value="shopping" data-i18n="cat.shopping">購物藥妝</option>
-            <option value="medical" data-i18n="cat.medical">醫療藥品</option>
-            <option value="network" data-i18n="cat.network">網卡通訊</option>
-          </select>
-        </div>
-
-        <!-- 金額 -->
-        <label id="quickExpAmountLabel">支出總金額 (已含稅/免稅)</label>
-        <div class="input-calc-wrap">
-          <input type="number" id="quickExpAmount" data-i18n-placeholder="currency.amountPlaceholder" placeholder="例如 850" min="0" step="1">
-          <button type="button" class="amt-row-calc-btn input-calc-btn" id="quickExpAmountCalcBtn" data-i18n-title="common.calculator" title="小計算機"><span class="sb-ico" style="--ico:var(--ico-calc)" aria-hidden="true"></span></button>
-        </div>
-
-        <!-- 服務費 / 稅：預設「沒有」，大部分時候金額已含稅、不用理它。摘要卡片
-             故意放在收合區塊外面，即使收合起來、只要有填資料就看得到組成 -->
-        <div class="exp-lightweight-container" id="quickTaxContainer">
-          <label class="exp-addon-label" data-i18n="currency.hasTaxLabel">這筆有另外加服務費或稅嗎？</label>
-          <div class="filter-type-toggle">
-            <button type="button" class="split-mode-btn active" id="quickTaxHasNoBtn" data-tax-has="no" data-i18n="currency.taxNo">沒有</button>
-            <button type="button" class="split-mode-btn" id="quickTaxHasYesBtn" data-tax-has="yes" data-i18n="currency.taxYes">有，要另外加</button>
-          </div>
-          <div class="exp-addons-body hidden" id="quickTaxBody">
-            <div class="exp-addons-hint" data-i18n="currency.taxHint">若有餐廳服務費、消費稅或附加稅額，在此填入金額並選擇分配方式。系統會自動計算各成員最終應付金額。</div>
-            <label class="exp-addon-label" id="quickTaxKindLabel" data-i18n="currency.taxKindLabel">加的是？</label>
-            <div class="filter-type-toggle tax-kind" id="quickTaxKind" role="group" aria-labelledby="quickTaxKindLabel">
-              <button type="button" class="split-mode-btn" data-tax-kind="service" aria-pressed="false" data-i18n="currency.taxKindService">服務費</button>
-              <button type="button" class="split-mode-btn" data-tax-kind="tax" aria-pressed="false" data-i18n="currency.taxKindTax">稅</button>
-              <button type="button" class="split-mode-btn" data-tax-kind="both" aria-pressed="false" data-i18n="currency.taxKindBoth">都有</button>
-            </div>
-            <p class="exp-addons-hint tax-kind-hint" data-i18n="currency.taxKindHint">選了明細才會寫對；不選就顯示「稅／服務費」</p>
-            <label class="exp-addon-label" id="quickTaxAmountLabel" for="quickTaxAmount">服務費 / 稅額金額</label>
-            <div class="input-calc-wrap exp-addon-calc-wrap">
-              <input type="number" id="quickTaxAmount" data-i18n-placeholder="summary.taxAmountPlaceholder" placeholder="例如 85" min="0" step="1">
-              <button type="button" class="amt-row-calc-btn input-calc-btn" id="quickTaxCalcBtn" data-i18n-title="common.calculator" title="小計算機"><span class="sb-ico" style="--ico:var(--ico-calc)" aria-hidden="true"></span></button>
-            </div>
-            <label class="exp-tax-label" data-i18n="currency.taxSplitModeLabel">分配方式</label>
-            <div class="ai-tax-split-toggle exp-tax-split-wrap">
-              <button type="button" class="ai-tax-btn active" data-quick-tax-mode="ratio" id="quickTaxRatioBtn" data-i18n="currency.taxRatio">依消費比例</button>
-              <button type="button" class="ai-tax-btn" data-quick-tax-mode="equal" id="quickTaxEqualBtn" data-i18n="currency.taxEqual">全員平分</button>
-            </div>
-          </div>
-          <div class="exp-tax-preview hidden exp-tax-preview-box" id="quickTaxPreview"></div>
-        </div>
-      </div>
-
-      <div class="exp-form-section sec-payer hidden">
-        <div class="exp-form-section-head">
-          <span class="exp-form-section-icon"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></span>
-          <span class="exp-form-section-title" data-i18n="currency.payerSectionTitle">誰付的錢</span>
-        </div>
-
-        <label>
-          <span data-i18n="currency.payerModeLabel">付款方式</span>
-          <span class="split-toggle">
-            <button type="button" class="split-mode-btn active" data-quick-payer-mode="single" data-i18n="currency.payerSingle">單人全付</button>
-            <button type="button" class="split-mode-btn" data-quick-payer-mode="multi" data-i18n="currency.payerMulti">多人付款</button>
-          </span>
-        </label>
-        <select id="quickExpPaidBy"></select>
-        <div class="amt-grid hidden" id="quickExpPayers"></div>
-        <div class="sum-check" id="quickPayerSumCheck"></div>
-      </div>
-
-      <div class="exp-form-section sec-split hidden">
-        <div class="exp-form-section-head">
-          <span class="exp-form-section-icon"><span class="sb-ico" style="--ico:var(--ico-users)" aria-hidden="true"></span></span>
-          <span class="exp-form-section-title" data-i18n="currency.splitSectionTitle">怎麼分攤</span>
-        </div>
-
-        <label>
-          <span data-i18n="currency.splitModeLabel">分攤方式</span>
-          <span class="split-toggle">
-            <button type="button" class="split-mode-btn active" data-quick-mode="equal" data-i18n="common.equalSplit">平均分攤</button>
-            <button type="button" class="split-mode-btn" data-quick-mode="custom" data-i18n="common.customAmount">自訂金額</button>
-            <button type="button" class="split-mode-btn" data-quick-mode="ratio" data-i18n="common.ratioSplit">依比例分攤</button>
-          </span>
-        </label>
-        <div class="checks" id="quickExpParticipants"></div>
-        <button type="button" class="link-btn" id="quickToggleAllParticipants" data-i18n="currency.deselectAll">取消全選</button>
-
-        <div class="exp-ratio-hint hidden" id="quickRatioHint" data-i18n="currency.ratioHint">填每個人的「份數」就好，不用加總到 100（例如房間比例 2:1:1、食量默契 3:2:1），沒填或填 0 代表這個人不參與分攤。</div>
-        <div class="amt-grid hidden" id="quickSharesRatio"></div>
-
-        <!-- 個人自付/額外消費：跟上面「怎麼分攤」的勾選名單是分開的，
-             不會因為那邊勾選誰而跟著變動或消失 -->
-        <div class="exp-lightweight-container" id="quickAddonsContainer">
-          <button type="button" class="exp-lightweight-toggle" id="quickAddonsToggle">
-            <span class="exp-lightweight-toggle-icon" id="quickAddonsCaret">+</span>
-            <span data-i18n="currency.addonsToggle">有人另外加點或自己買了什麼嗎？</span>
-          </button>
-          <div class="exp-addons-body hidden" id="quickAddonsBody">
-            <div class="exp-addons-hint" data-i18n="currency.addonsHint">先設定誰有個人專屬消費（如個人加點、自購用品、私人支出等），系統會自動先扣除這些金額，剩下的部分才由其餘人平分。</div>
-            <div class="exp-addons-tax-warn hidden" id="quickAddonsTaxWarn" data-i18n="currency.addonsTaxWarn">下面請填「未稅」金額——服務費/稅會由系統依你選的方式自動計算。</div>
-            <div class="filter-type-toggle" id="quickAddonModeToggle">
-              <button type="button" class="split-mode-btn exp-addon-mode-btn active" data-addon-mode="custom" data-i18n="currency.addonModeCustom">每人自訂金額</button>
-              <button type="button" class="split-mode-btn exp-addon-mode-btn" data-addon-mode="shared" data-i18n="currency.addonModeShared">新增共同品項</button>
-            </div>
-            <div class="amt-grid" id="quickAddonsList"></div>
-            <div class="exp-shared-addons hidden" id="quickSharedAddonsWrap">
-              <div class="exp-shared-addon-hint" data-i18n="currency.sharedAddonHint">適合「大家一起買、但不是每個人都有份」的情況（例如點了一輪酒，有一兩位不喝）：填入品項總價，再勾選要分攤的人，系統會平分給勾到的人。</div>
-              <div id="quickSharedAddonsList"></div>
-              <button type="button" class="link-btn exp-shared-addon-add" id="quickSharedAddonAddBtn" data-i18n="currency.addSharedAddon">+ 新增共同品項</button>
-            </div>
-            <button type="button" class="link-btn exp-lightweight-clear" id="quickAddonsClearBtn" data-i18n="currency.clearAddons">清除個人自付資料</button>
-          </div>
-          <div class="exp-addons-preview hidden" id="quickAddonsPreview"></div>
-        </div>
-
-        <div class="exp-addons-tax-warn hidden" id="quickSharesTaxWarn" data-i18n="currency.addonsTaxWarn">下面請填「未稅」金額——服務費/稅會由系統依你選的方式自動計算。</div>
-        <div class="amt-grid hidden" id="quickSharesCustom"></div>
-        <div class="sum-check" id="quickShareSumCheck"></div>
-      </div>
-
-      <div class="exp-form-section sec-note hidden">
-        <div class="exp-form-section-head">
-          <span class="exp-form-section-icon"><span class="sb-ico" style="--ico:var(--ico-pencil)" aria-hidden="true"></span></span>
-          <span class="exp-form-section-title" data-i18n="currency.noteDateSectionTitle">備註與日期</span>
-        </div>
-
-        <label data-i18n="common.note">備註（選填）</label>
-        <textarea id="quickExpNote" data-i18n-placeholder="summary.notePlaceholder" placeholder="例如 金額+匯率、備註說明" rows="2" style="resize:vertical;"></textarea>
-
-        <label data-i18n="common.date">日期</label>
-        <input type="date" id="quickExpDate" lang="en-CA">
-      </div>
-
-      <div class="msg" id="quickExpMsg"></div>
-
-      <div class="form-wizard-nav" id="quickExpWizardNav">
-        <button type="button" class="btn secondary form-wizard-back hidden" id="quickExpWizardBackBtn" data-i18n="common.wizardBack">← 上一步</button>
-        <button type="button" class="btn" id="quickExpSubmitBtn" data-i18n="common.wizardNext">下一步</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- 🧮 小計算機（快速記帳表單內各金額欄位共用） -->
-<div class="calc-modal" id="calcModal">
-  <div class="calc-card card">
-    <div class="calc-header">
-      <span class="calc-header-name" id="calcTargetName"></span>
-      <button type="button" class="calc-close" id="calcCloseBtn" data-i18n-title="common.close" aria-label="關閉">✕</button>
-    </div>
-    <div class="calc-display" id="calcDisplay">0</div>
-    <div class="calc-keys">
-      <button type="button" class="calc-key calc-key-op" data-key="C">C</button>
-      <button type="button" class="calc-key calc-key-op" data-key="back">⌫</button>
-      <button type="button" class="calc-key calc-key-paren" data-key="(">(</button>
-      <button type="button" class="calc-key calc-key-paren" data-key=")">)</button>
-      <button type="button" class="calc-key" data-key="7">7</button>
-      <button type="button" class="calc-key" data-key="8">8</button>
-      <button type="button" class="calc-key" data-key="9">9</button>
-      <button type="button" class="calc-key calc-key-op" data-key="/">÷</button>
-      <button type="button" class="calc-key" data-key="4">4</button>
-      <button type="button" class="calc-key" data-key="5">5</button>
-      <button type="button" class="calc-key" data-key="6">6</button>
-      <button type="button" class="calc-key calc-key-op" data-key="*">×</button>
-      <button type="button" class="calc-key" data-key="1">1</button>
-      <button type="button" class="calc-key" data-key="2">2</button>
-      <button type="button" class="calc-key" data-key="3">3</button>
-      <button type="button" class="calc-key calc-key-op" data-key="-">−</button>
-      <button type="button" class="calc-key calc-key-zero" data-key="0">0</button>
-      <button type="button" class="calc-key" data-key=".">.</button>
-      <button type="button" class="calc-key calc-key-op" data-key="+">+</button>
-      <button type="button" class="calc-key calc-key-eq" data-key="=">=</button>
-    </div>
-  </div>
-</div>
-
-
 <div id="memberProfileModal" class="calc-modal sb-bottom-sheet hidden">
   <div class="calc-card member-profile-modal-card">
     <div class="sb-drag-handle"></div>
@@ -513,6 +288,6 @@ if("serviceWorker" in navigator){
 </div>
 
 <script>document.getElementById("appFooter").textContent = "菘. v" + APP_VERSION;</script>
-<script src="summary.min.js?v=f6b88744a5"></script>
+<script src="summary.min.js?v=3f5dc996b6"></script>
 </body>
 </html>

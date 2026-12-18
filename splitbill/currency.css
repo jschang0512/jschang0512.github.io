@@ -1,3 +1,196 @@
+/* ===== 從 shared.css 搬來：只有這一頁會用到的規則（shared.css 只放兩頁以上共用的）。放最前面，順序跟原本一樣排在這頁自己的規則之前 ===== */
+.debt-matrix tr.matrix-row-hover td.matrix-cell:not(.has-debt),
+.debt-matrix td.matrix-col-hover:not(.has-debt){
+  background:color-mix(in srgb, var(--line) 40%, var(--card)) !important;
+}
+:root[data-theme="dark"] .debt-matrix tr.matrix-row-hover td.matrix-cell:not(.has-debt),
+:root[data-theme="dark"] .debt-matrix td.matrix-col-hover:not(.has-debt) {
+  background: color-mix(in srgb, var(--btn-primary) 22%, transparent) !important;
+}
+.archive-step-btn:hover:not(:disabled){
+  border-color:var(--btn-primary);
+  color:var(--btn-primary);
+}
+.debt-expense-list.is-empty,
+.debt-expense-list:has(.debt-empty-state){
+  padding-left:0 !important;
+}
+.debt-expense-list.is-empty::before,
+.debt-expense-list:has(.debt-empty-state)::before{
+  display:none !important;
+}
+.btn-repay-direct:hover{
+  background:var(--btn-primary);
+  box-shadow:var(--sh-3);
+  transform:translateY(-1px);
+}
+.btn-repay-direct:active{
+  transform:scale(.98);
+}
+.btn-twd-settle:hover{
+  background:color-mix(in srgb, var(--btn-primary) 20%, var(--card));
+  border-color:var(--btn-primary);
+  transform:translateY(-1px);
+  box-shadow:var(--sh-2);
+}
+.btn-twd-settle:active{
+  transform:scale(.98);
+}
+.form-wizard-progress{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:14px;
+}
+.form-wizard-dots{
+  display:flex;
+  gap:6px;
+  flex-shrink:0;
+}
+.form-wizard-dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--line);
+  transition:background .18s ease, transform .18s ease;
+}
+.form-wizard-dot.done{
+  background:color-mix(in srgb, var(--btn-primary) 45%, var(--line));
+}
+.form-wizard-step-title{
+  font-size:12px;
+  font-weight:700;
+  color:var(--ink-soft);
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.form-wizard-nav{
+  display:flex;
+  gap:10px;
+  margin-top:16px;
+}
+.form-wizard-nav .form-wizard-back{
+  flex:0 0 auto;
+  padding-left:20px;
+  padding-right:20px;
+}
+@media (max-width: 600px){
+.ai-tax-split-toggle {
+    display: flex !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+.ai-tax-btn {
+    flex: 1 1 0 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    padding: 8px 10px !important;
+    white-space: nowrap !important;
+    text-align: center !important;
+    border-radius: 8px !important;
+  }
+}
+.ai-tax-type-btn:active{
+  transform: scale(0.97);
+}
+.ai-tax-split-toggle{
+  display: flex;
+  gap: 8px;
+}
+.ai-tax-btn{
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--input-bg);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease, filter .15s ease;
+  text-align: center;
+}
+.ai-payer-mode-btn.active{
+  background:var(--btn-primary);
+  color:#FFFFFF;
+  border-color:var(--btn-primary);
+  font-weight:700;
+  box-shadow:var(--sh-2);
+}
+.amt-preset-btn:hover {
+  color: var(--ink);
+  border-color: var(--ink-soft);
+}
+.amt-preset-btn.active {
+  background: color-mix(in srgb, var(--btn-primary) 15%, var(--card));
+  color: var(--btn-primary);
+  border-color: var(--btn-primary);
+  font-weight: 700;
+}
+.multi-chip.active {
+  background: color-mix(in srgb, var(--btn-primary) 16%, var(--card));
+  color: var(--btn-primary) !important;
+  border-color: var(--btn-primary);
+  font-weight: 700;
+  box-shadow: var(--sh-2);
+}
+.exp-cat-food{ background:#FFF4E6; border-color:#FFD8A8; }
+.exp-cat-drink{ background:#FFF9DB; border-color:#FFE066; }
+.exp-cat-transit{ background:#E7F5FF; border-color:#A5D8FF; }
+.exp-cat-car{ background:#E6FCF5; border-color:#96F2D7; }
+.exp-cat-flight{ background:#E3FAFC; border-color:#99E9F2; }
+.exp-cat-hotel{ background:#F3F0FF; border-color:#D0BFFF; }
+.exp-cat-ticket{ background:#FFF3BF; border-color:#FFEC99; }
+.exp-cat-shopping{ background:#FFF0F6; border-color:#FCC2D7; }
+.exp-cat-medical{ background:#FFE3E3; border-color:#FFA8A8; }
+.exp-cat-network{ background:#EBFBEE; border-color:#B2F2BB; }
+.exp-cat-xcur{ background:#EDF2FF; border-color:#BAC8FF; }
+.exp-cat-general{ background:var(--card); border-color:var(--line); }
+:root[data-theme="dark"] .exp-cat-food{ background:rgba(247,103,7,0.18); border-color:rgba(247,103,7,0.35); }
+:root[data-theme="dark"] .exp-cat-drink{ background:rgba(245,159,0,0.18); border-color:rgba(245,159,0,0.35); }
+:root[data-theme="dark"] .exp-cat-transit{ background:rgba(28,126,214,0.18); border-color:rgba(28,126,214,0.35); }
+:root[data-theme="dark"] .exp-cat-car{ background:rgba(12,166,120,0.18); border-color:rgba(12,166,120,0.35); }
+:root[data-theme="dark"] .exp-cat-flight{ background:rgba(16,152,173,0.18); border-color:rgba(16,152,173,0.35); }
+:root[data-theme="dark"] .exp-cat-hotel{ background:rgba(112,72,232,0.18); border-color:rgba(112,72,232,0.35); }
+:root[data-theme="dark"] .exp-cat-ticket{ background:rgba(250,176,5,0.18); border-color:rgba(250,176,5,0.35); }
+:root[data-theme="dark"] .exp-cat-shopping{ background:rgba(230,73,128,0.18); border-color:rgba(230,73,128,0.35); }
+:root[data-theme="dark"] .exp-cat-medical{ background:rgba(250,82,82,0.18); border-color:rgba(250,82,82,0.35); }
+:root[data-theme="dark"] .exp-cat-network{ background:rgba(64,192,87,0.18); border-color:rgba(64,192,87,0.35); }
+:root[data-theme="dark"] .exp-cat-xcur{ background:rgba(92,124,250,0.18); border-color:rgba(92,124,250,0.35); }
+.debt-flow-amount-pill.settled{
+  background:color-mix(in srgb, var(--positive-text) 12%, var(--paper));
+  border-color:color-mix(in srgb, var(--positive-text) 30%, transparent);
+  color:var(--positive-text);
+}
+.donut-scope-tab.active{
+  background:var(--btn-primary);
+  color:#fff;
+  box-shadow:var(--sh-2);
+}
+.exp-cat-stock {
+  background: color-mix(in srgb, var(--positive-text) 12%, var(--card));
+  color: var(--positive-text);
+  border: 1px solid color-mix(in srgb, var(--positive-text) 25%, transparent);
+}
+.exp-cat-stock-sell {
+  background: color-mix(in srgb, #f59e0b 12%, var(--card));
+  color: #d97706;
+  border: 1px solid color-mix(in srgb, #f59e0b 25%, transparent);
+}
+[data-theme="dark"] .exp-cat-stock-sell {
+  color: #fbbf24;
+}
+.ai-receipt-item-card:has(.ai-item-mark.is-uncertain){ box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+@media (max-width: 767px){
+body.has-bottom-nav #currencyAddExpenseFab{ display:none !important; }
+}
+html body #myBalance ~ .recurring-auto-banner:not(:empty){ margin-top:10px; }
+html body[data-cur-tab]:not([data-cur-tab="summary"]) .cur-summary-only{ display:none; }
+html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font-weight:500; }
+/* ===== 搬來的到此為止 ===== */
+
 /* ============================================================
  * 幣別頁（currency.html，含 AI 收據拆單）專用樣式
  * 從 shared.css 搬出來的、只有這一頁會用到的規則（2026-12），其他頁面不用再下載。
@@ -29,7 +222,7 @@
 }
 .exchange-rate-hint:hover{ color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 8%, transparent); }
 .card.card-wide{ padding:18px 12px; }
-.check-pill.sb-bounce{ animation:sbCheckBounce .35s ease; }
+
 
 .recurring-auto-banner{ display:flex; flex-direction:column; gap:8px; }
 .recurring-auto-banner:empty{ display:none; }
@@ -103,68 +296,21 @@
 }
 
 /* History Panel Header & Mode Toggle */
-.history-header-bar{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  margin-bottom:14px;
-  padding-bottom:12px;
-  border-bottom:1px solid var(--line);
-}
+
   /* 「支出/還款紀錄」切換跟「每頁幾筆」兩邊都設了 flex-shrink:0（誰都
      不讓），窄螢幕（例如 Galaxy Fold 5 折疊起來的封面螢幕）擠不下會直接
      溢出、把選單擠到看不到。改成允許換行，擠不下就自動分成兩行。 */
-@media (max-width:600px){
-  .history-header-bar{
-    flex-wrap:wrap;
-    row-gap:8px;
-  }
-}
-.history-type-toggle{
-  display:flex;
-  align-items:center;
-  gap:3px;
-  padding:3px;
-  border-radius:999px;
-  background:rgba(0, 0, 0, 0.06);
-  border:1px solid var(--line);
-  width:100%;
-}
-:root[data-theme="dark"] .history-type-toggle{
-  background:rgba(0, 0, 0, 0.35);
-  border:1px solid rgba(255, 255, 255, 0.1);
-}
-.history-type-toggle .history-type-btn:active{ transform:scale(.96); }
-.history-type-toggle .history-type-btn.active{
-  background:linear-gradient(135deg, var(--logo-grad-a), var(--btn-primary)) !important;
-  color:#FFFFFF !important;
-  box-shadow:var(--sh-2) !important;
-}
 
-.history-pagesize-wrap{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  flex-shrink:0;
-}
-.history-pagesize-label{
-  font-size:13px;
-  font-weight:600;
-  color:var(--ink-soft);
-  white-space:nowrap;
-}
-:root[data-theme="dark"] .history-pagesize-wrap .dd-btn{
-  background:#2D2D32;
-  border:1px solid rgba(255, 255, 255, 0.14);
-  color:#FFFFFF;
-}
 
-.btn.btn-success{
-  background:#2F8F4E !important;
-  color:#FFFFFF !important;
-  animation:sbBtnSuccess .4s ease;
-}
+
+
+
+
+
+
+
+
+
 .icon-btn.notify-shake{ animation:notifyShake .5s ease; }
 .exp-meta-line{ display:block; }
 .exp-xcur-editrate{
@@ -319,37 +465,15 @@
   overflow-y:auto;
   padding-top:14px;
 }
-.edit-banner{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  background:#F5EEF0;
-  border-radius:10px;
-  padding:8px 12px;
-  margin-bottom:14px;
-  font-size:13px;
-  color:var(--btn-primary);
-  font-weight:700;
-}
-:root[data-theme="dark"] .edit-banner{ background:#2A2A2A; }
+
+
 
 /* 編輯支出時才會出現的「改幣別」區塊——記錯幣別是很常見的手滑，之前
    只能整筆刪掉重記，這裡讓使用者編輯模式下直接改，存檔時如果換了幣別
    會提示要不要直接跳去該幣別的頁面看。標籤獨立一行、下拉選單自己一行
    撐滿寬度，不跟文字擠在同一排。 */
-.exp-edit-currency-row{
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-  background:#F5EEF0;
-  border-radius:10px;
-  padding:10px 12px;
-  margin-bottom:14px;
-  font-size:12px;
-  color:var(--btn-primary);
-  font-weight:600;
-}
-:root[data-theme="dark"] .exp-edit-currency-row{ background:#2A2A2A; }
+
+
 /* debt matrix table (明亮模式 - 乾淨典雅灰白資訊標頭) */
 .debt-matrix{
   border-collapse:separate;
@@ -483,7 +607,7 @@
 #matrixDetail.open{ display:block; }
 .summary-hint{ margin-bottom:10px; }
 .export-hint{ text-align:center; margin-top:8px; }
-.repay-hint{ font-size:12px; color:var(--ink-soft); margin:10px 0 0; }
+
 #filterClearBtn{ margin-top:12px; }
 .skeleton-light{
   background:linear-gradient(90deg, rgba(255,255,255,.22) 25%, rgba(255,255,255,.42) 50%, rgba(255,255,255,.22) 75%);
@@ -1385,28 +1509,9 @@
   font-size:18px;
   flex-shrink:0;
 }
-.exp-debt-breakdown-card{
-  background:#F8F7FB;
-  border:1px solid color-mix(in srgb, var(--btn-primary) 15%, transparent);
-  border-radius:16px;
-  padding:14px;
-  margin-bottom:14px;
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-:root[data-theme="dark"] .exp-debt-breakdown-card{
-  background:#1C1C1F;
-  border:1px solid rgba(255, 255, 255, 0.08);
-}
-.exp-debt-breakdown-title{
-  font-size:13px;
-  font-weight:700;
-  color:var(--ink);
-  display:flex;
-  align-items:center;
-  gap:6px;
-}
+
+
+
 .exp-debt-breakdown-content{
   white-space:pre-wrap;
   word-break:break-word;
@@ -1419,151 +1524,29 @@
   padding:10px 12px;
   font-family:inherit;
 }
-.exp-debt-info-card{
-  background:#F8F7FB;
-  border:1px solid color-mix(in srgb, var(--btn-primary) 15%, transparent);
-  border-radius:16px;
-  padding:14px;
-  margin-bottom:14px;
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-:root[data-theme="dark"] .exp-debt-info-card{
-  background:#1C1C1F;
-  border:1px solid rgba(255, 255, 255, 0.08);
-}
-.exp-debt-info-top{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-}
-.exp-debt-info-date{
-  font-size:12px;
-  color:var(--ink-soft);
-}
-.exp-debt-info-total{
-  font-size:16px;
-  font-weight:700;
-  color:var(--btn-primary);
-  font-family:"Noto Sans TC",monospace;
-}
-.exp-debt-info-list{
-  font-size:13px;
-  color:var(--ink);
-  line-height:1.5;
-  border-top:1px dashed var(--line);
-  padding-top:8px;
-  display:flex;
-  flex-direction:column;
-  gap:5px;
-}
-.exp-debt-row-item-wrap{
-  border-bottom: 1px dashed var(--line);
-  padding: 4px 0;
-  display: flex;
-  flex-direction: column;
-}
-.exp-debt-row-item-wrap:last-child{
-  border-bottom: none;
-}
-.exp-debt-row-item{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 3px 0;
-  font-size: 13px;
-}
-.exp-debt-row-name{
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink);
-  font-weight: 700;
-  flex-shrink: 0;
-  white-space: nowrap;
-  min-width: 65px;
-}
-.exp-debt-row-right{
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
+
+
+
+
+
+
+
+
+
+
+
 /* 倒三角算式展開按鈕 */
-.exp-debt-calc-toggle{
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  background: color-mix(in srgb, var(--btn-primary) 12%, var(--paper));
-  border: 1px solid color-mix(in srgb, var(--btn-primary) 24%, transparent);
-  border-radius: 6px;
-  color: var(--btn-primary);
-  font-size: 12px;
-  cursor: pointer;
-  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .18s ease, transform .18s ease, filter .18s ease;
-  user-select: none;
-  flex-shrink: 0;
-  line-height: 1;
-}
-.exp-debt-calc-toggle:hover{
-  background: var(--btn-primary);
-  color: #FFFFFF;
-  border-color: var(--btn-primary);
-  transform: scale(1.06);
-}
-.exp-calc-toggle-icon{
-  line-height: 1;
-}
-.exp-debt-row-item-wrap.is-expanded .exp-calc-toggle-icon{
-  transform: rotate(180deg);
-}
+
+
+
+
 
 /* 展開後的算式列（下一行，靠右對齊） */
-.exp-debt-calc-expand-row{
-  display: none;
-  justify-content: flex-end;
-  padding: 3px 0 5px 0;
-  animation: expandCalcIn .18s ease-out;
-}
-.exp-debt-row-item-wrap.is-expanded .exp-debt-calc-expand-row{
-  display: flex;
-}
-.exp-debt-calc-badge-expanded{
-  display: inline-flex;
-  align-items: center;
-  font-size: 12px;
-  font-family: "Noto Sans TC", monospace;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--btn-primary) 10%, var(--paper));
-  color: var(--btn-primary);
-  border: 1px solid color-mix(in srgb, var(--btn-primary) 22%, transparent);
-  word-break: break-all;
-  white-space: normal;
-  max-width: 100%;
-  box-shadow: var(--sh-1);
-}
-.exp-debt-matrix-section{
-  margin-bottom:14px;
-}
-.exp-debt-matrix-title{
-  font-size:13px;
-  font-weight:700;
-  color:var(--ink);
-  margin-bottom:8px;
-  display:flex;
-  align-items:center;
-  gap:6px;
-}
+
+
+
+
+
 .exp-debt-table-wrap{
   width:100%;
   overflow-x:auto;
@@ -1598,30 +1581,10 @@
 :root[data-theme="dark"] .exp-debt-table-wrap .debt-matrix td{
   border:1px solid rgba(255, 255, 255, 0.1) !important;
 }
-.exp-debt-flows{
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-}
-.exp-debt-flow-card{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:10px 14px;
-  border-radius:16px;
-  background:#F8F7FB;
-  border:1px solid color-mix(in srgb, var(--btn-primary) 15%, transparent);
-  font-size:13px;
-}
-:root[data-theme="dark"] .exp-debt-flow-card{
-  background:#1C1C1F;
-  border:1px solid rgba(255, 255, 255, 0.08);
-}
-.exp-debt-flow-amount{
-  font-weight:700;
-  font-family:"Noto Sans TC",monospace;
-  color:var(--btn-primary);
-}
+
+
+
+
 @media (max-width: 600px) {
   .card.card-wide {
     padding: 14px 10px !important;
@@ -1678,27 +1641,13 @@
   }
 
   /* 12. 服務費/稅額與個人自付折疊卡片在手機上的排版（寬度滿版、按鈕不換行） */
-  #expAddonsContainer,
-  #expTaxContainer {
-    width: 100% !important;
-    box-sizing: border-box !important;
-    padding: 0 !important;
-    margin: 12px 0 !important;
-    background: transparent !important;
-    border: none !important;
-  }
+  
 }
 
 /* ==========================================================================
    AI Receipt OCR & Auto-Claiming Styles
    ========================================================================== */
-.exp-header-row{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  margin-bottom:12px;
-}
+
 .ai-receipt-store-wrap .ai-receipt-store-input {
   flex: 1;
   min-width: 0;
@@ -2978,7 +2927,7 @@
 /* ============================================================
    Semantic Component Styles (currency.html & settings.html)
    ============================================================ */
-.exp-form-title { margin: 0; }
+
 .twd-settle-rate-label { font-weight: 600; font-size: 13px; color: var(--ink); }
 .twd-settle-rate-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; }
 .twd-settle-rate-prefix { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
@@ -3240,20 +3189,7 @@ input#aiExpenseTime {
 /* ============================================================
    視覺升級：分攤人頭像堆疊 (Avatar Stack in History)
    ============================================================ */
-.avatar-stack-more{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:18px;
-  height:18px;
-  border-radius:50%;
-  background:var(--paper-2);
-  border:1.5px solid var(--card);
-  color:var(--ink-soft);
-  font-size:9.5px;
-  font-weight:700;
-  margin-left:-5px;
-}
+
 
 /* ============================================================
    視覺升級：動態金流傳送條 (Dynamic Flow Header in Pair Detail)
@@ -3491,17 +3427,7 @@ input#aiExpenseTime {
 .donut-legend-icon{ font-size:13px; }
 /* 類別是套用「學過」的紀錄（不是內建字庫猜的）時，在標籤旁邊閃一個小
    提示，讓這個功能被感知到，也方便使用者發現猜錯了要改回來。 */
-.category-learned-hint{
-  display:inline-block;
-  margin-left:6px;
-  padding:1px 7px;
-  border-radius:999px;
-  font-size:12px;
-  font-weight:700;
-  background:color-mix(in srgb, var(--btn-primary) 15%, transparent);
-  color:var(--btn-primary);
-  vertical-align:middle;
-}
+
 .ai-category-select-row{
   display: flex;
   align-items: center;
@@ -3812,13 +3738,8 @@ input#aiExpenseTime {
 }
 
 /* Calculator Breakdown Toggle Arrow Smooth Rotation */
-.exp-calc-toggle-icon {
-  display: inline-block;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.is-expanded .exp-calc-toggle-icon {
-  transform: rotate(180deg);
-}
+
+
 
 /* balance callout: a hairline, not a 3px frame */
 html body .my-balance{ border-width:1px; }
@@ -3909,7 +3830,7 @@ html body #chartToggleViewTrend.active > .chart-range-nav{ grid-column:1; grid-r
 html body #chartToggleViewTrend.active > .chart-title-row{ grid-column:2; grid-row:1; margin:0; }
 html body #chartToggleViewTrend.active > #spendChartWrap{ grid-column:1 / -1; margin-top:8px; }
 @media (min-width: 768px){
-  html body #panelExpense > .card, html body #panelRepay > .card{ max-width:680px; margin-inline:auto; }
+  
   html body #panelHistory > .card{ max-width:880px; margin-inline:auto; }
 }
   /* 幣別頁總表兩欄：左圖表、右債務關係表 */
@@ -4083,21 +4004,21 @@ html body .cat-bar-v span{ font-size:11px; color:var(--ink-soft); }
 @media (prefers-reduced-motion: reduce){ html body .cat-bar-track i{ animation:none; } }
 
 /* 記一筆：分攤預覽條（你＝主色，其他人深淺不同的灰） */
-html body .split-prev{ margin-top:12px; padding:10px 12px; border-radius:12px; background:var(--tint); }
-html body .split-prev-head{ display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--ink-soft); margin-bottom:6px; }
-html body .split-prev-bar{ display:flex; gap:2px; height:12px; border-radius:4px; overflow:hidden; }
-html body .split-prev-bar i{ display:block; flex-basis:0; min-width:3px; transition:flex-grow .25s cubic-bezier(.16,1,.3,1); }
-html body .split-prev i.me{ background:var(--btn-primary); }
-html body .split-prev i.s1, html body .split-prev i.s2, html body .split-prev i.s3, html body .split-prev i.s4{ background:var(--ink-soft); }
-html body .split-prev i.s1{ opacity:.62; } html body .split-prev i.s2{ opacity:.44; } html body .split-prev i.s3{ opacity:.3; } html body .split-prev i.s4{ opacity:.2; }
-html body .split-prev-leg{ display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:7px; font-size:12px; color:var(--ink-soft); }
-html body .split-prev-leg span{ display:inline-flex; align-items:center; gap:5px; }
-html body .split-prev-leg i{ width:9px; height:9px; border-radius:2px; }
-html body .split-prev-leg b{ color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
-html body .split-prev-note{ margin:7px 0 0; font-size:13px; color:var(--ink); }
-html body .split-prev-note.pos{ color:var(--positive-text); }
-html body .split-prev-note.neg{ color:var(--negative-text); }
-@media (prefers-reduced-motion: reduce){ html body .split-prev-bar i{ transition:none; } }
+
+
+
+
+
+
+   
+
+
+
+
+
+
+
+
 
 html body .exp-date-group.is-flash{ animation:histFlash 1.2s ease; border-radius:16px; }
 @keyframes histFlash{ 0%,40%{ box-shadow:0 0 0 3px color-mix(in srgb, var(--btn-primary) 45%, transparent); } 100%{ box-shadow:0 0 0 3px transparent; } }
@@ -4119,31 +4040,31 @@ html body .exp-mine.none{ font-weight:400; opacity:.75; }
 @media (prefers-reduced-motion: reduce){ html body .exp-date-group.is-flash{ animation:none; } }
 
 /* 還款預覽：兩個人整體欠款／該收的變化（淺色＝還之前、深色＝還之後） */
-html body .repay-prev{ margin:10px 0 4px; padding:10px 12px; border-radius:12px; background:var(--tint); }
-html body .rp-head{ font-size:12px; color:var(--ink-soft); margin-bottom:6px; }
-html body .rp-row{ display:grid; grid-template-columns:minmax(0,4.5em) minmax(0,1fr); gap:3px 10px; align-items:center; padding:4px 0; }
-html body .rp-name{ font-size:13px; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-html body .rp-track{ position:relative; height:10px; border-radius:6px; background:var(--line); overflow:hidden; }
-html body .rp-track i{ position:absolute; left:0; top:0; bottom:0; border-radius:6px; transition:width .3s cubic-bezier(.16,1,.3,1); }
-html body .rp-before{ opacity:.3; }
-html body .rp-track .neg{ background:var(--negative-text); }
-html body .rp-track .pos{ background:var(--positive-text); }
-html body .rp-track .zero{ background:transparent; }
-html body .rp-pair{ grid-template-columns:minmax(0,1fr); }
-html body .rp-pair .rp-txt{ grid-column:1; font-size:13px; }
-html body .rp-txt{ grid-column:2; font-size:12px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
-html body .rp-txt s{ text-decoration-thickness:1px; opacity:.8; }
-html body .rp-txt b.neg{ color:var(--negative-text); } html body .rp-txt b.pos{ color:var(--positive-text); } html body .rp-txt b.zero{ color:var(--ink); }
-html body .rp-note{ margin:6px 0 0; font-size:13px; color:var(--ink-soft); }
-html body .rp-note.warn{ color:#B35C00; }
-:root[data-theme="dark"] html body .rp-note.warn, :root[data-theme="dark"] .rp-note.warn{ color:#F5C26B; }
-html body .rp-swap{ margin-left:6px; padding:3px 10px; min-height:0; border:1px solid currentColor; border-radius:999px; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
-html body .rp-swap:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
-html body .rp-note.ok{ color:var(--positive-text); }
-@media (prefers-reduced-motion: reduce){ html body .rp-track i{ transition:none; } }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
 
 /* 支出明細：分攤比例條，圓圈圖例＝付錢的人 */
-html body .split-prev-leg span.is-payer i{ box-shadow:0 0 0 1.5px var(--card), 0 0 0 3px var(--btn-primary); border-radius:50%; }
+
 
 /* 類別分頁：星期幾分布 */
 html body .wd-block{ margin-top:16px; }
@@ -4265,20 +4186,20 @@ html body .xg-hint{ margin:4px 0 0; font-size:11px; color:var(--ink-soft); }
 #curAlertSlot:has(.unread-notif-alert) + .recurring-auto-banner{ display:none; }
 
 /* 還款預覽（2026-12 重新設計）：兩人之間一張小表（現在／記了之後），下面一則提示 */
-html body .rp-tbl{ width:100%; border-collapse:collapse; margin:6px 0 2px; font-size:13px; font-variant-numeric:tabular-nums; }
-html body .rp-tbl th, html body .rp-tbl td{ padding:7px 0; text-align:right; border-top:1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-html body .rp-tbl thead th{ padding:0 0 5px; border-top:0; font-size:12px; font-weight:600; color:var(--ink-soft); }
-html body .rp-tbl tbody th{ text-align:left; font-weight:600; color:var(--ink); padding-right:10px; }
-html body .rp-tbl td{ width:5.6em; color:var(--ink-soft); }
-html body .rp-tbl td + td{ width:6.4em; padding-left:8px; color:var(--ink); }
-html body .rp-tbl td.is-chg{ font-weight:800; }
-html body .rp-tbl td.is-chg.neg{ color:var(--negative-text); } html body .rp-tbl td.is-chg.pos{ color:var(--positive-text); } html body .rp-tbl td.is-chg.ok{ color:var(--positive-text); }
-html body .repay-prev .rp-note{ display:flex; align-items:flex-start; gap:7px; margin:8px 0 0; padding:8px 10px; border-radius:10px; font-size:13px; line-height:1.5; background:color-mix(in srgb, var(--card) 70%, transparent); color:var(--ink); }
-html body .repay-prev .rp-note .sb-ico{ flex:none; width:15px; height:15px; margin-top:2px; }
-html body .repay-prev .rp-note.warn{ background:color-mix(in srgb, #F5A524 16%, var(--card)); color:#8A4A00; }
-:root[data-theme="dark"] .repay-prev .rp-note.warn{ background:color-mix(in srgb, #F5A524 14%, var(--card)); color:#F5C26B; }
-html body .repay-prev .rp-note.info .sb-ico{ color:var(--btn-primary); }
-html body .repay-prev .rp-note.ok{ background:color-mix(in srgb, var(--positive-text) 12%, var(--card)); color:var(--positive-text); }
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
 
 /* v1051：匯率搬進綠色卡片，最下面一行「匯率 ¥1 ≈ NT$0.2　看匯率走勢 ›」 */
 html body .my-balance{ flex-wrap:wrap; row-gap:6px; }
@@ -4335,3 +4256,131 @@ html body .rd-row b{ min-width:0; font-weight:600; color:var(--ink); text-align:
 html body #repayDetailModal .rc-acts{ margin-top:12px; }
 html body .rd-acts{ display:flex; gap:8px; margin-top:16px; }
 html body .rd-acts .btn{ flex:1 1 0; width:auto; min-width:0; min-height:44px; margin:0; white-space:nowrap; }
+
+/* =====================================================================
+   v1053：照片拆單跟「記一筆」面板同一個樣子（只改樣子，程式不變）
+   手機從底部滑上來、頂端小橫條；電腦置中 480px。標題列＋×，內容自己捲，
+   「下一步／立即記帳」固定在最下面一列。切換鈕是灰底軌道、選中的白底；
+   成員是膠囊；區塊之間用細線分開，不再一格一格的框。
+   ===================================================================== */
+html body #aiReceiptModal{ align-items:flex-end !important; justify-content:center; padding:0 !important; background:rgba(12, 12, 18, .45); backdrop-filter:none; -webkit-backdrop-filter:none; }
+:root[data-theme="dark"] body #aiReceiptModal{ background:rgba(0, 0, 0, .62); }
+html body #aiReceiptModal > .ai-receipt-modal-card{
+  width:100% !important; max-width:100% !important; margin:0 !important; box-sizing:border-box !important;
+  max-height:min(92dvh, 760px) !important; overflow:hidden !important; padding:0 0 env(safe-area-inset-bottom, 0px) !important;
+  display:flex; flex-direction:column; border:0; border-radius:20px 20px 0 0 !important; background:var(--card); color:var(--ink);
+  box-shadow:var(--sh-3) !important; font-family:var(--font-ui); animation:none !important;
+  transform:translateY(100%); transition:transform .22s cubic-bezier(.7, 0, .84, 0);
+}
+html body #aiReceiptModal.show > .ai-receipt-modal-card{ transform:none; transition:transform .26s cubic-bezier(.16, 1, .3, 1); }
+html body #aiReceiptModal > .ai-receipt-modal-card::before{ content:""; flex:none; width:40px; height:4px; margin:8px auto 4px; border-radius:999px; background:var(--line); }
+@media (min-width: 768px){
+  html body #aiReceiptModal{ align-items:center !important; padding:24px !important; }
+  html body #aiReceiptModal > .ai-receipt-modal-card{ max-width:480px !important; max-height:min(88vh, 820px) !important; border-radius:20px !important; padding-top:8px !important;
+    transform:translateY(16px) scale(.98); opacity:0; transition:transform .2s cubic-bezier(.16, 1, .3, 1), opacity .2s ease; }
+  html body #aiReceiptModal.show > .ai-receipt-modal-card{ transform:none; opacity:1; }
+  html body #aiReceiptModal > .ai-receipt-modal-card::before{ display:none; }
+}
+@media (prefers-reduced-motion: reduce){ html body #aiReceiptModal > .ai-receipt-modal-card{ transition:none !important; } }
+
+/* 標題列 */
+html body #aiReceiptModal .calc-header{ flex:none; display:grid; grid-template-columns:minmax(0, 1fr) 40px; align-items:center; gap:8px !important; margin:0 !important; padding:2px 8px 10px 16px; }
+html body #aiReceiptModal .ai-receipt-modal-title{ min-width:0; font-size:18px !important; font-weight:700; line-height:1.3; color:var(--ink); }
+html body #aiReceiptModal .ai-receipt-modal-icon{ display:none; }
+html body #aiReceiptModal .calc-close{ width:40px !important; height:40px !important; border:0; border-radius:999px; background:none; color:var(--ink-soft); font-size:18px !important; }
+html body #aiReceiptModal .calc-close:hover{ background:var(--line); color:var(--ink); }
+
+/* 內容自己捲，標題列和最下面那列不動 */
+html body #aiReceiptModal .ai-receipt-screen{ flex:1 1 auto; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; padding:4px 16px 16px; }
+html body #aiReceiptModal #aiReceiptClaimScreen:not(.hidden){ display:flex; flex-direction:column; overflow:hidden; padding:0; }
+html body #aiReceiptModal .ai-claim-substep:not(.hidden){ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 16px; }
+
+/* 第幾步：三段細條 */
+html body #aiReceiptModal .form-wizard-progress{ flex:none; display:block; margin:0; padding:0 16px 12px; border:0; background:none; }
+html body #aiReceiptModal .form-wizard-dots{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; margin:0; }
+html body #aiReceiptModal .form-wizard-dot{ width:auto; height:4px; margin:0; border-radius:999px; background:var(--line); transform:none; box-shadow:none; }
+html body #aiReceiptModal .form-wizard-dot:is(.active, .done){ background:var(--btn-primary); }
+html body #aiReceiptModal .form-wizard-step-title{ margin:8px 0 0; font-size:13px; font-weight:600; color:var(--ink-soft); }
+
+/* 最下面一列 */
+html body #aiReceiptModal #aiClaimWizardMsg{ flex:none; margin:0; padding:0 16px; font-size:13px; }
+html body #aiReceiptModal #aiClaimWizardMsg:not(:empty){ padding-top:10px; }
+html body #aiReceiptModal .form-wizard-nav{ flex:none; display:flex; gap:8px; margin:0; padding:10px 16px 14px; border-top:1px solid var(--line); background:var(--card); }
+html body #aiReceiptModal .form-wizard-nav .btn{ flex:1 1 0; width:auto; min-width:0; min-height:50px; margin:0; border-radius:12px; font-size:16px; font-weight:700; box-shadow:none; }
+html body #aiReceiptModal .form-wizard-nav .form-wizard-back{ flex:0 0 auto; padding:0 18px; border:1px solid var(--card-border); background:var(--card); color:var(--ink); }
+html body #aiReceiptModal .form-wizard-nav .hidden{ display:none !important; }
+
+/* 區塊：細線分開，不用框 */
+html body #aiReceiptModal :is(.ai-receipt-store-bar, .ai-receipt-items-container, .ai-receipt-record-panel, .ai-receipt-claim-summary, .ai-breakdown-preview-card){
+  margin:0; padding:14px 0; border:0; border-top:1px solid var(--line); border-radius:0; background:none; box-shadow:none;
+}
+html body #aiReceiptModal .ai-claim-substep > :first-child{ border-top:0; padding-top:2px; }
+html body #aiReceiptModal .ai-section-title{ margin:0 0 10px; padding:0; border:0; font-size:15px; font-weight:700; letter-spacing:0; }
+html body #aiReceiptModal .ai-section-title-text > .sb-ico,
+html body #aiReceiptModal .ai-section-title-text::before{ display:none; }
+html body #aiReceiptModal .ai-section-action-btn{ padding:6px 0; border:0; background:none; color:var(--primary-text); font-size:14px; font-weight:600; }
+html body #aiReceiptModal :is(.ai-tax-label, .ai-payer-label, .ai-meta-label, .ai-price-label){ font-size:13px; font-weight:600; color:var(--ink-soft); }
+
+/* 切換鈕：灰底軌道，選中的白底 */
+html body #aiReceiptModal :is(.ai-tax-type-toggle, .ai-tax-split-toggle, .ai-payer-mode-toggle){
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; margin:0 0 10px; padding:3px; border:0; border-radius:10px;
+  background:color-mix(in srgb, var(--ink) 7%, transparent);
+}
+html body #aiReceiptModal :is(.ai-tax-type-btn, .ai-tax-btn, .ai-payer-mode-btn){
+  min-height:34px; margin:0; padding:0 4px; border:0; border-radius:8px; background:none; color:var(--ink-soft); font-size:13px; font-weight:600; box-shadow:none;
+}
+html body #aiReceiptModal :is(.ai-tax-type-btn, .ai-tax-btn, .ai-payer-mode-btn).active{ background:var(--card); color:var(--ink); box-shadow:var(--sh-1); }
+
+/* 輸入框 */
+html body #aiReceiptModal :is(.ai-receipt-store-input, .ai-receipt-item-name, .ai-input-custom, .ai-receipt-item-qty){
+  border:1px solid var(--card-border); border-radius:10px; background:var(--input-bg); color:var(--ink); box-shadow:none;
+}
+html body #aiReceiptModal :is(.ai-receipt-store-input, .ai-input-custom){ min-height:44px; padding:0 12px; font-size:16px; font-weight:600; }
+html body #aiReceiptModal .ai-receipt-price-wrap{ min-height:38px; border:1px solid var(--card-border); border-radius:10px; background:var(--input-bg); box-shadow:none; }
+html body #aiReceiptModal .ai-receipt-price-wrap:focus-within,
+html body #aiReceiptModal :is(.ai-receipt-store-input, .ai-receipt-item-name, .ai-input-custom, .ai-receipt-item-qty):focus{ border-color:var(--btn-primary); }
+html body #aiReceiptModal .ai-receipt-cur-prefix{ font-size:12px; font-weight:600; color:var(--ink-soft); }
+
+/* 認領進度：一條細線就好 */
+html body #aiReceiptModal .ai-claim-progress-box{ margin:0 0 12px; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
+
+/* 品項卡 */
+html body #aiReceiptModal .ai-receipt-item-card{ padding:12px; border:1px solid var(--card-border); border-radius:12px; background:var(--card); box-shadow:none; }
+html body #aiReceiptModal .ai-receipt-item-card.is-claimed{ border-color:var(--card-border); }
+html body #aiReceiptModal .ai-receipt-item-card.is-unclaimed{ border-color:color-mix(in srgb, var(--negative-text) 45%, var(--card-border)); }
+html body #aiReceiptModal .ai-item-tag-num{ border-radius:6px; font-family:var(--font-ui); font-weight:700; }
+html body #aiReceiptModal .ai-card-float-badge{ box-shadow:none; }
+html body #aiReceiptModal .ai-receipt-item-del{ width:28px !important; height:28px !important; min-width:28px !important; min-height:28px !important; border:0 !important; background:none !important; color:var(--ink-soft); font-size:14px; }
+
+/* 成員：膠囊（跟「記一筆」的誰付、怎麼分一樣） */
+html body #aiReceiptModal .ai-avatar-bubble{
+  display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 4px; border:1px solid var(--card-border); border-radius:999px;
+  background:var(--card); color:var(--ink); box-shadow:none;
+}
+html body #aiReceiptModal .ai-avatar-bubble.active{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 12%, var(--card)); }
+html body #aiReceiptModal .ai-bubble-name{ font-size:14px; font-weight:600; color:var(--ink); }
+html body #aiReceiptModal .ai-avatar-bubble.active .ai-bubble-name{ color:var(--primary-text); font-weight:600; }
+html body #aiReceiptModal .ai-bubble-avatar{ width:26px; height:26px; border:0; }
+html body #aiReceiptModal .ai-avatar-bubble:not(.active) .ai-bubble-avatar{ opacity:.55; filter:grayscale(.6); }
+html body #aiReceiptModal .ai-avatar-bubble.active .ai-bubble-check-badge{ border-color:var(--card); }
+html body #aiReceiptModal :is(.ai-bubble-all-btn, .ai-qty-mode-toggle){
+  height:auto !important; min-height:32px !important; padding:0 12px !important; border:1px solid var(--card-border) !important; border-radius:999px !important;
+  background:var(--card) !important; color:var(--ink) !important; font-size:13px !important; font-weight:600 !important; line-height:1.2 !important; box-shadow:none !important;
+}
+html body #aiReceiptModal .ai-bubble-all-btn.active{ border-color:var(--btn-primary) !important; background:color-mix(in srgb, var(--btn-primary) 12%, var(--card)) !important; color:var(--primary-text) !important; }
+
+/* 第 3 步 */
+html body #aiReceiptModal .ai-receipt-member-badge{ min-height:44px; padding:8px 12px; border:1px solid var(--card-border); border-radius:12px; background:var(--card); font-size:14px; }
+html body #aiReceiptModal .ai-receipt-actions{ display:flex; justify-content:center; margin:6px 0 0; padding:0; border:0; background:none; position:static; box-shadow:none; }
+html body #aiReceiptModal .ai-receipt-retake-btn{ flex:none; width:auto; min-height:40px; padding:0 12px; border:0; background:none; color:var(--primary-text); font-size:14px; font-weight:600; box-shadow:none; }
+html body #aiReceiptModal .ai-receipt-keep-image-row{ font-size:13px; color:var(--ink-soft); }
+
+/* 選照片 */
+html body #aiReceiptModal .ai-receipt-dropzone{ margin:4px 0 0; padding:24px 16px 16px; border:1.5px dashed var(--card-border); border-radius:16px; background:color-mix(in srgb, var(--ink) 3%, var(--card)); }
+html body #aiReceiptModal .ai-receipt-drop-icon{ display:grid; place-items:center; width:56px; height:56px; margin:0 auto 10px; border-radius:999px; background:color-mix(in srgb, var(--btn-primary) 12%, var(--card)); color:var(--primary-text); font-size:24px; }
+html body #aiReceiptModal .ai-receipt-drop-text{ font-size:16px; }
+html body #aiReceiptModal .ai-receipt-drop-subtext{ font-size:13px; line-height:1.5; color:var(--ink-soft); }
+html body #aiReceiptModal .ai-source-buttons-row{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:16px; }
+html body #aiReceiptModal .ai-source-btn{ width:auto; min-height:50px; margin:0; border-radius:12px; font-size:15px; font-weight:700; box-shadow:none; }
+html body #aiReceiptModal .ai-source-btn.secondary{ border:1px solid var(--card-border); background:var(--card); color:var(--ink); }
+html body #aiReceiptModal .ai-crop-confirm-btn{ min-height:50px; border-radius:12px; font-size:16px; font-weight:700; }

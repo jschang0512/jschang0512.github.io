@@ -37,19 +37,19 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=3f4d1f946b">
-<link rel="stylesheet" href="settings.min.css?v=e7acdef319">
+<link rel="stylesheet" href="shared.min.css?v=ed831d1670">
+<link rel="stylesheet" href="settings.min.css?v=e670cafc65">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=6851aa452f"></script>
+<script src="i18n.min.js?v=f53571c253"></script>
 <script src="currencies.min.js?v=e7ecff89de"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=aded209d8d"></script>
+<script src="version.min.js?v=d99f9ec423"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
 <script src="shared-ui.min.js?v=060da86ff3"></script>
 <script src="paipai.min.js?v=7a609099bd"></script>
-<script src="add-form.min.js?v=e26d86d82e"></script>
+<script src="add-form.min.js?v=1eaa8674cc"></script>
 <script src="pai-photos.min.js?v=61ecf94844"></script>
 <script src="claim.min.js?v=b2e0764764"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
@@ -165,6 +165,15 @@ if("serviceWorker" in navigator){
           </span>
           <span class="sbs-ctl"></span>
         </a>
+        <!-- 派派的設定（提醒、樣子、圖鑑）在群組設定的「一般」；這裡留一個直接過去的入口 -->
+        <a class="sbs-row sbs-nav" href="/group/settings.html?tab=general#paiSec" id="paiSettingsLink">
+          <span class="sbs-ico sb-nag-setting-icon" id="paiSettingsLinkIcon" aria-hidden="true"></span>
+          <span class="sbs-body">
+            <span class="sbs-title" data-i18n="settings.paiLinkTitle">派派</span>
+            <span class="sbs-hint" data-i18n="settings.paiLinkHint">提醒、樣子、圖鑑和衣櫃（在群組設定的「一般」）</span>
+          </span>
+          <span class="sbs-ctl"></span>
+        </a>
       </div>
     </div>
     <div id="settingsRoot"></div>
@@ -176,10 +185,14 @@ if("serviceWorker" in navigator){
 
 
 <script>window.SB_SETTINGS_PAGE = { tabs: ["prefs"] };</script>
-<script src="settings-ui.min.js?v=87d4eb82f1"></script>
-<script src="settings.min.js?v=2c9dba113d"></script>
+<script src="settings-ui.min.js?v=65a940e516"></script>
+<script src="settings.min.js?v=eafee8f8e1"></script>
 <script>
 document.getElementById("appFooter").textContent = "菘. v" + APP_VERSION;
+(function(){
+  const ico = document.getElementById("paiSettingsLinkIcon");
+  if(ico && typeof sbPieMascotSVG === "function") ico.innerHTML = sbPieMascotSVG(0, "smile", true);
+})();
 </script>
 </body>
 </html>

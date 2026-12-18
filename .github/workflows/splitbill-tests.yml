@@ -1,5 +1,6 @@
 # Splitbill tests: ledger (split, per-expense debts, who-owes-whom timeline, per-currency pair balance)
 # and pie photo sync (pai-photos.js against an in-memory storage).
+# Also checks the shared type sizes, corners and shadows (style-scale-test), which cover the trip editor CSS too.
 # Pure calculation, no browser or network. Same commands locally: node splitbill/tests/ledger-test.mjs, node splitbill/tests/pai-sync-test.mjs
 name: Splitbill tests
 
@@ -11,6 +12,7 @@ on:
       - "splitbill/*.css"
       - "splitbill/*.html"
       - "group/**"
+      - "trip/**/*.css"
       - "splitbill/tests/**"
       - ".github/workflows/splitbill-tests.yml"
   pull_request:
@@ -19,6 +21,7 @@ on:
       - "splitbill/*.css"
       - "splitbill/*.html"
       - "group/**"
+      - "trip/**/*.css"
       - "splitbill/tests/**"
   workflow_dispatch:
 

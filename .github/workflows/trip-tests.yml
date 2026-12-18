@@ -1,3 +1,4 @@
+# Also drives a few group and Splitbill pages (polls, holiday header, editing an old expense or repayment).
 # Opens every day of each trip schedule page on a phone and a computer after a push that touches the trip pages,
 # and fails (GitHub emails the owner) on script errors, a day that does not show on its own, a page that scrolls
 # sideways, or a day summary that does not add up. It does not hold back the site: GitHub Pages publishes regardless.
@@ -9,10 +10,9 @@ on:
     paths:
       - "trip/**"
       - "group/**"
-      - "splitbill/auth.js"
-      - "splitbill/settings*.js"
-      - "splitbill/settings.html"
-      - "splitbill/index.html"
+      - "splitbill/*.js"
+      - "splitbill/*.css"
+      - "splitbill/*.html"
       - ".github/scripts/trip-test.mjs"
       - ".github/workflows/trip-tests.yml"
   workflow_dispatch:

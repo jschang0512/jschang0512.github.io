@@ -404,7 +404,7 @@ html[data-theme="dark"] .te-row.seg-head::before { background: color-mix(in srgb
 .tp-pop {
   position: fixed; z-index: 41; box-sizing: border-box; max-height: min(320px, 60vh); overflow-y: auto; overscroll-behavior: contain;
   padding: 6px; background: var(--m-card); color: var(--m-ink);
-  border: 1px solid var(--m-line); border-radius: 14px; box-shadow: var(--m-pop);
+  border: 1px solid var(--m-line); border-radius: var(--m-r); box-shadow: var(--m-pop);
   animation: tpIn .16s var(--m-ease);
 }
 .tp-pop.is-sheet {
@@ -434,7 +434,7 @@ html[data-theme="dark"] .te-row.seg-head::before { background: color-mix(in srgb
 .tp-cal.is-sheet, .tp-time.is-sheet { width: auto; }
 .tp-cal-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; margin-bottom: 4px; }
 .tp-cal-t { margin: 0; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tp-nav { width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--m-ink); font-size: 22px; line-height: 1; cursor: pointer; outline: 2px solid transparent; }
+.tp-nav { width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--m-ink); font-size: 24px; line-height: 1; cursor: pointer; outline: 2px solid transparent; }
 .tp-nav:hover { background: var(--m-fill); }
 .tp-nav:focus-visible { outline-color: var(--m-acc); }
 .tp-wk, .tp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }

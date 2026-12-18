@@ -155,6 +155,10 @@ if(backBtn){
   if(requestedTab && SETTINGS_TAB_IDS[requestedTab] && SETTINGS_PAGE.tabs.includes(requestedTab)){
     switchSettingsTab(requestedTab);
   }
+  // 從分帳設定頁的「派派」過來（#paiSec）：分頁切好之後捲到派派那一段
+  if(location.hash === "#paiSec"){
+    setTimeout(()=>{ const sec = document.getElementById("paiSec"); if(sec && sec.offsetParent) sec.scrollIntoView({ block: "start" }); }, 250);
+  }
 
   // ---------- 幣別偏好 ----------
   function updateCurrencyToggleSummary(){

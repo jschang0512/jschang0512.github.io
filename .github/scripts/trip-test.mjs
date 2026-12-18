@@ -2097,6 +2097,67 @@ await test('copy a trip: new dates, same plans; old flights, tickets and contact
   } finally { await p.context().close(); }
 });
 
+await test('Splitbill: an old expense and repayment open in the same Add form; changing only the words keeps the split', async () => {
+  // shares that no equal/ratio split could give: they must come back exactly as they were unless the money changes
+  const ex = { id: 'x1', group_id: 'g1', amount: 900, description: '晚餐', note: '續攤', expense_date: dayAhead(-1), created_at: dayAhead(-1) + 'T12:00:00Z', created_by: 'm1', currency: 'TWD', category: 'food',
+    payers: [{ member_id: 'm1', amount: 900 }], shares: [{ member_id: 'm1', amount: 100 }, { member_id: 'm2', amount: 300 }, { member_id: 'm3', amount: 500 }] };
+  const even = Object.assign({}, ex, { id: 'x2', description: '計程車', note: null, category: 'transport', shares: ['m1', 'm2', 'm3'].map((m) => ({ member_id: m, amount: 300 })) });
+  const rp = { id: 'r1', group_id: 'g1', from_member: 'm2', to_member: 'm1', amount: 500, note: null, payment_date: dayAhead(-1), created_at: dayAhead(-1) + 'T13:00:00Z', created_by: 'm1', currency: 'TWD', confirm_status: 'confirmed' };
+  const run = async (mobile, act) => {
+    const server = pollServer(), writes = [];
+    const table = (name, rows) => (u, body) => { if (body) { writes.push({ t: name, q: u.search, body }); return []; } const c = u.searchParams.get('currency'); return c && c !== 'eq.TWD' ? [] : rows; };
+    server.rest = { expenses: table('expenses', [ex, even]), repayments: table('repayments', [rp]), notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], category_learning: () => [], receipts: () => [] };
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, server, { signedIn: true });
+    try {
+      // the tabs work once the page has signed in and loaded; keep pressing 紀錄 until it opens
+      await p.waitForFunction(() => { const t = document.querySelector('.app-tab[data-tab="history"]'); if (window.memberRows) t.click(); return t.classList.contains('active'); }, null, { timeout: 15000, polling: 300 });
+      await p.waitForSelector('#expenseHistory .exp-item[data-id="x1"]', { timeout: 15000 });
+      await act(p, writes);
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  };
+  const form = (p) => p.evaluate(() => { const r = document.querySelector('.af-backdrop.open'); return r && { title: r.querySelector('.af-title').textContent.trim(), tabs: !!r.querySelector('.af-seg'),
+    amt: (r.querySelector('.af-amt-in') || {}).value, desc: (r.querySelector('.af-desc') || {}).value, go: r.querySelector('.af-go').textContent.trim(),
+    from: (r.querySelector('[data-k="rFrom"]') || {}).value, to: (r.querySelector('[data-k="rTo"]') || {}).value, rAmt: (r.querySelector('[data-k="rAmt"]') || {}).value }; });
+  const openExpense = async (p, id) => { await p.click('#expenseHistory .exp-item[data-id="' + id + '"]'); await p.click('#expDebtModalEditBtn'); await p.waitForSelector('.af-backdrop.open .af-desc', { timeout: 8000 }); await p.waitForTimeout(300); };
+
+  // 1) only the name changes: the same payers and the same uneven shares go back, to the same row
+  await run(true, async (p, writes) => {
+    await openExpense(p, 'x1');
+    const f = await form(p);
+    ok(f && f.title === '編輯支出' && !f.tabs && f.amt === '900' && f.desc === '晚餐' && f.go === '儲存修改', 'the form: ' + JSON.stringify(f));
+    await p.fill('.af-desc', '宵夜'); await p.click('.af-go');
+    await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+    const w = writes.filter((x) => x.t === 'expenses');
+    ok(w.length === 1 && /id=eq\.x1/.test(w[0].q) && w[0].body.description === '宵夜' && w[0].body.amount === 900 && w[0].body.note === '續攤', 'saved: ' + JSON.stringify(w));
+    ok(w.length && JSON.stringify(w[0].body.shares) === JSON.stringify(ex.shares) && JSON.stringify(w[0].body.payers) === JSON.stringify(ex.payers), 'the split changed: ' + JSON.stringify(w[0] && w[0].body.shares));
+  });
+  // 2) an even split whose amount changes: the split is worked out again and adds up to the new amount
+  //    (an uneven split that was typed in by hand asks for the new amounts instead)
+  await run(true, async (p, writes) => {
+    await openExpense(p, 'x2');
+    await p.fill('.af-amt-in', '1200'); await p.click('.af-go');
+    await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+    const w = writes.filter((x) => x.t === 'expenses'), b = w[0] && w[0].body;
+    ok(b && /id=eq\.x2/.test(w[0].q) && b.amount === 1200 && b.shares.length === 3 && b.shares.every((x) => x.amount === 400) && b.payers[0].amount === 1200, 'saved: ' + JSON.stringify(b));
+  });
+  // 3) a repayment, on a computer: from, to and amount come back; saving updates that row
+  await run(false, async (p, writes) => {
+    await p.click('.hist-kind-btn[data-kind="repay"]');
+    await p.click('#expenseHistory .exp-item[data-rid]');
+    await p.waitForSelector('#repayDetailModal .rd-acts button');
+    const btns = await p.$$('#repayDetailModal .rd-acts button');
+    for (const b of btns) if ((await b.textContent()).includes('編輯')) { await b.click(); break; }
+    await p.waitForSelector('.af-backdrop.open [data-k="rAmt"]', { timeout: 8000 }); await p.waitForTimeout(300);
+    const f = await form(p);
+    ok(f && f.title === '編輯還款' && !f.tabs && f.from === 'm2' && f.to === 'm1' && f.rAmt === '500', 'the form: ' + JSON.stringify(f));
+    await p.fill('[data-k="rAmt"]', '650'); await p.click('.af-go');
+    await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+    const w = writes.filter((x) => x.t === 'repayments');
+    ok(w.length === 1 && /id=eq\.r1/.test(w[0].q) && w[0].body.amount === 650 && w[0].body.from_member === 'm2' && w[0].body.to_member === 'm1', 'saved: ' + JSON.stringify(w));
+  });
+});
+
 await browser.close();
 console.log(failed ? `${failed} trip test(s) failed.` : 'All trip tests passed.');
 process.exit(failed ? 1 : 0);

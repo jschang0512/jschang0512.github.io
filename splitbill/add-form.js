@@ -13,8 +13,12 @@
 // 平分時多出來的零頭是隨機給的，所以「每人要付」算好一次就記住，存的就是畫面上那份。
 //
 // 用法：sbAddForm.open({ mode: "expense" | "repay", currency, repay: { from, to, amount, note } })
-// 存好之後發出 document 事件 "sb-record-saved"（detail: { kind, currency, record }），各頁自己重抓。
-// 編輯舊的紀錄還是用幣別頁原本的表單。
+// 編輯舊的紀錄（v1053）也用這個面板：
+//   open({ currency, edit: { record, title, note, meta, cat, lockCurrency } })   支出
+//   open({ currency, mode: "repay", editRepay: { record, lockCurrency } })       還款
+// 編輯時從每人份額的算式（「平分300+自付200+服務費50」…）把服務費、個人自付、怎麼分還原回來；
+// 會影響分攤的東西都沒動的話，存回去的就是原本那份 payers／shares（零頭不會換人）。
+// 存好之後發出 document 事件 "sb-record-saved"（detail: { kind, currency, record, edited }），各頁自己重抓。
 // ============================================================
 (function(){
   "use strict";
@@ -124,6 +128,7 @@
       own: [], note: "",
       panel: null, extra: false,
       rFrom: me, rTo: null, rAmt: "", rDate: today(), rNote: "", rSug: null, rSugCur: null,
+      edit: null, editRepay: null, orig: null, lockCur: false, catTouched: false,
       busy: false, dirty: false
     };
   }
@@ -188,8 +193,14 @@
     return out;
   }
   // 回傳 { tt, payers, shares, error }；shares 在輸入沒變的情況下沿用上一次的結果
+  // 編輯時用來比對「影響分攤的東西有沒有動過」
+  function editKey(){
+    const tt = totals();
+    return JSON.stringify([st.splitMode, tt, payersOf(tt), st.parts ? orderedParts() : [], ownAddons(), st.custom, st.ratio, st.feeSplit, st.fee, st.feePct, st.feeOwn, st.cur]);
+  }
   function compute(){
     const tt = totals();
+    if(st.orig && editKey() === st.orig.key) return { tt, payers: st.orig.payers, shares: st.orig.shares, error: "" };
     const payers = payersOf(tt);
     const res = { tt, payers, shares: null, error: "" };
     if(tt.bad || !(tt.total > 0)){ res.error = t("af.errAmount"); return res; }
@@ -271,15 +282,16 @@
   function shell(){
     const el = document.createElement("div");
     el.className = "af-backdrop";
+    const editing = !!(st.edit || st.editRepay);
     el.innerHTML = `
       <section class="af-sheet" role="dialog" aria-modal="true" aria-labelledby="afTitle">
         <div class="af-handle" aria-hidden="true"></div>
         <div class="af-top">
-          <h2 class="af-title" id="afTitle">${esc(t("af.title"))}</h2>
-          <div class="af-seg" role="tablist" aria-label="${esc(t("af.title"))}">
+          <h2 class="af-title" id="afTitle">${esc(editing ? t(st.edit ? "af.editExpense" : "af.editRepay") : t("af.title"))}</h2>
+          ${editing ? "" : `<div class="af-seg" role="tablist" aria-label="${esc(t("af.title"))}">
             <button type="button" role="tab" data-mode="expense">${esc(t("af.expense"))}</button>
             <button type="button" role="tab" data-mode="repay">${esc(t("af.repay"))}</button>
-          </div>
+          </div>`}
           <button type="button" class="af-close" aria-label="${esc(t("common.close"))}">${ICO.x}</button>
         </div>
         <div class="af-body"></div>
@@ -288,11 +300,12 @@
           <button type="button" class="af-go"></button>
         </div>
       </section>`;
+    if(editing) el.querySelector(".af-sheet").classList.add("is-edit");
     return el;
   }
 
   function curChip(){
-    return `<button type="button" class="af-cur" aria-haspopup="listbox" aria-label="${esc(t("af.curTitle"))}: ${esc(curMeta(st.cur).label)}"><span>${esc(curMeta(st.cur).symbol)}</span><b>${esc(st.cur)}</b>${ICO.caret}</button>`;
+    return `<button type="button" class="af-cur" ${st.lockCur ? "disabled" : ""} aria-haspopup="listbox" aria-label="${esc(t("af.curTitle"))}: ${esc(curMeta(st.cur).label)}"><span>${esc(curMeta(st.cur).symbol)}</span><b>${esc(st.cur)}</b>${ICO.caret}</button>`;
   }
   function amountRow(key, aria){
     return `<div class="af-amt">
@@ -319,7 +332,7 @@
       ${st.extra ? "" : (moreSummary() ? `<button type="button" class="af-sum"><span>${esc(moreSummary())}</span><em>${esc(t("af.edit"))} ›</em></button>` : "")}
       <div class="af-more-row">
         <button type="button" class="af-more" aria-expanded="${st.extra}">${st.extra ? "－ " + esc(t("af.less")) : "＋ " + esc(t("af.more"))}</button>
-        <button type="button" class="af-cam">${ICO.cam}<span>${esc(t("af.camera"))}</span></button>
+        ${st.edit ? "" : `<button type="button" class="af-cam">${ICO.cam}<span>${esc(t("af.camera"))}</span></button>`}
       </div>
       ${st.extra ? renderExtra() : ""}`;
   }
@@ -421,8 +434,7 @@
           return `<button type="button" class="${on ? "on" : ""}" data-sug="${i}" aria-pressed="${on}">${esc(t("af.sugLine", { from: nameOrYou(x.from), to: nameOrYou(x.to) }))} <b>${esc(money(x.amt, st.cur))}</b></button>`;
         }).join("")}</div>`;
     return `
-      <p class="af-label">${esc(t("af.suggest"))}</p>
-      ${chips}
+      ${st.editRepay ? "" : `<p class="af-label">${esc(t("af.suggest"))}</p>${chips}`}
       <div class="af-ft">
         <div class="af-sel"><small id="afFromLbl">${esc(t("af.from"))}</small><select data-k="rFrom" aria-labelledby="afFromLbl">${opts(st.rFrom)}</select></div>
         <span class="af-ft-arrow" aria-hidden="true">${ICO.arrow}</span>
@@ -454,13 +466,13 @@
     if(st.mode === "repay"){
       const p = parseAmt(st.rAmt);
       root.querySelector(".af-amt-hint").textContent = twdHint(p.v) || (p.expr && p.v > 0 ? "＝ " + money(roundTo(p.v, st.cur), st.cur) : "");
-      go.textContent = p.v > 0 ? t("af.saveRepay", { amount: money(roundTo(p.v, st.cur), st.cur) }) : t("af.saveRepayEmpty");
+      go.textContent = st.editRepay ? t("af.saveEdit") : p.v > 0 ? t("af.saveRepay", { amount: money(roundTo(p.v, st.cur), st.cur) }) : t("af.saveRepayEmpty");
       return;
     }
     const r = compute();
     const hint = root.querySelector(".af-amt-hint");
     if(hint) hint.textContent = (r.tt.amtExpr && r.tt.total > 0 ? "＝ " + money(r.tt.total, st.cur) + "  " : "") + (twdHint(r.tt.total) || (r.tt.total > 0 ? "" : t("af.receiptTotal")));
-    go.textContent = r.tt.total > 0 ? t("af.save", { amount: money(r.tt.total, st.cur) }) : t("af.saveEmpty");
+    go.textContent = st.edit ? t("af.saveEdit") : r.tt.total > 0 ? t("af.save", { amount: money(r.tt.total, st.cur) }) : t("af.saveEmpty");
     const chips = root.querySelectorAll(".af-chip b");
     if(chips[0]) chips[0].textContent = payerChip();
     if(chips[1]) chips[1].textContent = splitChip();
@@ -596,7 +608,7 @@
   }
   function onChange(e){
     const el = e.target;
-    if(el.matches(".af-date")){ if(el.value){ st.date = el.value; st.panel = null; render(); } return; }
+    if(el.matches(".af-date")){ if(el.value){ st.date = el.value; st.dirty = true; st.panel = null; render(); } return; }
     if(el.dataset.k === "rFrom" || el.dataset.k === "rTo" || el.dataset.k === "rDate"){ st[el.dataset.k] = el.value; st.dirty = true; if(el.dataset.k !== "rDate") render(); }
   }
   function updateCatChip(){
@@ -611,6 +623,7 @@
     const b = e.target.closest("button");
     if(!b) return;
     if(b.matches(".af-cur")){
+      if(st.lockCur) return;
       const codes = shownCodes(); if(!codes.includes(st.cur)) codes.unshift(st.cur);
       popover(b, codes.map(code => ({ v: code, on: code === st.cur, html: `<span class="af-pop-flag">${typeof currencyFlagImgHTML === "function" ? currencyFlagImgHTML(code) : ""}</span><span>${esc(curMeta(code).label)}</span><small>${esc(code)}</small>` })), v => {
         st.cur = v; st.dirty = true; sharesCache.key = "";
@@ -619,18 +632,18 @@
       return;
     }
     if(b.matches(".af-cat")){
-      popover(b, CAT_ORDER.map(k => { const cm = (window.CATEGORY_MAP || {})[k] || {}; return { v: k, on: k === st.cat, html: `<span class="af-pop-ico" style="--cat:${esc(cm.color || "#868E96")}">${cm.icon || ""}</span><span>${esc(cm.name || k)}</span>` }; }), v => { st.cat = v; st.catManual = true; st.dirty = true; updateCatChip(); });
+      popover(b, CAT_ORDER.map(k => { const cm = (window.CATEGORY_MAP || {})[k] || {}; return { v: k, on: k === st.cat, html: `<span class="af-pop-ico" style="--cat:${esc(cm.color || "#868E96")}">${cm.icon || ""}</span><span>${esc(cm.name || k)}</span>` }; }), v => { st.cat = v; st.catManual = true; st.catTouched = true; st.dirty = true; updateCatChip(); });
       return;
     }
     if(b.dataset.panel){ st.panel = st.panel === b.dataset.panel ? null : b.dataset.panel; render(); return; }
     if(b.dataset.payer){ st.payer = b.dataset.payer; st.dirty = true; render(); return; }
     if(b.dataset.part){ const id = b.dataset.part; if(st.parts.has(id)) st.parts.delete(id); else st.parts.add(id); st.dirty = true; render(); return; }
     if(b.dataset.who){ const i = Number(b.closest("[data-own]").dataset.own), id = b.dataset.who, w = st.own[i].who; const k = w.indexOf(id); if(k >= 0) w.splice(k, 1); else w.push(id); st.dirty = true; render(); return; }
-    if(b.dataset.date){ st.date = b.dataset.date; st.panel = null; render(); return; }
+    if(b.dataset.date){ st.date = b.dataset.date; st.dirty = true; st.panel = null; render(); return; }
     if(b.dataset.split){ st.splitMode = b.dataset.split; st.dirty = true; render(); return; }
     if(b.dataset.fee){ st.fee = b.dataset.fee; if(st.fee === "both") st.feePct = "own"; else if(st.feePct === "own" && !st.feeOwn) st.feePct = 10; st.dirty = true; render(st.fee === "both" ? '[data-k="feeOwn"]' : null); return; }
-    if(b.dataset.pct){ st.feePct = b.dataset.pct === "own" ? "own" : Number(b.dataset.pct); render(st.feePct === "own" ? '[data-k="feeOwn"]' : null); return; }
-    if(b.dataset.feesplit){ st.feeSplit = b.dataset.feesplit; render(); return; }
+    if(b.dataset.pct){ st.feePct = b.dataset.pct === "own" ? "own" : Number(b.dataset.pct); st.dirty = true; render(st.feePct === "own" ? '[data-k="feeOwn"]' : null); return; }
+    if(b.dataset.feesplit){ st.feeSplit = b.dataset.feesplit; st.dirty = true; render(); return; }
     if(b.dataset.sug != null){
       const x = st.rSug[Number(b.dataset.sug)];
       st.rFrom = x.from; st.rTo = x.to; st.rAmt = String(x.amt); st.dirty = true; render();
@@ -677,6 +690,22 @@
       const amount = roundTo(p.v, st.cur);
       const payload = { from_member: st.rFrom, to_member: st.rTo, amount, note: st.rNote.trim() || null, payment_date: st.rDate || today(), created_by: me.id, currency: st.cur };
       st.busy = true; go.disabled = true; go.textContent = t("summary.savingEllipsis");
+      if(st.editRepay){
+        // 跟幣別頁舊表單一樣：記帳者換成改的人（資料庫只讓記帳者或當事人改）
+        const id = st.editRepay.record.id;
+        try {
+          const { error } = await sb.from("repayments").update(payload).eq("id", id);
+          if(error) throw error;
+          const cur = st.cur;
+          close("saved");
+          if(typeof window.showToast === "function") showToast(t("currency.updatedDone"));
+          document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "repay", currency: cur, edited: true, record: Object.assign({ id }, payload), title: memberName(payload.from_member) + " → " + memberName(payload.to_member) } }));
+        } catch(err){
+          st.busy = false; go.disabled = false; refresh();
+          showError(t("currency.updateFailed") + ((err && err.message) || t("summary.networkErrorFallback")));
+        }
+        return;
+      }
       try {
         const { data, error } = await sb.from("repayments").insert(payload).select().single();
         if(error) throw error;
@@ -688,7 +717,7 @@
           headline: `${memberName(rec.from_member)} → ${memberName(rec.to_member)}`,
           amount: money(amount, cur),
           rows: [{ label: t("record.date"), value: rec.payment_date }].concat(rec.note ? [{ label: t("record.note"), value: rec.note }] : []),
-          onEdit: null
+          onEdit: data ? () => open({ mode: "repay", currency: cur, editRepay: { record: data } }) : null
         });
         document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "repay", currency: cur, record: rec } }));
       } catch(err){
@@ -703,12 +732,33 @@
     const sum = r.shares.reduce((s, x) => s + Number(x.amount || 0), 0);
     if(!near(sum, r.tt.total)){ showError(t("af.eachOff", { sum: money(sum, st.cur), diff: money(roundTo(r.tt.total - sum, st.cur), st.cur) })); return; }
     const desc = st.desc.trim(), note = st.note.trim(), cur = st.cur;
+    // 編輯：原本描述裡藏的標記（週期性支出、跨幣別…）要黏回去，不然會弄丟
+    const meta = st.edit && st.edit.meta ? " " + st.edit.meta : "";
     const row = {
-      amount: r.tt.total, description: desc || t("summary.untitledExpense"), note: note || null,
+      amount: r.tt.total, description: (desc || t("summary.untitledExpense")) + meta, note: note || null,
       expense_date: st.date || today(), created_by: me.id,
       payers: r.payers, shares: r.shares, currency: cur, category: st.cat || "general"
     };
     st.busy = true; go.disabled = true; go.textContent = t("summary.savingEllipsis");
+    if(st.edit){
+      const id = st.edit.record.id;
+      try {
+        const { error } = await sb.from("expenses").update(row).eq("id", id);
+        if(error) throw error;
+        if(st.catTouched && desc && me.group_id){
+          const kw = desc.toLowerCase();
+          if(learned) learned[kw] = st.cat;
+          sb.from("category_learning").upsert({ group_id: me.group_id, keyword: kw, category: st.cat, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "group_id,keyword" }).then(() => {}, () => {});
+        }
+        close("saved");
+        if(typeof window.showToast === "function") showToast(t("currency.updatedDone"));
+        document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, edited: true, record: Object.assign({ id }, row), title: desc || t("summary.untitledExpense") } }));
+      } catch(err){
+        st.busy = false; go.disabled = false; refresh();
+        showError(t("currency.updateFailed") + ((err && err.message) || t("summary.networkErrorFallback")));
+      }
+      return;
+    }
     try {
       const { data: saved, error } = await sb.from("expenses").insert(row).select().single();
       if(error) throw error;
@@ -735,7 +785,7 @@
         ].concat(mine ? [{ label: t("record.myShare"), value: money(mine.amount, cur) }] : [])
           .concat([{ label: t("record.date"), value: row.expense_date }])
           .concat(note ? [{ label: t("record.note"), value: note }] : []),
-        onEdit: saved ? () => { location.href = `currency.html?c=${encodeURIComponent(cur)}&editExpense=${encodeURIComponent(saved.id)}`; } : null
+        onEdit: saved ? () => open({ currency: cur, edit: { record: saved, title: desc, note, meta: "", cat: row.category } }) : null
       });
       document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, record: saved || row } }));
     } catch(err){
@@ -778,11 +828,108 @@
     if(Math.max(...vals) - Math.min(...vals) <= unit * 1.01){ st.splitMode = "equal"; st.parts = new Set(sh.map(s => s.member_id)); }
     else { st.splitMode = "custom"; sh.forEach(s => { st.custom[s.member_id] = String(s.amount); }); }
   }
+  // ---------- 編輯：從存好的紀錄還原表單 ----------
+  const isExpr = c => !!c && /^[\d.+\-*/()]+$/.test(c) && /[+\-*/()]/.test(c);
+  // 每人份額的算式（expense-form-shared.js 寫的）拆回本金、個人自付、稅費
+  function parseShareCalc(calc, amount){
+    const s = String(calc || "");
+    const tm = s.match(/(稅額|稅金|服務費)(\d+(?:\.\d+)?)/);
+    const am = s.match(/自付(\d+(?:\.\d+)?)(?:\[([^\]]*)\])?/);
+    const rm = s.match(/^比例(\d+(?:\.\d+)?)份(\d+(?:\.\d+)?)/);
+    const em = s.match(/^平分(\d+(?:\.\d+)?)/);
+    const cm = s.match(/^自訂(\d+(?:\.\d+)?)(?:\[([^\]]*)\])?/);
+    const out = { tax: tm ? parseFloat(tm[2]) : 0, taxLabel: tm ? tm[1] : "", add: am ? parseFloat(am[1]) : 0, addCalc: (am && am[2]) || "", base: 0, kind: "plain", weight: null, baseCalc: "" };
+    if(rm){ out.kind = "ratio"; out.weight = parseFloat(rm[1]); out.base = parseFloat(rm[2]); }
+    else if(em){ out.kind = "equal"; out.base = parseFloat(em[1]); }
+    else if(cm){ out.kind = "custom"; out.base = parseFloat(cm[1]); out.baseCalc = cm[2] || ""; }
+    else if(/^自付/.test(s)) out.kind = "addonOnly";
+    else { out.base = Number(amount) || 0; out.baseCalc = isExpr(s) ? s : ""; }
+    return out;
+  }
+  const spread = vals => vals.length ? Math.max(...vals) - Math.min(...vals) : 0;
+  function restoreExpense(e){
+    const cur = st.cur, unit = Math.pow(10, -decimalsOf(cur)), total = Number(e.amount) || 0;
+    // 誰付
+    const pay = (e.payers || []).filter(p => Number(p.amount) > 0);
+    if(pay.length <= 1){
+      st.payerMode = "single";
+      if(pay[0]) st.payer = pay[0].member_id;
+      const c = pay[0] && pay[0].calc;
+      st.amt = isExpr(c) && near(parseAmt(c).v, total) ? c : String(total);
+    } else {
+      st.payerMode = "multi";
+      pay.forEach(p => { st.payerAmts[p.member_id] = isExpr(p.calc) && near(parseAmt(p.calc).v, Number(p.amount)) ? p.calc : String(p.amount); });
+      st.amt = String(total);
+    }
+    // 服務費／稅
+    const ps = (e.shares || []).map(s => Object.assign({ id: s.member_id, amount: Number(s.amount) || 0 }, parseShareCalc(s.calc, s.amount)));
+    const fee = roundTo(ps.reduce((a, p) => a + p.tax, 0), cur);
+    if(fee > 0 && fee < total){
+      const labels = ps.map(p => p.taxLabel).join(" ");
+      st.fee = labels.includes("服務費") ? "service" : labels.includes("稅金") ? "tax" : "both";
+      const pct = st.fee === "both" ? null : FEE_PCTS.find(p => near(roundTo(total - total / (1 + p / 100), cur), fee));
+      if(pct) st.feePct = pct; else { st.feePct = "own"; st.feeOwn = String(fee); }
+      // 每人稅費一樣、本金卻不一樣，當初選的是「全員平分」
+      const taxed = ps.filter(p => p.tax > 0), based = ps.filter(p => p.kind !== "addonOnly");
+      st.feeSplit = taxed.length > 1 && spread(taxed.map(p => p.tax)) <= unit * 1.01 && spread(based.map(p => p.base + p.add)) > unit * 1.01 ? "equal" : "ratio";
+    }
+    // 個人自付：一人一列
+    const own = ps.filter(p => p.add > 0).map(p => ({ name: "", raw: isExpr(p.addCalc) ? p.addCalc : String(p.add), who: [p.id] }));
+    const ratio = ps.filter(p => p.kind === "ratio");
+    const based = ps.filter(p => p.kind !== "addonOnly");
+    if(ratio.length){
+      st.splitMode = "ratio";
+      st.parts = new Set(ratio.map(p => p.id));
+      ratio.forEach(p => { st.ratio[p.id] = String(p.weight); });
+      st.own = own;
+    } else if(ps.some(p => p.kind === "custom")){
+      st.splitMode = "custom";
+      ps.forEach(p => { if(p.base > 0) st.custom[p.id] = isExpr(p.baseCalc) ? p.baseCalc : String(p.base); });
+    } else if(based.length && spread(based.map(p => p.base)) <= unit * 1.01 + 1e-9){
+      st.splitMode = "equal";
+      st.parts = new Set(based.map(p => p.id));
+      st.own = own;
+    } else {
+      st.splitMode = "custom";
+      ps.forEach(p => { const v = roundTo(p.base + p.add, cur); if(v > 0) st.custom[p.id] = isExpr(p.baseCalc) && !p.add ? p.baseCalc : String(v); });
+    }
+  }
+  // 紀錄裡有已經退出的成員：編輯時還是要看得到他，名單裡補上
+  function addMissingMembers(ids){
+    const pool = (window.memberRows || []).concat(memberCache || []);
+    ids.forEach(id => {
+      if(!id || members.some(m => m.id === id)) return;
+      const m = pool.find(x => x.id === id);
+      members.push(m ? Object.assign({}, m) : { id, name: "?" });
+    });
+  }
+
   async function open(opts){
     opts = opts || {};
-    if(root){ if(opts.mode && st.mode !== opts.mode){ st.mode = opts.mode; render(); } return; }
+    if(root){ if(opts.mode && st.mode !== opts.mode && !st.edit && !st.editRepay){ st.mode = opts.mode; render(); } return; }
     lastFocus = document.activeElement;
     st = freshState(opts);
+    if(opts.edit && opts.edit.record){
+      const ed = opts.edit, e = ed.record;
+      st.mode = "expense";
+      st.edit = { record: e, meta: ed.meta || "" };
+      st.cur = e.currency || st.cur;
+      st.lockCur = !!ed.lockCurrency;
+      st.desc = ed.title != null ? ed.title : (e.description || "");
+      st.note = ed.note || "";
+      st.date = e.expense_date || st.date;
+      st.cat = ed.cat || e.category || "general";
+      st.catManual = true;   // 改說明時不要自動換掉原本的類別
+    }
+    if(opts.editRepay && opts.editRepay.record){
+      const r = opts.editRepay.record;
+      st.mode = "repay";
+      st.editRepay = { record: r };
+      st.cur = r.currency || st.cur;
+      st.lockCur = !!opts.editRepay.lockCurrency;
+      st.rFrom = r.from_member; st.rTo = r.to_member;
+      st.rAmt = String(r.amount); st.rDate = r.payment_date || st.rDate; st.rNote = r.note || "";
+    }
     if(opts.repay){
       const p = opts.repay;
       if(p.from) st.rFrom = p.from;
@@ -806,19 +953,31 @@
     bind();
     requestAnimationFrame(() => root && root.classList.add("open"));
     for(let i = 0; i < 60 && !window.myMember && root; i++) await new Promise(r => setTimeout(r, 250));
-    members = await loadMembers();
+    members = (await loadMembers()).slice();
     if(!root) return;
+    if(st.edit){
+      const e = st.edit.record;
+      addMissingMembers([].concat((e.payers || []).map(p => p.member_id), (e.shares || []).map(s => s.member_id)));
+    }
+    if(st.editRepay) addMissingMembers([st.rFrom, st.rTo]);
     st.parts = new Set(members.map(m => m.id));
     if(opts.copy) applyCopy(opts.copy);
+    if(st.edit) restoreExpense(st.edit.record);
     if(!st.payer || !members.some(m => m.id === st.payer)) st.payer = members[0] && members[0].id;
     if(!st.rFrom || !members.some(m => m.id === st.rFrom)) st.rFrom = members[0] && members[0].id;
     try { FS = FS || await import("./" + sbAsset("expense-form-shared.js")); } catch(e){}
     loadLearned();
     if(!root) return;
-    render(st.mode === "expense" && !matchMedia("(pointer: coarse)").matches ? ".af-amt-in" : null);
+    if(st.edit){
+      const e = st.edit.record;
+      st.orig = { key: editKey(), payers: e.payers || [], shares: e.shares || [] };
+    }
+    const editing = !!(st.edit || st.editRepay);
+    render(st.mode === "expense" && !editing && !matchMedia("(pointer: coarse)").matches ? ".af-amt-in" : null);
+    if(editing){ const c = root.querySelector(".af-close"); if(c) c.focus({ preventScroll: true }); return; }
     if(st.mode === "repay") loadSuggestions();
     // 手機上直接跳出數字鍵盤（點 ＋ 本身就是使用者手勢，焦點可以直接給）
     if(st.mode === "expense" && matchMedia("(pointer: coarse)").matches){ const a = root.querySelector(".af-amt-in"); if(a) a.focus({ preventScroll: true }); }
   }
-  window.sbAddForm = { open, close: () => close(true), isOpen: () => !!root, _parseAmt: parseAmt };
+  window.sbAddForm = { open, close: () => close(true), isOpen: () => !!root, _parseAmt: parseAmt, _parseShareCalc: parseShareCalc };
 })();

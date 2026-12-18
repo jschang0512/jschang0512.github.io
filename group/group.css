@@ -166,11 +166,10 @@ html body .g-menu .g-del.is-armed{ background:var(--negative-text); border-color
 .g-new-b .btn{ width:auto; margin:0; }
 
 /* 登出：一般文字按鈕，不像「進到下一頁」 */
-html body .g-logout{ display:block; width:auto; min-height:44px; margin:14px auto 0; padding:0 22px; border:0; border-radius:999px; background:none; box-shadow:none;
-  color:var(--negative-text); font-size:15px; font-weight:600; cursor:pointer; }
-html body .g-logout:hover{ background:color-mix(in srgb, var(--negative-text) 9%, transparent); }
-html body .g-logout:focus-visible{ outline:2px solid var(--negative-text); outline-offset:2px; }
-html body .g-logout:disabled{ opacity:.55; cursor:not-allowed; }
+
+
+
+
 
 /* ---------- 群組設定頁：頂部的「‹ 群組首頁」 ---------- */
 .g-set-head .header-utility-row{ justify-content:flex-start; }
@@ -312,7 +311,7 @@ html body .g-pick:focus-within{ outline:none; }
   /* 兩欄的第一個小標一樣高 */
   .g-trips > .g-sec .sbs-btn, .g-bill > .g-sec .sbs-btn{ margin-top:14px; }
   .g-set .sbs-label{ margin-top:18px; }
-  html body .g-logout{ margin:12px 0 0 auto; }
+  
 }
 /* 行程名稱和左邊小日曆之間留空 */
 .g-date{ margin-right:10px; }
@@ -364,7 +363,7 @@ html body .p-row .sbs-hint{ white-space:nowrap; overflow:hidden; text-overflow:e
 }
 @media (prefers-reduced-motion: no-preference){ .g-body > :nth-child(5){ animation-delay:.3s; } }
 .g-polls .sbs-label{ display:flex; align-items:center; gap:8px; }
-.g-todo{ padding:1px 8px; border-radius:999px; background:var(--btn-primary); color:var(--btn-primary-fg, #fff); font-size:12px; font-weight:700; line-height:1.6; letter-spacing:0; }
+
 /* 還沒有投票：一列虛線的邀請 */
 .g-poll-empty{ display:flex; align-items:center; gap:12px; padding:12px 14px; border:1.5px dashed var(--card-border); border-radius:16px;
   color:var(--ink); text-decoration:none; transition:border-color .15s ease, background-color .15s ease; }
@@ -380,10 +379,10 @@ html body .p-row .sbs-hint{ white-space:nowrap; overflow:hidden; text-overflow:e
 .g-poll-all[hidden], .g-poll-empty[hidden], #pollBox[hidden]{ display:none; }
 
 /* 活動與投票：小標旁兩顆按鈕（+ 活動、+ 投票）；活動列右邊的人數 */
-.g-sec-btns{ display:flex; gap:8px; flex:none; }
-html body .g-sec-btns .sbs-btn{ margin-left:0; margin-right:0; }
+
+
 .g-ev-n{ flex:none; padding:3px 9px; border-radius:999px; background:color-mix(in srgb, var(--line) 70%, transparent); color:var(--ink-soft); font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
-@media (max-width: 380px){ .g-sec-btns{ gap:6px; } html body .g-sec-btns .sbs-btn{ padding-left:10px; padding-right:12px; } }
+
 
 /* 通知鈴鐺：跟深色模式按鈕同樣大小，排在它左邊；沒登入不顯示 */
 .g-bell{ position:absolute; top:14px; right:58px; z-index:300; }
@@ -590,13 +589,13 @@ html body .sb-dialog-confirm.is-danger:disabled{ opacity:.45; cursor:not-allowed
 .is-snap{ cursor:progress; }
 
 /* ---------- 邀請碼：碼本身放大、字距拉開，整列點一下就複製；按鈕短暫變成「✓ 已複製」 ---------- */
-html body.g-page #inviteCodeRow{ cursor:copy; }
-html body.g-page #inviteCodeRow .sbs-code{ margin-top:3px; font-family:inherit; font-size:18px; font-weight:800; letter-spacing:.14em; font-variant-numeric:tabular-nums; color:var(--ink); }
-html body.g-page #copyInviteCodeBtn{ display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:76px; transition:background-color .15s ease, color .15s ease, border-color .15s ease; }
-html body.g-page #copyInviteCodeBtn.is-done{ border-color:color-mix(in srgb, var(--positive-text) 40%, var(--card-border)); background:color-mix(in srgb, var(--positive-text) 10%, var(--card)); color:var(--positive-text); }
-html body.g-page #copyInviteCodeBtn .sb-ico{ width:15px; height:15px; }
-.sbs-live{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-#copyInviteCodeMsg:empty{ display:none; }
+
+
+
+
+
+
+
 
 /* ---------- 換信箱：等對方確認時，列上直接看得到「等待確認」和「重寄」 ---------- */
 html body .sbs-pending{ display:grid; grid-template-columns:auto minmax(0, 1fr) auto; align-items:center; gap:4px 10px; margin-top:8px; padding:10px 10px 10px 12px;
@@ -638,7 +637,7 @@ html body.g-page .g-sec{ align-items:flex-end; min-height:0; }
 html body.g-page .g-sec .sbs-label{ margin-top:24px; margin-bottom:9px; }
 html body.g-page .g-sec .sbs-btn{ min-height:32px; margin:0 0 5px; padding:0 12px 0 9px; border-radius:999px; font-size:14px; gap:3px; }
 html body.g-page .g-sec .sbs-btn .sb-ico{ width:15px; height:15px; }
-html body.g-page .g-sec-btns{ gap:6px; margin-bottom:0; }
+
 @media (min-width: 1180px){ html body.g-page .g-sec .sbs-label{ margin-top:24px; } }
 
 /* 最近動態的日期小標（2026-12）：今天／昨天／12/10（四） */
@@ -648,7 +647,7 @@ html body.g-page .g-sec-btns{ gap:6px; margin-bottom:0; }
 .g-act-list > .g-act-day:first-child{ border-radius:15px 15px 0 0; }
 
 /* 「N 件等你」膠囊比小標高：用負邊距抵掉，標題列高度跟旁邊「分帳」一樣，兩欄小標同一條線 */
-.g-polls .sbs-label .g-todo{ margin-block:-3px; }
+
 
 /* ---------- 版面（2026-12，live 模式選定）：分帳置頂 ----------
    電腦版（900px 以上）不再分三欄：分帳變成橫跨整列的寬條放在最上面（最常看的數字），
@@ -686,8 +685,8 @@ html body.g-page .g-sec-btns{ gap:6px; margin-bottom:0; }
 html body.g-page .g-home .g-sec{ align-items:center; gap:10px; justify-content:flex-start; }
 html body.g-page .g-home .g-sec .sbs-label{ flex:none; margin:24px 2px 10px; font-size:16px; font-weight:800; letter-spacing:0; color:var(--ink); }
 html body.g-page .g-home .g-sec::after{ content:""; flex:1; height:1px; margin-top:14px; background:var(--card-border); order:1; }
-html body.g-page .g-home .g-sec > .sbs-btn, html body.g-page .g-home .g-sec > .g-sec-btns{ order:2; }
-html body.g-page .g-home .g-sec > .g-sec-btns{ margin-top:14px; }
+html body.g-page .g-home .g-sec > .sbs-btn{ order:2; }
+
 html body.g-page .g-home .g-sec > .sbs-btn{ width:34px; min-width:34px; height:34px; min-height:34px; margin:14px 0 0; padding:0; justify-content:center; border-radius:999px; }
 html body.g-page .g-home .g-sec > .sbs-btn > span:not(.sb-ico){ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 html body.g-page .g-home .g-sec > .sbs-btn .sb-ico{ width:16px; height:16px; }
@@ -707,7 +706,7 @@ html body.g-page .g-home .g-sec .sbs-label::before{ content:""; flex:none; width
 html body.g-page .g-home .g-sec .sbs-label::after{ content:""; position:absolute; left:0; top:50%; width:28px; height:28px; margin-top:-14px;
   background:var(--ink); -webkit-mask:var(--sec-ico) center / 15px 15px no-repeat; mask:var(--sec-ico) center / 15px 15px no-repeat; }
 html body.g-page .g-home .g-sec::after{ height:2px; border-radius:2px; background:color-mix(in srgb, var(--ink) 16%, transparent); }
-html body.g-page .g-home .g-polls .sbs-label .g-todo{ margin-left:2px; }
+
 
 /* ---------- 首頁再精簡（2026-12）----------
    1. 分帳卡、設定不再重複放圖示（標題已經有）
