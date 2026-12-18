@@ -528,6 +528,13 @@ renderNavLinks();
     placeNag();
   }
 
+  // 換上新的餘額：幣別按鈕和長條圖一定一起畫（v1061 有一條路漏了畫圖，第二次打開就一直停在載入中）
+  function showBalances(balances){
+    balanceChartData = balances;
+    renderBalanceTabs();
+    renderBalanceChart();
+  }
+
   // 開頁要的資料
   const ASK = {
     bal: () => sb.rpc("member_balances", { p_since: null }),
@@ -558,10 +565,9 @@ renderNavLinks();
     shownCurrencies = myMember.shown_currencies || shownCurrencies;
     showScreen();
     const balances = balancesFrom(bal.data);
-    balanceChartData = balances;
+    showBalances(balances);
     window.allGroupExpenses = window.cachedExpenses = exp.data || [];
     window.allGroupRepayments = window.cachedRepayments = rep.data || [];
-    renderBalanceTabs();
     renderNag();
     renderHomeDash();
     sbPlace.free("balanceCard");
@@ -661,9 +667,7 @@ renderNavLinks();
       // 不用等整份支出紀錄下載完；不靠支出的活動、留言板、固定支出也一起先發出去。
       const balReq = loadBalances(null, take("bal")).then(allTime => {
         if(allTime && printOf(allTime) !== drawnBal){
-          balanceChartData = allTime;
-          renderBalanceTabs();
-          renderBalanceChart();
+          showBalances(allTime);
         }
       });
       const expReq = take("exp");
@@ -1058,9 +1062,7 @@ renderNavLinks();
   async function loadAndRenderAllBalances(){
     const allTime = await loadBalances(null);
     if(!allTime) return; // 讀取失敗，維持畫面上一次成功的內容，不要蓋成假的「已結清」
-    balanceChartData = allTime;
-    renderBalanceTabs();
-    renderBalanceChart();
+    showBalances(allTime);
   }
 
   // ---------- 即時同步：別人新增/編輯/刪除支出或還款時，自動重新整理 ----------

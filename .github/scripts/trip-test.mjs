@@ -2375,6 +2375,25 @@ await test('Splitbill home: the balance of everyone per currency, a button to th
   } finally { await p.context().close(); }
 });
 
+await test('Splitbill pages opened again: every block is drawn from the saved copy, none keeps loading, with and without a network', async () => {
+  const bills = [{ d: '2026-11-08', amt: 2000 }, { d: '2026-12-02', amt: 900 }, { d: '2026-12-09', amt: 400 }, { d: '2026-12-12', amt: 2600 }];
+  for (const [path, sel] of [['/splitbill/summary.html', ['.bal-row.is-me', '#hdMonth .hd-stat']], ['/splitbill/currency.html?c=TWD', ['#debtMatrix td', '#categoryDonutWrap .cat-bar-row', '.net-chart']]]) {
+    const server = chartServer(bills); server.bal = [['m1', 2950], ['m2', -2950]].map(([member_id, balance]) => ({ member_id, currency: 'TWD', balance }));
+    const p = await openStubbed(path, true, server, { signedIn: true, time: NOW });
+    try {
+      const line = await net(p), state = () => p.evaluate((list) => ({ missing: list.filter((s) => !document.querySelector(s)?.checkVisibility()), loading: [...document.querySelectorAll('.sb-home-main .sb-skel-bars, .sb-home-side .sb-skel-bars, #panelSummary .sb-skel-bars, #appScreen .sb-pai-loading')].filter((e) => e.checkVisibility()).length }), sel);
+      for (const how of ['first', 'again, slow network', 'no network']) {
+        server.delay = how === 'again, slow network' ? 700 : 0;      // slow enough for the saved copy to be drawn before the answers
+        if (how === 'no network') line.down();
+        if (how !== 'first') await p.reload({ waitUntil: 'load' });
+        await p.waitForTimeout(server.delay ? 6000 : 3500);
+        const s = await state(); ok(!s.missing.length && !s.loading, path + ' ' + how + ': ' + JSON.stringify(s));
+      }
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
 await test('Splitbill currency charts: cards in order, the trend runs from the first bill to today and reads any day', async () => {
   const bills = Array.from({ length: 27 }, (_, i) => ({ d: new Date(Date.UTC(2026, 8, 1 + i * 4)).toISOString().slice(0, 10), amt: 200, at: i % 2 ? '19:10' : '12:30', who: i % 3 ? ['m1', 'm2'] : ['m1', 'm3', 'm4'] }));
   for (const mobile of [true, false]) {
