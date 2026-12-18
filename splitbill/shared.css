@@ -5446,6 +5446,12 @@ html body .header-utility-row:has(> .sb-up){ justify-content:space-between; }
   html body .app-header > .header-utility-row > .sb-up{ grid-column:1; grid-row:1; justify-self:start; }
   html body .app-header > .header-utility-row > #notificationBellContainer{ grid-column:3; grid-row:1; justify-self:end; }
   html body .app-header:has(> .header-utility-row > .sb-up){ grid-template-columns:minmax(76px, auto) minmax(0, 1fr) minmax(76px, auto); }
+  /* 很窄的手機：返回鈕只留箭頭（字留給螢幕閱讀器），標題才放得下 */
+  @media (max-width: 340px){
+    html body .app-header > .header-utility-row > .sb-up{ padding:0 10px; }
+    html body .app-header > .header-utility-row > .sb-up > span{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    html body .app-header:has(> .header-utility-row > .sb-up){ grid-template-columns:40px minmax(0, 1fr) 40px; }
+  }
   /* 底部列已經有首頁、總表、紀錄、幣別和 ＋：上方的幣別膠囊、頭像那一列（群組、深色模式在群組設定）、浮動 ＋ 都收起來 */
   html body.has-bottom-nav .app-header > :is(#navLinks, .nav-links){ display:none !important; }
   html body.has-bottom-nav #appScreen > .topbar{ display:none !important; }

@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1059",
+    date: "2026-12-18",
+    "zh-Hant": ["修正：英文版「固定收支」的標題在手機上會被截掉；螢幕很窄的手機，每一頁的標題也能完整顯示了"],
+    ja: ["修正：画面の幅がとても狭いスマホで、ページのタイトルが途中で切れることがありました"],
+    en: ["Fixed: the “Fixed costs” title was cut off on phones. On very narrow phones, every page title now fits too"]
+  },
+  {
     version: "1058",
     date: "2026-12-18",
     "zh-Hant": ["記一筆、固定收支：項目名稱改成有框、有底色的格子，比較好找"],

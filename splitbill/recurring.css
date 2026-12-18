@@ -142,6 +142,11 @@ html body .fx-yr-leg span{ display:inline-flex; align-items:center; gap:5px; }
 html body .fx-yr-leg i{ width:9px; height:9px; border-radius:2px; }
 html body .fx-yr-peak{ margin:6px 0 0; font-size:12px; color:var(--ink-soft); }
 
+/* 英文標題 Fixed costs 比較長：右邊平常為了置中多留的寬度讓給它，才不會變成「Fixed c…」 */
+@media (max-width: 767px){
+  html[lang="en"] body .app-header:has(> .header-utility-row > .sb-up){ grid-template-columns:auto minmax(0, 1fr) auto; }
+}
+
 /* v1051：表單上半部跟「記一筆」同一個樣子（.af-amt / .af-item 在 shared.css） */
 html body .rf-head{ padding-top:4px; }
 html body .rf-amt-label{ display:block; margin:0 0 2px; font-size:12px; font-weight:600; color:var(--ink-soft); }
