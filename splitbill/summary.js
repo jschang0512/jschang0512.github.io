@@ -247,9 +247,9 @@ renderNavLinks();
     syncFeedbackBodyHeight();
   }
 
-  async function loadFeedback(){
+  async function loadFeedback(sent){
     if(!myMember) return;
-    const { data } = await sb.from("feedback").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false });
+    const { data } = await (sent || sb.from("feedback").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }));
     cachedFeedback = data || [];
     renderFeedbackList();
   }
@@ -427,8 +427,11 @@ renderNavLinks();
   // 共用同一份邏輯，不會有算法不一致的風險。傳 sinceDate 可以只算某天之後的。
   // balances 的形狀： { 幣別代碼: { 成員id: 淨餘額 } }，幣別完全依 RPC 實際
   // 回傳的資料決定 ── 沒用過的幣別根本不會出現，總表跟我的款項都不用列出來。
-  async function loadBalances(sinceDate){
-    const { data, error } = await sb.rpc("member_balances", { p_since: sinceDate || null });
+  async function loadBalances(sinceDate, sent){
+    const req = sent || sbSend(sb.rpc("member_balances", { p_since: sinceDate || null }));
+    if(!sinceDate) window.__sbBalReq = req;
+    const { data, error } = await req;
+    if(window.__sbBalReq === req) window.__sbBalReq = null;
     if(!error && !sinceDate) window.__sbBalRows = { at: Date.now(), rows: data || [] };
     if(error){
       // 讀取失敗不能回傳空物件——下面 renderMyAmtList() 會把「查無資料」
@@ -693,6 +696,17 @@ renderNavLinks();
     currentUser = user;
     window.currentUser = user;
 
+    // v1056：先照上次的群組把整頁的資料一次全部送出去，不用等「在哪個群組」「有哪些成員」兩趟來回
+    const ASK = {
+      bal: () => sb.rpc("member_balances", { p_since: null }),
+      exp: (g) => sb.from("expenses").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+      rep: (g) => sb.from("repayments").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+      fb: (g) => sb.from("feedback").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+      rec: (g) => sb.from("recurring_expenses").select("*").eq("group_id", g).eq("active", true)
+    };
+    const early = sbEarly(user.id, (g) => Object.fromEntries(Object.keys(ASK).map(k => [k, ASK[k](g)])));
+    const take = (k) => early.take(k, myMember.group_id, () => ASK[k](myMember.group_id));
+
     // 背景非阻塞獲取即時 User 資料（包含其他裝置上傳的最新 avatar_url）
     sb.auth.getUser().then(({ data: freshData, error: freshErr })=>{
       if(!freshErr && freshData && freshData.user){
@@ -755,6 +769,7 @@ renderNavLinks();
       const emailReminderCard = document.getElementById("emailReminderCard");
       if(emailReminderCard){
         emailReminderCard.classList.toggle("hidden", !!(myLatestRow && isRealEmail(myLatestRow.email)));
+        sbPlace.free("emailReminderCard");
       }
 
       shownCurrencies = (myLatestRow && myLatestRow.shown_currencies) || ["TWD"];
@@ -770,7 +785,7 @@ renderNavLinks();
 
       // 同時並行讀取餘額、支出與還款紀錄。餘額最小、最先回來，先畫出來，
       // 不用等整份支出紀錄下載完；不靠支出的活動、留言板、固定支出也一起先發出去。
-      const balReq = loadBalances(null).then(allTime => {
+      const balReq = loadBalances(null, take("bal")).then(allTime => {
         if(allTime){
           renderMyAmtList(allTime);
           balanceChartData = allTime;
@@ -778,11 +793,11 @@ renderNavLinks();
           renderBalanceChart();
         }
       });
-      const expReq = sb.from("expenses").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false });
-      repaymentsReq = sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false });
-      loadFeedback().catch(e => console.error("loadFeedback error:", e));
+      const expReq = take("exp");
+      repaymentsReq = take("rep");
+      loadFeedback(take("fb")).catch(e => console.error("loadFeedback error:", e));
       // 派派的大小事要用到固定支出和支出，兩個都讀完再講
-      const recurringReq = renderRecurringOverview().catch(e => console.error("renderRecurringOverview error:", e));
+      const recurringReq = renderRecurringOverview(take("rec")).catch(e => console.error("renderRecurringOverview error:", e));
       const [, expRes, repRes] = await Promise.all([balReq, expReq, repaymentsReq]);
 
       window.cachedExpenses = expRes.data || [];
@@ -796,8 +811,10 @@ renderNavLinks();
 
       renderRecapEntry();
       renderOnThisDay();
+      settleToday("memory");
       renderNag();
       renderHomeDash();
+      sbPlace.free("myAmtCard");
       renderOnboarding();
       if(window.sbClaim) window.sbClaim.prompt().catch(e => console.error("claim prompt error:", e)); // 剛加入群組：你是誰？
       sbEnablePullToRefresh(refreshSummary);
@@ -836,7 +853,7 @@ renderNavLinks();
 
   // 下拉重新整理：跟登入時載入的是同一批資料
   async function refreshSummary(){
-    repaymentsReq = sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false });
+    repaymentsReq = sbSend(sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }));
     const [expRes, repRes] = await Promise.all([
       sb.from("expenses").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }),
       repaymentsReq
@@ -1049,6 +1066,13 @@ renderNavLinks();
       });
     }catch(e){}
     list.innerHTML = rows.join("");
+    settleToday("rows");
+  }
+  // 「今天」卡片有兩個來源（待辦、一年前的今天），開頁時兩個都到了才決定要不要收起來，位子才不會先收再撐開
+  const todayGot = new Set();
+  function settleToday(part){
+    todayGot.add(part);
+    if(todayGot.size === 2) sbPlace.free("todayCard");
     syncTodayCard();
   }
   // 今天卡片上的收款確認按鈕（清單會重畫，事件綁在清單上一次就好）
@@ -1080,20 +1104,21 @@ renderNavLinks();
     if(!card) return;
     const hasRows = !!(list && list.children.length);
     const hasMemory = !!(otd && !otd.classList.contains("hidden"));
-    card.classList.toggle("hidden", !hasRows && !hasMemory);
+    card.classList.toggle("hidden", !hasRows && !hasMemory && !sbPlace.isHeld("todayCard"));
     card.classList.toggle("is-memory-only", !hasRows && hasMemory);
   }
 
-  async function renderRecurringOverview(){
+  async function renderRecurringOverview(sent){
     const card = document.getElementById("recurringOverviewCard");
     const totalsEl = document.getElementById("recurringOverviewTotals");
     const upcomingEl = document.getElementById("recurringOverviewUpcoming");
     if(!card || !myMember || !myMember.group_id) return;
 
-    const { data: allData, error } = await sb.from("recurring_expenses")
+    const { data: allData, error } = await (sent || sb.from("recurring_expenses")
       .select("*")
       .eq("group_id", myMember.group_id)
-      .eq("active", true);
+      .eq("active", true));
+    sbPlace.free("recurringOverviewCard");
     if(error){
       console.warn("讀取週期性支出總覽失敗（可能尚未建立 recurring_expenses 資料表）：", error);
       card.classList.add("hidden");

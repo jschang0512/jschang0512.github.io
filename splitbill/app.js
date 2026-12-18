@@ -194,7 +194,7 @@
           if(!rate) throw new Error("no rate");
           conversionRate = rate;
           updateExchangeRateHint();
-          if(currentUser) refreshExpenses();
+          if(currentUser && myMember) refreshExpenses();   // 還沒登入完就不用，等一下那次就會用到這個匯率
           return rate;
         })
         .catch(()=> tryFetch(i+1));
@@ -743,6 +743,9 @@
 
     currentUser = user;
     window.currentUser = user;
+
+    // v1056：先照上次的群組把這個幣別的帳一次送出去，不用等「在哪個群組」「有哪些成員」兩趟來回
+    ledgerEarly = sbEarly(user.id, ledgerQueries);
 
     // 背景非阻塞獲取即時 User 資料（包含其他裝置上傳的最新 avatar_url）
     sb.auth.getUser().then(({ data: freshData, error: freshErr })=>{
@@ -1312,8 +1315,9 @@
   let cachedExpenses = [];
   let cachedRepayments = [];
 
-  async function refreshExpenses(){
-    const gid = (myMember && myMember.group_id) || (MEMBERS[0] && MEMBERS[0].group_id);
+  // 這個幣別要的四份：支出、還款、餘額、留言
+  let ledgerEarly = null;
+  function ledgerQueries(gid){
     let expQuery = sb.from("expenses").select("*").order("expense_date", { ascending:false }).order("created_at", { ascending:false });
     let repQuery = sb.from("repayments").select("*").order("payment_date", { ascending:false }).order("created_at", { ascending:false });
 
@@ -1334,12 +1338,23 @@
     const cmtQuery = gid
       ? sb.from("expense_comments").select("expense_id,member_id,content,kind,created_at").eq("group_id", gid).order("created_at", { ascending: true })
       : Promise.resolve({ data: [], error: null });
+    return { exp: expQuery, rep: repQuery, bal: balQuery, cmt: cmtQuery };
+  }
+
+  async function refreshExpenses(){
+    const gid = (myMember && myMember.group_id) || (MEMBERS[0] && MEMBERS[0].group_id);
+    // 開頁那一次用先送出去的；之後（記帳、下拉更新、即時同步）都重新問
+    const early = ledgerEarly, q = early ? null : ledgerQueries(gid);
+    ledgerEarly = null;
+    const ask = (k) => early ? early.take(k, gid, () => ledgerQueries(gid)[k]) : sbSend(q[k]);
+    const balReq = window.__sbBalReq = ask("bal");
     const [
       { data: allExp, error: expError },
       { data: allRep, error: repError },
       { data: balRows, error: balError },
       { data: cmtRows, error: cmtError }
-    ] = await Promise.all([expQuery, repQuery, balQuery, cmtQuery]);
+    ] = await Promise.all([ask("exp"), ask("rep"), balReq, ask("cmt")]);
+    if(window.__sbBalReq === balReq) window.__sbBalReq = null;
     // 單筆支出的留言數（資料表還沒建時就當作都沒有留言）
     window.__sbCommentCounts = {};
     window.__sbComments = {};
@@ -1386,6 +1401,7 @@
     }
     await renderBalances(expenses, repayments, { data: balRows, error: balError });
     renderSettleReminder(expenses, repayments);
+    ["myBalance", "matrixScroll", "spendChartWrap"].forEach(id => sbPlace.free(id));   // 開頁留的位子
 
     // 如果「往來紀錄」視窗目前開著（例如別人在同一時間新增/編輯了帳目），
     // 用最新資料重新畫一次，數字才不會停在剛打開當下那一刻的舊快照。

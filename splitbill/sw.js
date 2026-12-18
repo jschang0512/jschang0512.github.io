@@ -4,6 +4,9 @@
 //
 // 注意：Supabase 的 API 請求（跨網域）完全不經過這個快取，
 // 帳務資料永遠直接打網路，不會被離線快取蓋掉變成舊資料。
+//
+// 頁面（v1056）：先開手機裡存的那份，背景再抓新的，下次打開就是新版。所以剛發版時，
+// 大家第一次打開看到的還是上一版，這是正常的。
 // ============================================================
 
 importScripts("version.js");
@@ -12,9 +15,12 @@ importScripts("notif-text.js");
 //   CACHE_NAME（每版一個）：頁面 HTML、圖示、manifest——換版就換新的一份。
 //   ASSET_CACHE（跨版本一直留著）：帶 ?v=指紋 的 js / css。指紋是檔案內容算出來的
 //     （scripts/stamp-assets.js），同一個網址的內容永遠不會變，所以換版時不用清掉；
-//     沒改到的檔案網址不變，更新時就不必重抓。同一個檔案有了新指紋，舊的那份順手刪掉。
+//     沒改到的檔案網址不變，更新時就不必重抓。同一個檔案有了新指紋，只多留前一份，更舊的順手刪掉。
 const CACHE_NAME = "splitbill-v" + APP_VERSION;
 const ASSET_CACHE = "splitbill-assets";
+//   EXT_CACHE（跨版本一直留著）：別的網域、網址固定的兩樣東西——字型清單、supabase-js。
+const EXT_CACHE = "splitbill-ext";
+const EXT = /^https:\/\/(fonts\.googleapis\.com\/css2\?|cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+$)/;
 
 const PAGES = [
   "index.html", "summary.html", "currency.html", "settings.html", "about.html", "privacy.html",
@@ -32,14 +38,14 @@ async function verifyHash(url, response){
   const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
   return hex.slice(0, 10) === v;
 }
-// 抓一個帶指紋的檔案、確認內容對得上再放進快取，並刪掉同一個檔案的舊版本
+// 抓一個帶指紋的檔案、確認內容對得上再放進快取。同一個檔案留最近的前一版（剛更新時，開著的舊頁面還會用到），更舊的刪掉
 async function fetchAndStoreAsset(request){
   const response = await fetch(request, { cache: "no-cache" });
   if(response && response.ok && await verifyHash(request.url || request, response)){
     const cache = await caches.open(ASSET_CACHE);
     const url = new URL(request.url || request);
     const keys = await cache.keys();
-    await Promise.all(keys.filter(k => { const u = new URL(k.url); return u.pathname === url.pathname && u.search !== url.search; }).map(k => cache.delete(k)));
+    await Promise.all(keys.filter(k => { const u = new URL(k.url); return u.pathname === url.pathname && u.search !== url.search; }).slice(0, -1).map(k => cache.delete(k)));
     await cache.put(request, response.clone());
   }
   return response;
@@ -62,6 +68,34 @@ async function precacheAssets(){
   await Promise.allSettled([...urls].map(async u => { if(!(await assets.match(u))) await fetchAndStoreAsset(new Request(u)); }));
 }
 
+// 頁面（v1056，跟群組頁 v1042 同一套）：先用存著的那份馬上打開，背景再問新的。新的那份用到的 js / css
+// 都存好了才換上，下次打開就是新版，不會開到一半缺檔案。
+async function storePageAssets(html){
+  const assets = await caches.open(ASSET_CACHE);
+  const urls = [...new Set([...html.matchAll(/(?:src|href)="([^":?#]+\.(?:js|css)\?v=[^"]+)"/g)].map((m) => new URL(m[1], self.registration.scope).href))];
+  await Promise.allSettled(urls.map(async (u) => { if(!(await assets.match(u))) await fetchAndStoreAsset(new Request(u)); }));
+  return (await Promise.all(urls.map((u) => assets.match(u)))).every(Boolean);
+}
+async function refreshPage(page){
+  const res = await fetch(page, { cache: "no-cache" });
+  if(!res.ok || res.redirected) return;
+  const copy = res.clone();
+  if(await storePageAssets(await res.text())) await (await caches.open(CACHE_NAME)).put(page, copy);
+}
+async function openPage(event, page){
+  const hit = await (await caches.open(CACHE_NAME)).match(page);
+  if(!hit) return fetch(event.request).catch(async () => (await caches.match(page)) || Response.error());
+  event.waitUntil(refreshPage(page).catch(() => {}));
+  return hit;
+}
+async function openExternal(event, url){
+  const cache = await caches.open(EXT_CACHE), hit = await cache.match(url);
+  const get = () => fetch(url, { mode: "cors", credentials: "omit" }).then(async (res) => { if(res.ok) await cache.put(url, res.clone()); return res; });
+  if(!hit) return get().catch(() => fetch(event.request));
+  if(url.includes("fonts.googleapis")) event.waitUntil(get().catch(() => {}));   // supabase-js 的網址帶版本，內容不會變
+  return hit;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -74,7 +108,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith("splitbill-") && k !== CACHE_NAME && k !== ASSET_CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith("splitbill-") && k !== CACHE_NAME && k !== ASSET_CACHE && k !== EXT_CACHE).map((k) => caches.delete(k)))
     )
     .then(() => caches.open(ASSET_CACHE)).then(async (c) => { // v1041 起改用 .min 檔，舊的原始檔不用留
       for(const k of await c.keys()) if(!/\.min\.(js|css)$/.test(new URL(k.url).pathname)) await c.delete(k);
@@ -125,7 +159,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 只處理同網域的 GET 請求（app 自己的檔案），其他一律讓瀏覽器照正常方式處理
+  if(req.method === "GET" && EXT.test(req.url)){ event.respondWith(openExternal(event, req.url)); return; }
+
+  // 其他只處理同網域的 GET 請求（app 自己的檔案），剩下的一律讓瀏覽器照正常方式處理
   if(req.method !== "GET" || url.origin !== self.location.origin){
     return;
   }
@@ -161,7 +197,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 頁面與其他沒帶版本號的檔案：先問網路（"no-cache" 會用 ETag 驗證，沒變就只回 304，
+  // Splitbill 自己的頁面：存著的先打開
+  const scope = new URL(self.registration.scope).pathname;
+  const page = url.pathname.startsWith(scope) ? (url.pathname.slice(scope.length) || "index.html") : "";
+  if(req.mode === "navigate" && PAGES.includes(page)){ event.respondWith(openPage(event, page)); return; }
+
+  // 其他沒帶版本號的檔案：先問網路（"no-cache" 會用 ETag 驗證，沒變就只回 304，
   // 很便宜），若網路超過 2.5 秒沒反應或離線，立即退回快取，避免畫面卡住乾等。
   const fetchWithTimeout = (request, timeoutMs = 2500) => {
     const controller = new AbortController();

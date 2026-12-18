@@ -170,8 +170,52 @@ function refreshLoginTime(){
 // - myMember：目前登入帳號在這批成員裡對應的那一筆（優先找還在群組
 //   內的，找不到才退而求其次抓已退出的那筆），沒登入或找不到則 null。
 // - memberRows：依 showLeftMembers 決定要不要把已退出成員也算進去。
+// v1056：這台裝置上次用的群組。開頁時先照它把資料一起問，等「我在哪個群組」回來、確認是同一個才採用；
+// 不是同一個（在別台換了群組）就整批丟掉、照新的群組重問。只記代號，跟著帳號分開記。
+const SB_LAST_GROUP_KEY = "sb_last_group";
+function sbLastGroup(userId){
+  try {
+    const v = JSON.parse(localStorage.getItem(SB_LAST_GROUP_KEY) || "null");
+    return v && userId && v.u === userId && /^[\w-]{2,64}$/.test(v.g || "") ? v.g : null;
+  } catch(e){ return null; }
+}
+function sbRememberGroup(userId, gid){
+  if(!userId || !gid) return;
+  try { localStorage.setItem(SB_LAST_GROUP_KEY, JSON.stringify({ u: userId, g: gid })); } catch(e){}
+}
+// supabase 的查詢要有人等它才會送出去，而且每等一次就重送一次；包成一般的 Promise 就是馬上送、只送一次
+const sbSend = (query) => Promise.resolve(query).then(r => r);
+window.sbSend = sbSend;
+// 開頁要的資料先照上次的群組全部送出去。make 收群組代號，回傳 { 名字: 查詢 }。
+// 之後用 take(名字, 確認過的群組, 重問的函式) 拿；群組不一樣或那次沒問成功就重問。
+function sbEarly(userId, make){
+  const guess = sbLastGroup(userId);
+  const sent = {};
+  if(guess){
+    const q = make(guess);
+    Object.keys(q).forEach(k => { sent[k] = sbSend(q[k]); sent[k].catch(() => {}); });
+  }
+  return {
+    take(name, gid, again){
+      const p = gid && gid === guess ? sent[name] : null;
+      delete sent[name];
+      if(!p) return sbSend(again());
+      return p.then(r => (r && r.error ? sbSend(again()) : r), () => sbSend(again()));
+    }
+  };
+}
+window.sbEarly = sbEarly;
+
 async function loadGroupMembers(sb, currentUser, showLeftMembers){
   let activeGroupId = null;
+  const COLS = "id,user_id,group_id,name,nickname,email,avatar_url,payment_accounts_visible,shown_currencies,left_at,account_deleted_at,merged_into,groups(name)";
+  const askMembers = (gid) => {
+    const q = sb.from("members").select(COLS).order("name");
+    return gid ? q.eq("group_id", gid) : q;
+  };
+  const guess = currentUser ? sbLastGroup(currentUser.id) : null;
+  const early = guess ? sbSend(askMembers(guess)) : null;
+  if(early) early.catch(() => {});
   if(currentUser){
     try {
       const { data: gid, error: gidError } = await sb.rpc("my_group_id");
@@ -198,9 +242,7 @@ async function loadGroupMembers(sb, currentUser, showLeftMembers){
 
   let MEMBERS = [];
   try {
-    let query = sb.from("members").select("id,user_id,group_id,name,nickname,email,avatar_url,payment_accounts_visible,shown_currencies,left_at,account_deleted_at,merged_into,groups(name)").order("name");
-    if(activeGroupId) query = query.eq("group_id", activeGroupId);
-    const { data, error } = await query;
+    const { data, error } = await (early && activeGroupId === guess ? early : askMembers(activeGroupId));
     if(error){
       console.error("讀取群組成員失敗：", error);
       const { data: fallbackData } = await sb.from("members").select("id,user_id,group_id,name,nickname,email,avatar_url,payment_accounts_visible,shown_currencies,left_at,account_deleted_at,groups(name)").order("name");
@@ -235,6 +277,7 @@ async function loadGroupMembers(sb, currentUser, showLeftMembers){
     ? (MEMBERS.find(m => m.user_id === currentUser.id && !m.left_at) || MEMBERS.find(m => m.user_id === currentUser.id))
     : null;
   const memberRows = showLeftMembers ? MEMBERS : MEMBERS.filter(m => !m.left_at);
+  if(currentUser && myMember && myMember.group_id === activeGroupId) sbRememberGroup(currentUser.id, activeGroupId);
 
   // 舊帳號的頭貼還是存整張圖片的 Base64 文字（v680 以前的做法，塞在
   // avatar_url 欄位裡，每次抓成員清單都要整包一起傳）——這裡偷偷在背景
@@ -976,6 +1019,7 @@ async function initNotificationBell(sb, myMember){
       else if(!n && navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{});
     } catch(e){}
     renderUnreadAlert(n, data && data[0]);
+    sbPlace.free("homeAlertSlot"); sbPlace.free("curAlertSlot");
   }
 
   // 首頁／幣別頁上方的未讀提示：直接顯示最新那一則的內容，後面標「還有幾則」。
@@ -1582,6 +1626,11 @@ window.sbBindKeyboardHide = sbBindKeyboardHide;
 // 換幣別在右下角，大拇指按得到。幣別頁的分頁切換也只有這一份（點了就按頁面上對應的分頁）。
 function sbNavCurrency(){
   if(typeof CURRENCY !== "undefined" && CURRENCY) return CURRENCY;
+  // 幣別頁提早畫底部列時，CURRENCY 還沒定義，先看網址（?c=，沒寫就是臺幣，跟 currency.html 一樣）
+  if(/\/currency\.html$/i.test(location.pathname)){
+    const c = (new URLSearchParams(location.search).get("c") || "TWD").toUpperCase();
+    return typeof CURRENCIES === "undefined" || CURRENCIES.some(x => x.code === c) ? c : CURRENCIES[0].code;
+  }
   let shown = null;
   try { shown = JSON.parse(localStorage.getItem("splitbill-shown-currencies") || "null"); } catch(e){}
   shown = (shown && shown.length) ? shown : ["TWD"];
@@ -2138,8 +2187,9 @@ document.addEventListener("click", e => {
   // 跟「我的款項」用同一支 member_balances；記帳、還款後畫面上的款項一變就重新抓一次。
   async function loadSideBalances(nav){
     const me = window.myMember;
-    if(!window.sb || !me) return;
-    // 頁面剛查過（5 秒內）就直接用，不再多打一次資料庫
+    if(!window.sb || !me || !desktop.matches) return;
+    // 頁面正在查同一份就等它；剛查過（5 秒內）就直接用，不再多打一次資料庫
+    if(window.__sbBalReq){ try { await window.__sbBalReq; } catch(e){} }
     let rows = window.__sbBalRows && Date.now() - window.__sbBalRows.at < 5000 ? window.__sbBalRows.rows : null;
     if(!rows){
       try { const { data, error } = await window.sb.rpc("member_balances", { p_since: null }); if(!error){ rows = data || []; window.__sbBalRows = { at: Date.now(), rows }; } } catch(e){}
@@ -2170,6 +2220,7 @@ document.addEventListener("click", e => {
       if(el) new MutationObserver(() => later(800)).observe(el, { childList: true, subtree: true, characterData: true });
     });
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") later(300); });
+    if(desktop.addEventListener) desktop.addEventListener("change", () => { if(desktop.matches) later(0); });
   }
 
   function build(){
@@ -2285,8 +2336,80 @@ document.addEventListener("click", e => {
       sync();
     }
   }
+  window.sbBuildSideNav = build;
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();
+
+// ============================================================
+// 開頁先把位置留好（v1056）：記住上次這幾塊畫好之後各有多高，下次開頁、資料還沒到之前就先佔住，
+// 下面的東西才不會一直被往下推（手快會按錯）。資料畫上去的那一刻放掉，內容多高就多高。
+// sbPlace.hold(清單)：頁面裡、那幾塊的後面馬上呼叫；sbPlace.free(id)：那一塊的內容畫好時呼叫。
+// ============================================================
+window.sbPlace = (function(){
+  const page = (location.pathname.split("/").pop() || "").toLowerCase();
+  const key = "sb_place:" + page + ":" + (page === "currency.html" ? sbNavCurrency() : "");
+  const group = () => { try { return (JSON.parse(localStorage.getItem(SB_LAST_GROUP_KEY) || "null") || {}).g || ""; } catch(e){ return ""; } };
+  let ids = [];
+  const held = new Set(), wasHidden = new Set();
+  function read(){
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || "null");
+      // 換了群組、換了螢幕寬度（轉橫向、換電腦視窗大小）、換了語言，高度就不準了
+      return v && v.g === group() && Math.abs(v.w - window.innerWidth) < 2 && v.l === getLang() ? v.h : null;
+    } catch(e){ return null; }
+  }
+  function hold(list){
+    if(document.documentElement.classList.contains("sb-embed")) return held;   // 嵌在群組首頁的「記一筆」：內容看不到
+    ids = list;
+    const h = read();
+    if(h) list.forEach(id => {
+      const el = document.getElementById(id), n = Number(h[id]) || 0;
+      if(!el || n < 8 || n > 2400) return;
+      held.add(id);
+      if(el.classList.contains("hidden")) wasHidden.add(id);
+      el.style.minHeight = n + "px";
+      el.classList.add("sb-held");
+      el.classList.remove("hidden");
+    });
+    // 過一陣子還沒畫上來（離線、讀不到）就不要一直空著
+    if(held.size) setTimeout(() => Array.from(held).forEach(id => { free(id); if(wasHidden.has(id)) document.getElementById(id).classList.add("hidden"); }), 8000);
+    const later = () => setTimeout(save, 5000);
+    if(document.readyState === "complete") later(); else window.addEventListener("load", later);
+    window.addEventListener("pagehide", save);
+    return held;
+  }
+  function free(id){
+    if(!held.has(id)) return;
+    held.delete(id);
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.style.minHeight = "";
+    el.classList.remove("sb-held");
+  }
+  function save(){
+    // 還有沒畫好的（這次沒讀到資料）：不要把不準的高度記下來
+    if(!ids.length || held.size || !window.myMember) return;
+    const h = {}, old = read() || {};
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if(!el) return;
+      const n = el.closest(".app-panel:not(.active)") ? old[id] : el.offsetHeight;   // 在沒打開的分頁裡：沿用上次的
+      if(n) h[id] = n;
+    });
+    if(!Object.keys(h).length) return;
+    try { localStorage.setItem(key, JSON.stringify({ g: group(), w: window.innerWidth, l: getLang(), h })); } catch(e){}
+  }
+  return { hold, free, save, isHeld: id => held.has(id) };
+})();
+// 頁面內容後面馬上呼叫（大支的程式還沒下載完）：第一個畫面就有底部列／側邊選單、派派、選好的語言和留好的位子
+window.sbFirstPaint = function(keep){
+  const step = (fn) => { try { fn(); } catch(e){ console.error("first paint", e); } };
+  if(getLang() !== "zh-Hant" && window.applyI18n) step(() => window.applyI18n());
+  step(sbBuildPageNav);
+  step(() => window.sbBuildSideNav && window.sbBuildSideNav());
+  step(() => { if(window.sbPai) window.sbPai.idleLogo(); });
+  if(keep) step(() => window.sbPlace.hold(keep));
+};
 
 // ============================================================
 // 記一筆：首頁開快速記帳視窗、幣別頁切到「支出」表單，其他頁回首頁直接打開快速記帳。

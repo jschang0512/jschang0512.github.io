@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1056",
+    date: "2026-12-18",
+    "zh-Hant": [
+      "首頁、幣別頁的內容不會再往下跳：還沒讀到的區塊先把位置留好，比較不會按錯",
+      "資料更快出現：一開頁就把整頁要的資料一次問完，不用等好幾趟",
+      "網路慢的時候，分帳的頁面也會馬上打開（先開手機裡存的那份，背景再更新）",
+      "Android 手機改用內建的中文字，每頁少下載約 1 MB",
+      "修正：幣別頁打開時，會閃出已經拿掉的舊按鈕"
+    ],
+    ja: [
+      "ホームと通貨ページの内容が下にずれなくなりました。読み込み中の部分の場所を先に空けておくので、押し間違いが減ります",
+      "データが早く表示されます。ページを開いたときに、必要なデータをまとめて一度に読み込みます",
+      "通信が遅いときも、割り勘のページがすぐに開きます（端末に保存したページを先に開き、裏で更新します）",
+      "Androidでは端末に入っている日本語・中国語の文字を使い、ページごとのダウンロードが約1 MB減りました",
+      "修正：通貨ページを開いたときに、なくなったはずの古いボタンが一瞬見えていました"
+    ],
+    en: [
+      "The home and currency pages no longer jump down while loading: space is kept for parts still on their way, so you're less likely to tap the wrong thing",
+      "Your data shows up sooner: each page asks for everything it needs at once",
+      "Splitbill pages open right away on a slow connection (the copy saved on your phone opens first and updates in the background)",
+      "Android phones now use their built-in Chinese font, saving about 1 MB per page",
+      "Fixed: old buttons that had been removed flashed when a currency page opened"
+    ]
+  },
+  {
     version: "1055",
     date: "2026-12-18",
     "zh-Hant": [

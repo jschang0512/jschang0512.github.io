@@ -31,13 +31,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Splitbill">
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.min.css?v=d56ea54b4f">
-<link rel="stylesheet" href="shared.min.css?v=f1e000627b">
+<script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
+<link rel="stylesheet" href="theme.min.css?v=ea17a01938">
+<link rel="stylesheet" href="shared.min.css?v=35591fca12">
 <link rel="stylesheet" href="settings.min.css?v=e670cafc65">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
@@ -46,9 +45,9 @@
 <script src="i18n-zh/settings.min.js?v=8af6ff0077"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=2c83d477cd"></script>
+<script src="version.min.js?v=4bfc97bc1e"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=b3fc484baf"></script>
+<script src="shared-ui.min.js?v=a416b24ca8"></script>
 <script src="paipai.min.js?v=918ebab156"></script>
 <script src="add-form.min.js?v=771f895eaf"></script>
 <script src="pai-photos.min.js?v=61ecf94844"></script>
@@ -63,7 +62,7 @@ if("serviceWorker" in navigator){
 }
 </script>
 </head>
-<body>
+<body class="has-bottom-nav has-side-nav">
 <div id="pwaSplash" class="pwa-splash">
   <div class="pwa-splash-content">
     <svg class="pwa-splash-logo" viewBox="0 0 512 512" aria-hidden="true">
@@ -178,6 +177,7 @@ if("serviceWorker" in navigator){
       </div>
     </div>
     <div id="settingsRoot"></div>
+    <script>sbFirstPaint();</script>
 
     <div class="footer-location"><div class="location-weather-badge hidden" id="locationCard"><span id="locationText"></span></div></div>
     <div class="app-footer" id="appFooter"></div>

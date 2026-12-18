@@ -53,3 +53,5 @@ jobs:
         run: node splitbill/tests/add-form-test.mjs
       - name: Chinese text split per page
         run: node splitbill/tests/i18n-split-test.mjs
+      - name: Early data on page open
+        run: node splitbill/tests/early-data-test.mjs
