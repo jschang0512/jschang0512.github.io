@@ -236,6 +236,90 @@
       + ink(`<rect x="${x + dx + 13}" y="${base - h + 12}" width="14" height="12" rx="2" fill="#FFE08A"/>`, 1.4)).join("");
   }
 
+  // ---------- 跨年：台北 101 站在中間，年份分兩邊 ----------
+  // 手寫的數字（36 × 52 的格子）
+  const DIGITS = ["M18 4C7 4 4 15 4 26S7 48 18 48 32 37 32 26 29 4 18 4Z", "M9 14L20 5V48", "M6 15C7 3 29 1 30 15 31 26 10 34 5 47H32", "M6 10C12 1 30 3 29 14 28 23 19 24 15 24 22 24 32 26 31 36 30 50 10 51 5 41", "M24 48V5L4 34H33", "M29 5H10L7 23C15 18 31 20 31 34 31 49 11 51 5 41", "M27 6C14 8 5 22 5 34 5 52 31 52 31 35 31 20 10 20 6 32", "M5 6H31C24 18 16 30 14 47", "M18 24C4 23 4 4 18 4S32 23 18 24C1 25 1 48 18 48S35 25 18 24Z", "M9 46C22 44 31 30 31 18 31 0 5 0 5 17 5 32 26 32 30 20"];
+  const SHOW = [GOLD, "#E8607F", "#5B8FD1", "#7DB592"];
+  const DIGIT_X = [74, 115, 249, 290];
+  const digit = (n, i) => `<g transform="translate(${DIGIT_X[i]} 136)"><path class="ny-num" d="${DIGITS[n]}"/><path class="ny-num is-in" d="${DIGITS[n]}" style="stroke:${SHOW[i]}"/></g>`;
+  function tower101(){
+    let out = ink(`<rect x="158" y="184" width="84" height="16" rx="2" fill="#DCE8DF"/><path d="M172 184L180 150h40l8 34z" fill="#7DB5A8"/>`, 2)
+      + mark("M184 172h32M186 162h28", "#A9D3C8", 2);
+    for(let i = 0; i < 8; i++){
+      const y = 150 - i * 12;
+      out += ink(`<path d="M185 ${y}L179 ${y - 12}h42l-6 12z" fill="${i % 2 ? "#8FC6B8" : "#7DB5A8"}"/>`, 1.8)
+        + `<path class="ny-lit" style="--i:${i}" d="M187 ${y - 6}h5M197.5 ${y - 6}h5M208 ${y - 6}h5"/>`;
+    }
+    return out + ink(`<rect x="189" y="42" width="22" height="12" rx="1.5" fill="#8FC6B8"/><rect x="194" y="33" width="12" height="9" rx="1.5" fill="#7DB5A8"/>`, 1.8)
+      + ink(`<path d="M197 33L199.2 15h1.6L203 33z" fill="#8FC6B8"/>`, 1.6) + ink(`<circle cx="200" cy="160" r="7" fill="${GOLD}"/>`, 1.6) + `<g class="ny-top">${star(200, 11, 8, GOLD)}</g>`;
+  }
+  // 101 兩側噴出來的煙火：一層接一層往上。會動的部分不加抖動濾鏡，舊手機才跑得動
+  function fans(){
+    let out = "";
+    for(let i = 0; i < 8; i++) for(const side of [1, -1]){
+      const x = 200 + side * 22, y = 142 - i * 12;
+      let rays = "";
+      [[14, 36], [40, 48], [66, 38]].forEach(([deg, len], k) => {
+        const a = deg * Math.PI / 180, r = len + i * 2.4, ex = x + side * Math.cos(a) * r, ey = y - Math.sin(a) * r, c = SHOW[(i + k) % 4];
+        rays += `<path d="M${x} ${y}Q${(x + side * Math.cos(a) * r * .5).toFixed(1)} ${(y - Math.sin(a) * r * .5 - 7).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${c}"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.6" fill="${c}"/>`;
+      });
+      out += `<g class="ny-fan" style="--d:${(i * .13).toFixed(2)}s;transform-origin:${x}px ${y}px">${rays}</g>`;
+    }
+    return out;
+  }
+  function boom(x, y, r, colors, delay){
+    let rays = "";
+    for(let i = 0; i < 12; i++){
+      const a = i / 12 * Math.PI * 2 + .2, c = colors[i % colors.length], cos = Math.cos(a), sin = Math.sin(a);
+      rays += `<path d="M${(x + cos * r * .34).toFixed(1)} ${(y + sin * r * .34).toFixed(1)}L${(x + cos * r * .84).toFixed(1)} ${(y + sin * r * .84).toFixed(1)}" stroke="${c}"/><circle cx="${(x + cos * r).toFixed(1)}" cy="${(y + sin * r).toFixed(1)}" r="3" fill="${c}"/>`;
+    }
+    return `<g class="ny-boom" style="--d:${delay}s;transform-origin:${x}px ${y}px">${rays}</g>`;
+  }
+  function yearScene(){
+    const ny = window.splitbillNewYear(), was = String(ny.from), now = String(ny.to);
+    let digits = "";
+    for(let i = 0; i < 4; i++) digits += was[i] === now[i] ? digit(now[i], i)
+      : `<g class="ny-old">${digit(was[i], i)}</g><g class="ny-new" style="transform-origin:${DIGIT_X[i] + 18}px 188px">${digit(now[i], i)}</g>`;
+    return `<svg class="sb-scene-c" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">`
+      + fans() + boom(308, 70, 36, [GOLD, "#E8607F"], .45) + boom(92, 66, 36, ["#5B8FD1", "#7DB592"], 1.3) + boom(262, 30, 24, ["#7DB592", "#5B8FD1"], 2.2) + boom(142, 28, 24, ["#E8607F", GOLD], 2.9) + boom(350, 112, 22, ["#E8607F", "#5B8FD1"], 3.5) + boom(50, 110, 22, [GOLD, "#7DB592"], 3.9)
+      + tower101() + digits + "</svg>";
+  }
+  // 平常（沒有 is- 開頭的狀態）就是新的一年：燈全亮、煙火輪流放。
+  // is-eve 等午夜、is-count 一層一層亮燈、is-turn 換年的那一下
+  const YEAR_CSS = `
+    html[data-holiday="newyear"] body.sb-has-scene :is(.app-header:has(> .header-utility-row), .g-head){ margin-bottom:184px !important; }
+    html body .sb-scene > svg.sb-scene-c{ left:var(--scene-cx,50%); bottom:44px; width:296px; max-width:none; height:148px; transform:translateX(-50%); }
+    html body .sb-scene .sb-scene-ground{ background-position-x:calc(var(--scene-cx,50vw) - 37px); }
+    .ny-lit{ fill:none; stroke:#FFE9A8; stroke-width:4; }
+    .ny-num{ fill:none; stroke:var(--bk-ink); stroke-width:13; stroke-linecap:round; stroke-linejoin:round; }
+    .ny-num.is-in{ stroke-width:8; }
+    .ny-old{ opacity:0; }
+    .ny-fan, .ny-boom{ fill:none; stroke-width:3.4; stroke-linecap:round; opacity:.9; }
+    .ny-fan circle, .ny-boom circle{ stroke:none; }
+    .ny-fan{ animation:nyFan 6.4s ease-out calc(var(--d) - 6.4s) infinite; }
+    .ny-boom{ animation:nyBoom 6.4s ease-out calc(var(--d) - 6.4s) infinite; }
+    .is-turn .ny-fan, .is-turn .ny-boom{ animation-delay:var(--d); animation-fill-mode:backwards; }
+    :is(.is-eve, .is-count) :is(.ny-fan, .ny-boom, .ny-new){ animation:none; opacity:0; }
+    :is(.is-eve, .is-count) .ny-old{ opacity:1; }
+    .is-eve .ny-lit{ animation:nyWait 3.2s ease-in-out calc(var(--i) * .2s) infinite alternate both; }
+    .is-count .ny-lit{ animation:nyLit .25s ease-out calc(var(--i) * var(--step)) both; }
+    .ny-top{ transform-origin:200px 11px; }
+    .is-turn .ny-top{ animation:nyPop .6s cubic-bezier(.2,1.5,.4,1) both; }
+    .is-turn .ny-old{ animation:nyLaunch .6s cubic-bezier(.5,0,.8,.6) both; }
+    .is-turn .ny-new{ animation:nyPop .6s cubic-bezier(.2,1.5,.4,1) .4s both; }
+    .is-turn ~ .wrap .sb-holiday-greet{ animation:nyChip .6s ease-out; }
+    @keyframes nyFan{ 0%{ transform:scale(.1); opacity:0; } 3%{ opacity:1; } 14%{ transform:scale(1); opacity:1; } 27%,100%{ transform:scale(1.06); opacity:0; } }
+    @keyframes nyBoom{ 0%{ transform:scale(.15); opacity:0; } 4%{ opacity:1; } 14%,30%{ transform:scale(1); opacity:1; } 42%,100%{ transform:scale(1.05); opacity:0; } }
+    @keyframes nyWait{ from{ opacity:.25; } to{ opacity:1; } }
+    @keyframes nyLit{ from{ opacity:0; } to{ opacity:1; } }
+    @keyframes nyPop{ from{ transform:scale(0); } to{ transform:scale(1); } }
+    @keyframes nyLaunch{ 0%{ transform:translateY(0); opacity:1; } 80%{ opacity:1; } 100%{ transform:translateY(-92px); opacity:0; } }
+    @keyframes nyChip{ 40%{ transform:rotate(1.5deg) scale(1.14); } }
+    @media (max-width:767px){
+      html[data-holiday="newyear"] body.sb-has-scene :is(.app-header:has(> .header-utility-row), .g-head){ margin-bottom:160px !important; }
+      html body .sb-scene > svg.sb-scene-c{ width:250px; height:125px; }
+    }`;
+
   // ---------- 畫布 ----------
   const svg = (cls, hang, body) => `<svg class="${cls}" viewBox="0 0 420 180" preserveAspectRatio="${cls.includes("-r") ? "xMax" : "xMin"}${hang ? "YMin" : "YMax"} meet" aria-hidden="true">${body}</svg>`;
   // 手機上右側插畫會靠近標題，離標題最近的小配件先收起來
@@ -308,8 +392,9 @@
       sky: ["#DEE4F4", "#151A2B"], particle: "star", count: 8,
       ground: { h: 30, w: 150, body: hill(150, "#C7D2EA") },
       strip: { h: 40, w: 300, body: `<path d="M0 4Q150 40 300 4" fill="none" stroke="INK" stroke-width="1.6"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => { const x = 10 + i * 32, y = 4 + Math.sin((x + 11) / 300 * Math.PI) * 17; return `<path d="M${x} ${y}h22l-11 18z" fill="${["#E8607F", GOLD, "#5B8FD1", "#7DB592"][i % 4]}" stroke="INK" stroke-width="1.4" stroke-linejoin="round"/>`; }).join("")}` },
-      left: svg("sb-scene-l", false, burst(100, 60, 44, [GOLD, "#E8607F"], 0) + far(burst(236, 44, 28, ["#5B8FD1", "#7DB592"], -2.2)) + houses(40, 172)),
-      right: svg("sb-scene-r", false, burst(320, 62, 50, ["#E8607F", GOLD, "#5B8FD1"], -1.1) + far(burst(186, 50, 30, [GOLD, "#7DB592"], -3.1)) + houses(270, 172))
+      left: svg("sb-scene-l", false, far(burst(72, 58, 42, [GOLD, "#E8607F"], 0) + burst(206, 44, 28, ["#5B8FD1", "#7DB592"], -2.2)) + houses(4, 172)),
+      right: svg("sb-scene-r", false, far(burst(348, 60, 42, ["#E8607F", GOLD, "#5B8FD1"], -1.1) + burst(214, 46, 28, [GOLD, "#7DB592"], -3.1)) + houses(280, 172)),
+      center: yearScene, css: YEAR_CSS, start: startYear
     }
   };
 
@@ -386,7 +471,10 @@
   const findHeader = () => document.querySelector(".app-header.g-head, .app-header:has(> .header-utility-row)");
   function placeHeight(scene){
     const header = findHeader();
-    if(header) scene.style.setProperty("--scene-h", Math.round(header.getBoundingClientRect().bottom + window.scrollY + parseFloat(getComputedStyle(header).marginBottom) + 16) + "px");
+    if(!header) return;
+    const box = header.getBoundingClientRect();
+    scene.style.setProperty("--scene-cx", Math.round(box.left + box.width / 2) + "px");   // 電腦版有側邊欄，標題不在視窗正中間
+    scene.style.setProperty("--scene-h", Math.round(header.getBoundingClientRect().bottom + window.scrollY + parseFloat(getComputedStyle(header).marginBottom) + 16) + "px");
   }
   function onResize(){
     const scene = document.querySelector(".sb-scene");
@@ -394,7 +482,44 @@
   }
   const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
 
+  // 換年：每開一次 app 放一次，之後的頁面直接是新的一年；點年份小標可以再放。
+  // 12/31 頁面開著的話，最後八秒一秒亮一層，正好在午夜換年
+  const TURNED_KEY = "splitbill-year-turned";
+  let yearTimer = 0, turned = false;
+  const calm = () => window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function turnYear(scene, step){
+    const ny = window.splitbillNewYear();
+    turned = true;
+    try{ sessionStorage.setItem(TURNED_KEY, String(ny.to)); }catch(e){}
+    clearTimeout(yearTimer);
+    scene.classList.remove("is-eve", "is-turn");
+    scene.style.setProperty("--step", step + "s");
+    scene.classList.add("is-count");
+    yearTimer = setTimeout(() => {
+      scene.classList.remove("is-count");
+      scene.classList.add("is-turn");
+      if(ny.eve) window.splitbillSyncHolidayChip();
+    }, step * 8000 + 60);
+  }
+  function startYear(scene){
+    const ny = window.splitbillNewYear();
+    if(ny.eve){
+      scene.classList.add("is-eve");
+      // 手機睡著時計時器會晚到，醒來已經過了午夜就快快放一次
+      yearTimer = setTimeout(() => turnYear(scene, Math.min(1, Math.max(.3, (ny.midnight - Date.now()) / 8000))), Math.max(0, ny.midnight - 8000 - Date.now()));
+      return;
+    }
+    let seen = turned;
+    try{ seen = seen || (!ny.preview && sessionStorage.getItem(TURNED_KEY) === String(ny.to)); }catch(e){}
+    if(!seen && !calm()) turnYear(scene, .3);
+  }
+  window.splitbillTurnYear = function(){
+    const scene = document.querySelector(".sb-scene");
+    if(scene && scene.querySelector(".ny-new") && !scene.classList.contains("is-count") && !calm()) turnYear(scene, .3);
+  };
+
   window.splitbillMountHolidayScene = function(h){
+    clearTimeout(yearTimer);
     document.querySelectorAll(".sb-scene").forEach(el => el.remove());
     if(observer){ observer.disconnect(); observer = null; }
     if(headerObserver){ headerObserver.disconnect(); headerObserver = null; }
@@ -411,12 +536,13 @@
     scene.className = "sb-scene";
     scene.setAttribute("aria-hidden", "true");
     scene.style.setProperty("--scene-sky", def.sky[dark ? 1 : 0]);
-    scene.innerHTML = (def.strip ? `<div class="sb-scene-strip" style="height:${def.strip.h}px;background-image:${tile(def.strip.w, def.strip.h, def.strip.body, inkColor)}"></div>` : "")
-      + def.left + def.right + (def.particle ? particles(def.particle, def.count) : "")
+    scene.innerHTML = (def.css ? `<style>${def.css}</style>` : "") + (def.strip ? `<div class="sb-scene-strip" style="height:${def.strip.h}px;background-image:${tile(def.strip.w, def.strip.h, def.strip.body, inkColor)}"></div>` : "")
+      + def.left + def.right + (def.center ? def.center() : "") + (def.particle ? particles(def.particle, def.count) : "")
       + `<div class="sb-scene-ground" style="height:${def.ground.h + 28}px;background-image:${tile(def.ground.w, 90, def.ground.body, inkColor)}"></div><div class="sb-scene-grain"></div>`;
     document.body.classList.add("sb-has-scene");
     document.body.insertBefore(scene, document.body.firstChild);
     placeHeight(scene);
+    if(def.start) def.start(scene);
     window.addEventListener("resize", onResize);
     // 匯率小字、成員頭像等內容晚一點才出現，頁首變高時場景要跟著長
     if("ResizeObserver" in window){

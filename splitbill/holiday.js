@@ -3,7 +3,8 @@
 // 當天才完整呈現。放在 <head> 同步載入，第一次繪製就是節日配色，不會閃一下紫色。
 //
 // 開關存在 splitbill-holiday-off（設定頁「節日裝飾」）。網址加 ?holiday=christmas
-// 可以預覽當天的樣子、?holiday=christmas-soon 預覽倒數（留在這個分頁的
+// 可以預覽當天的樣子、?holiday=christmas-soon 預覽倒數、?holiday=newyear-eve 預覽
+// 跨年那一刻（每次打開都從午夜前 15 秒開始）（留在這個分頁的
 // sessionStorage），?holiday=off 取消預覽。
 (function holidayTheme(){
   const OFF_KEY = "splitbill-holiday-off";
@@ -57,10 +58,10 @@
     try{
       const q = new URLSearchParams(location.search).get("holiday");
       if(q === "off") sessionStorage.removeItem(PREVIEW_KEY);
-      else if(q && KNOWN.includes(q.replace(/-soon$/, ""))) sessionStorage.setItem(PREVIEW_KEY, q);
+      else if(q && (q === "newyear-eve" || KNOWN.includes(q.replace(/-soon$/, "")))) sessionStorage.setItem(PREVIEW_KEY, q);
       const saved = sessionStorage.getItem(PREVIEW_KEY);
       if(!saved) return null;
-      return saved.endsWith("-soon") ? { id: saved.replace(/-soon$/, ""), days: 3 } : { id: saved, days: 0 };
+      return { id: saved.replace(/-(soon|eve)$/, ""), days: saved.endsWith("-soon") ? 3 : 0, preview: true, eve: saved.endsWith("-eve") };
     }catch(e){ return null; }
   }
   function isOff(){
@@ -73,6 +74,16 @@
     if(state && state.days === 0) document.documentElement.setAttribute("data-holiday", state.id);
     else document.documentElement.removeAttribute("data-holiday");
   }
+
+  // 新年：跨年前小標是倒數，午夜一過換成新的年份
+  const OPENED = Date.now();
+  function newYear(){
+    const now = new Date(), to = now.getFullYear() + (now.getMonth() === 0 ? 0 : 1), preview = !!(state && state.preview);
+    const midnight = preview ? (state.eve ? OPENED + 15000 : 0) : new Date(to, 0, 1).getTime();
+    return { from: to - 1, to, preview, midnight, eve: now.getTime() < midnight };
+  }
+  window.splitbillNewYear = newYear;
+  window.splitbillSyncHolidayChip = () => syncChip();
 
   window.splitbillHolidayState = holidayState;
   window.splitbillHolidayEnabled = () => !isOff();
@@ -102,17 +113,33 @@
   const glyphSVG = (h, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${GLYPHS[h]}</svg>`;
 
   // 大標下方的小標：倒數期間是倒數，節日當天是問候語，每一頁都一樣
+  let chipTimer = 0;
+  // 距離午夜還有多久：3:12:45，最後一小時是 12:45
+  function clockText(ms){
+    const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return (h ? h + ":" + pad(m) : m) + ":" + pad(s % 60);
+  }
   function syncChip(){
+    clearTimeout(chipTimer);
     document.querySelectorAll(".sb-holiday-line").forEach(el => el.remove());
     // 群組首頁的登入畫面也有 .title-row，先找主畫面頁首裡的那個
     const row = document.querySelector(".app-header.g-head > .title-row, .app-header:has(> .header-utility-row) > .title-row") || document.querySelector(".title-row");
     if(!state || !row || typeof window.t !== "function") return;
-    const name = window.t("holiday.name." + state.id);
-    const text = state.days === 0 ? window.t("holiday." + state.id)
+    const name = window.t("holiday.name." + state.id), ny = state.id === "newyear" && state.days === 0 ? newYear() : null;
+    const clock = () => window.t("holiday.clock", { name, t: clockText(ny.midnight - Date.now()) });
+    const text = ny && ny.eve ? clock()
+      : state.days === 0 ? window.t("holiday." + state.id, ny && { y: ny.to })
+      : state.id === "newyear" ? window.t("holiday.countdown", { name, n: state.days + 1 })   // 節日從 12/31 算起，倒數要數到 1/1
       : state.days === 1 ? window.t("holiday.tomorrow", { name })
       : window.t("holiday.countdown", { name, n: state.days });
-    const el = document.createElement("span");
+    // 元旦的小標點一下，換年的動畫就再放一次
+    const again = ny && !ny.eve, el = document.createElement(again ? "button" : "span");
     el.className = "sb-holiday-greet";
+    if(again){
+      el.type = "button";
+      el.setAttribute("aria-label", window.t("holiday.replay", { y: ny.to }));
+      el.addEventListener("click", () => window.splitbillTurnYear && window.splitbillTurnYear());
+    }
     el.innerHTML = glyphSVG(state.id, 14) + "<span></span>";
     el.firstElementChild.style.color = GLYPH_COLORS[state.id];
     el.lastElementChild.textContent = text;
@@ -120,6 +147,16 @@
     line.className = "sb-holiday-line";
     line.appendChild(el);
     row.insertAdjacentElement("afterend", line);
+    if(ny && ny.eve){
+      // 對齊整秒更新；到了午夜就整個換成年份
+      const tick = () => {
+        const left = ny.midnight - Date.now();
+        if(left <= 0){ syncChip(); return; }
+        el.lastElementChild.textContent = clock();
+        chipTimer = setTimeout(tick, left % 1000 + 5);
+      };
+      tick();
+    }
   }
 
   // 節日期間的常見花費：新增支出時點一下就帶入名稱和類別，倒數期間也有，

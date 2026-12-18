@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1063",
+    date: "2026-12-19",
+    "zh-Hant": ["跨年換新裝：標題下面的標籤會倒數到午夜，然後換成新的年份；點年份可以再看一次換年"],
+    ja: ["年越しの飾りが新しくなりました。タイトルの下で0時までカウントダウンし、新しい年に変わります。年をタップするともう一度見られます", "下の絵は台北101です。最後の8秒で明かりが一段ずつ灯り、0時に花火が上がって年が変わります"],
+    en: ["New look for New Year: the label under the title counts down to midnight, then becomes the new year. Tap the year to see it turn again", "The picture below is Taipei 101: it lights up floor by floor in the last eight seconds, then sets off fireworks as the old year flies away and the new one pops in"]
+  },
+  {
     version: "1062",
     date: "2026-12-19",
     "zh-Hant": ["修正：再次打開分帳首頁時，「全組每個人的淨額」會一直停在載入中"],

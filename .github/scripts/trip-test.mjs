@@ -589,6 +589,41 @@ await test('holiday: the same picture-book header on the group pages and Splitbi
   } finally { await p.context().close(); }
 });
 
+await test('New Year: a countdown under the title, at midnight Taipei 101 turns the year and the label shows it, once, and again on a tap', async () => {
+  const people = [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }], start = () => { const s = fresh(); s.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }]; s.active = 'g1'; s.people = { g1: people }; return s; };
+  const look = (p) => p.evaluate(() => { const seen = (q) => { const e = document.querySelector(q); return !!e && Number(getComputedStyle(e).opacity) > .5; }, chip = document.querySelector('.sb-holiday-greet'), c = document.querySelector('.sb-scene-c').getBoundingClientRect(), h = document.querySelector('.app-header').getBoundingClientRect();
+    return { year: chip.textContent, tap: chip.tagName === 'BUTTON', old: seen('.ny-old'), now: seen('.ny-new'), above: Math.round(h.bottom - c.top), off: Math.round(Math.abs(h.left + h.width / 2 - c.left - c.width / 2)), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+  const is = (s, year, tap, old, when) => ok((year.test ? year.test(s.year) : s.year === year) && s.tap === tap && s.old === old && s.now === !old && s.above <= 2 && s.off <= 1 && !s.wide, when + ': ' + JSON.stringify(s));
+  const phase = (p, c) => p.waitForFunction((c) => document.querySelector('.sb-scene')?.classList.contains(c), c, { timeout: 15000 });
+  const p = await openStubbed('/group/members.html', true, start(), { signedIn: true, time: new Date(2026, 11, 31, 23, 59, 47) });
+  try {
+    await phase(p, 'is-eve'); is(await look(p), /^新年倒數 0:(09|1[0-3])$/, false, true, 'the last evening');
+    await phase(p, 'is-count'); await p.waitForTimeout(100); is(await look(p), /^新年倒數 0:0[5-8]$/, false, true, 'the last seconds');
+    await phase(p, 'is-turn'); const at = await p.evaluate(() => Date.now() - new Date(2027, 0, 1).getTime()); ok(at >= 0 && at < 1500, 'the year turned ' + at + ' ms after midnight');
+    await p.waitForTimeout(1300); is(await look(p), '2027年', true, false, 'after midnight');
+    await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.sb-scene-c', { state: 'attached', timeout: 15000 }); await p.waitForTimeout(300);
+    ok(!(await p.$('.sb-scene.is-count, .sb-scene.is-turn')), 'the next page plays it again'); is(await look(p), '2027年', true, false, 'the next page');
+    await p.click('.sb-holiday-greet'); await phase(p, 'is-count'); await phase(p, 'is-turn');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+  // the days before count to 1 January, the last day counts the hours
+  for (const [time, text] of [[new Date(2026, 11, 26, 12), /^新年倒數 6 天$/], [new Date(2026, 11, 30, 12), /^新年倒數 2 天$/], [new Date(2026, 11, 31, 20, 47, 10), /^新年倒數 3:1[12]:\d\d$/]]) {
+    const q = await openStubbed('/group/members.html', true, start(), { signedIn: true, time });
+    try { await q.waitForSelector('.sb-holiday-greet', { state: 'attached', timeout: 15000 }); const t = await q.textContent('.sb-holiday-greet'); ok(text.test(t), time.toDateString() + ': ' + t); } finally { await q.context().close(); }
+  }
+  // opened on New Year's Day: plays by itself; with reduced motion the new year is simply there
+  for (const calm of [false, true]) {
+    const q = await openStubbed('/group/icon.svg', false, start(), { signedIn: true, time: new Date(2027, 0, 1, 9) });
+    try {
+      if (calm) await q.emulateMedia({ reducedMotion: 'reduce' });
+      await q.goto(BASE + '/group/members.html'); await q.waitForSelector('.sb-scene-c', { state: 'attached', timeout: 15000 });
+      if (!calm) { await phase(q, 'is-turn'); await q.waitForTimeout(1300); }
+      ok(!calm || !(await q.$('.sb-scene.is-count, .sb-scene.is-turn')), 'moves although motion is reduced'); is(await look(q), '2027年', true, false, 'New Year\'s Day' + (calm ? ', reduced motion' : ''));
+      ok(!q.errs.length, q.errs.join('; '));
+    } finally { await q.context().close(); }
+  }
+});
+
 await test('settings: group and account on the group home, preferences on Splitbill; both sign-in pages work', async () => {
   const server = fresh();
   server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];

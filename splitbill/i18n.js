@@ -403,7 +403,9 @@ const I18N = {
     "summary.onThisDayYears": "{n} 年前的今天",
     "summary.onThisDayPeople": "{count} 個人一起・{amount}",
     "settings.holidayTitle": "節日裝飾",
-    "holiday.newyear": "新年快樂",
+    "holiday.newyear": "{y}年",
+    "holiday.replay": "{y}年，再放一次跨年煙火",
+    "holiday.clock": "{name}倒數 {t}",
     "holiday.lunar": "新春快樂",
     "holiday.valentine": "情人節快樂",
     "holiday.dragonboat": "端午節快樂",
@@ -2739,7 +2741,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "51c1e6c059", "ja": "781907170c"};
+const SB_LANG_V = {"en": "42efa2f821", "ja": "dc5389df7a"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

@@ -3881,6 +3881,10 @@ html body .sb-holiday-line{ display:flex; justify-content:center; min-width:0; m
 html body .app-header > .sb-holiday-line{ grid-column:1 / -1; }
 html body .sb-holiday-greet{ min-width:0; max-width:100%; display:inline-flex; align-items:center; gap:5px; padding:3px 9px 3px 7px; border-radius:999px; background:var(--tint); color:var(--ink); font-size:12px; font-weight:600; line-height:1.4; white-space:nowrap; vertical-align:middle; }
 html body .sb-holiday-greet svg{ color:var(--holiday-glyph); flex:none; }
+html body .sb-holiday-greet{ font-variant-numeric:tabular-nums; }
+html body button.sb-holiday-greet{ position:relative; border:0; font-family:inherit; cursor:pointer; }
+html body button.sb-holiday-greet::before{ content:""; position:absolute; inset:-9px -6px; }
+html body button.sb-holiday-greet:focus-visible{ outline:2px solid var(--gold); outline-offset:3px; }
 /* 節日場景：body 自成堆疊層，場景才能墊在內容後面又蓋住 body 底色 */
 html body.sb-has-scene{ isolation:isolate; }
 /* 插畫一律排在頁首下方的一條帶子裡（高度 = 頁首下方留白 − 12），任何寬度都不會碰到標題和按鈕 */
