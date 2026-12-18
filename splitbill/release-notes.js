@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1058",
+    date: "2026-12-18",
+    "zh-Hant": ["記一筆、固定收支：項目名稱改成有框、有底色的格子，比較好找"],
+    ja: ["「記録する」と「固定費」のフォーム：品目の欄に枠と背景色をつけて、見つけやすくしました"],
+    en: ["Add a record and Fixed costs: the item name now sits in a tinted, outlined box, so it's easier to spot"]
+  },
+  {
     version: "1057",
     date: "2026-12-18",
     "zh-Hant": [

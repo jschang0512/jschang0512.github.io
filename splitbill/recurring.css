@@ -157,3 +157,6 @@ html body .rf-head .dd-menu{ min-width:200px; }
 html body .rf-cur .dd-menu{ left:0; right:auto; }
 html body .rf-cat .dd-menu{ left:auto; right:0; }
 html body .rf-item{ margin-bottom:10px; }
+/* shared.css 手機版把所有輸入框壓成 14px、內距 8px 10px（!important），這兩格要跟「記一筆」一樣大 */
+html body .rf-head .af-amt-in{ font-size:30px !important; padding:0 !important; }
+html body .rf-head .af-desc{ font-size:16px !important; padding:12px 0 !important; }
