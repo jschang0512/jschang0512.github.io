@@ -856,7 +856,9 @@
       location.href = "/group/index.html";
       return;
     }
-    const result = await loadGroupMembers(sb, session.user, false);
+    let result;
+    try { result = await loadGroupMembers(sb, session.user, false); }
+    catch(e){ if(window.sbNet) sbNet.screen(); return; }
     myMember = result.myMember;
     memberRows = result.memberRows;
     memberById = result.memberById;
@@ -881,6 +883,7 @@
     const markSeen = ()=>{ try{ localStorage.setItem("splitbill-events-seen-" + myMember.group_id, new Date().toISOString()); }catch(e){} };
     if(document.prerendering) document.addEventListener("prerenderingchange", markSeen, { once: true }); else markSeen();
     sbEnablePullToRefresh(load);
+    window.sbRefresh = load;
     // 從通知點進來的（?open=活動id）：捲到那張活動卡、閃一下；已結束的活動先把「過去的活動」展開
     // 從群組首頁的「＋ 活動」來的（?new=1）：直接打開開活動的表單
     // 從投票結果來的會帶 title、date、location、poll：先填好

@@ -630,6 +630,7 @@
       $("home").setAttribute("aria-busy", "false");
       if(state.missed && typeof showToast === "function") showToast(T("group.offline"));
       lastLive = Date.now();
+      window.sbRefresh = async ()=>{ await liveRefresh(); bell(); };
       liveGroup(state.active);
       quickPrepare();
     }catch(e){
@@ -660,7 +661,15 @@
     shared: true,
     prefetch,
     onSignedIn,
-    onSignedOut(){ clearCaches(); showHome(false); if(window.loadTurnstile) window.loadTurnstile(); }
+    // 連不上、又問不到「我是誰」：這台裝置有上次的內容就留著看，沒有就讓 auth.js 顯示「目前連不上」
+    onUnreachable(){
+      if(!state.cached) return false;
+      showHome(true);
+      $("home").setAttribute("aria-busy", "false");
+      setReady();
+      return true;
+    },
+    onSignedOut(){ clearCaches(); if(window.sbNet) sbNet.clear(); showHome(false); if(window.loadTurnstile) window.loadTurnstile(); }
   };
 
   /* ---------- 新行程：每個日期一個空白天，再加一份基本待辦清單；建好直接開「行程設定」 ---------- */

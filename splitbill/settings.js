@@ -213,7 +213,8 @@ if(backBtn){
   }
 
   // ---------- 群組切換／邀請碼／退出／管理成員／刪除群組 ----------
-  function friendlyGroupErr(msg){
+  function friendlyGroupErr(err){
+    const msg = (err && err.message) || "";
     if(!msg) return t("groupErr.generic");
     if(msg.includes("unsettled balance")) return t("groupErr.unsettledBalance");
     if(msg.includes("invalid creation code")) return t("groupErr.invalidCreationCode");
@@ -224,7 +225,7 @@ if(backBtn){
     if(msg.includes("duplicate name in group")) return t("groupErr.duplicateNameInGroup");
     if(msg.includes("group name already taken")) return t("groupErr.groupNameTaken");
     if(msg.includes("group name required")) return t("groupErr.groupNameRequired");
-    return msg;
+    return sbErrText(err);
   }
   let myGroups = [];
   async function renderSettingsGroupSection(){
@@ -260,7 +261,7 @@ if(backBtn){
       const targetGroupName = settingsGroupSelect.selectedOptions[0] ? settingsGroupSelect.selectedOptions[0].textContent : "";
       msg.textContent = t("settings.msg.switching"); msg.className = "msg";
       const { error } = await sb.rpc("switch_active_group", { p_group_id: targetGroupId });
-      if(error){ msg.textContent = t("settings.msg.switchFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("settings.msg.switchFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.switched"); msg.className = "msg ok";
       showToast(t("settings.toast.groupSwitched"), targetGroupName);
       setTimeout(()=> location.href = SETTINGS_PAGE.home, 900);
@@ -275,7 +276,7 @@ if(backBtn){
       if(!newName){ msg.textContent = t("settings.msg.groupNameRequired"); msg.className = "msg error"; return; }
       msg.textContent = t("common.saving"); msg.className = "msg";
       const { error } = await sb.rpc("rename_group", { p_group_id: myMember.group_id, p_new_name: newName });
-      if(error){ msg.textContent = t("common.updateFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("common.updateFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("common.updated"); msg.className = "msg ok";
       await renderSettingsGroupSection();
     });
@@ -304,7 +305,7 @@ if(backBtn){
       if(!error && joinedGroupId){ try { localStorage.setItem("sb-claim-ask", joinedGroupId); } catch(e){} } // 首頁問「你是誰？」
       if(error){
         settingsJoinGroupBtn.disabled = false;
-        msg.textContent = t("settings.msg.joinFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error";
+        msg.textContent = t("settings.msg.joinFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error";
         return;
       }
       msg.textContent = t("settings.msg.joinedSwitching"); msg.className = "msg ok";
@@ -325,7 +326,7 @@ if(backBtn){
       const { error } = await sb.rpc("create_group", { p_group_name: groupName, p_member_name: myMember.accountName, p_creation_code: code });
       if(error){
         settingsCreateGroupBtn.disabled = false;
-        msg.textContent = t("settings.msg.createFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error";
+        msg.textContent = t("settings.msg.createFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error";
         return;
       }
       msg.textContent = t("settings.msg.createdSwitching"); msg.className = "msg ok";
@@ -344,7 +345,7 @@ if(backBtn){
       if(typed !== t("settings.leaveGroupConfirmWord")){ msg.textContent = t("settings.msg.inputMismatchCancelled"); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.leaving"); msg.className = "msg";
       const { error } = await sb.rpc("leave_group", { p_group_id: myMember.group_id });
-      if(error){ msg.textContent = t("settings.msg.leaveFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("settings.msg.leaveFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.left"); msg.className = "msg ok";
       location.reload();
     });
@@ -360,7 +361,7 @@ if(backBtn){
       if(typed !== groupName){ msg.textContent = t("settings.msg.nameMismatchCancelled"); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.deleting"); msg.className = "msg";
       const { error } = await sb.rpc("delete_group", { p_group_id: myMember.group_id });
-      if(error){ msg.textContent = t("settings.msg.deleteFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("settings.msg.deleteFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.deleted"); msg.className = "msg ok";
       location.reload();
     });
@@ -399,7 +400,7 @@ if(backBtn){
         if(!ok) return;
         msg.textContent = t("common.processing"); msg.className = "msg";
         const { error } = await sb.auth.unlinkIdentity(linked);
-        if(error){ msg.textContent = friendlyAuthErr(error) || t("settings.msg.unlinkFailed", { msg: error.message }); msg.className = "msg error"; return; }
+        if(error){ msg.textContent = friendlyAuthErr(error) || t("settings.msg.unlinkFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
         msg.textContent = t("settings.msg.unlinked"); msg.className = "msg ok";
         await renderLinkedIdentities();
       } else {
@@ -412,7 +413,7 @@ if(backBtn){
               skipBrowserRedirect: true
             }
           });
-          if(error){ msg.textContent = friendlyAuthErr(error) || t("settings.msg.linkFailed", { msg: error.message }); msg.className = "msg error"; return; }
+          if(error){ msg.textContent = friendlyAuthErr(error) || t("settings.msg.linkFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
           if(data && data.url){
             await window.Capacitor.Plugins.Browser.open({ url: data.url });
           }
@@ -422,7 +423,7 @@ if(backBtn){
             // 回到 Splitbill 的設定頁（在 Supabase 允許的轉址清單裡），它再帶著結果轉回帳號設定
             options: { redirectTo: location.origin + "/splitbill/settings.html?tab=account" }
           });
-          if(error){ msg.textContent = friendlyAuthErr(error) || t("settings.msg.linkFailed", { msg: error.message }); msg.className = "msg error"; }
+          if(error){ msg.textContent = friendlyAuthErr(error) || t("settings.msg.linkFailed", { msg: sbErrText(error) }); msg.className = "msg error"; }
         }
       }
     });
@@ -510,7 +511,7 @@ if(backBtn){
       if(!(await confirmDeleteAccount(word))) return;
       msg.textContent = t("common.processing"); msg.className = "msg";
       const { error } = await sb.rpc("delete_account");
-      if(error){ msg.textContent = t("settings.msg.deleteAccountFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("settings.msg.deleteAccountFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return; }
       // 派派照片只有本人用得到：帳號刪掉就一起刪（隱私權政策有寫）。帳號刪成功才刪，免得還沒結清就先沒了照片；
       // 這時登入憑證還有效，刪得到自己的資料夾。舊版放在公開 avatars 的派派檔也一起清（大頭貼留給群組對帳）
       try {
@@ -636,14 +637,14 @@ if(backBtn){
       avatarUrl = pub.publicUrl + "?t=" + Date.now();
     } catch(uploadErr){
       console.error("avatar storage upload error:", uploadErr);
-      if(msg){ msg.textContent = t("settings.msg.uploadFailed", { msg: uploadErr.message || t("common.tryAgainLater") }); msg.className = "msg error"; }
+      if(msg){ msg.textContent = t("settings.msg.uploadFailed", { msg: sbErrText(uploadErr) }); msg.className = "msg error"; }
       return false;
     }
 
     const { data: updateRes, error: updateErr } = await sb.auth.updateUser({ data: { avatar_url: avatarUrl } });
     if(updateErr){
       console.error("auth updateUser error:", updateErr);
-      if(msg){ msg.textContent = t("settings.msg.cloudSyncFailed", { msg: updateErr.message }); msg.className = "msg error"; }
+      if(msg){ msg.textContent = t("settings.msg.cloudSyncFailed", { msg: sbErrText(updateErr) }); msg.className = "msg error"; }
       return false;
     }
     if(updateRes && updateRes.user){
@@ -923,7 +924,7 @@ if(backBtn){
       const { error } = await sb.from("usernames").upsert({ user_id: currentUser.id, username: newName });
       if(error){
         if(error.code === "23505"){ msg.textContent = t("settings.msg.usernameTakenRetry"); msg.className = "msg error"; return; }
-        msg.textContent = t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return;
+        msg.textContent = t("common.updateFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return;
       }
       await loadMembers();
       msg.textContent = t("settings.msg.usernameUpdated"); msg.className = "msg ok";
@@ -942,7 +943,7 @@ if(backBtn){
       const { error } = await sb.from("members").update({ nickname: newNickname || null }).eq("id", myMember.id);
       if(error){
         if(error.code === "23505"){ msg.textContent = t("settings.msg.nicknameTakenRetry"); msg.className = "msg error"; return; }
-        msg.textContent = t("common.updateFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return;
+        msg.textContent = t("common.updateFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return;
       }
       await loadMembers();
       msg.textContent = newNickname ? t("settings.msg.nicknameUpdated") : t("settings.msg.nicknameCleared"); msg.className = "msg ok";
@@ -1129,7 +1130,7 @@ if(backBtn){
       // 是 members 表裡的明碼欄位，所以這裡改成呼叫 RPC 寫入，資料庫
       // 那邊自己決定要新建 secret 還是更新既有 secret。
       const { error } = await sb.rpc("set_payment_accounts", { p_accounts: accounts });
-      if(error){ msg.textContent = t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("common.updateFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       await loadMembers();
       renderPaymentAccountRows(accounts);
       msg.textContent = accounts.length ? t("settings.msg.paymentAccountsUpdated") : t("settings.msg.paymentAccountsCleared"); msg.className = "msg ok";
@@ -1184,7 +1185,7 @@ if(backBtn){
       saveEmailBtn.disabled = true;
       const { error } = await sb.auth.updateUser({ email: newEmail });
       saveEmailBtn.disabled = false;
-      if(error){ msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       msg.textContent = ""; msg.className = "msg";
       // 新信箱要等對方點確認連結才生效：欄位放回目前的信箱、收起來，列上改顯示「等待確認」和「重寄」
       const inp = document.getElementById("settingsEmail");
@@ -1214,7 +1215,7 @@ if(backBtn){
       const target = (data && data.user && data.user.new_email) || addr;
       const { error } = target ? await sb.auth.updateUser({ email: target }) : { error: { message: "no pending email" } };
       setTimeout(()=>{ resendEmailBtn.disabled = false; }, 20000);   // 別讓人一直按（Supabase 也有寄信頻率限制）
-      if(error){ resendEmailBtn.disabled = false; msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ resendEmailBtn.disabled = false; msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.emailResent"); msg.className = "msg ok";
     });
   }
@@ -1414,7 +1415,7 @@ if(backBtn){
       savePwBtn.disabled = true; savePwBtn.textContent = t("common.processing"); msg.textContent = ""; msg.className = "msg";
       const { error } = await sb.auth.updateUser({ password: pw });
       savePwBtn.disabled = false; savePwBtn.textContent = label;
-      if(error){ msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = friendlyAuthErr(error) || t("common.updateFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("settings.msg.passwordUpdated"); msg.className = "msg ok";
       document.getElementById("newPassword").value = "";
       document.getElementById("newPasswordConfirm").value = "";
@@ -1628,7 +1629,8 @@ if(backBtn){
     // 關鍵：從伺服器獲取即時 User 資料（包含其他裝置上傳的最新 avatar_url）
     let freshUser = user;
     try {
-      const { data: freshData, error: freshErr } = await sb.auth.getUser();
+      // 最多等 4 秒：連不上的時候 getUser 會自己重試快半分鐘，整頁都在等它
+      const { data: freshData, error: freshErr } = await Promise.race([sb.auth.getUser(), new Promise(r => setTimeout(() => r({}), 4000))]);
       if(!freshErr && freshData && freshData.user){
         freshUser = freshData.user;
       }
@@ -1684,7 +1686,6 @@ if(backBtn){
 
       if(typeof initDesktopShortcuts === "function") initDesktopShortcuts();
       if(typeof initNotificationBell === "function") initNotificationBell(sb, myMember);
-      if(typeof initOfflineBanner === "function") initOfflineBanner();
       if(typeof initLocationWeatherWidget === "function") initLocationWeatherWidget().catch(()=>{});
 
       renderSettingsAvatarPreview();
@@ -1762,6 +1763,7 @@ if(backBtn){
       checkLinkIdentityRedirectError();
     }catch(e){
       console.warn("Settings 資料載入部分異常：", e);
+      if(!myMember && window.sbNet && sbNet.unreachable(e)) sbNet.screen();
     }
   }
 

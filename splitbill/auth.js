@@ -144,7 +144,7 @@ function removeFlashGuard(){
       });
       if(error){
         const msg = document.getElementById("authMsg");
-        if(msg){ msg.textContent = friendlyAuthErr(error) || error.message; msg.className = "msg error"; }
+        if(msg){ msg.textContent = friendlyAuthErr(error) || sbErrText(error); msg.className = "msg error"; }
         return;
       }
       if(data && data.url){
@@ -314,7 +314,7 @@ function removeFlashGuard(){
         if(!pw || pw.length < 6){ recoveryMsg.textContent = t("recovery.passwordTooShort"); recoveryMsg.className = "msg error"; return; }
         if(pw !== recoveryPasswordConfirm.value){ recoveryMsg.textContent = t("recovery.passwordMismatch"); recoveryMsg.className = "msg error"; return; }
         const { error } = await sb.auth.updateUser({ password: pw });
-        if(error){ recoveryMsg.textContent = t("recovery.saveFailed", { msg: error.message }); recoveryMsg.className = "msg error"; return; }
+        if(error){ recoveryMsg.textContent = t("recovery.saveFailed", { msg: sbErrText(error) }); recoveryMsg.className = "msg error"; return; }
         recoveryMsg.textContent = t("recovery.saveSuccess"); recoveryMsg.className = "msg ok";
         setTimeout(()=>{ location.hash = ""; location.search = ""; location.reload(); }, 1200);
       });
@@ -352,17 +352,18 @@ function removeFlashGuard(){
       // group_id 篩選條件的查詢——那樣 RLS 會把使用者所有群組（包含已退出
       // 的）的成員都撈出來，混進下拉選單/勾選清單裡，等於洩漏跨群組資料。
       if(gidError){
+        // 也不能當成「這個人沒有群組」（v1060）：那會跳出「你還沒有加入任何群組」
         console.error("讀取目前群組失敗：", gidError);
         MEMBERS = [];
         memberById = {};
         myMember = null;
         memberRows = [];
-        return;
+        throw sbUnreachable(gidError);
       }
       activeGroupId = gid;
     }
     const { data, error } = await (early && activeGroupId === guess ? early : ask(activeGroupId));
-    if(error) console.error("讀取成員名單失敗：", error);
+    if(error){ console.error("讀取成員名單失敗：", error); throw sbUnreachable(error); }
     MEMBERS = data || [];
     // 已退出／帳號已銷毀的成員，nickname 已經由資料庫 trigger 直接補上
     // 「(退出)」「(銷毀)」小字標籤方便分辨；memberById 一律用完整名單
@@ -457,7 +458,7 @@ function removeFlashGuard(){
         if(onConflict) onConflict();
         return false;
       }
-      msgEl.textContent = t("msg.updateFailed", { msg: error.message }); msgEl.className = "msg error"; return false;
+      msgEl.textContent = t("msg.updateFailed", { msg: sbErrText(error) }); msgEl.className = "msg error"; return false;
     }
     return true;
   }
@@ -536,7 +537,7 @@ function removeFlashGuard(){
       if(!email){ msg.textContent = t("msg.resetEmailSent"); msg.className = "msg ok"; return; }
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo, captchaToken: turnstileToken });
       resetTurnstile();
-      if(error){ msg.textContent = friendlyAuthErr(error) || t("msg.sendFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = friendlyAuthErr(error) || t("msg.sendFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       msg.textContent = t("msg.resetEmailSent"); msg.className = "msg ok";
     });
   }
@@ -586,7 +587,7 @@ function removeFlashGuard(){
         const emailRedirectTo = new URL("/splitbill/index.html", location.origin).href;
         const { data, error } = await sb.auth.signUp({ email, password, options: { captchaToken: turnstileToken, emailRedirectTo } });
         resetTurnstile();
-        if(error){ msg.textContent = friendlyAuthErr(error) || t("msg.signupFailed", { msg: error.message }); msg.className = "msg error"; return; }
+        if(error){ msg.textContent = friendlyAuthErr(error) || t("msg.signupFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
         if(!data.session){
           if(data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0){
             msg.textContent = t("msg.emailAlreadyRegistered");
@@ -703,7 +704,7 @@ function removeFlashGuard(){
       }
       msg.textContent = t("msg.settingUp"); msg.className = "msg";
       const { error } = await sb.auth.updateUser({ password });
-      if(error){ msg.textContent = t("msg.updateFailed", { msg: error.message }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("msg.updateFailed", { msg: sbErrText(error) }); msg.className = "msg error"; return; }
       pendingMemberName = name;
       localStorage.setItem(PENDING_NAME_KEY, name);
       msg.textContent = "";
@@ -730,7 +731,8 @@ function removeFlashGuard(){
     });
   });
 
-  function friendlyGroupErr(msg){
+  function friendlyGroupErr(err){
+    const msg = (err && err.message) || "";
     if(!msg) return t("groupErr.generic");
     if(msg.includes("unsettled balance")) return t("groupErr.unsettledBalance");
     if(msg.includes("invalid creation code")) return t("groupErr.invalidCreationCode");
@@ -741,7 +743,7 @@ function removeFlashGuard(){
     if(msg.includes("duplicate name in group")) return t("groupErr.duplicateNameInGroup");
     if(msg.includes("group name already taken")) return t("groupErr.groupNameTaken");
     if(msg.includes("group name required")) return t("groupErr.groupNameRequired");
-    return msg;
+    return sbErrText(err);
   }
 
   const joinGroupBtn = document.getElementById("joinGroupBtn");
@@ -756,7 +758,7 @@ function removeFlashGuard(){
       pendingMemberName = name;
       const { data: joinedGroupId, error } = await sb.rpc("join_group", { p_invite_code: code, p_member_name: name });
       if(!error && joinedGroupId){ try { localStorage.setItem("sb-claim-ask", joinedGroupId); localStorage.removeItem(REDIRECT_KEY); } catch(e){} } // 加入後先回首頁問 // 首頁問「你是誰？」
-      if(error){ msg.textContent = t("msg.joinFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("msg.joinFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return; }
       localStorage.removeItem(PENDING_NAME_KEY);
       msg.textContent = t("msg.joinSuccess"); msg.className = "msg ok";
       location.reload();
@@ -775,7 +777,7 @@ function removeFlashGuard(){
       if(!(await ensureUsername(name, msg, revealGroupChoiceUsername))) return;
       pendingMemberName = name;
       const { error } = await sb.rpc("create_group", { p_group_name: groupName, p_member_name: name, p_creation_code: code });
-      if(error){ msg.textContent = t("msg.createFailed", { msg: friendlyGroupErr(error.message) }); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("msg.createFailed", { msg: friendlyGroupErr(error) }); msg.className = "msg error"; return; }
       localStorage.removeItem(PENDING_NAME_KEY);
       msg.textContent = t("msg.createSuccess"); msg.className = "msg ok";
       location.reload();
@@ -859,7 +861,14 @@ function removeFlashGuard(){
       }
       location.href = resolveRedirectTarget();
     }catch(e){
-      // 任何一步讀不到使用者/成員資料就直接登出，不要卡在半載入的畫面上。
+      // 連不上：留在原畫面（這台裝置有上次的內容就看那份），不是登出，也不是「沒有群組」
+      if(window.sbNet && sbNet.unreachable(e)){
+        loginScreen.style.display = "none";
+        if(!(AUTH_PAGE.onUnreachable && AUTH_PAGE.onUnreachable())) sbNet.screen();
+        removeFlashGuard(); hidePwaSplash();
+        return;
+      }
+      // 其他讀不到使用者/成員資料的情況就直接登出，不要卡在半載入的畫面上。
       await forceLogout();
     }
   }

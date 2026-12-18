@@ -122,6 +122,23 @@
     bubbleTimer = setTimeout(hide, opts.action ? 8000 : Math.min(7000, 3200 + text.length * 70));
     return true;
   }
+  // 畫面上看得到的金額，還有它在哪張卡片上
+  function moneyOnScreen(not){
+    const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
+    for(let n; (n = walk.nextNode());){
+      const p = n.parentElement;
+      if(!/\d/.test(n.data) || !p || not.contains(p) || !(/[$¥€£₩฿₫]\s?\d/.test(n.data) || p.closest(".my-balance-amt"))) continue;
+      if(p.checkVisibility && !p.checkVisibility()) continue;
+      range.selectNodeContents(n);
+      const at = range.getBoundingClientRect();
+      if(!at.width || at.bottom < 0 || at.top > innerHeight) continue;
+      out.push({ at, card: (p.closest(".my-balance, .card, .sbs-list, li") || p).getBoundingClientRect() });
+    }
+    // 「連不上」那一行也不要蓋住
+    const bar = document.querySelector(".sb-netbar");
+    if(bar){ const at = bar.getBoundingClientRect(); out.push({ at, card: at }); }
+    return out;
+  }
   // 泡泡放在派派旁邊，箭頭對著她。v1051：先試正下方、左邊、右邊，
   // 挑一個蓋到最少按鈕的位置（以前在群組首頁會蓋住成員頭像那一排，點下去只是關泡泡）
   function place(el, btn){
@@ -133,13 +150,20 @@
       { cls: "", left: belowLeft, top: r.bottom + 8 },
       { cls: "is-side", left: r.left - w - 12, top: cy - h / 2 },
       { cls: "is-side-r", left: r.right + 12, top: cy - h / 2 }
-    ].filter(s => s.left >= gutter && s.left + w <= innerWidth - gutter && s.top >= 4);
+    ];
+    // v1060：標題右邊空著的話也可以（電腦版）；正下方有金額的話，移到那張卡的下面
+    const title = btn.parentElement && btn.parentElement.querySelector("h1");
+    if(title) spots.push({ cls: "is-side-r", left: title.getBoundingClientRect().right + 12, top: cy - h / 2 });
+    const sums = moneyOnScreen(el);
+    sums.forEach(m => { if(m.card.bottom > r.bottom && m.card.top < r.bottom + 160 && m.card.bottom + 8 + h < innerHeight - 80) spots.push({ cls: "", left: belowLeft, top: m.card.bottom + 8 }); });
+    const fits = spots.filter(s => s.left >= gutter && s.left + w <= innerWidth - gutter && s.top >= 4);
     const taps = Array.from(document.querySelectorAll("a[href], button, input, select, textarea, [role='button'], label"))
       .filter(n => n !== btn && !btn.contains(n) && !el.contains(n) && n.checkVisibility && n.checkVisibility())
       .map(n => n.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
-    const covered = s => taps.filter(b => b.left < s.left + w && b.right > s.left && b.top < s.top + h && b.bottom > s.top).length;
-    let best = spots[0] || { cls: "", left: belowLeft, top: r.bottom + 8 }, bestN = Infinity;
-    spots.forEach(s => { const n = covered(s); if(n < bestN){ best = s; bestN = n; } });
+    const hits = (s, b) => b.left < s.left + w && b.right > s.left && b.top < s.top + h && b.bottom > s.top;
+    const covered = s => taps.filter(b => hits(s, b)).length + sums.filter(m => hits(s, m.at)).length * 100 + Math.max(0, s.top - r.bottom) / 1000;   // 一樣好就選離她近的
+    let best = fits[0] || { cls: "", left: belowLeft, top: r.bottom + 8 }, bestN = Infinity;
+    fits.forEach(s => { const n = covered(s); if(n < bestN){ best = s; bestN = n; } });
     if(best.cls) el.classList.add(best.cls);
     el.style.left = (best.left + scrollX) + "px";
     el.style.top = (best.top + scrollY) + "px";

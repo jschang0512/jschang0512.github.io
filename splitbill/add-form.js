@@ -452,7 +452,7 @@
     const body = root.querySelector(".af-body");
     const keepScroll = body.scrollTop;
     root.querySelectorAll(".af-seg button").forEach(b => { const on = b.dataset.mode === st.mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-    body.innerHTML = st.mode === "repay" ? renderRepay() : renderExpense();
+    body.innerHTML = draftLine() + (st.mode === "repay" ? renderRepay() : renderExpense());
     body.scrollTop = keepScroll;
     refresh();
     if(focusSel){ const f = body.querySelector(focusSel); if(f) f.focus({ preventScroll: false }); }
@@ -577,6 +577,8 @@
       if(e.key === "Enter" && e.target.matches(".af-desc") && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); const a = root.querySelector(".af-amt-in"); if(a) a.focus(); }
     });
     const body = root.querySelector(".af-body");
+    const later = () => { clearTimeout(draftTimer); draftTimer = setTimeout(keepDraft, 400); };
+    ["input", "change", "click"].forEach(ev => body.addEventListener(ev, later));
     body.addEventListener("input", onInput);
     body.addEventListener("change", onChange);
     body.addEventListener("click", onClick);
@@ -655,6 +657,7 @@
       return;
     }
     const act = b.dataset.act;
+    if(act === "draft-clear"){ startOver(); return; }
     if(act === "payer-multi"){ st.payerMode = "multi"; render('[data-pay]'); return; }
     if(act === "payer-single"){ st.payerMode = "single"; render(); return; }
     if(act === "all"){ st.parts = new Set(members.map(m => m.id)); render(); return; }
@@ -669,6 +672,7 @@
   // 拍收據：沿用幣別頁那套照片拆單（在幣別頁就直接打開，其他頁跳過去）
   function openCamera(){
     const cur = st.cur;
+    dropDraft();
     const aiBtn = document.getElementById("aiReceiptBtn");
     if(typeof CURRENCY !== "undefined" && CURRENCY === cur && aiBtn){ close(true); setTimeout(() => aiBtn.click(), 120); return; }
     close(true);
@@ -710,10 +714,11 @@
           document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "repay", currency: cur, edited: true, record: Object.assign({ id }, payload), title: memberName(payload.from_member) + " → " + memberName(payload.to_member) } }));
         } catch(err){
           st.busy = false; go.disabled = false; refresh();
-          showError(t("currency.updateFailed") + ((err && err.message) || t("summary.networkErrorFallback")));
+          showError(t("currency.updateFailed") + sbErrText(err));
         }
         return;
       }
+      keepDraft(true);
       try {
         const { data, error } = await sb.from("repayments").insert(payload).select().single();
         if(error) throw error;
@@ -729,8 +734,8 @@
         });
         document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "repay", currency: cur, record: rec } }));
       } catch(err){
-        st.busy = false; go.disabled = false; refresh();
-        showError(t("summary.saveFailedPrefix") + ((err && err.message) || t("summary.networkErrorFallback")));
+        st.busy = false; go.disabled = false; refresh(); st.unsure = !!(window.sbNet && sbNet.unreachable(err)); keepDraft();
+        showError(t("summary.saveFailedPrefix") + sbErrText(err));
       }
       return;
     }
@@ -764,10 +769,11 @@
         document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, edited: true, record: Object.assign({ id }, row), title: desc } }));
       } catch(err){
         st.busy = false; go.disabled = false; refresh();
-        showError(t("currency.updateFailed") + ((err && err.message) || t("summary.networkErrorFallback")));
+        showError(t("currency.updateFailed") + sbErrText(err));
       }
       return;
     }
+    keepDraft(true);
     try {
       const { data: saved, error } = await sb.from("expenses").insert(row).select().single();
       if(error) throw error;
@@ -798,9 +804,65 @@
       });
       document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, record: saved || row } }));
     } catch(err){
-      st.busy = false; go.disabled = false; refresh();
-      showError(t("summary.saveFailedPrefix") + ((err && err.message) || t("summary.networkErrorFallback")));
+      st.busy = false; go.disabled = false; refresh(); st.unsure = !!(window.sbNet && sbNet.unreachable(err)); keepDraft();
+      showError(t("summary.saveFailedPrefix") + sbErrText(err));
     }
+  }
+
+  // ---------- 填到一半的（v1060） ----------
+  // 手機把頁面收掉、不小心離開時，內容留在這台裝置，下次打開表單接著填。一天後不留；
+  // 存好、自己按「放棄」、登出（saved-data.js）都會刪掉。改舊紀錄的不留。
+  const DRAFT = "sb-form-draft:", DRAFT_MS = 24 * 3600 * 1000;
+  const DRAFT_KEYS = ["mode", "cur", "amt", "desc", "cat", "catManual", "payerMode", "payer", "payerAmts", "splitMode", "custom", "ratio", "date", "fee", "feePct", "feeOwn", "feeSplit", "own", "note", "extra", "rFrom", "rTo", "rAmt", "rDate", "rNote"];
+  const draftKey = () => window.myMember ? DRAFT + window.myMember.group_id + ":" + window.myMember.id : null;
+  let draftTimer = 0;
+  function keepDraft(sending){
+    clearTimeout(draftTimer);
+    const key = draftKey();
+    if(!key || !st || !root || !st.parts || st.edit || st.editRepay || !st.dirty) return;
+    const any = st.mode === "repay" ? st.rAmt || st.rNote : st.desc.trim() || st.amt || st.note.trim() || st.own.some(o => o.raw || o.name);
+    try {
+      if(!any){ localStorage.removeItem(key); return; }
+      if(sending) st.unsure = true;   // 送出過、不知道有沒有存成：之後再存草稿也要記得
+      const d = { at: Date.now(), sending: !!st.unsure, parts: [...st.parts] };
+      DRAFT_KEYS.forEach(k => { d[k] = st[k]; });
+      localStorage.setItem(key, JSON.stringify(d));
+    } catch(e){}
+  }
+  function readDraft(){
+    try {
+      const d = JSON.parse(localStorage.getItem(draftKey()) || "null");
+      return d && Date.now() - d.at < DRAFT_MS ? d : null;
+    } catch(e){ return null; }
+  }
+  function dropDraft(){ clearTimeout(draftTimer); const key = draftKey(); if(key) try { localStorage.removeItem(key); } catch(e){} }
+  function useDraft(d){
+    DRAFT_KEYS.forEach(k => { if(d[k] !== undefined) st[k] = d[k]; });
+    // 這段時間有人退出了：把他從名單裡拿掉，其他照舊
+    const here = id => members.some(m => m.id === id);
+    st.parts = new Set((d.parts || []).filter(here));
+    st.own = (st.own || []).map(o => Object.assign({}, o, { who: (o.who || []).filter(here) }));
+    ["custom", "ratio", "payerAmts"].forEach(k => { st[k] = Object.fromEntries(Object.entries(st[k] || {}).filter(([id]) => here(id))); });
+    st.dirty = true;
+    st.draft = d.sending ? "sending" : "kept";
+    st.unsure = !!d.sending;
+  }
+  function draftLine(){
+    return st.draft ? `<div class="af-draft" role="status"><span>${esc(t(st.draft === "sending" ? "af.draftSending" : "af.draftKept"))}</span><button type="button" class="af-draft-clear" data-act="draft-clear">${esc(t("af.draftClear"))}</button></div>` : "";
+  }
+  function startOver(){
+    dropDraft();
+    st = freshState({ mode: st.mode });
+    ready();
+    render(st.mode === "expense" ? firstField() : null);
+    if(st.mode === "repay") loadSuggestions();
+  }
+  let leaving = false;
+  function keepWhenLeaving(){
+    if(leaving) return;
+    leaving = true;
+    window.addEventListener("pagehide", () => keepDraft());
+    document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden") keepDraft(); });
   }
 
   // ---------- 開、關 ----------
@@ -810,11 +872,14 @@
       const ok = typeof sbConfirm === "function" ? await sbConfirm(t("af.discardQ"), t("af.discardTitle")) : confirm(t("af.discardQ"));
       if(!ok) return;
     }
+    if(st && st.dirty && !st.busy && !st.edit && !st.editRepay) dropDraft();
     close(true);
   }
   function close(saved){
     if(!root || closing) return;
     closing = true;
+    clearTimeout(draftTimer);
+    if(saved === "saved" && st && !st.edit && !st.editRepay) dropDraft();
     const el = root;
     document.dispatchEvent(new CustomEvent("sb-add-form-closed", { detail: { saved: saved === "saved" } }));
     el.classList.remove("open");
@@ -928,9 +993,16 @@
     s.onerror = () => { loadCategoryWords.p = false; };
     document.head.appendChild(s);
   }
+  // 付款人、還款人還沒選（或已經退出）就先放第一個人
+  function ready(){
+    if(!st.parts) st.parts = new Set(members.map(m => m.id));
+    if(!st.payer || !members.some(m => m.id === st.payer)) st.payer = members[0] && members[0].id;
+    if(!st.rFrom || !members.some(m => m.id === st.rFrom)) st.rFrom = members[0] && members[0].id;
+  }
   async function open(opts){
     opts = opts || {};
     loadCategoryWords();
+    keepWhenLeaving();
     if(root){ if(opts.mode && st.mode !== opts.mode && !st.edit && !st.editRepay){ st.mode = opts.mode; render(); } return; }
     lastFocus = document.activeElement;
     st = freshState(opts);
@@ -988,8 +1060,10 @@
     st.parts = new Set(members.map(m => m.id));
     if(opts.copy) applyCopy(opts.copy);
     if(st.edit) restoreExpense(st.edit.record);
-    if(!st.payer || !members.some(m => m.id === st.payer)) st.payer = members[0] && members[0].id;
-    if(!st.rFrom || !members.some(m => m.id === st.rFrom)) st.rFrom = members[0] && members[0].id;
+    // 直接打開的才接著上次沒填完的；從某一筆帶進來的照那一筆
+    const kept = opts.copy || opts.repay || opts.edit || opts.editRepay || st.dirty ? null : readDraft();
+    if(kept && (!opts.mode || opts.mode === kept.mode)) useDraft(kept);
+    ready();
     try { FS = FS || await import("./" + sbAsset("expense-form-shared.js")); } catch(e){}
     loadLearned();
     if(!root) return;

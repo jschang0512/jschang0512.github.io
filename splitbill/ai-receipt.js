@@ -173,13 +173,17 @@
       // 沒有自己填 Key → 呼叫後端 Edge Function 代打，系統金鑰只存在
       // 後端環境變數，這裡永遠拿不到、也不需要拿到。
       if(!sb || !sb.functions){
-        throw new Error(t("currency.needGeminiKey"));
+        throw Object.assign(new Error(t("currency.needGeminiKey")), { sbText: true });
       }
       const { data, error } = await sb.functions.invoke("gemini-receipt-proxy", {
         body: { image: pureBase64, mimeType }
       });
       if(error || !data || data.error){
-        throw new Error((data && data.error) || (error && error.message) || t("currency.systemQuotaUnavailable"));
+        // 伺服器把原因放在回應裡（例如「圖片檔案過大」），supabase-js 的 message 只有「non-2xx status code」
+        let why = data && data.error;
+        if(!why && error && error.context && error.context.json){ try { why = (await error.context.json()).error; } catch(e){} }
+        if(!why && !error) throw Object.assign(new Error(t("currency.systemQuotaUnavailable")), { sbText: true });
+        throw Object.assign(new Error(why || error.message), { status: error && error.context && error.context.status });
       }
       return data.data;
     }
@@ -410,7 +414,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
       }
     }
 
-    throw lastErr || new Error(t("currency.aiRecognitionFailed"));
+    throw lastErr || new Error("no answer");
   }
 
   // 使用者在存檔畫面勾選「保留原圖」時才會呼叫：把裁切後送去給 AI 辨識
@@ -1512,7 +1516,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
         } catch(err){
           stopAiProgress();
           console.error("AI 辨識收據失敗：", err);
-          await sbAlert(err.isEmptyResult ? err.message : t("currency.aiRecognitionFailedDetail", {error: err.message || t("currency.unknownError")}), t("currency.aiRecognitionFailedTitle"));
+          await sbAlert(err.isEmptyResult ? err.message : t("currency.aiRecognitionFailedDetail", {error: sbErrText(err)}), t("currency.aiRecognitionFailedTitle"));
           showScreen("crop");
         }
       });
@@ -2545,7 +2549,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
           }
         } catch(saveErr){
           console.error("Direct save expense error:", saveErr);
-          await sbAlert(t("currency.saveFailedPrefixAi") + (saveErr.message || t("currency.serverErrorFallback")), t("currency.saveFailedTitle"));
+          await sbAlert(t("currency.saveFailedPrefixAi") + sbErrText(saveErr), t("currency.saveFailedTitle"));
         } finally {
           aiDirectSaveBtn.disabled = false;
           aiDirectSaveBtn.textContent = editingAiExpenseId ? t("currency.confirmModifyUpdateBtn") : t("currency.aiDirectSave");

@@ -17,22 +17,6 @@ function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
-// 📴 離線提示：斷線時在畫面上方跳出提示，避免使用者在網路不穩（漫遊、
-// 飯店 wifi）時新增支出/還款，Supabase 呼叫悄悄失敗卻不知道，以為存
-// 進去了其實沒有。純狀態顯示，不攔截、不阻擋任何操作——只是讓使用者
-// 自己判斷要不要等網路穩定再操作。summary/currency/settings 三頁都有
-// #offlineBanner 這個容器才會顯示，沒有的頁面呼叫也不會出錯。
-function initOfflineBanner(){
-  const banner = document.getElementById("offlineBanner");
-  if(!banner) return;
-  function update(){
-    banner.classList.toggle("hidden", navigator.onLine);
-  }
-  window.addEventListener("online", update);
-  window.addEventListener("offline", update);
-  update();
-}
-window.initOfflineBanner = initOfflineBanner;
 
 // ---------- Topbar「姓名 (群組)」：如果這個帳號同時在一個以上的群組裡，
 // 把群組名稱換成跟全站其他下拉選單同一套外觀的小圓角選單（用 enhanceSelect
@@ -100,7 +84,7 @@ async function renderWhoamiGroupSwitcher(sb, currentUser, myMember, getDisplayNa
     enhanceSelect(sel);
     const { error } = await sb.rpc("switch_active_group", { p_group_id: targetId });
     if(error){
-      if(typeof sbAlert === "function") await sbAlert(t("shared.switchGroupFailed", {error: error.message}), t("settings.errorTitle"));
+      if(typeof sbAlert === "function") await sbAlert(t("shared.switchGroupFailed", {error: sbErrText(error)}), t("settings.errorTitle"));
       sel.disabled = false;
       sel.value = prevValue;
       enhanceSelect(sel);
@@ -206,37 +190,86 @@ function sbEarly(userId, make){
 }
 window.sbEarly = sbEarly;
 
-async function loadGroupMembers(sb, currentUser, showLeftMembers){
-  let activeGroupId = null;
+// 系統回來的錯誤（英文、代碼）換成看得懂的一句話，原文只寫進 console。
+// 認得的情況說原因和怎麼辦，認不得的就說「沒有成功，請再試一次」，不把英文原文丟給人看。
+// 各頁自己認得的代碼（poll、wish、邀請碼…）先自己處理，剩下的才交給這裡。
+const SB_ERR_RULES = [
+  [/failed to fetch|load failed|networkerror|network ?error|fetch failed|failed to send a request|timed? ?out|err_(internet|network|connection)|dynamically imported module/i, "err.offline"],
+  [/jwt|pgrst30[123]|refresh.?token|session (missing|not found)|auth session|not authenticated|unauthorized/i, "err.signin"],
+  [/quota|resource_exhausted|insufficient credits|credit balance/i, "err.aiQuota"],
+  [/api[ _]?key|permission_denied/i, "err.aiKey"],
+  [/rate limit|too many requests|only request this after|over_(email|request)/i, "err.tooOften"],
+  [/already (been )?registered|email_exists|user_already_exists/i, "err.emailUsed"],
+  [/different from the old|same_password/i, "err.samePw"],
+  [/weak_password|password should|password is/i, "err.weakPw"],
+  [/email_address_(invalid|not_authorized)|(validate|invalid).*email|email.*invalid/i, "err.emailBad"],
+  [/payload too large|maximum allowed size|entitytoolarge|too large/i, "err.tooBig"],
+  [/row-level security|permission denied|not allowed|not a member|not an active member|only (the )?group|forbidden/i, "err.denied"],
+  [/duplicate key|already exists|23505/i, "err.dup"],
+  [/not found|no rows|pgrst116|23503/i, "err.gone"],
+  [/overloaded|unavailable|service busy|bad gateway|gateway time/i, "err.busy"]
+];
+function sbErrText(err){
+  if(err && err.sbText) return err.message;             // 我們自己寫好的句子
+  const raw = [err && err.code, err && err.error_code, typeof err === "string" ? err : err && err.message].filter(Boolean).join(" ");
+  const st = Number(err && (err.status || err.statusCode || (err.context && err.context.status))) || Number((/HTTP (\d{3})/.exec(raw) || [])[1]) || 0;
+  console.warn("error shown to the user:", raw || err);
+  if(/[\u3040-\u30ff\u4e00-\u9fff]/.test(raw)) return String(typeof err === "string" ? err : err.message);
+  const rule = SB_ERR_RULES.find(r => r[0].test(raw));
+  if(rule) return t(rule[1]);
+  return t(st === 401 ? "err.signin" : st === 403 ? "err.denied" : st === 413 ? "err.tooBig" : st === 429 ? "err.tooOften" : st >= 500 ? "err.busy" : "err.plain");
+}
+window.sbErrText = sbErrText;
+
+// 「讀不到」跟「真的沒有」要分開：讀不到就丟這種錯誤，各頁顯示「目前連不上」，不會導去加入群組、也不會登出
+function sbUnreachable(err){
+  const e = new Error((err && err.message) || "unreachable");
+  e.sbUnreachable = true;
+  return e;
+}
+window.sbUnreachable = sbUnreachable;
+
+// opts.saved：只看這台裝置上次存的名單（不上網），沒有存過就回傳 null
+async function loadGroupMembers(sb, currentUser, showLeftMembers, opts){
+  let activeGroupId = null, failed = null;
   const COLS = "id,user_id,group_id,name,nickname,email,avatar_url,payment_accounts_visible,shown_currencies,left_at,account_deleted_at,merged_into,groups(name)";
   const askMembers = (gid) => {
     const q = sb.from("members").select(COLS).order("name");
     return gid ? q.eq("group_id", gid) : q;
   };
   const guess = currentUser ? sbLastGroup(currentUser.id) : null;
+  if(opts && opts.saved){
+    if(!guess || !window.sbNet) return null;
+    // 存著的「目前的群組」要跟這個名單是同一組，餘額才會是這一組的
+    const [kept, at] = await Promise.all([sbNet.peek(askMembers(guess)), sbNet.peek(sb.rpc("my_group_id"))]);
+    if(!at || at.data !== guess) return null;
+    return kept && Array.isArray(kept.data) && kept.data.length ? shape(kept.data.filter(m => !m.merged_into), guess) : null;
+  }
   const early = guess ? sbSend(askMembers(guess)) : null;
   if(early) early.catch(() => {});
   if(currentUser){
     try {
       const { data: gid, error: gidError } = await sb.rpc("my_group_id");
       if(!gidError && gid) activeGroupId = gid;
-    } catch(e){}
+      if(gidError) failed = gidError;
+    } catch(e){ failed = e; }
 
     // 如果 my_group_id 沒抓到，從 members 表查出此 user_id 的第一筆啟用群組，
     // 順便把這次查到的結果存回去給下次用（不用等它回來，等了只是白白多卡
     // 一趟網路來回）。
     if(!activeGroupId){
       try {
-        const { data: userMembers } = await sb.from("members")
+        const { data: userMembers, error: userError } = await sb.from("members")
           .select("id,user_id,group_id,name,nickname,email,shown_currencies,left_at,account_deleted_at,groups(name)")
           .eq("user_id", currentUser.id)
           .is("left_at", null)
           .limit(1);
+        failed = userError || null;   // 這次有問到，就以這次的答案為準
         if(userMembers && userMembers.length > 0){
           activeGroupId = userMembers[0].group_id;
           sb.rpc("set_active_group", { p_group_id: activeGroupId }).catch(()=>{});
         }
-      } catch(e){}
+      } catch(e){ failed = e; }
     }
   }
 
@@ -245,7 +278,8 @@ async function loadGroupMembers(sb, currentUser, showLeftMembers){
     const { data, error } = await (early && activeGroupId === guess ? early : askMembers(activeGroupId));
     if(error){
       console.error("讀取群組成員失敗：", error);
-      const { data: fallbackData } = await sb.from("members").select("id,user_id,group_id,name,nickname,email,avatar_url,payment_accounts_visible,shown_currencies,left_at,account_deleted_at,groups(name)").order("name");
+      const { data: fallbackData, error: fallbackError } = await sb.from("members").select("id,user_id,group_id,name,nickname,email,avatar_url,payment_accounts_visible,shown_currencies,left_at,account_deleted_at,groups(name)").order("name");
+      if(fallbackError) failed = fallbackError;
       MEMBERS = fallbackData || [];
     } else {
       MEMBERS = data || [];
@@ -254,9 +288,14 @@ async function loadGroupMembers(sb, currentUser, showLeftMembers){
     MEMBERS = MEMBERS.filter(m => !m.merged_into);
   } catch(e){
     console.error("讀取 members 異常：", e);
+    failed = e;
     MEMBERS = [];
   }
+  if(failed && currentUser && !MEMBERS.some(m => m.user_id === currentUser.id)) throw sbUnreachable(failed);
+  return shape(MEMBERS, activeGroupId);
 
+  // 名單整理成各頁要用的樣子（上次存的和剛讀到的走同一段）
+  function shape(MEMBERS, activeGroupId){
   MEMBERS.forEach(m=>{
     if(m.avatar_url){
       localStorage.setItem("sb_avatar_" + m.id, m.avatar_url);
@@ -285,10 +324,11 @@ async function loadGroupMembers(sb, currentUser, showLeftMembers){
   // 遷移指令碼：每個人下次登入自己就會被治好，失敗也沒關係，下次登入
   // 再試一次就好。
   if(myMember && myMember.avatar_url && myMember.avatar_url.startsWith("data:") && currentUser){
-    migrateLegacyBase64Avatar(sb, currentUser, myMember).catch(()=>{});
+    if(!(opts && opts.saved)) migrateLegacyBase64Avatar(sb, currentUser, myMember).catch(()=>{});
   }
 
   return { MEMBERS, memberById, myMember, memberRows };
+  }
 }
 
 async function migrateLegacyBase64Avatar(sb, currentUser, myMember){

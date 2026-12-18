@@ -27,6 +27,7 @@
   const byWant = (list)=> list.slice().sort((a, b)=> b.wants.length - a.wants.length || Date.parse(b.at) - Date.parse(a.at));
   const mapUrl = (w)=> "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(w.lat != null ? w.name + " " + (w.address || w.lat + "," + w.lng) : w.name);
 
+  function unreachable(){ if(window.sbNet && sbNet.lost()) sbNet.screen(); else fail("group.loadFailed"); }
   async function start(){
     if(!window.supabase){ fail("group.loadFailed"); return; }
     sb = window.supabase.createClient(SB_URL, SB_KEY);
@@ -36,9 +37,14 @@
       location.replace("/group/index.html"); return;
     }
     W.gid = qs.get("g");
-    if(!W.gid || !UUID.test(W.gid)) W.gid = (await sb.rpc("my_group_id")).data;
+    if(!W.gid || !UUID.test(W.gid)){
+      const r = await sb.rpc("my_group_id");
+      if(r.error){ unreachable(); return; }
+      W.gid = r.data;
+    }
     if(!W.gid){ fail("poll.noGroup"); return; }
-    if(!(await load())){ fail("group.loadFailed"); return; }
+    if(!(await load())){ unreachable(); return; }
+    window.sbRefresh = load;
     if(qs.get("draw") && open().length > 1) drawDialog();
   }
   async function load(){

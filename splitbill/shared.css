@@ -757,16 +757,6 @@ button.dd-btn {
 .email-reminder-text{ font-size:13px; color:var(--ink); }
 .email-reminder .link-btn{ flex:0 0 auto; white-space:nowrap; }
 
-.offline-banner{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  background:var(--paper);
-  border:1px solid var(--line);
-  padding:var(--sp-3) var(--sp-4);
-}
-.offline-banner-text{ font-size:13px; font-weight:600; color:var(--ink-soft); text-align:center; }
 .recurring-edit-scope-actions .btn{ width:100%; }
 
 
@@ -3471,7 +3461,6 @@ html body .tab-indicator, :root[data-theme="dark"] body .tab-indicator{
   --ico-x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
 }
 [data-i18n="configWarning.title"]::before,
-[data-i18n="shared.offlineBannerText"]::before,
 [data-i18n="currency.emailReminder"]::before,
 [data-i18n="summary.myAmtTitle"]::before,
 [data-i18n="summary.balanceCompareTitle"]::before,
@@ -3553,7 +3542,6 @@ html body .tab-indicator, :root[data-theme="dark"] body .tab-indicator{
   background-color:currentColor; -webkit-mask:var(--ico) center / contain no-repeat; mask:var(--ico) center / contain no-repeat;
 }
 [data-i18n="configWarning.title"]{ --ico:var(--ico-alert); }
-[data-i18n="shared.offlineBannerText"]{ --ico:var(--ico-cloudoff); }
 [data-i18n="currency.emailReminder"]{ --ico:var(--ico-alert); }
 [data-i18n="summary.myAmtTitle"]{ --ico:var(--ico-wallet); }
 [data-i18n="summary.balanceCompareTitle"]{ --ico:var(--ico-chart); }
@@ -5577,3 +5565,40 @@ html body #todayCard.sb-held > #todayList:empty{ height:64px; margin:0; backgrou
 html body #matrixScroll.sb-held{ display:grid; }
 html body #matrixScroll.sb-held > table.debt-matrix:empty{ height:auto; min-height:132px; }
 @media (prefers-reduced-motion: reduce){ html body #todayCard.sb-held > #todayList:empty{ animation:none; } }
+
+/* ==========================================================================
+   v1060 連不上（saved-data.js）：頁首下面一行字；整頁都沒東西看時的說明
+   ========================================================================== */
+html body .sb-netbar{
+  display:flex; align-items:center; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; box-sizing:border-box;
+  margin:10px 0 12px; padding:6px 6px 6px 14px; border-radius:12px; border:1px solid var(--card-border, var(--line));
+  background:linear-gradient(var(--card), var(--card)) var(--bg-canvas, #fff); color:var(--ink); font-size:14px; line-height:1.45;
+}
+html body .sb-netbar-t{ flex:1 1 180px; min-width:0; display:flex; align-items:center; gap:8px; }
+html body .sb-netbar-t::before{ content:""; flex:none; width:18px; height:18px; background:var(--ink-soft); -webkit-mask:var(--ico-cloudoff) center/contain no-repeat; mask:var(--ico-cloudoff) center/contain no-repeat; }
+html body .sb-netbar-go{ flex:none; min-height:40px; padding:0 12px; border:0; border-radius:10px; background:none; color:var(--primary-text); font:inherit; font-weight:600; cursor:pointer; }
+html body .sb-netbar-go:hover{ background:color-mix(in srgb, var(--btn-primary) 8%, transparent); }
+html body .sb-netbar-go:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body .sb-netbar-go:disabled{ color:var(--ink-soft); cursor:default; }
+html body > .sb-netbar{ margin:10px 12px; }
+html body .sb-netpage{ position:fixed; inset:0; z-index:900; display:grid; place-items:center; padding:24px; background:var(--bg-canvas, var(--paper, #fff)); color:var(--ink); }
+html body .sb-netpage a{ padding:10px 12px; color:var(--primary-text); font-size:14px; font-weight:600; text-decoration:none; }
+html body .sb-netpage a:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:8px; }
+html body .sb-netpage-in{ width:min(340px, 100%); display:grid; justify-items:center; gap:12px; text-align:center; }
+html body .sb-netpage-pai .sb-pie{ width:72px; height:72px; }
+html body .sb-netpage h2{ margin:0; font-size:20px; line-height:1.4; }
+html body .sb-netpage p{ margin:0 0 4px; font-size:14px; line-height:1.6; color:var(--ink-soft); text-wrap:pretty; }
+
+/* v1060 字小的按鈕：樣子不變，可以按的範圍加大到 40px 左右 */
+html body :is(#emailReminderBtn, .sb-nag-more, .hd-pending, .hd-cur, .af-draft-clear){ position:relative; }
+html body :is(#emailReminderBtn, .hd-pending, .hd-cur, .af-draft-clear)::before{ content:""; position:absolute; inset:-8px -6px; }
+html body #emailReminderBtn::before{ inset:-12px -8px; }
+html body .sb-nag-more::before{ content:""; position:absolute; inset:-6px 0; }
+html body a.ev-line{ z-index:1; }
+html body a.ev-line::after{ inset:-10px 0; }
+html body p.ev-line::after{ content:none; }
+
+/* 記一筆：接著上次沒填完的 */
+html body .af-draft{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; padding:8px 12px; border-radius:12px; background:color-mix(in srgb, var(--btn-primary) 9%, transparent); color:var(--ink); font-size:13px; line-height:1.45; }
+html body .af-draft-clear{ flex:none; padding:4px 2px; border:0; background:none; color:var(--primary-text); font:inherit; font-weight:700; white-space:nowrap; cursor:pointer; }
+html body .af-draft-clear:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:6px; }

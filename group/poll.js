@@ -40,7 +40,11 @@
     const id = qs.get("id");
     if(id && UUID.test(id)) return openPoll(id);
     let gid = qs.get("g");
-    if(!gid || !UUID.test(gid)){ const r = await sb.rpc("my_group_id"); gid = r.data; }
+    if(!gid || !UUID.test(gid)){
+      const r = await sb.rpc("my_group_id");
+      if(r.error){ if(window.sbNet && sbNet.lost()) sbNet.screen(); else fail("poll.loadFailed"); return; }
+      gid = r.data;
+    }
     if(!gid){ fail("poll.noGroup"); return; }
     if(qs.get("new")) return newPoll(gid);
     return listPolls(gid);
@@ -64,7 +68,8 @@
   }
   async function load(first){
     const { data, error } = await sb.rpc("poll_detail", { p_poll: P.id });
-    if(error){ if(first) fail("poll.loadFailed"); return; }
+    if(error){ if(first){ if(window.sbNet && sbNet.lost()) sbNet.screen(); else fail("poll.loadFailed"); } return; }
+    window.sbRefresh = ()=> load();
     if(!data){ fail(first ? "poll.notFound" : "poll.deleted"); if(P.ch){ sb.removeChannel(P.ch); P.ch = null; } return; }
     const was = P.d;
     P.d = data;
@@ -1671,7 +1676,8 @@
     setTitle("evp.title");
     const { data, error } = await sb.rpc("group_polls", { p_group_id: gid, p_closed: true });
     main.setAttribute("aria-busy", "false");
-    if(error || !data){ fail("poll.loadFailed"); return; }
+    if(error || !data){ if(window.sbNet && sbNet.lost()) sbNet.screen(); else fail("poll.loadFailed"); return; }
+    window.sbRefresh = ()=> listPolls(gid);
     const sorted = window.GPoll.sort(data);
     const open = sorted.filter((p)=> p.open), done = sorted.filter((p)=> !p.open);
     const href = (p)=> "/group/poll.html?id=" + encodeURIComponent(p.id);

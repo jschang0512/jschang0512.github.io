@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1060",
+    date: "2026-12-18",
+    "zh-Hant": ["沒有網路也能看帳：會先顯示上次的內容，並寫明是什麼時候的，網路回來自動更新", "分帳首頁和幣別頁打開就有數字，不用等", "網路不穩時不會再誤說你沒有群組，也不會被帶到登入頁", "「記一筆」填到一半離開，下次打開會接著填", "派派說話時不會再擋住金額", "出錯時改用看得懂的說明；幾個小按鈕變得好按"],
+    ja: ["接続がなくても帳簿を見られます。前回の内容をその時刻つきで表示し、接続が戻ると自動で更新します", "割り勘のホームと通貨ページは、開いてすぐに金額が出ます", "接続が不安定なときに「グループがない」と表示されたり、ログイン画面に移ったりしなくなりました", "「記録する」の入力途中で離れても、次に開くと続きから入力できます", "パイパイの吹き出しが金額に重ならなくなりました", "エラーの説明をわかりやすくし、小さなボタンを押しやすくしました"],
+    en: ["See your bills without a connection: pages show what was there last time, say from when, and update by themselves once you're back online", "The Splitbill home and currency pages now show their numbers right away", "An unstable connection no longer says you have no group or sends you to the sign-in page", "Leave the Add form half filled and it picks up where you left off", "The pie's speech bubble no longer covers amounts", "Clearer error messages, and a few small buttons are easier to tap"]
+  },
+  {
     version: "1059",
     date: "2026-12-18",
     "zh-Hant": ["修正：英文版「固定收支」的標題在手機上會被截掉；螢幕很窄的手機，每一頁的標題也能完整顯示了"],

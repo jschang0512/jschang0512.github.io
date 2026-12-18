@@ -412,7 +412,7 @@
         await renderRecurringTemplates();
         if(row) showToast(t("currency.deletedToastTitle"), row.description || "", t("currency.undoLabel"), async () => {
           const { error: insErr } = await sb.from("recurring_expenses").insert(row);
-          if(insErr){ await sbAlert(t("currency.undoFailed") + insErr.message, t("settings.errorTitle")); return; }
+          if(insErr){ await sbAlert(t("currency.undoFailed") + sbErrText(insErr), t("settings.errorTitle")); return; }
           renderRecurringTemplates();
         });
       });
@@ -1039,7 +1039,9 @@
       location.href = "index.html?redirect=recurring.html";
       return;
     }
-    const result = await loadGroupMembers(sb, session.user, false);
+    let result;
+    try { result = await loadGroupMembers(sb, session.user, false); }
+    catch(e){ if(window.sbNet) sbNet.screen(); return; }
     myMember = result.myMember;
     memberRows = result.memberRows;
     memberById = result.memberById;
@@ -1051,6 +1053,7 @@
     initRecurringTemplateForm();
     await renderRecurringTemplates();
     sbEnablePullToRefresh(renderRecurringTemplates);
+    window.sbRefresh = renderRecurringTemplates;
     const qs = new URLSearchParams(location.search);
     if(qs.get("editRecurring")) window.openRecurringTemplateForm(qs.get("editRecurring"));
     else if(qs.get("fill")) openFill(qs.get("fill"));

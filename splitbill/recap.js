@@ -1424,6 +1424,7 @@
       show(defaultYear(years));
     }catch(e){
       console.error("年度回顧載入失敗：", e);
+      if(window.sbNet && sbNet.unreachable(e)){ sbNet.screen(); return; }
       showStatus(t("recap.loadFailTitle"), t("recap.loadFailText"), true);
     }
   })();

@@ -90,6 +90,7 @@
   }
 
   /* ---------- 開始 ---------- */
+  function unreachable(){ if(window.sbNet && sbNet.lost()) sbNet.screen(); else fail("group.loadFailed"); }
   async function start(){
     if(!window.supabase){ fail("group.loadFailed"); return; }
     sb = window.supabase.createClient(SB_URL, SB_KEY);
@@ -103,8 +104,10 @@
     uid = data.session.user.id;
     const r = await sb.rpc("my_group_id");
     gid = r.data;
+    if(r.error){ unreachable(); return; }
     if(!gid){ fail("poll.noGroup"); return; }
-    if(!(await load())){ fail("group.loadFailed"); return; }
+    if(!(await load())){ unreachable(); return; }
+    window.sbRefresh = async ()=>{ if(await load()) render(); };
     // 從認領通知點進來：打開那位還沒註冊的成員
     const want = new URLSearchParams(location.search).get("claim");
     if(want){

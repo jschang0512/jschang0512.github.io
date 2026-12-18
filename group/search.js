@@ -124,7 +124,11 @@
       location.replace("/group/index.html"); return;
     }
     gid = new URLSearchParams(location.search).get("g");
-    if(!gid || !UUID.test(gid)) gid = (await sb.rpc("my_group_id")).data;
+    if(!gid || !UUID.test(gid)){
+      const r = await sb.rpc("my_group_id");
+      if(r.error){ if(window.sbNet && sbNet.lost()) sbNet.screen(); else show(note("", T("group.loadFailed"))); return; }
+      gid = r.data;
+    }
     if(!gid){ show(note("", T("poll.noGroup"))); return; }
     // 還沒載好就先打的字優先；沒有的話放回上次找的
     if(!input.value) input.value = kept();

@@ -1,6 +1,7 @@
 /* wish.css — 想去清單頁（/group/wish.html）；清單列、對話框、地點建議沿用 group.css、poll.css */
 .w-bar{ display:flex; align-items:center; gap:10px; }
-html body .w-draw{ display:inline-flex; align-items:center; gap:6px; width:auto; margin:0; white-space:nowrap; }
+html body .w-draw::before{ content:""; position:absolute; inset:-7px -4px; }
+html body .w-draw{ position:relative; overflow:visible; display:inline-flex; align-items:center; gap:6px; width:auto; margin:0; white-space:nowrap; }
 .w-form{ display:grid; gap:8px; padding:16px; margin-bottom:16px; }
 .w-form label{ font-size:13px; font-weight:700; color:var(--ink-soft); }
 html body .w-form input{ width:100%; min-width:0; min-height:44px; margin:0; padding:0 12px; box-sizing:border-box; border:1px solid var(--card-border); border-radius:12px; background:var(--card); color:var(--ink); font:inherit; font-size:16px; }

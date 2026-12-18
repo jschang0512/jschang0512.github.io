@@ -372,8 +372,9 @@ html body .p-row .sbs-hint{ white-space:nowrap; overflow:hidden; text-overflow:e
 .g-poll-empty b{ display:block; font-size:15px; font-weight:600; }
 .g-poll-empty small{ display:block; margin-top:2px; font-size:13px; color:var(--ink-soft); }
 .g-poll-foot{ display:flex; justify-content:flex-end; gap:4px; margin:8px 6px 0 0; }
-.g-poll-all{ display:block; width:max-content; margin:0; padding:4px 6px; border-radius:8px; color:var(--ink-soft); font-size:13px; font-weight:600; text-decoration:none; }
+.g-poll-all{ position:relative; display:block; width:max-content; margin:0; padding:4px 6px; border-radius:8px; color:var(--ink-soft); font-size:13px; font-weight:600; text-decoration:none; }
 .g-poll-all::after{ content:" ›"; }
+.g-poll-all::before{ content:""; position:absolute; inset:-8px -3px; }
 .g-poll-all:hover{ color:var(--g-acc-ink); }
 .g-poll-all:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 .g-poll-all[hidden], .g-poll-empty[hidden], #pollBox[hidden]{ display:none; }

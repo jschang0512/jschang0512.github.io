@@ -46,7 +46,8 @@
   }
   async function load(){
     const { data, error } = await sb.rpc("trip_memory", { p_slug: slug });
-    if(error){ if(D) say(T("group.loadFailed")); else fail("group.loadFailed"); return; }
+    if(error){ if(D) say(T("group.loadFailed")); else if(window.sbNet && sbNet.lost()) sbNet.screen(); else fail("group.loadFailed"); return; }
+    window.sbRefresh = load;
     if(!data){ fail("mem.none"); return; }
     D = data;
     main.setAttribute("aria-busy", "false");

@@ -220,7 +220,7 @@ renderNavLinks();
         const newContent = wrap.querySelector(".fb-edit-input").value.trim();
         if(!newContent) return;
         const { error } = await sb.from("feedback").update({ content: newContent }).eq("id", btn.dataset.id);
-        if(error){ await sbAlert(t("summary.feedbackSaveFailed", {error: error.message}), t("settings.errorTitle")); return; }
+        if(error){ await sbAlert(t("summary.feedbackSaveFailed", {error: sbErrText(error)}), t("settings.errorTitle")); return; }
         editingFeedbackId = null;
         await loadFeedback();
       });
@@ -230,11 +230,11 @@ renderNavLinks();
         // 直接刪、通知裡可以復原，不先跳確認框
         const row = (cachedFeedback || []).find(x => x.id === btn.dataset.id);
         const { error } = await sb.from("feedback").delete().eq("id", btn.dataset.id);
-        if(error){ await sbAlert(t("summary.feedbackDeleteFailed", {error: error.message}), t("settings.errorTitle")); return; }
+        if(error){ await sbAlert(t("summary.feedbackDeleteFailed", {error: sbErrText(error)}), t("settings.errorTitle")); return; }
         await loadFeedback();
         if(row) showToast(t("currency.deletedToastTitle"), String(row.content || "").slice(0, 40), t("currency.undoLabel"), async ()=>{
           const { error: insErr } = await sb.from("feedback").insert(row);
-          if(insErr){ await sbAlert(t("currency.undoFailed") + insErr.message, t("settings.errorTitle")); return; }
+          if(insErr){ await sbAlert(t("currency.undoFailed") + sbErrText(insErr), t("settings.errorTitle")); return; }
           await loadFeedback();
         });
       });
@@ -272,7 +272,7 @@ renderNavLinks();
       const content = input.value.trim();
       if(!content){ msg.textContent = t("summary.feedbackContentRequired"); msg.className = "msg error"; return; }
       const { error } = await sb.from("feedback").insert({ content, created_by: myMember.id, group_id: myMember.group_id });
-      if(error){ msg.textContent = t("summary.feedbackSubmitFailed", {error: error.message}); msg.className = "msg error"; return; }
+      if(error){ msg.textContent = t("summary.feedbackSubmitFailed", {error: sbErrText(error)}); msg.className = "msg error"; return; }
       input.value = "";
       msg.textContent = t("summary.feedbackSubmitted"); msg.className = "msg ok";
       feedbackPage = 0;
@@ -440,8 +440,11 @@ renderNavLinks();
       console.error("讀取餘額失敗：", error);
       return null;
     }
+    return balancesFrom(data);
+  }
+  function balancesFrom(rows){
     const balances = {};
-    (data || []).forEach(row=>{
+    (rows || []).forEach(row=>{
       if(!balances[row.currency]) balances[row.currency] = {};
       balances[row.currency][row.member_id] = Number(row.balance);
     });
@@ -684,26 +687,58 @@ renderNavLinks();
     });
   }
 
-  // ---------- 主流程：確認登入狀態、沒有群組就導去 index.html ----------
-  async function onLoggedIn(user){
+  // 開頁要的資料
+  const ASK = {
+    bal: () => sb.rpc("member_balances", { p_since: null }),
+    exp: (g) => sb.from("expenses").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+    rep: (g) => sb.from("repayments").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+    fb: (g) => sb.from("feedback").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+    rec: (g) => sb.from("recurring_expenses").select("*").eq("group_id", g).eq("active", true)
+  };
+  function showScreen(){
     if(appScreen){
       appScreen.style.display = "block";
       appScreen.classList.add("sb-fade-in");
     }
     if(typeof hidePwaSplash === "function") hidePwaSplash();
+  }
+  // v1060：先畫上次存在這台裝置的數字，不等網路；讀到新的再換上去，一樣的話就不重畫
+  let drawnBal = null, drawn = null, answered = false;
+  const printOf = (...x) => JSON.stringify(x);
+  async function drawSaved(user){
+    if(!user || !window.sbNet || isSessionExpired() || document.documentElement.classList.contains("sb-embed")) return;
+    const result = await loadGroupMembers(sb, user, showLeftMembers, { saved: true });
+    if(!result || !result.myMember) return;
+    const g = result.myMember.group_id;
+    const [bal, exp, rep] = await Promise.all(["bal", "exp", "rep"].map(k => sbNet.peek(ASK[k](g))));
+    if(!bal || !exp || !rep || answered) return;
+    currentUser = user;
+    ({ MEMBERS, memberById, myMember, memberRows } = result);
+    shownCurrencies = myMember.shown_currencies || shownCurrencies;
+    showScreen();
+    const balances = balancesFrom(bal.data);
+    renderMyAmtList(balances);
+    balanceChartData = balances;
+    renderBalanceCurrencyMenu(activeCurrencyCodes());
+    renderBalanceChart();
+    window.allGroupExpenses = window.cachedExpenses = exp.data || [];
+    window.allGroupRepayments = window.cachedRepayments = rep.data || [];
+    renderNag();
+    renderHomeDash();
+    sbPlace.free("myAmtCard");
+    drawnBal = printOf(balances);
+    drawn = printOf(exp.data, rep.data, MEMBERS);
+  }
+
+  // ---------- 主流程：確認登入狀態、沒有群組就導去 index.html ----------
+  async function onLoggedIn(user){
+    showScreen();
     if(isSessionExpired()){ await forceLogout(); return; }
     refreshLoginTime();
     currentUser = user;
     window.currentUser = user;
 
     // v1056：先照上次的群組把整頁的資料一次全部送出去，不用等「在哪個群組」「有哪些成員」兩趟來回
-    const ASK = {
-      bal: () => sb.rpc("member_balances", { p_since: null }),
-      exp: (g) => sb.from("expenses").select("*").eq("group_id", g).order("created_at", { ascending:false }),
-      rep: (g) => sb.from("repayments").select("*").eq("group_id", g).order("created_at", { ascending:false }),
-      fb: (g) => sb.from("feedback").select("*").eq("group_id", g).order("created_at", { ascending:false }),
-      rec: (g) => sb.from("recurring_expenses").select("*").eq("group_id", g).eq("active", true)
-    };
     const early = sbEarly(user.id, (g) => Object.fromEntries(Object.keys(ASK).map(k => [k, ASK[k](g)])));
     const take = (k) => early.take(k, myMember.group_id, () => ASK[k](myMember.group_id));
 
@@ -717,6 +752,7 @@ renderNavLinks();
 
     try{
       await loadMembers();
+      answered = true;
 
       // 沒有任何啟用中的群組（例如在別的分頁退出了最後一個群組）：
       // 選擇/建立群組的畫面只做在 index.html，這裡直接導過去，
@@ -778,7 +814,6 @@ renderNavLinks();
 
       if(typeof initDesktopShortcuts === "function") initDesktopShortcuts();
       if(typeof initNotificationBell === "function") initNotificationBell(sb, myMember);
-      if(typeof initOfflineBanner === "function") initOfflineBanner();
 
       window.memberRows = memberRows;
       initQuickExpenseModal();
@@ -786,7 +821,7 @@ renderNavLinks();
       // 同時並行讀取餘額、支出與還款紀錄。餘額最小、最先回來，先畫出來，
       // 不用等整份支出紀錄下載完；不靠支出的活動、留言板、固定支出也一起先發出去。
       const balReq = loadBalances(null, take("bal")).then(allTime => {
-        if(allTime){
+        if(allTime && printOf(allTime) !== drawnBal){
           renderMyAmtList(allTime);
           balanceChartData = allTime;
           renderBalanceCurrencyMenu(activeCurrencyCodes());
@@ -800,22 +835,26 @@ renderNavLinks();
       const recurringReq = renderRecurringOverview(take("rec")).catch(e => console.error("renderRecurringOverview error:", e));
       const [, expRes, repRes] = await Promise.all([balReq, expReq, repaymentsReq]);
 
-      window.cachedExpenses = expRes.data || [];
-      window.cachedRepayments = repRes.data || [];
-      window.allGroupExpenses = expRes.data || [];
-      window.allGroupRepayments = repRes.data || [];
+      const bad = expRes.error || repRes.error;
+      // 連不上，這台裝置也沒有上次的內容：說連不上，不要畫成「這個群組還沒有帳」
+      if(bad && !drawn && window.sbNet && sbNet.lost()){ sbNet.screen(); return; }
+      if(!bad || !drawn){
+        window.cachedExpenses = window.allGroupExpenses = expRes.data || [];
+        window.cachedRepayments = window.allGroupRepayments = repRes.data || [];
+      }
       // 讀不到帳：派派哭著問要不要重試
-      if((expRes.error || repRes.error) && window.sbPai){
+      if(bad && window.sbPai){
         window.sbPai.say(t("pai.loadFail"), { mood: "cry", action: { label: t("pai.retry"), fn: () => refreshSummary() } });
       }
+      const same = !bad && printOf(expRes.data, repRes.data, MEMBERS) === drawn;
+      window.sbRefresh = refreshSummary;
 
       renderRecapEntry();
       renderOnThisDay();
       settleToday("memory");
-      renderNag();
-      renderHomeDash();
+      if(!same){ renderNag(); renderHomeDash(); }
       sbPlace.free("myAmtCard");
-      renderOnboarding();
+      if(!bad) renderOnboarding();
       if(window.sbClaim) window.sbClaim.prompt().catch(e => console.error("claim prompt error:", e)); // 剛加入群組：你是誰？
       sbEnablePullToRefresh(refreshSummary);
 
@@ -826,6 +865,8 @@ renderNavLinks();
       detectAndNotifyLocationChange().catch(() => {});
     }catch(e){
       console.error("總覽頁載入異常：", e);
+      // 連不上不是登出
+      if(window.sbNet && sbNet.unreachable(e)){ if(!drawn) sbNet.screen(); return; }
       if(!myMember){
         await forceLogout();
       }
@@ -1296,6 +1337,7 @@ renderNavLinks();
   }
 
   (async function boot(){
+    if(window.sbNet) drawSaved(sbNet.keptUser()).catch(e => console.error("drawSaved error:", e));
     try {
       const { data:{ session } } = await sb.auth.getSession();
       if(session && session.user){

@@ -755,7 +755,43 @@
       }
     }).catch(()=>{});
 
-    if(appScreen){
+    showScreen();
+
+    try{
+      await loadMembers();
+    }catch(e){
+      // 連不上不是登出：畫面上有上次的內容就留著，沒有就說連不上
+      if(window.sbNet && sbNet.unreachable(e)){ if(!ledgerExp) sbNet.screen(); return; }
+      // 讀不到成員資料就直接登出，不要卡在半載入的畫面上。
+      await forceLogout();
+      return;
+    }
+    await startPage(user);
+  }
+
+  // v1060：先畫上次存在這台裝置的這個幣別，不等網路；讀到新的再換上去，一樣的話就不重畫
+  let ledgerDrawn = null;
+  async function drawSaved(user){
+    if(!user || !window.sbNet || isSessionExpired()) return;
+    const result = await loadGroupMembers(sb, user, showLeftMembers, { saved: true });
+    if(!result || !result.myMember) return;
+    const q = ledgerQueries(result.myMember.group_id);
+    const [exp, rep, bal, cmt] = await Promise.all(["exp", "rep", "bal", "cmt"].map(k => sbNet.peek(q[k])));
+    if(!exp || !rep || !bal || !cmt || ledgerExp || window.myMember) return;
+    currentUser = user;
+    ({ MEMBERS, memberById, myMember, memberRows } = result);
+    if(localStorage.getItem(MATRIX_SHOW_ONLY_MINE_KEY) === null) matrixShowOnlyMine = memberRows.length > 8;
+    showScreen();
+    initFilterMultiSelects(memberRows);
+    countComments(cmt.data);
+    ledgerDrawn = JSON.stringify([exp.data, rep.data, bal.data, cmt.data, MEMBERS]);
+    await applyLedger(exp.data || [], rep.data || [], { data: bal.data, error: null });
+  }
+
+  let screenShown = false;
+  function showScreen(){
+    if(appScreen && !screenShown){
+      screenShown = true;
       appScreen.style.display = "block";
       if(typeof hidePwaSplash === "function") hidePwaSplash();
       appScreen.classList.add("sb-fade-in");
@@ -777,15 +813,9 @@
         else moveTabIndicator(document.querySelector(".app-tab.active"));
       });
     }
+  }
 
-    try{
-      await loadMembers();
-    }catch(e){
-      // 讀不到成員資料就直接登出，不要卡在半載入的畫面上。
-      await forceLogout();
-      return;
-    }
-
+  async function startPage(user){
     // 這個人還沒有任何啟用中的群組（剛註冊、或還沒選群組）：
     // 選擇/建立群組的畫面只做在 index.html，這裡直接導過去，
     // 帶著 redirect 記住這一頁，選完群組後才回得來。
@@ -860,7 +890,6 @@
 
     if(typeof initDesktopShortcuts === "function") initDesktopShortcuts();
     if(typeof initNotificationBell === "function") initNotificationBell(sb, myMember);
-    if(typeof initOfflineBanner === "function") initOfflineBanner();
 
     window.memberRows = memberRows;
     initFilterMultiSelects(memberRows);
@@ -935,6 +964,7 @@
     generateDueRecurringExpenses();
     subscribeRealtime();
     sbEnablePullToRefresh(refreshExpenses);
+    window.sbRefresh = async () => { await refreshExpenses(); generateDueRecurringExpenses(); };
     sbRetirePush(sb); // 只用站內通知，取消這台裝置以前登記的推播
     if(typeof initLocationWeatherWidget === "function") initLocationWeatherWidget().catch(()=>{});
 
@@ -1341,6 +1371,14 @@
     return { exp: expQuery, rep: repQuery, bal: balQuery, cmt: cmtQuery };
   }
 
+  function countComments(rows){
+    window.__sbCommentCounts = {};
+    window.__sbComments = {};
+    (rows || []).forEach(c => {
+      window.__sbCommentCounts[c.expense_id] = (window.__sbCommentCounts[c.expense_id] || 0) + 1;
+      (window.__sbComments[c.expense_id] || (window.__sbComments[c.expense_id] = [])).push(c);
+    });
+  }
   async function refreshExpenses(){
     const gid = (myMember && myMember.group_id) || (MEMBERS[0] && MEMBERS[0].group_id);
     // 開頁那一次用先送出去的；之後（記帳、下拉更新、即時同步）都重新問
@@ -1356,20 +1394,20 @@
     ] = await Promise.all([ask("exp"), ask("rep"), balReq, ask("cmt")]);
     if(window.__sbBalReq === balReq) window.__sbBalReq = null;
     // 單筆支出的留言數（資料表還沒建時就當作都沒有留言）
-    window.__sbCommentCounts = {};
-    window.__sbComments = {};
-    if(!cmtError) (cmtRows || []).forEach(c => {
-      window.__sbCommentCounts[c.expense_id] = (window.__sbCommentCounts[c.expense_id] || 0) + 1;
-      (window.__sbComments[c.expense_id] || (window.__sbComments[c.expense_id] = [])).push(c);
-    });
+    countComments(cmtError ? [] : cmtRows);
     // 側邊選單的各幣別款項直接用這次查到的，不用再查一次
     if(!balError) window.__sbBalRows = { at: Date.now(), rows: balRows || [] };
 
     if(expError || repError){
       console.error("讀取支出/還款失敗：", expError || repError);
+      if(!ledgerExp && window.sbNet && sbNet.lost()) sbNet.screen();
       return;
     }
 
+    // 跟開頁先畫的那份一模一樣就不重畫（成員名單也要一樣：有人改名、換頭貼就要重畫）
+    const same = !!ledgerDrawn && ledgerDrawn === JSON.stringify([allExp, allRep, balRows, cmtRows, MEMBERS]);
+    ledgerDrawn = null;
+    if(same) return;
     await applyLedger(allExp || [], allRep || [], { data: balRows, error: balError });
   }
 
@@ -2455,7 +2493,7 @@
     const results = await Promise.all(promises);
     const err = results.find(r => r && r.error);
     if(err && err.error){
-      await sbAlert(t("currency.restoreFailed") + err.error.message, t("settings.errorTitle"));
+      await sbAlert(t("currency.restoreFailed") + sbErrText(err.error), t("settings.errorTitle"));
       return;
     }
     await sbAlert(t("currency.xcurRestoreSuccess"), t("common.notifyDialogTitle"));
@@ -2475,11 +2513,11 @@
     const collapsing = window.sbCollapseRows ? window.sbCollapseRows(ids) : Promise.resolve();
     const { error } = await sb.from(table).delete().in("id", ids);
     await collapsing;
-    if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); await refreshFn(); return; }
+    if(error){ await sbAlert(t("currency.deleteFailed") + sbErrText(error), t("settings.errorTitle")); await refreshFn(); return; }
     await refreshFn();
     showToast(t("currency.deletedToastTitle"), label || "", t("currency.undoLabel"), async ()=>{
       const { error: restoreErr } = await sb.from(table).insert(list);
-      if(restoreErr){ await sbAlert(t("currency.undoFailed") + restoreErr.message, t("settings.errorTitle")); return; }
+      if(restoreErr){ await sbAlert(t("currency.undoFailed") + sbErrText(restoreErr), t("settings.errorTitle")); return; }
       await refreshFn();
     });
   }
@@ -2801,7 +2839,7 @@
         handleCrossCurrencyDelete(isOffset ? (a.offset_group || a.note) : key, async () => {
           const q = isOffset ? sb.from("repayments").delete().eq("offset_group", a.offset_group) : sb.from("repayments").delete().eq("id", a.id);
           const { error } = await q;
-          if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
+          if(error){ await sbAlert(t("currency.deleteFailed") + sbErrText(error), t("settings.errorTitle")); return; }
           await refreshExpenses();
         });
       } else if(act === "delete"){
@@ -4294,7 +4332,7 @@ if(copySettlementBtn){
 
       await sbAlert(t("currency.copySuccessBody"), t("currency.copySuccessTitle"));
     } catch(err){
-      await sbAlert(t("currency.copyFailedPrefix") + err.message, t("currency.copyFailedTitle"));
+      await sbAlert(t("currency.copyFailedPrefix"), t("currency.copyFailedTitle"));
     }
   });
 }
@@ -4887,7 +4925,7 @@ if(exportSettlementImgBtn){
       }
     } catch(err){
       console.error("匯出結算圖片失敗：", err);
-      await sbAlert(t("currency.exportImageFailed") + (err.message || t("currency.unknownError")), t("settings.errorTitle"));
+      await sbAlert(t("currency.exportImageFailed") + sbErrText(err), t("settings.errorTitle"));
     } finally {
       exportSettlementImgBtn.disabled = false;
       exportSettlementImgBtn.innerHTML = originalHtml;
@@ -5460,7 +5498,7 @@ function showExpenseDebtDetail(e){
         modal.classList.remove("show");
         handleCrossCurrencyDelete(e.description, async ()=>{
           const { error } = await sb.from("expenses").delete().eq("id", e.id);
-          if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
+          if(error){ await sbAlert(t("currency.deleteFailed") + sbErrText(error), t("settings.errorTitle")); return; }
           await refreshExpenses();
         });
       };
@@ -5654,7 +5692,7 @@ async function openXcurRateEditModal(xcurId){
       }).eq("id", expRow.id);
 
       if(updateExpErr){
-        await sbAlert(t("currency.updateTwdLedgerFailed") + updateExpErr.message, t("settings.errorTitle"));
+        await sbAlert(t("currency.updateTwdLedgerFailed") + sbErrText(updateExpErr), t("settings.errorTitle"));
         saveBtn.disabled = false;
         saveBtn.textContent = t("currency.saveNewRate");
         return;
@@ -5668,7 +5706,7 @@ async function openXcurRateEditModal(xcurId){
       saveBtn.textContent = t("currency.saveNewRate");
 
       if(updateRepErr){
-        await sbAlert(t("currency.xcurNoteSyncFailed", {error: updateRepErr.message}), t("common.notifyDialogTitle"));
+        await sbAlert(t("currency.xcurNoteSyncFailed", {error: sbErrText(updateRepErr)}), t("common.notifyDialogTitle"));
       }
 
       modal.classList.remove("show");
@@ -6497,7 +6535,7 @@ function showPairDetail(
           });
 
           if(error){
-            await sbAlert(t("currency.settleFailed") + error.message, t("settings.errorTitle"));
+            await sbAlert(t("currency.settleFailed") + sbErrText(error), t("settings.errorTitle"));
             directClearBtn.disabled = false;
             directClearBtn.textContent = t("currency.oneClickSettleHereBtn", {currency: CURRENCY_LABEL});
             return;
@@ -6537,7 +6575,7 @@ function showPairDetail(
           }).select();
 
           if(repErr){
-            await sbAlert(t("currency.transferFailed") + repErr.message, t("settings.errorTitle"));
+            await sbAlert(t("currency.transferFailed") + sbErrText(repErr), t("settings.errorTitle"));
             goTwdBtn.disabled = false;
             goTwdBtn.textContent = t("currency.convertToTwdDebtBtn");
             return;
@@ -6563,7 +6601,7 @@ function showPairDetail(
             if(repData && repData[0]){
               await sb.from("repayments").delete().eq("id", repData[0].id);
             }
-            await sbAlert(t("currency.writeTwdLedgerFailed") + expErr.message, t("settings.errorTitle"));
+            await sbAlert(t("currency.writeTwdLedgerFailed") + sbErrText(expErr), t("settings.errorTitle"));
             goTwdBtn.disabled = false;
             goTwdBtn.textContent = t("currency.convertToTwdDebtBtn");
             return;
@@ -6634,7 +6672,7 @@ function showPairDetail(
         el.style.display = "none";
         return handleCrossCurrencyDelete(rawDesc, async ()=>{
           const { error } = await sb.from("expenses").delete().eq("id", btn.dataset.id);
-          if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
+          if(error){ await sbAlert(t("currency.deleteFailed") + sbErrText(error), t("settings.errorTitle")); return; }
           await refreshExpenses();
         });
       }
@@ -6669,7 +6707,7 @@ function showPairDetail(
         el.style.display = "none";
         return handleCrossCurrencyDelete(rawNote || rawGroup, async ()=>{
           const { error } = await sb.from("repayments").delete().eq("id", btn.dataset.id);
-          if(error){ await sbAlert(t("currency.deleteFailed") + error.message, t("settings.errorTitle")); return; }
+          if(error){ await sbAlert(t("currency.deleteFailed") + sbErrText(error), t("settings.errorTitle")); return; }
           await refreshExpenses();
         });
       }
@@ -6718,7 +6756,7 @@ function showPairDetail(
       ]);
 
       if(error){
-        await sbAlert(t("currency.offsetFailed") + error.message, t("settings.errorTitle"));
+        await sbAlert(t("currency.offsetFailed") + sbErrText(error), t("settings.errorTitle"));
         offsetBtn.disabled = false;
         return;
       }
@@ -6804,6 +6842,7 @@ function showPairDetail(
     const goToLogin = () => {
       location.href = "index.html?redirect=" + encodeURIComponent(location.pathname.split("/").pop() + location.search);
     };
+    if(window.sbNet) drawSaved(sbNet.keptUser()).catch(e => console.error("drawSaved error:", e));
     try {
       const { data:{ session } } = await sb.auth.getSession();
       if(session && session.user){

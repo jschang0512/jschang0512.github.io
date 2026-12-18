@@ -55,3 +55,5 @@ jobs:
         run: node splitbill/tests/i18n-split-test.mjs
       - name: Early data on page open
         run: node splitbill/tests/early-data-test.mjs
+      - name: Last answers kept for when there is no network
+        run: node splitbill/tests/saved-data-test.mjs

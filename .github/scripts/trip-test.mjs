@@ -31,7 +31,11 @@ async function open(trip, mobile) {
   return page;
 }
 
+// PART=1/3、2/3、3/3：分成三份，本機可以同時跑（不設就全跑）
+const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+let nth = 0;
 async function test(name, fn) {
+  if (nth++ % parts !== part - 1) return;
   if (process.env.GREP && !name.includes(process.env.GREP)) return;   // 只跑名字含這段字的測試（本機除錯用）
   try { await fn(); console.log('✓ ' + name); } catch (e) { failed++; console.log('✗ ' + name + '\n    ' + String(e.message || e).split('\n')[0]); }
 }
@@ -2218,6 +2222,107 @@ await test('settings: with 派派 reminders off, the collection, wardrobe and my
     ok(await p.evaluate(() => document.querySelectorAll('#paiDex').length === 1 && document.querySelectorAll('#paiPhotos').length === 1), 'the rows are not drawn twice');
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
+});
+
+// v1060: one server for the no-network tests; down() cuts the line, up() gives it back
+const netServer = () => {
+  const server = twoGroups(); server.half = 450; const ids = ['m1', 'm2', 'm3'].map((id) => server.people.g1.find((m) => m.id === id) || server.people.g1[0]);
+  server.bal = [{ member_id: 'm1', currency: 'TWD', balance: 450 }, { member_id: ids[1].id, currency: 'TWD', balance: -450 }];
+  Object.assign(server.rest, { groups: () => ({ id: 'g1', name: 'Alpha', invite_code: 'abcd1234', created_by: 'u1' }), group_admins: () => [], member_claims: () => [], feedback: () => [], expense_comments: () => [], category_learning: () => [], recurring_expenses: () => [], payment_accounts: () => [],
+    members: () => server.people.g1.map((m) => ({ left_at: null, merged_into: null, shown_currencies: ['TWD'], groups: { name: 'Alpha' }, ...m })),
+    repayments: () => [], expenses: () => [{ id: 'e1', group_id: 'g1', amount: server.half * 2, currency: 'TWD', description: '燒肉', note: null, category: 'food', expense_date: '2026-12-10', created_at: '2026-12-10T10:00:00Z', created_by: 'm1', payers: [{ member_id: 'm1', amount: server.half * 2 }], shares: [{ member_id: 'm1', amount: server.half }, { member_id: ids[1].id, amount: server.half }] }] });
+  return server;
+};
+const net = async (p) => { let cut = false; await p.context().route(SB, (r) => cut ? r.abort('internetdisconnected') : r.fallback()); return { down: () => { cut = true; }, up: async () => { cut = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); } }; };
+const seen = (p) => p.evaluate(() => ({ path: location.pathname, bar: document.querySelector('.sb-netbar-t')?.textContent || '', blank: !!document.querySelector('.sb-netpage'), login: !!document.getElementById('loginScreen')?.checkVisibility(), pick: !!document.getElementById('groupChoiceScreen')?.checkVisibility(), text: document.body.innerText }));
+
+await test('no network: pages show what was there last time and from when, and update when it is back', async () => {
+  for (const [path, want] of [['/splitbill/summary.html', /NT\$450/], ['/splitbill/currency.html?c=TWD', /NT\$450/], ['/group/index.html', /NT\$450/], ['/group/members.html', /NT\$450/]]) {
+    const server = netServer(), p = await openStubbed(path, true, server, { signedIn: true });
+    try {
+      const line = await net(p), ready = () => p.waitForFunction((re) => new RegExp(re).test(document.body.innerText), want.source, { timeout: 15000 });
+      await ready(); await p.waitForTimeout(500);
+      line.down();
+      await p.reload({ waitUntil: 'load' }); await ready(); await p.waitForSelector('.sb-netbar', { timeout: 8000 });
+      const off = await seen(p);
+      ok(/^連不上，這是今天 \d\d:\d\d 的內容$/.test(off.bar) && !off.blank && !off.login && !off.pick && off.path === path.split('?')[0], path + ' offline: ' + JSON.stringify({ ...off, text: '' }));
+      server.bal = [{ member_id: 'm1', currency: 'TWD', balance: 777 }]; server.half = 777;
+      await line.up();
+      await p.waitForFunction(() => !document.querySelector('.sb-netbar') && /777/.test(document.body.innerText), null, { timeout: 15000 });
+      ok(!p.errs.length, path + ' ' + p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('no network and nothing kept: a page that says so, with a way back; it reopens by itself', async () => {
+  const p = await openStubbed('/splitbill/currency.html?c=TWD', true, netServer(), { signedIn: true });
+  try {
+    const line = await net(p);
+    await p.waitForFunction(() => /450/.test(document.body.innerText), null, { timeout: 15000 }); await p.waitForTimeout(400);
+    await p.evaluate(() => caches.delete('sb-saved-v1'));
+    line.down(); await p.reload({ waitUntil: 'load' });
+    await p.waitForSelector('.sb-netpage a[href="/group/index.html"]', { timeout: 8000 });
+    ok(/currency/.test((await seen(p)).path), 'left the page');
+    await line.up();
+    await p.waitForFunction(() => !document.querySelector('.sb-netpage') && /450/.test(document.body.innerText), null, { timeout: 15000 });
+  } finally { await p.context().close(); }
+});
+
+await test('one failed answer, or an old sign-in without a network, is not "no group" and not signed out', async () => {
+  for (const kind of ['one 503', 'old sign-in']) {
+    const p = await openStubbed('/group/index.html', true, netServer(), { signedIn: true });
+    try {
+      await p.waitForFunction(() => /450/.test(document.getElementById('balance').textContent), null, { timeout: 15000 }); await p.waitForTimeout(800);
+      if (kind === 'one 503') await p.context().route(/rpc\/my_group_id/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"busy"}' }));
+      else {
+        await p.context().route(SB, (r) => r.abort('internetdisconnected'));
+        await p.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [TOKEN_KEY, fakeSession(Date.now() - 2 * 3600000)]);
+      }
+      await p.evaluate(() => caches.delete('sb-saved-v1'));       // the worst case: only the home's own copy is left
+      await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(5000);
+      const s = await seen(p);
+      ok(!s.login && !s.pick && !s.blank && /450/.test(s.text) && /連不上/.test(s.bar), kind + ': ' + JSON.stringify({ ...s, text: s.text.slice(0, 80) }));
+      ok(await p.evaluate((k) => !!localStorage.getItem(k), TOKEN_KEY), kind + ': the sign-in was thrown away');
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('Splitbill: a half-filled Add form comes back after the page is closed; a failed save says why in plain words', async () => {
+  const server = netServer(), posts = [], rows = server.rest.expenses;
+  server.rest.expenses = (u, body) => { if (body) { const b = Array.isArray(body) ? body[0] : body; posts.push(b); return { id: 'new', ...b }; } return rows(); };
+  const p = await openStubbed('/splitbill/currency.html?c=TWD', true, server, { signedIn: true });
+  const open = async () => { await p.waitForFunction(() => window.myMember && window.sbAddForm, null, { timeout: 15000 }); await p.evaluate(() => window.sbAddForm.open({})); await p.waitForSelector('.af-backdrop.open .af-desc', { timeout: 8000 }); await p.waitForTimeout(300); };
+  const form = () => p.evaluate(() => [document.querySelector('.af-desc').value, document.querySelector('.af-amt-in').value, document.querySelector('.af-draft span')?.textContent || ''].join('|'));
+  const drafts = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sb-form-draft:')).length);
+  try {
+    await open(); await p.fill('.af-desc', '晚餐'); await p.fill('.af-amt-in', '300');
+    await p.reload({ waitUntil: 'load' }); await open();
+    ok(await form() === '晚餐|300|這是上次還沒記完的', 'after closing: ' + await form());
+    await p.click('.af-draft-clear'); await p.waitForTimeout(200);
+    ok(await form() === '||' && await drafts() === 0, 'start over: ' + await form());
+    await p.fill('.af-desc', '晚餐'); await p.fill('.af-amt-in', '300');
+    let fail = true;
+    await p.context().route(/\/rest\/v1\/expenses/, (r) => r.request().method() === 'POST' && fail ? r.abort('internetdisconnected') : r.fallback());
+    await p.click('.af-go'); await p.waitForFunction(() => document.querySelector('.af-msg.err'), null, { timeout: 8000 });
+    ok(await p.evaluate(() => document.querySelector('.af-msg').textContent) === '記帳失敗：連不上網路，請再試一次', 'message: ' + await p.evaluate(() => document.querySelector('.af-msg').textContent));
+    await p.reload({ waitUntil: 'load' }); await open();
+    ok(/^晚餐\|300\|上次按了儲存/.test(await form()), 'after a save with no answer: ' + await form());
+    fail = false; await p.click('.af-go'); await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+    ok(posts.length === 1 && posts[0].amount === 300 && await drafts() === 0, 'saved once and the copy is gone: ' + posts.length + ' ' + await drafts());
+    await open(); ok(await form() === '||', 'the next one starts empty: ' + await form());
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('派派 never covers an amount with the speech bubble', async () => {
+  for (const [mobile, bar] of [[true, false], [true, true], [false, false]]) {
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, netServer(), { signedIn: true });
+    try {
+      await p.waitForFunction(() => /450/.test(document.getElementById('myBalanceAmt').textContent) && window.sbPai && document.querySelector('.sb-title-pie'), null, { timeout: 15000 });
+      await p.waitForTimeout(400);
+      ok(await p.evaluate((bar) => { if (bar) document.querySelector('.app-header').insertAdjacentHTML('afterend', '<div class="sb-netbar"><span class="sb-netbar-t">x</span><button class="sb-netbar-go">y</button></div>'); window.sbPai.say('臺幣這邊還有 2 個人欠你，加起來 NT$450', { force: true }); const b = document.querySelector('.sb-pai-bubble'); if (!b) return 'no bubble'; const a = b.getBoundingClientRect(), m = document.getElementById('myBalanceAmt').getBoundingClientRect(); return a.left < m.right && a.right > m.left && a.top < m.bottom && a.bottom > m.top ? 'covers it' : 'ok'; }, bar) === 'ok', (mobile ? 'phone' : 'computer') + (bar ? ' with the notice' : '') + ': the bubble is missing or covers the amount');
+    } finally { await p.context().close(); }
+  }
 });
 
 await browser.close();
