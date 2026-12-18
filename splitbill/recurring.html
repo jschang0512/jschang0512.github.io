@@ -31,13 +31,13 @@
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
-<script src="i18n.min.js?v=8421318cb7"></script>
-<script src="i18n-zh/recurring.min.js?v=0de0762232"></script>
+<script src="i18n.min.js?v=842dd22f6e"></script>
+<script src="i18n-zh/recurring.min.js?v=eb19488033"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
-<script src="version.min.js?v=4bfc97bc1e"></script>
+<script src="version.min.js?v=d9cf29abe6"></script>
 <script src="shared-ui.min.js?v=a416b24ca8"></script>
 <script src="paipai.min.js?v=918ebab156"></script>
-<script src="add-form.min.js?v=771f895eaf"></script>
+<script src="add-form.min.js?v=986038be5c"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script>
 if("serviceWorker" in navigator){
@@ -101,18 +101,18 @@ if("serviceWorker" in navigator){
       <button type="button" class="calc-close" id="recurringTemplateFormCloseBtn" data-i18n-title="common.close" aria-label="關閉">✕</button>
     </div>
 
-    <!-- v1051：上半部跟「記一筆」同一個樣子——大大的金額＋幣別、品項＋類別 -->
+    <!-- v1051：上半部跟「記一筆」同一個樣子——品項＋類別（第一個填）、大大的金額＋幣別 -->
     <section class="sbf-sec rf-head">
+      <div class="af-item rf-item">
+        <input type="text" class="af-desc" id="recurTmplDesc" maxlength="60" aria-required="true" data-i18n-placeholder="settings.recurringFormDescPlaceholder" placeholder="例如 房租、Netflix 訂閱" data-i18n-title="settings.recurringFormDescLabel" aria-label="品項名稱">
+        <div class="select-wrap rf-cat"><select id="recurTmplCategory" data-i18n-title="recurring.categoryLabel" aria-label="類別"><option value="general" data-i18n="cat.general"></option><option value="food" data-i18n="cat.food"></option><option value="drink" data-i18n="cat.drink"></option><option value="transit" data-i18n="cat.transit"></option><option value="car" data-i18n="cat.car"></option><option value="flight" data-i18n="cat.flight"></option><option value="hotel" data-i18n="cat.hotel"></option><option value="ticket" data-i18n="cat.ticket"></option><option value="shopping" data-i18n="cat.shopping"></option><option value="medical" data-i18n="cat.medical"></option><option value="network" data-i18n="cat.network"></option></select></div>
+      </div>
+      <div class="sbf-chips" id="recurTmplSuggest"></div>
       <label class="rf-amt-label" for="recurTmplAmount" id="recurTmplAmountLabel" data-i18n="settings.recurringFormAmountLabel">總金額</label>
       <div class="af-amt rf-amt">
         <div class="select-wrap rf-cur"><select id="recurTmplCurrency" data-i18n-title="settings.recurringFormCurrencyLabel" aria-label="幣別"></select></div>
         <input type="number" class="af-amt-in" id="recurTmplAmount" min="1" step="any" inputmode="decimal" placeholder="0">
       </div>
-      <div class="af-item rf-item">
-        <input type="text" class="af-desc" id="recurTmplDesc" maxlength="60" data-i18n-placeholder="settings.recurringFormDescPlaceholder" placeholder="例如 房租、Netflix 訂閱" data-i18n-title="settings.recurringFormDescLabel" aria-label="品項名稱">
-        <div class="select-wrap rf-cat"><select id="recurTmplCategory" data-i18n-title="recurring.categoryLabel" aria-label="類別"><option value="general" data-i18n="cat.general"></option><option value="food" data-i18n="cat.food"></option><option value="drink" data-i18n="cat.drink"></option><option value="transit" data-i18n="cat.transit"></option><option value="car" data-i18n="cat.car"></option><option value="flight" data-i18n="cat.flight"></option><option value="hotel" data-i18n="cat.hotel"></option><option value="ticket" data-i18n="cat.ticket"></option><option value="shopping" data-i18n="cat.shopping"></option><option value="medical" data-i18n="cat.medical"></option><option value="network" data-i18n="cat.network"></option></select></div>
-      </div>
-      <div class="sbf-chips" id="recurTmplSuggest"></div>
       <label class="sbf-switch-row">
         <span><b data-i18n="recurring.variableLabel">金額每期不同</b><small data-i18n="recurring.variableHint">像水電瓦斯。到期時再填實際金額，上面填大概的就好</small></span>
         <span class="switch-toggle"><input type="checkbox" id="recurTmplVariable"><span class="switch-slider"></span></span>
@@ -222,6 +222,6 @@ if("serviceWorker" in navigator){
 const SUPABASE_URL = "https://ofevarwtqzvzrvhbanmf.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX";
 </script>
-<script src="recurring.min.js?v=d68f8e4e5d"></script>
+<script src="recurring.min.js?v=5127f01e14"></script>
 </body>
 </html>

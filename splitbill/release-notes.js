@@ -7,6 +7,22 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1057",
+    date: "2026-12-18",
+    "zh-Hant": [
+      "記一筆：項目名稱改成必填，並排在最上面第一個填，填完按鍵盤的「下一個」就到金額",
+      "固定收支的表單也改成先填品項，再填金額"
+    ],
+    ja: [
+      "「記録する」フォームで、品目が必須になり、いちばん上に移りました。入力してキーボードの「次へ」を押すと金額に進みます",
+      "固定費のフォームも、品目、金額の順になりました"
+    ],
+    en: [
+      "Adding an expense: the item name is now required and comes first. Press Next on the keyboard to move on to the amount",
+      "The Fixed costs form also asks for the item first, then the amount"
+    ]
+  },
+  {
     version: "1056",
     date: "2026-12-18",
     "zh-Hant": [

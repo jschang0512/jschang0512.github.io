@@ -2165,6 +2165,39 @@ await test('Splitbill: an old expense and repayment open in the same Add form; c
   });
 });
 
+await test('Splitbill: the item name is the first field of the Add form and has to be filled in', async () => {
+  for (const mobile of [true, false]) {
+    const server = pollServer(), posts = [];
+    server.rest = { expenses: (u, body) => { if (body) { const b = Array.isArray(body) ? body[0] : body; posts.push(b); return { id: 'new', ...b }; } return []; }, repayments: () => [], notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], category_learning: () => [], receipts: () => [] };
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, server, { signedIn: true });
+    const focused = () => p.evaluate(() => document.activeElement.className.split(' ')[0]);
+    const message = () => p.evaluate(() => document.querySelector('.af-msg.err')?.textContent || '');
+    try {
+      await p.waitForFunction(() => window.memberRows && window.sbAddForm, null, { timeout: 15000 });
+      await p.evaluate(() => window.sbAddForm.open({ currency: 'TWD' }));
+      await p.waitForSelector('.af-backdrop.open .af-desc', { timeout: 8000 }); await p.waitForTimeout(300);
+      ok(await p.evaluate(() => document.querySelector('.af-body input').matches('.af-desc')) && await focused() === 'af-desc', 'the name is not first: ' + await focused());
+      // an amount alone is not enough; blanks do not count as a name
+      await p.fill('.af-amt-in', '300'); await p.fill('.af-desc', '  '); await p.focus('.af-amt-in'); await p.click('.af-go'); await p.waitForTimeout(300);
+      ok(await message() === '先填項目或店名' && await focused() === 'af-desc' && !posts.length, 'no name: ' + [await message(), await focused(), posts.length]);
+      // the Enter that picks a word while typing Chinese stays in the field; the next one goes on to the amount
+      await p.type('.af-desc', '晚餐');
+      ok(await message() === '', 'the message stays after typing');
+      await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true })));
+      ok(await focused() === 'af-desc', 'picking a word left the field');
+      await p.keyboard.press('Enter');
+      ok(await focused() === 'af-amt-in', 'Enter goes to ' + await focused());
+      // a name alone is not enough either
+      await p.fill('.af-amt-in', ''); await p.click('.af-go'); await p.waitForTimeout(300);
+      ok(await message() === '先填金額' && await focused() === 'af-amt-in' && !posts.length, 'no amount: ' + [await message(), await focused(), posts.length]);
+      await p.fill('.af-amt-in', '300'); await p.click('.af-go');
+      await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+      ok(posts.length === 1 && posts[0].description === '晚餐' && posts[0].amount === 300, 'saved: ' + JSON.stringify(posts));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
 await test('settings: with 派派 reminders off, the collection, wardrobe and my photos still show; turning them back on brings 派派 back without a reload', async () => {
   const server = fresh();
   server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];

@@ -2,7 +2,7 @@
 // 記一筆（2026-12，v1051）：支出和還款共用同一個面板，每個頁面、每個幣別都長一樣。
 //
 // 手機從底部滑出，平板和電腦在畫面中間。上面切「支出｜還款」；支出是一整頁：
-// 大大的金額、項目、「誰付／怎麼分／日期」三顆小卡，其餘（服務費、稅、
+// 項目（必填，第一個填）、大大的金額、「誰付／怎麼分／日期」三顆小卡，其餘（服務費、稅、
 // 不是大家一起的、備註）收在一個摺疊裡。還款上面有「一鍵帶入」，資料跟
 // 債務關係表同一份（buildDebtMatrix）。
 //
@@ -310,7 +310,7 @@
   function amountRow(key, aria){
     return `<div class="af-amt">
       ${curChip()}
-      <input class="af-amt-in" data-k="${key}" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="0" aria-label="${esc(aria)}" value="${esc(st[key])}">
+      <input class="af-amt-in" data-k="${key}" inputmode="decimal" enterkeyhint="${key === "amt" ? "done" : "next"}" autocomplete="off" placeholder="0" aria-label="${esc(aria)}" value="${esc(st[key])}">
       <span class="af-amt-hint" aria-live="polite"></span>
     </div>`;
   }
@@ -318,11 +318,11 @@
   function renderExpense(){
     const cm = (window.CATEGORY_MAP || {})[st.cat] || {};
     return `
-      ${amountRow("amt", t("af.amountAria"))}
       <div class="af-item">
-        <input class="af-desc" data-k="desc" enterkeyhint="done" autocomplete="off" maxlength="80" placeholder="${esc(t("af.descPh"))}" aria-label="${esc(t("af.descAria"))}" value="${esc(st.desc)}">
+        <input class="af-desc" data-k="desc" enterkeyhint="next" autocomplete="off" maxlength="80" aria-required="true" placeholder="${esc(t("af.descPh"))}" aria-label="${esc(t("af.descAria"))}" value="${esc(st.desc)}">
         <button type="button" class="af-cat" aria-haspopup="listbox" style="--cat:${esc(cm.color || "#868E96")}"><span class="af-cat-ico" aria-hidden="true">${cm.icon || ""}</span><span>${esc(cm.name || "")}</span>${ICO.caret}</button>
       </div>
+      ${amountRow("amt", t("af.amountAria"))}
       <div class="af-chips">
         <button type="button" class="af-chip" data-panel="payer" aria-expanded="${st.panel === "payer"}"><small>${esc(t("af.payer"))}</small><b>${esc(payerChip())}</b></button>
         <button type="button" class="af-chip" data-panel="split" aria-expanded="${st.panel === "split"}"><small>${esc(t("af.split"))}</small><b>${esc(splitChip())}</b></button>
@@ -553,6 +553,9 @@
   }
   function closePopover(){ if(root){ const p = root.querySelector(".af-pop"); if(p) p.remove(); } }
 
+  // 先填項目；項目已經有了（再記一筆一樣的、切去還款又切回來）就直接到金額
+  const firstField = () => st.desc.trim() ? ".af-amt-in" : ".af-desc";
+
   // ---------- 事件 ----------
   function bind(){
     const sheet = root.querySelector(".af-sheet");
@@ -563,14 +566,15 @@
     root.querySelectorAll(".af-seg button").forEach(b => b.addEventListener("click", () => {
       if(st.mode === b.dataset.mode) return;
       st.mode = b.dataset.mode;
-      render(st.mode === "repay" ? null : ".af-amt-in");
+      render(st.mode === "repay" ? null : firstField());
       if(st.mode === "repay") loadSuggestions();
     }));
     root.querySelector(".af-go").addEventListener("click", save);
     sheet.addEventListener("keydown", e => {
       if(e.key === "Escape"){ e.stopPropagation(); if(root.querySelector(".af-pop")) closePopover(); else requestClose(); }
       if(e.key === "Tab") trapFocus(e);
-      if(e.key === "Enter" && e.target.matches(".af-amt-in") && st.mode === "expense"){ e.preventDefault(); const d = root.querySelector(".af-desc"); if(d) d.focus(); }
+      // 注音、拼音選字時按的 Enter 不算（isComposing；舊瀏覽器是 keyCode 229）
+      if(e.key === "Enter" && e.target.matches(".af-desc") && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); const a = root.querySelector(".af-amt-in"); if(a) a.focus(); }
     });
     const body = root.querySelector(".af-body");
     body.addEventListener("input", onInput);
@@ -675,9 +679,12 @@
   }
 
   // ---------- 存檔 ----------
-  function showError(text){
+  // field：哪一格沒填好，游標直接過去
+  function showError(text, field){
     const msg = root.querySelector(".af-msg");
     msg.textContent = text; msg.className = "af-msg err";
+    const f = field && root.querySelector(field);
+    if(f) f.focus();
   }
   async function save(){
     if(st.busy) return;
@@ -727,16 +734,17 @@
       }
       return;
     }
+    if(!st.desc.trim()){ showError(t("af.errDesc"), ".af-desc"); return; }
     if(!FS){ try { FS = await import("./" + sbAsset("expense-form-shared.js")); } catch(e){ showError(t("summary.networkErrorFallback")); return; } }
     const r = compute();
-    if(r.error || !r.shares){ showError(r.error || t("af.errAmount")); return; }
+    if(r.error || !r.shares){ showError(r.error || t("af.errAmount"), r.tt.total > 0 ? null : ".af-amt-in"); return; }
     const sum = r.shares.reduce((s, x) => s + Number(x.amount || 0), 0);
     if(!near(sum, r.tt.total)){ showError(t("af.eachOff", { sum: money(sum, st.cur), diff: money(roundTo(r.tt.total - sum, st.cur), st.cur) })); return; }
     const desc = st.desc.trim(), note = st.note.trim(), cur = st.cur;
     // 編輯：原本描述裡藏的標記（週期性支出、跨幣別…）要黏回去，不然會弄丟
     const meta = st.edit && st.edit.meta ? " " + st.edit.meta : "";
     const row = {
-      amount: r.tt.total, description: (desc || t("summary.untitledExpense")) + meta, note: note || null,
+      amount: r.tt.total, description: desc + meta, note: note || null,
       expense_date: st.date || today(), created_by: me.id,
       payers: r.payers, shares: r.shares, currency: cur, category: st.cat || "general"
     };
@@ -746,14 +754,14 @@
       try {
         const { error } = await sb.from("expenses").update(row).eq("id", id);
         if(error) throw error;
-        if(st.catTouched && desc && me.group_id){
+        if(st.catTouched && me.group_id){
           const kw = desc.toLowerCase();
           if(learned) learned[kw] = st.cat;
           sb.from("category_learning").upsert({ group_id: me.group_id, keyword: kw, category: st.cat, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "group_id,keyword" }).then(() => {}, () => {});
         }
         close("saved");
         if(typeof window.showToast === "function") showToast(t("currency.updatedDone"));
-        document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, edited: true, record: Object.assign({ id }, row), title: desc || t("summary.untitledExpense") } }));
+        document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, edited: true, record: Object.assign({ id }, row), title: desc } }));
       } catch(err){
         st.busy = false; go.disabled = false; refresh();
         showError(t("currency.updateFailed") + ((err && err.message) || t("summary.networkErrorFallback")));
@@ -765,7 +773,7 @@
       if(error) throw error;
       localStorage.setItem("sb_last_active_currency", cur);
       // 手動改過類別就記起來，下次同樣的品項直接猜對
-      if(st.catManual && desc && me.group_id){
+      if(st.catManual && me.group_id){
         const kw = desc.toLowerCase();
         if(learned) learned[kw] = st.cat;
         sb.from("category_learning").upsert({ group_id: me.group_id, keyword: kw, category: st.cat, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "group_id,keyword" }).then(() => {}, () => {});
@@ -777,7 +785,7 @@
         nag: true,
         pai: { id: saved && saved.id, amount: r.tt.total, currency: cur, myId: me.id, expenses: window.allGroupExpenses || [] },
         title: t("record.expenseTitle"),
-        headline: desc || t("summary.quickAddDefaultDesc"),
+        headline: desc,
         amount: money(r.tt.total, cur),
         rows: [
           { label: t("record.category"), value: catMeta.name || "" },
@@ -990,11 +998,11 @@
       st.orig = { key: editKey(), payers: e.payers || [], shares: e.shares || [] };
     }
     const editing = !!(st.edit || st.editRepay);
-    render(st.mode === "expense" && !editing && !matchMedia("(pointer: coarse)").matches ? ".af-amt-in" : null);
+    render(st.mode === "expense" && !editing && !matchMedia("(pointer: coarse)").matches ? firstField() : null);
     if(editing){ const c = root.querySelector(".af-close"); if(c) c.focus({ preventScroll: true }); return; }
     if(st.mode === "repay") loadSuggestions();
-    // 手機上直接跳出數字鍵盤（點 ＋ 本身就是使用者手勢，焦點可以直接給）
-    if(st.mode === "expense" && matchMedia("(pointer: coarse)").matches){ const a = root.querySelector(".af-amt-in"); if(a) a.focus({ preventScroll: true }); }
+    // 手機上直接跳出鍵盤（點 ＋ 本身就是使用者手勢，焦點可以直接給）
+    if(st.mode === "expense" && matchMedia("(pointer: coarse)").matches){ const a = root.querySelector(firstField()); if(a) a.focus({ preventScroll: true }); }
   }
   window.sbAddForm = { open, close: () => close(true), isOpen: () => !!root, _parseAmt: parseAmt, _parseShareCalc: parseShareCalc };
 })();

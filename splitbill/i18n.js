@@ -525,7 +525,6 @@ const I18N = {
     "summary.selectAll": "全選",
     "summary.untitledExpense": "未命名支出",
     "summary.savingEllipsis": "儲存中…",
-    "summary.quickAddDefaultDesc": "快速記帳",
     "summary.saveFailedPrefix": "記帳失敗：",
     "summary.networkErrorFallback": "網路異常",
     "common.memberFallback": "成員",
@@ -2659,6 +2658,7 @@ const I18N = {
     "af.to": "誰收錢",
     "af.pickPerson": "選一個人",
     "af.curTitle": "幣別",
+    "af.errDesc": "先填項目或店名",
     "af.errAmount": "先填金額",
     "af.errNobody": "至少要有一個人分",
     "af.errPayerSum": "付的錢加起來要等於 {total}",
@@ -2736,7 +2736,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "77b768d454", "ja": "2c52e56145"};
+const SB_LANG_V = {"en": "c3da2c61c8", "ja": "fd3b061bdc"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

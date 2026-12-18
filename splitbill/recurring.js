@@ -960,8 +960,8 @@
       const desc = (descInp.value || "").trim();
       const amount = Number(amtInp.value);
       const ids = checkedIds();
-      if(!desc) return fail("settings.recurringFormNeedDesc");
-      if(!(amount > 0)) return fail("settings.recurringFormNeedAmount");
+      if(!desc){ descInp.focus(); return fail("settings.recurringFormNeedDesc"); }
+      if(!(amount > 0)){ amtInp.focus(); return fail("settings.recurringFormNeedAmount"); }
       if(!ids.length) return fail("settings.recurringFormNeedParticipants");
       const res = computeShares(amount);
       if(res.badRatio) return fail("recurring.needRatio");
