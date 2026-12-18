@@ -880,7 +880,16 @@
     // 例外：從快速記帳跳過來（?ai=1）、或從手機相簿分享照片進來（?shared=1，模組一裝好就會
     // 自己把那張照片撈出來），這兩種一開頁就要用，直接載。
     let aiReady = null;
-    const loadAi = () => aiReady || (aiReady = import("./" + sbAsset("ai-receipt.js")).then(m => { m.setupAiReceiptModal(aiReceiptDeps); }));
+    // 視窗的樣式（ai-receipt.css）也是這時才載：跟程式一起下載，兩個都好了才開視窗，不會先閃一下沒樣式的畫面
+    const loadAiCss = () => new Promise((done, fail) => {
+      if(document.getElementById("aiReceiptCss")) return done();
+      const l = document.createElement("link");
+      l.rel = "stylesheet"; l.id = "aiReceiptCss"; l.href = sbAsset("ai-receipt.css");
+      l.onload = () => done();
+      l.onerror = () => { l.remove(); fail(new Error("ai-receipt.css")); };
+      document.head.appendChild(l);
+    });
+    const loadAi = () => aiReady || (aiReady = Promise.all([import("./" + sbAsset("ai-receipt.js")), loadAiCss()]).then(([m]) => { m.setupAiReceiptModal(aiReceiptDeps); }));
     const aiBtnEl = document.getElementById("aiReceiptBtn");
     // 編輯 AI 拆單的紀錄時也要先載模組（還沒按過「AI 拆單」的話模組根本還沒載）
     window.sbLoadAiReceipt = () => loadAi().then(() => { if(aiBtnEl) aiBtnEl.dataset.aiReady = "1"; });

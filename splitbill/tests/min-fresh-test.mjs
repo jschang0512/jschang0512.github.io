@@ -30,7 +30,7 @@ test('pages link to .min files with the right fingerprint', () => {
   }
 });
 test('files loaded later have the right fingerprint too', () => {
-  for (const [f, name, fix] of [['version.js', 'SB_ASSET_V', (k) => k.replace(/\.js$/, '.min.js')], ['i18n.js', 'SB_LANG_V', (k) => 'i18n-' + k + '.min.js']]) {
+  for (const [f, name, fix] of [['version.js', 'SB_ASSET_V', (k) => k.replace(/\.(js|css)$/, '.min.$1')], ['i18n.js', 'SB_LANG_V', (k) => 'i18n-' + k + '.min.js']]) {
     const o = JSON.parse(lf(join(root, 'splitbill', f)).match(new RegExp('const ' + name + ' = (\\{[^}]*\\})'))[1]);
     for (const k of Object.keys(o)) assert.equal(o[k], hash(lf(join(root, 'splitbill', fix(k)))), k);
   }

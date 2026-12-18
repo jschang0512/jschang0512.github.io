@@ -556,8 +556,9 @@
   // ---------- 事件 ----------
   function bind(){
     const sheet = root.querySelector(".af-sheet");
-    root.addEventListener("mousedown", e => { if(e.target === root) root.dataset.down = "1"; });
-    root.addEventListener("click", e => { if(e.target === root && root.dataset.down){ requestClose(); } root.dataset.down = ""; });
+    // 用這個面板自己（currentTarget），不用 root：沒填東西時點暗處會馬上關，root 已經變成 null（v1052 手機上的錯誤）
+    root.addEventListener("mousedown", e => { if(e.target === e.currentTarget) e.currentTarget.dataset.down = "1"; });
+    root.addEventListener("click", e => { const el = e.currentTarget, down = e.target === el && el.dataset.down; el.dataset.down = ""; if(down) requestClose(); });
     root.querySelector(".af-close").addEventListener("click", requestClose);
     root.querySelectorAll(".af-seg button").forEach(b => b.addEventListener("click", () => {
       if(st.mode === b.dataset.mode) return;

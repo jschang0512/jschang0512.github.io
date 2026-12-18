@@ -2156,6 +2156,35 @@ await test('Splitbill: an old expense and repayment open in the same Add form; c
     const w = writes.filter((x) => x.t === 'repayments');
     ok(w.length === 1 && /id=eq\.r1/.test(w[0].q) && w[0].body.amount === 650 && w[0].body.from_member === 'm2' && w[0].body.to_member === 'm1', 'saved: ' + JSON.stringify(w));
   });
+  // nothing changed: a tap on the dark area closes it straight away, without a page error (v1052 threw here on phones)
+  await run(true, async (p, writes) => {
+    await openExpense(p, 'x2');
+    await p.mouse.click(180, 20);
+    await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+    ok(!writes.length, 'nothing saved: ' + JSON.stringify(writes));
+  });
+});
+
+await test('settings: with 派派 reminders off, the collection, wardrobe and my photos still show; turning them back on brings 派派 back without a reload', async () => {
+  const server = fresh();
+  server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];
+  server.active = 'g1';
+  server.people = { g1: [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }] };
+  const p = await openStubbed('/group/settings.html?tab=general', true, server, { signedIn: true });
+  try {
+    await p.evaluate(() => localStorage.setItem('sb-nag-mode', 'off'));
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForSelector('#settingsTabGeneral:not(.hidden) #nagModeSeg', { timeout: 15000 });
+    // v1053 drew nothing below the reminder row when it was off, so people thought their photos were gone
+    await p.waitForSelector('#paiDex', { state: 'visible', timeout: 8000 });
+    await p.waitForSelector('#paiPhotos [data-look="photo"]', { state: 'visible', timeout: 8000 });
+    const off = await p.evaluate(() => ({ on: (document.querySelector('#nagModeSeg .is-on') || {}).dataset.mode, pie: !!document.querySelector('.sb-title-pie') }));
+    ok(off.on === 'off' && !off.pie, 'off: ' + JSON.stringify(off));
+    await p.click('#nagModeSeg [data-mode="gentle"]');
+    await p.waitForSelector('.sb-title-pie', { timeout: 5000 });
+    ok(await p.evaluate(() => document.querySelectorAll('#paiDex').length === 1 && document.querySelectorAll('#paiPhotos').length === 1), 'the rows are not drawn twice');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
 });
 
 await browser.close();

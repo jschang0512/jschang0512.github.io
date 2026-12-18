@@ -7,6 +7,28 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1054",
+    date: "2026-12-18",
+    "zh-Hant": [
+      "派派提醒設成「關閉」時，設定裡的圖鑑、衣櫃和「我的照片」也會顯示，照片照樣跨裝置同步",
+      "從「關閉」改回溫和或正常，派派馬上回來，不用重新整理",
+      "修正：「記一筆」什麼都還沒填時點旁邊關掉，有些手機會出錯",
+      "幣別頁打開時少下載約三成的樣式：拍收據的樣式等第一次打開拍收據才下載"
+    ],
+    ja: [
+      "パイパイの通知を「オフ」にしていても、設定の図鑑・クローゼット・「自分の写真」が表示され、写真も端末間で同期されます",
+      "「オフ」から穏やか・通常に戻すと、再読み込みなしですぐパイパイが戻ります",
+      "修正：「記録する」で何も入力せずに外側をタップして閉じると、一部のスマホでエラーになっていました",
+      "通貨ページを開くときに読み込むスタイルが約3割減りました。レシート撮影用のスタイルは初めて開いたときに読み込みます"
+    ],
+    en: [
+      "With Pie's reminders turned off, the collection, wardrobe and My photos still show in settings, and your photos still sync across devices",
+      "Switching from Off back to Gentle or Normal brings Pie back right away, without a reload",
+      "Fixed: closing Add by tapping outside it before filling anything in caused an error on some phones",
+      "The currency page downloads about 30% less styling: the receipt-photo styles load the first time you open it"
+    ]
+  },
+  {
     version: "1053",
     date: "2026-12-18",
     "zh-Hant": [

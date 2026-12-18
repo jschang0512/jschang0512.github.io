@@ -381,8 +381,13 @@
       action: document.getElementById("paiDex") ? null : { label: t("pai.outfitGo"), fn: () => { location.href = "/group/settings.html?tab=general#paiDex"; } } });
   }
 
+  let booted = false;
   function boot(){
-    if(mode() === "off") return;
+    // 提醒關掉時派派不出現，但設定頁的圖鑑、衣櫃和「我的照片」照樣要看得到、照樣同步——
+    // 以前整段直接 return，關掉提醒的人就找不到自己的照片了
+    if(mode() === "off"){ mountDex(); return; }
+    if(booted) return;
+    booted = true;
     if(!headerPie()) idleLogo();
     loadWeather();
     setTimeout(checkUnlock, 2500);
@@ -484,6 +489,8 @@
 
 
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+  // 設定頁從「關閉」改回溫和／正常：不用重新整理，派派馬上回來
+  document.addEventListener("sb-nag-mode-changed", boot);
 
 
   // ---------- 幣別頁：跟這個幣別有關的一件事 ----------

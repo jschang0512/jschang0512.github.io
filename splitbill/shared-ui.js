@@ -3148,6 +3148,7 @@ window.sbNagPeekHTML = sbNagPeekHTML;
       if(!b) return;
       try { localStorage.setItem("sb-nag-mode", b.dataset.mode); } catch(err){}
       sync();
+      document.dispatchEvent(new Event("sb-nag-mode-changed"));
     });
     document.addEventListener("splitbill-lang-changed", sync);
     sync();
