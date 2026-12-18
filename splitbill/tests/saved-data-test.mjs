@@ -1,9 +1,12 @@
 // 上次讀到的內容（saved-data.js）：什麼會存、連不上時給什麼、通行證過期又沒網路不算登出。
 // node --test splitbill/tests/saved-data-test.mjs
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+
+// 假瀏覽器的計時器不會讓程式保持執行（不然背景重試會停不下來），所以每個測試自己撐著；少了它，Node 22 會在等重試時就提早結束
+const test = (name, fn) => nodeTest(name, async () => { const alive = setInterval(() => {}, 1000); try { await fn(); } finally { clearInterval(alive); } });
 
 const src = readFileSync(new URL("../saved-data.js", import.meta.url), "utf8");
 const BASE = "https://x.supabase.co", KEY = "sb-ofevarwtqzvzrvhbanmf-auth-token";

@@ -198,10 +198,9 @@ html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font
 }
 
 /* ---------- 花費分析加強（花費類別分佈圖旁邊） ---------- */
-.spending-insights{ margin-top:12px; padding-top:12px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:8px; }
 .spending-insight-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; }
 .spending-insight-label{ color:var(--ink-soft); flex-shrink:0; }
-.spending-insight-row-top{ align-items:flex-start; }
+.spending-insight-row-top{ align-items:flex-start; margin-top:16px; }
 .spending-insight-top-list{ display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; }
 .spending-insight-top-chip{
   font-size:12px;
@@ -313,9 +312,9 @@ html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font
 }
 .filter-date-row{ display:flex; align-items:center; gap:8px; margin-top:4px; }
 .filter-date-sep{ flex:0 0 auto; color:var(--ink-soft); font-size:12px; }
-/* 「債務趨勢」跟「花費類別分佈」合併後不再各自有 h2，這排只剩控制項，
-   改成靠右對齊，維持跟原本（h2 靠左、控制項靠右）一樣的視覺位置。 */
-.chart-title-row-end{ justify-content:flex-end; }
+/* 圖表卡的第一列：標題在左、選單在右；放不下就換行 */
+html body .cur-card-head{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+html body .cur-card-head h2{ margin:0; }
 .donut-controls-row{
   display:flex;
   align-items:center;
@@ -324,11 +323,11 @@ html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font
   justify-content:flex-end;
 }
 .donut-custom-range{
-  margin:-6px 0 var(--sp-4);
+  margin:8px 0 0;
   justify-content:flex-end;
 }
 
-.chart-range-nav{ display:flex; align-items:center; justify-content:center; gap:14px; margin:0 0 12px; }
+.chart-range-nav{ display:flex; align-items:center; justify-content:center; gap:14px; margin:8px 0 0; }
 .chart-nav-btn{
   flex:0 0 auto;
   width:28px;
@@ -351,7 +350,7 @@ html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font
 .spend-bar-label{ font-size:11px; font-family:"Noto Sans TC",monospace; fill:var(--ink-soft); }
 .flow-zero-line{ stroke:var(--line); stroke-width:1; }
 /* 我的淨額走勢（債務趨勢）：跟對帳單的累計線同一種畫法，零線以上綠、以下紅 */
-.net-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; margin:2px 0 6px; font-size:12px; color:var(--ink-soft); }
+.net-head{ display:flex; flex-direction:column; gap:2px; margin:10px 0 6px; font-size:12px; line-height:1.4; color:var(--ink-soft); }
 .net-head b{ font-size:15px; color:var(--ink); font-variant-numeric:tabular-nums; }
 .net-head b.pos{ color:var(--positive-text); }
 .net-head b.neg{ color:var(--negative-text); }
@@ -362,6 +361,11 @@ html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font
 .net-area.neg{ fill:var(--negative-text); fill-opacity:.12; }
 .net-line{ fill:none; stroke:var(--btn-primary); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
 .net-end{ fill:var(--btn-primary); stroke:var(--card); stroke-width:2; }
+/* 點或滑過線上看那一天：整張圖都是可以點的範圍，上下滑還是捲頁面 */
+.net-chart{ touch-action:pan-y; cursor:crosshair; -webkit-tap-highlight-color:transparent; }
+.net-chart:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:6px; }
+.net-hit{ fill:transparent; }
+.net-cur{ stroke:var(--ink-soft); stroke-width:1; }
 .flow-chart-legend{ display:flex; justify-content:center; gap:16px; margin:8px 0 0; font-size:12px; color:var(--ink-soft); }
 .flow-chart-legend .legend-up{ color:var(--negative-text); }
 .flow-chart-legend .legend-down{ color:var(--positive-text); }
@@ -2248,24 +2252,6 @@ html body .pair-stmt-table td.is-same:not(.is-zero){ color:var(--ink-soft); font
   transition:color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
 }
 
-/* 「債務趨勢」跟「花費類別分佈」合併成同一張卡片，靠這組膠囊分頁切換
-   顯示——沿用跟 .donut-scope-tab 一樣的樣式，但這組是切換整個卡片內容，
-   字會長一點，所以份量（padding/字級）比原本「全團支出/我的支出」那組
-   稍微大一點。 */
-.chart-toggle-tabs{
-  display:flex;
-  width:100%;
-  margin-bottom:14px;
-}
-.chart-toggle-tab{
-  flex:1;
-  text-align:center;
-  font-size:13px;
-  padding:6px 14px;
-}
-.chart-toggle-view{ display:none; }
-.chart-toggle-view.active{ display:block; animation:panelIn .25s ease; }
-
 .category-donut-wrap{
   margin-top:12px;
 }
@@ -2662,20 +2648,15 @@ html body .recurring-auto-banner-item.is-group{ flex-wrap:wrap; }
 html body .recurring-auto-banner-list{ flex-basis:100%; list-style:none; margin:8px 0 0; padding:0; border-top:1px solid var(--line); }
 html body .recurring-auto-banner-list li:last-child button{ border-bottom:0; }
 
-/* ---------- 6. 手機：圖表的「‹ 日期 ›」和「週」放同一行，圖表卡矮一截 ---------- */
-html body #chartToggleViewTrend.active{
-  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px;
-}
-html body #chartToggleViewTrend.active > .chart-range-nav{ grid-column:1; grid-row:1; margin:0; justify-content:flex-start; }
-html body #chartToggleViewTrend.active > .chart-title-row{ grid-column:2; grid-row:1; margin:0; }
-html body #chartToggleViewTrend.active > #spendChartWrap{ grid-column:1 / -1; margin-top:8px; }
 @media (min-width: 768px){
   
   html body #panelHistory > .card{ max-width:880px; margin-inline:auto; }
 }
-  /* 幣別頁總表兩欄：左圖表、右債務關係表 */
+  /* 幣別頁總表兩欄：左邊債務關係表、債務趨勢（接在「我的款項」下面），右邊錢花去哪。手機照順序排成一欄 */
 @media (min-width: 1100px){
-  html body #panelSummary.app-panel.active{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
+  html body #panelSummary.app-panel.active{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto 1fr; gap:20px; align-items:start; }
+  html body #catCard{ grid-column:2; grid-row:1 / span 2; }
+  html body #trendCard{ grid-column:1; grid-row:2; }
   html body #panelSummary.app-panel.active > .card{ margin:0; }
 }
 /* 幣別頁：餘額＋提醒一組。未讀通知、自動記錄只在「總表」分頁出現 */
@@ -2840,6 +2821,12 @@ html body .cat-bar-track b{ position:absolute; top:-4px; bottom:-4px; width:2px;
 html body .cat-bar-v{ display:flex; flex-direction:column; align-items:flex-end; line-height:1.25; min-width:5.5em; }
 html body .cat-bar-v b{ font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 html body .cat-bar-v span{ font-size:11px; color:var(--ink-soft); }
+/* 名稱和金額只佔需要的寬度，其餘都給長條；每一列共用同一組欄寬，長條才能互相比 */
+@supports (grid-template-columns:subgrid){
+  html body .cat-bars, html body .pr-rows{ display:grid; grid-template-columns:fit-content(45%) minmax(48px,1fr) max-content; column-gap:10px; }
+  html body .cat-bar-row, html body .pr-row{ grid-column:1 / -1; grid-template-columns:subgrid; }
+  html body .cat-bar-v, html body .pr-v{ min-width:0; }
+}
 @keyframes catBarGrow{ from{ transform:scaleX(0); } to{ transform:none; } }
 @media (prefers-reduced-motion: reduce){ html body .cat-bar-track i{ animation:none; } }
 
@@ -2906,17 +2893,21 @@ html body .exp-mine.none{ font-weight:400; opacity:.75; }
 /* 支出明細：分攤比例條，圓圈圖例＝付錢的人 */
 
 
-/* 類別分頁：星期幾分布 */
-html body .wd-block{ margin-top:16px; }
-html body .wd-row{ display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
-html body .wd-cell{ position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 2px 7px; border-radius:10px; overflow:hidden; isolation:isolate; }
-html body .wd-cell::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--btn-primary); opacity:var(--a); }
-html body .wd-cell::after{ content:""; position:absolute; inset:0; z-index:-2; background:var(--tint); }
-html body .wd-d{ font-size:12px; font-weight:700; color:var(--ink); }
-html body .wd-cell b{ font-size:11px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* 花錢習慣：每一塊的標題、單位 */
+html body .wd-block{ margin-top:12px; }
+html body .wd-block + .wd-block{ margin-top:20px; }
+html body .wd-head{ margin-bottom:6px; font-weight:600; color:var(--ink); }
 html body .wd-head .wd-unit{ margin-left:auto; font-size:12px; font-weight:600; color:var(--ink-soft); }
-html body .wd-cell.is-top{ box-shadow:inset 0 0 0 2px var(--btn-primary); }
-html body .wd-cell.is-dark .wd-d, html body .wd-cell.is-dark b{ color:#fff; }
+/* 每天花多少（三週以內的帳）：點一天看那天的金額 */
+html body .dy-say{ margin:0 0 8px; font-size:13px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+html body .dy-row{ display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); border-bottom:1px solid var(--line); }
+html body .dy-col{ display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:0 0 4px; border:0; background:none; font:inherit; color:var(--ink-soft); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+html body .dy-bar{ display:flex; align-items:flex-end; justify-content:center; width:100%; height:96px; }
+html body .dy-bar i{ width:min(24px, calc(100% - 3px)); min-height:2px; border-radius:4px 4px 0 0; background:color-mix(in srgb, var(--btn-primary) 45%, var(--card)); transition:background-color .15s; }
+html body .dy-col:hover .dy-bar i, html body .dy-col.is-picked .dy-bar i{ background:var(--btn-primary); }
+html body .dy-d{ height:16px; font-size:11px; line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+html body .dy-col.is-picked .dy-d{ font-weight:700; color:var(--ink); }
+html body .dy-col:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:-1px; border-radius:6px; }
 
 /* 記一筆：服務費／稅／都有 */
 
@@ -2982,28 +2973,22 @@ html body .xd-item small{ color:var(--ink-soft); }
 html body .xd-sec .ai-copy-btn-group{ margin-top:8px; }
 html body .xd-copy-only .ai-copy-btn-group{ margin-top:0; justify-content:flex-end; }
 
-/* 手機：總表先放債務關係表（大家進來多半是要看該還誰、該收誰），趨勢圖放後面；電腦版維持左右兩欄 */
-@media (max-width: 1099px){
-  html body #panelSummary.app-panel.active{ display:flex; flex-direction:column; }
-  html body #panelSummary > .card-wide{ order:-1; }
-}
-
-/* 類別分頁：星期 × 時段 */
+/* 花錢習慣：星期 × 時段，第一列是每個星期幾的合計 */
 html body .tod-grid{ display:grid; grid-template-columns:auto repeat(7, minmax(0,1fr)); gap:3px; align-items:center; }
 html body .tod-wd{ font-size:11px; font-weight:700; color:var(--ink-soft); text-align:center; }
+html body .tod-sum{ padding-bottom:4px; font-size:11px; font-weight:600; text-align:center; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+html body .tod-sum.is-top{ font-weight:800; color:var(--primary-text); }
 html body .tod-b{ font-size:11px; color:var(--ink-soft); padding-right:4px; white-space:nowrap; }
 html body .tod-c{ position:relative; display:block; height:18px; border-radius:4px; overflow:hidden; isolation:isolate; }
 html body .tod-c::before{ content:""; position:absolute; inset:0; z-index:-1; background:var(--btn-primary); opacity:var(--a); }
 html body .tod-c::after{ content:""; position:absolute; inset:0; z-index:-2; background:var(--tint); }
-html body .tod-c.is-top{ box-shadow:inset 0 0 0 2px var(--btn-primary); }
 
-/* 類別分頁：誰常跟誰一起分帳 */
-html body .pg-svg{ display:block; width:100%; max-width:420px; height:auto; margin:4px auto 0; }
-html body .pg-svg line{ stroke:var(--btn-primary); stroke-linecap:round; }
-html body .pg-n circle{ fill:var(--ink-soft); stroke:var(--card); stroke-width:2; }
-html body .pg-n.is-me circle{ fill:var(--btn-primary); }
-html body .pg-i{ font-size:11px; font-weight:700; fill:#fff; }
-html body .pg-l{ font-size:11px; fill:var(--ink); }
+/* 花錢習慣：最常一起分帳，前 5 組 */
+@supports not (grid-template-columns:subgrid){ html body .pr-row{ grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4em; } }
+html body .pr-row{ display:grid; gap:10px; align-items:center; min-height:30px; font-size:13px; color:var(--ink); }
+html body .pr-n{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .pr-row .cat-bar-track i{ background:var(--btn-primary); }
+html body .pr-v{ font-size:12px; text-align:right; color:var(--ink-soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
 
 /* 支出明細：AI 收據誰吃掉多少 */
 html body .xg{ margin:2px 0 10px; }

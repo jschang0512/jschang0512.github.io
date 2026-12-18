@@ -2052,20 +2052,6 @@ await test('trip on a phone: the day map starts small, grows on a tap and folds 
   } finally { await p.context().close(); }
 });
 
-await test('Splitbill home: an amount that includes converted money says so; one currency says nothing', async () => {
-  const ex = (id, cur, amount) => ({ id, group_id: 'g1', amount, description: id, expense_date: dayAhead(-3), created_at: dayAhead(-3) + 'T10:00:00Z', created_by: 'm2', currency: cur, category: 'food', payers: [{ member_id: 'm2', amount }], shares: [{ member_id: 'm1', amount: amount / 2 }, { member_id: 'm2', amount: amount / 2 }] });
-  for (const [list, want] of [[[ex('a', 'TWD', 400)], null], [[ex('a', 'TWD', 400), ex('b', 'JPY', 4000)], '含日幣換算'], [[ex('b', 'JPY', 4000)], '日幣換算']]) {
-    const server = pollServer(); server.rest = { expenses: () => list, repayments: () => [], notifications: () => [], feedback: () => [], recurring_expenses: () => [] };
-    const p = await openStubbed('/splitbill/summary.html', true, server, { signedIn: true });
-    try {
-      await p.waitForSelector('.hd-who', { timeout: 15000 });
-      const got = await p.evaluate(() => [...document.querySelectorAll('.hd-who .hd-fx, .hd-net .hd-fx')].map((e) => e.textContent));
-      ok(want ? got.length === 2 && got.every((x) => x === want) : !got.length, want + ' / ' + JSON.stringify(got));
-      ok(!p.errs.length, p.errs.join('; '));
-    } finally { await p.context().close(); }
-  }
-});
-
 await test('copy a trip: new dates, same plans; old flights, tickets and contacts stay behind', async () => {
   const server = fresh();
   server.groups = [{ group_id: 'g1', groups: { name: '美食殿堂' } }];
@@ -2323,6 +2309,114 @@ await test('派派 never covers an amount with the speech bubble', async () => {
       ok(await p.evaluate((bar) => { if (bar) document.querySelector('.app-header').insertAdjacentHTML('afterend', '<div class="sb-netbar"><span class="sb-netbar-t">x</span><button class="sb-netbar-go">y</button></div>'); window.sbPai.say('臺幣這邊還有 2 個人欠你，加起來 NT$450', { force: true }); const b = document.querySelector('.sb-pai-bubble'); if (!b) return 'no bubble'; const a = b.getBoundingClientRect(), m = document.getElementById('myBalanceAmt').getBoundingClientRect(); return a.left < m.right && a.right > m.left && a.top < m.bottom && a.bottom > m.top ? 'covers it' : 'ok'; }, bar) === 'ok', (mobile ? 'phone' : 'computer') + (bar ? ' with the notice' : '') + ': the bubble is missing or covers the amount');
     } finally { await p.context().close(); }
   }
+});
+
+// The charts of Splitbill's home and currency pages (v1061). Four members; 'now' is 2026-12-18 noon.
+const chartServer = (expenses, repayments = [], cur = 'TWD') => {
+  const server = netServer(), names = [['m1', '小張'], ['m2', '阿明'], ['m3', '佩佩'], ['m4', '阿德']];
+  server.rest.members = () => names.map(([id, name], i) => ({ id, name, user_id: 'u' + (i + 1), group_id: 'g1', nickname: null, email: null, avatar_url: null, left_at: null, merged_into: null, shown_currencies: ['TWD', 'JPY'], groups: { name: 'Alpha' } }));
+  server.rest.expenses = () => expenses.map((x, i) => { const ids = x.who || ['m1', 'm2'], at = x.at || '12:30'; return { id: 'x' + i, group_id: 'g1', amount: x.amt, currency: cur, description: x.name || '午餐' + i, note: null, category: x.cat || 'food', expense_date: x.d, created_at: x.d + 'T' + at + ':00+08:00', created_by: 'm1', payers: [{ member_id: x.by || 'm1', amount: x.amt }], shares: ids.map((m) => ({ member_id: m, amount: x.amt / ids.length })) }; });
+  server.rest.repayments = () => repayments.map((x, i) => ({ id: 'r' + i, group_id: 'g1', currency: cur, confirm_status: 'confirmed', note: null, created_at: x.payment_date + 'T10:00:00+08:00', ...x }));
+  return server;
+};
+const NOW = '2026-12-18T12:00:00+08:00';
+const order = (p, sel) => p.evaluate((list) => list.map((s) => { const e = document.querySelector(s), r = e && e.checkVisibility() ? e.getBoundingClientRect() : null; return r ? [s, Math.round(r.left), Math.round(r.top + scrollY)] : [s, null, null]; }), sel);
+
+await test('Splitbill home charts: everyone by name with bars in proportion, where it went before the months, no month-end guess', async () => {
+  const bills = [{ d: '2026-10-05', amt: 3000 }, { d: '2026-11-08', amt: 2000 }, { d: '2026-12-02', amt: 900, name: '燒肉' }, { d: '2026-12-09', amt: 400, name: '拉麵' }, { d: '2026-12-12', amt: 2600, name: '旅館', cat: 'stay' }];
+  const server = chartServer(bills);
+  server.bal = [['m1', 7864], ['m2', 8158], ['m3', -941], ['m4', -15081]].map(([member_id, balance]) => ({ member_id, currency: 'TWD', balance }));
+  for (const mobile of [true, false]) {
+    const p = await openStubbed('/splitbill/summary.html', mobile, server, { signedIn: true, time: NOW });
+    try {
+      await p.waitForSelector('#hdMonth .hd-cat', { timeout: 15000 });
+      await p.waitForSelector('.bal-row');
+      const net = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.bal-row')].map((r) => [r.querySelector('.hd-who-name').textContent, [Math.round(r.querySelector('.bal-track i').getBoundingClientRect().width * 100) / 100, r.querySelector('.bal-amt').textContent]])));
+      ok(net['阿德'][1] === '−NT$15,081' && net['你'][1] === '+NT$7,864' && net['阿明'] && net['佩佩'], 'names and amounts: ' + JSON.stringify(net));
+      const ratio = net['阿德'][0] / net['你'][0]; ok(ratio > 1.85 && ratio < 1.99, 'the bar of 15,081 is 1.92 times that of 7,864: ' + ratio);
+      const at = await order(p, ['#balanceCard', '#hdMonthCard', '.hd-cats', '.hd-tr']), [b, c, d, e] = at;
+      ok(d[2] < e[2] && (mobile ? b[2] < c[2] : c[1] > b[1] + 200) && !(await p.$('#myAmtCard')), 'order: ' + JSON.stringify(at));
+      const txt = await p.evaluate(() => document.getElementById('appScreen').innerText); ok(!/月底大約|誰先墊錢/.test(txt), 'no guess and no second net chart');
+      ok(!(await p.evaluate(() => document.querySelector('.hd-pace-proj'))), 'no line into the future');
+      ok(await p.evaluate(() => { const t = document.querySelector('.hd-tr').getBoundingClientRect(), l = [...document.querySelectorAll('.hd-tr-col')].pop().getBoundingClientRect(); return document.querySelectorAll('.hd-tr-col').length === 3 && t.right - l.right < 2; }), 'three months fill the whole width');
+      ok(await p.evaluate(() => getComputedStyle(document.querySelector('.hd-tr-col.is-picked .hd-tr-v')).opacity === '1' && document.querySelector('.hd-tr-col.is-picked .hd-tr-v').textContent === '3,900'), 'the chosen month says its amount');
+      await p.locator('.hd-cat', { hasText: '美食' }).click();
+      ok((await p.evaluate(() => [...document.querySelectorAll('.hd-catlist .hd-dayrow')].map((r) => r.innerText.replace(/\s+/g, ' ')).join('|'))) === '12/2 燒肉 NT$900|12/9 拉麵 NT$400', 'a kind lists its bills, biggest first: ' + await p.evaluate(() => document.querySelector('.hd-catlist').innerText));
+      const y = () => p.evaluate(() => Math.round(document.querySelector('.hd-tr').getBoundingClientRect().top));
+      await p.evaluate(() => document.querySelector('.hd-tr').scrollIntoView({ block: 'center' })); const was = await y();
+      await p.locator('.hd-tr-col').first().click(); await p.waitForTimeout(200);
+      ok(/10/.test(await p.evaluate(() => document.getElementById('hdMonthTitle').textContent)) && Math.abs(await y() - was) < 3, 'the months stay under the finger: ' + was + ' → ' + await y());
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('Splitbill home: the balance of everyone per currency, a button to that page, and 派派 under your own row', async () => {
+  const server = chartServer([]), bill = (id, cur, d, by, who, amt) => ({ id, group_id: 'g1', amount: amt, currency: cur, description: id, note: null, category: 'food', expense_date: d, created_at: d + 'T04:00:00Z', created_by: by, payers: [{ member_id: by, amount: amt }], shares: who.map((m) => ({ member_id: m, amount: amt / who.length })) });
+  server.rest.expenses = () => [bill('a', 'TWD', '2026-10-01', 'm1', ['m1', 'm2'], 200), bill('b', 'TWD', '2026-12-08', 'm1', ['m1', 'm2'], 600), bill('c', 'JPY', '2026-08-20', 'm2', ['m1', 'm2'], 8000), bill('d', 'JPY', '2026-11-18', 'm2', ['m2', 'm3'], 2000)];
+  server.rest.repayments = () => [{ id: 'r', group_id: 'g1', currency: 'TWD', from_member: 'm2', to_member: 'm1', amount: 100, payment_date: '2026-10-05', created_at: '2026-10-05T04:00:00Z', confirm_status: 'confirmed', note: null }];
+  server.bal = [['m1', 'TWD', 300], ['m2', 'TWD', -300], ['m1', 'JPY', -4000], ['m2', 'JPY', 5000], ['m3', 'JPY', -1000]].map(([member_id, currency, balance]) => ({ member_id, currency, balance }));
+  const p = await openStubbed('/splitbill/summary.html', true, server, { signedIn: true, time: NOW });
+  try {
+    const rows = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.bal-row')].map((r) => [r.querySelector('.hd-who-name').textContent, r.querySelector('.bal-amt').textContent])));
+    await p.waitForSelector('.bal-row.is-me', { timeout: 15000 }); await p.waitForLoadState('networkidle'); await p.waitForTimeout(500);
+    ok(JSON.stringify(await rows()) === JSON.stringify({ 阿明: '−NT$300', 佩佩: '已結清', 阿德: '已結清', 你: '+NT$300' }), 'TWD: ' + JSON.stringify(await rows()));
+    ok(await p.evaluate(() => document.getElementById('balanceOpen').getAttribute('href')) === 'currency.html?c=TWD', 'opens the TWD page');
+    const nag = () => p.evaluate(() => { const n = document.getElementById('nagCard'); return n.hidden ? 'hidden' : (n.previousElementSibling?.classList.contains('is-me') ? 'under me: ' : 'elsewhere: ') + n.innerText.replace(/\s+/g, ' '); });
+    ok(/^under me: .*(4,000|阿明)/.test(await nag()), '派派: ' + await nag());
+    await p.click('#balanceTabs [data-code="JPY"]');
+    ok(JSON.stringify(await rows()) === JSON.stringify({ 你: '−¥4,000', 佩佩: '−¥1,000', 阿德: '已結清', 阿明: '+¥5,000' }), 'JPY: ' + JSON.stringify(await rows()));
+    ok(/^under me: /.test(await nag()) && await p.evaluate(() => document.querySelectorAll('#nagCard .sb-nag').length) === 1, '派派 came along: ' + await nag());
+    ok(await p.evaluate(() => { const a = document.getElementById('balanceOpen'); return a.textContent + ' ' + a.getAttribute('href'); }) === '打開日幣頁 currency.html?c=JPY', 'the button follows the currency');
+    await p.click('#nagCard .sb-nag-later'); await p.waitForTimeout(700);
+    ok(await nag() === 'hidden' && (await rows())['你'] === '−¥4,000', 'tomorrow: 派派 goes, the row stays: ' + await nag());
+    await p.click('#balanceOpen'); await p.waitForURL(/currency\.html\?c=JPY/);
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('Splitbill currency charts: cards in order, the trend runs from the first bill to today and reads any day', async () => {
+  const bills = Array.from({ length: 27 }, (_, i) => ({ d: new Date(Date.UTC(2026, 8, 1 + i * 4)).toISOString().slice(0, 10), amt: 200, at: i % 2 ? '19:10' : '12:30', who: i % 3 ? ['m1', 'm2'] : ['m1', 'm3', 'm4'] }));
+  for (const mobile of [true, false]) {
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, chartServer(bills), { signedIn: true, time: NOW });
+    try {
+      await p.waitForSelector('.net-chart', { timeout: 15000 }); await p.waitForLoadState('networkidle'); await p.waitForTimeout(800);   // drawn again when the fresh data is in
+      const at = await order(p, ['#myBalance', '#panelSummary > .card-wide', '#catCard', '#trendCard']), [a, b, c, d] = at;
+      ok(a[2] < b[2] && b[2] < d[2] && (mobile ? b[2] < c[2] && c[2] < d[2] : c[1] > b[1] + 200 && d[1] === b[1]), 'order: ' + JSON.stringify(at));
+      const head = () => p.evaluate(() => [...document.querySelector('.net-head').children].map((e) => e.textContent).join('|'));
+      const first = await head(); ok(/^別人共欠你 NT\$[\d,]+\|9\/1 – 今天$/.test(first), 'from the first bill: ' + first);
+      ok(await p.evaluate(() => document.getElementById('chartRangeNav').checkVisibility()) === false, 'no arrows while everything is shown');
+      const box = await p.evaluate(() => { const s = document.querySelector('.net-chart'); s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return [r.left, r.top + r.height / 2, r.width]; });
+      if (mobile) await p.touchscreen.tap(box[0] + box[2] * 0.3, box[1]); else await p.mouse.move(box[0] + box[2] * 0.3, box[1]);
+      const mid = await head(); ok(/\|(9|10)\/\d+・(沒有變動|前一天：)/.test(mid) && mid !== first, 'a day on the line: ' + mid);
+      if (mobile) await p.locator('#trendCard h2').tap(); else await p.mouse.move(5, 5);
+      ok(await head() === first, 'back to now: ' + await head());
+      await p.focus('.net-chart'); await p.keyboard.press('ArrowLeft'); ok(/\|12\/17・/.test(await head()), 'the left key goes a day back: ' + await head()); await p.keyboard.press('Escape');
+      await p.click('#chartGranBtn'); await p.click('#chartGranMenu [data-value="week"]');
+      ok(await p.evaluate(() => document.getElementById('chartRangeNav').checkVisibility() && /11\/23/.test(document.getElementById('chartRangeLabel').textContent)), 'four weeks at a time is still there');
+      await p.evaluate(() => { document.getElementById('habitFold').open = true; });
+      const h = await p.evaluate(() => ({ t: document.getElementById('habitWrap').innerText, sums: document.querySelectorAll('.tod-sum').length, cells: document.querySelectorAll('.tod-c').length, days: document.querySelectorAll('.dy-col').length, pairs: [...document.querySelectorAll('.pr-row')].map((r) => r.innerText.replace(/\s+/g, ' ')) }));
+      ok(h.sums === 7 && h.cells === 35 && !h.days && /什麼時候花錢/.test(h.t), 'weekdays and times of day in one chart: ' + JSON.stringify({ ...h, t: '' }));
+      ok(h.pairs.length === 4 && h.pairs[0] === '你和阿明 18 筆' && h.pairs[1].endsWith(' 9 筆'), 'who splits together most: ' + JSON.stringify(h.pairs));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('Splitbill currency charts: a one-week trip shows each day, and a trend that stopped says since when', async () => {
+  const days = [18, 19, 20, 21, 22, 23, 24], bills = days.flatMap((n, i) => [{ d: '2026-08-' + n, amt: 1000 * (i + 1) }, { d: '2026-08-' + n, amt: 500, who: ['m1', 'm3'] }]);
+  const p = await openStubbed('/splitbill/currency.html?c=JPY', true, chartServer(bills, [{ from_member: 'm2', to_member: 'm1', amount: 14000, payment_date: '2026-10-26' }], 'JPY'), { signedIn: true, time: NOW });
+  try {
+    await p.waitForSelector('.net-chart', { timeout: 15000 });
+    const head = await p.evaluate(() => [...document.querySelector('.net-head').children].map((e) => e.textContent).join('|'));
+    ok(head === '別人共欠你 ¥1,750|10/26 之後沒有變動', 'trend: ' + head);
+    await p.evaluate(() => { document.getElementById('habitFold').open = true; });
+    const h = await p.evaluate(() => ({ n: document.querySelectorAll('.dy-col').length, grid: !!document.querySelector('.tod-grid'), say: document.querySelector('.dy-say').textContent, lb: [...document.querySelectorAll('.dy-d')].map((e) => e.textContent).join(' ') }));
+    ok(h.n === 7 && !h.grid && /8\/24.*¥7,500，2 筆/.test(h.say) && h.lb === '8/18 8/19 8/20 8/21 8/22 8/23 8/24', 'one bar a day: ' + JSON.stringify(h));
+    await p.locator('.dy-col').nth(1).tap(); ok(/8\/19.*¥2,500，2 筆/.test(await p.evaluate(() => document.querySelector('.dy-say').textContent)), 'a tapped day says its amount');
+    await p.click('#donutScopeTabs [data-scope="my"]'); ok(/¥3,750，2 筆/.test(await p.evaluate(() => document.querySelector('.dy-say').textContent)), 'my share only: ' + await p.evaluate(() => document.querySelector('.dy-say').textContent));
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
 });
 
 await browser.close();

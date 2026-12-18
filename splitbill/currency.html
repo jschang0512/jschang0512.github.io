@@ -29,21 +29,21 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
 <link rel="stylesheet" href="theme.min.css?v=ea17a01938">
-<link rel="stylesheet" href="shared.min.css?v=5c62b7cf4b">
-<link rel="stylesheet" href="currency.min.css?v=3f12934a9f">
+<link rel="stylesheet" href="shared.min.css?v=912c3e09be">
+<link rel="stylesheet" href="currency.min.css?v=4d5f466246">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="saved-data.min.js?v=446cc6a8e4"></script>
-<script src="i18n.min.js?v=1e07d24020"></script>
-<script src="i18n-zh/currency.min.js?v=e0b6697d80"></script>
+<script src="i18n.min.js?v=7d8ec66c20"></script>
+<script src="i18n-zh/currency.min.js?v=a91b79c117"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
 <script src="category-words.min.js?v=48553136b1"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=2580687ffc"></script>
+<script src="version.min.js?v=3ed53e1c7e"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=2c50d723aa"></script>
-<script src="paipai.min.js?v=602707a12a"></script>
+<script src="shared-ui.min.js?v=9a11800662"></script>
+<script src="paipai.min.js?v=c43423bff7"></script>
 <script src="add-form.min.js?v=cc88641b25"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.min.js?v=d6b3d8447d" defer></script>
@@ -170,71 +170,6 @@ if("serviceWorker" in navigator){
         </div>
 
     <div class="app-panel active" id="panelSummary">
-              <div class="card">
-                <div class="donut-scope-tabs chart-toggle-tabs" id="summaryChartToggleTabs">
-                  <button type="button" class="donut-scope-tab chart-toggle-tab active" data-view="trend" data-i18n="currency.chart.trend">債務趨勢</button>
-                  <button type="button" class="donut-scope-tab chart-toggle-tab" data-view="donut" data-i18n="currency.chart.donut">花費類別分佈</button>
-                </div>
-
-                <div class="chart-toggle-view active" id="chartToggleViewTrend">
-                  <div class="chart-title-row chart-title-row-end">
-                    <div class="chart-gran-select" id="chartGranSelect">
-                      <button type="button" class="chart-gran-btn" id="chartGranBtn">
-                        <span id="chartGranText" data-i18n="currency.gran.week">週</span>
-                        <span class="chart-gran-caret">▾</span>
-                      </button>
-                      <div class="chart-gran-menu hidden" id="chartGranMenu">
-                        <button type="button" class="chart-gran-option" data-value="day" data-i18n="currency.gran.day">日</button>
-                        <button type="button" class="chart-gran-option active" data-value="week" data-i18n="currency.gran.week">週</button>
-                        <button type="button" class="chart-gran-option" data-value="month" data-i18n="currency.gran.month">月</button>
-                        <button type="button" class="chart-gran-option" data-value="year" data-i18n="currency.gran.year">年</button>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="chart-range-nav">
-                    <button type="button" class="chart-nav-btn" id="chartPrevBtn" data-i18n-title="currency.prevGroup" aria-label="上一組">‹</button>
-                    <span id="chartRangeLabel"></span>
-                    <button type="button" class="chart-nav-btn" id="chartNextBtn" data-i18n-title="currency.nextGroup" aria-label="下一組">›</button>
-                  </div>
-                  <div id="spendChartWrap">
-                    <div class="sb-skel-bars" role="status" data-i18n-title="common.loading" title="載入中…"><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:90%"></i><i style="height:60%"></i></div>
-                  </div>
-                </div>
-
-                <div class="chart-toggle-view" id="chartToggleViewDonut">
-                  <div class="chart-title-row chart-title-row-end">
-                    <div class="donut-controls-row">
-                      <div class="chart-gran-select" id="donutTimeRangeSelect">
-                        <button type="button" class="chart-gran-btn" id="donutTimeRangeBtn">
-                          <span id="donutTimeRangeText" data-i18n="currency.donutRange.all">全部</span>
-                          <span class="chart-gran-caret">▾</span>
-                        </button>
-                        <div class="chart-gran-menu hidden" id="donutTimeRangeMenu">
-                          <button type="button" class="chart-gran-option active" data-value="all" data-i18n="currency.donutRange.all">全部</button>
-                          <button type="button" class="chart-gran-option" data-value="week" data-i18n="currency.donutRange.week">近一週</button>
-                          <button type="button" class="chart-gran-option" data-value="month" data-i18n="currency.donutRange.month">近一月</button>
-                          <button type="button" class="chart-gran-option" data-value="year" data-i18n="currency.donutRange.year">近一年</button>
-                          <button type="button" class="chart-gran-option" data-value="custom" data-i18n="currency.donutRange.custom">自訂區間</button>
-                        </div>
-                      </div>
-                      <div class="donut-scope-tabs" id="donutScopeTabs">
-                        <button type="button" class="donut-scope-tab active" data-scope="all" data-i18n="currency.donutScope.all">全團支出</button>
-                        <button type="button" class="donut-scope-tab" data-scope="my" data-i18n="currency.donutScope.my">我的支出</button>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="filter-date-row donut-custom-range hidden" id="donutCustomRangeRow">
-                    <input type="date" id="donutCustomFrom" lang="en-CA">
-                    <span class="filter-date-sep">～</span>
-                    <input type="date" id="donutCustomTo" lang="en-CA">
-                  </div>
-                  <div id="categoryDonutWrap" class="category-donut-wrap">
-                    <div class="sb-skel-donut" role="status" data-i18n-title="common.loading" title="載入中…"></div>
-                  </div>
-                  <div id="spendingInsights" class="spending-insights"></div>
-                </div>
-              </div>
-
       <div class="card card-wide">
         <div class="debt-card-header">
           <h2 data-i18n="currency.debtMatrixTitle">債務關係表</h2>
@@ -261,6 +196,72 @@ if("serviceWorker" in navigator){
           <span class="matrix-legend-item"><i class="matrix-legend-swatch is-other"></i><span data-i18n="currency.matrixLegendOther">與我無關</span></span>
         </div>
         <div id="matrixDetail"></div>
+      </div>
+
+      <!-- 錢花去哪：類別長條；花錢習慣（每天或星期幾、常一起分帳的人、常記的品項）收在下面，跟著同一組「期間・全團／我的」 -->
+      <div class="card" id="catCard">
+        <div class="cur-card-head">
+          <h2 data-i18n="currency.chart.donut">錢花去哪</h2>
+          <div class="donut-controls-row">
+            <div class="chart-gran-select" id="donutTimeRangeSelect">
+              <button type="button" class="chart-gran-btn" id="donutTimeRangeBtn">
+                <span id="donutTimeRangeText" data-i18n="currency.donutRange.all">全部</span>
+                <span class="chart-gran-caret">▾</span>
+              </button>
+              <div class="chart-gran-menu hidden" id="donutTimeRangeMenu">
+                <button type="button" class="chart-gran-option active" data-value="all" data-i18n="currency.donutRange.all">全部</button>
+                <button type="button" class="chart-gran-option" data-value="week" data-i18n="currency.donutRange.week">近一週</button>
+                <button type="button" class="chart-gran-option" data-value="month" data-i18n="currency.donutRange.month">近一月</button>
+                <button type="button" class="chart-gran-option" data-value="year" data-i18n="currency.donutRange.year">近一年</button>
+                <button type="button" class="chart-gran-option" data-value="custom" data-i18n="currency.donutRange.custom">自訂區間</button>
+              </div>
+            </div>
+            <div class="donut-scope-tabs" id="donutScopeTabs">
+              <button type="button" class="donut-scope-tab active" data-scope="all" data-i18n="currency.donutScope.all">全團支出</button>
+              <button type="button" class="donut-scope-tab" data-scope="my" data-i18n="currency.donutScope.my">我的支出</button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-date-row donut-custom-range hidden" id="donutCustomRangeRow">
+          <input type="date" id="donutCustomFrom" lang="en-CA">
+          <span class="filter-date-sep">～</span>
+          <input type="date" id="donutCustomTo" lang="en-CA">
+        </div>
+        <div id="categoryDonutWrap" class="category-donut-wrap">
+          <div class="sb-skel-bars" role="status" data-i18n-title="common.loading" title="載入中…"><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:90%"></i><i style="height:60%"></i></div>
+        </div>
+        <details class="hd-fold" id="habitFold" hidden>
+          <summary class="hd-fold-sum"><span data-i18n="currency.habitTitle">花錢習慣</span></summary>
+          <div id="habitWrap"></div>
+        </details>
+      </div>
+
+      <!-- 債務趨勢：我的淨額，預設從第一筆畫到今天 -->
+      <div class="card" id="trendCard">
+        <div class="cur-card-head">
+          <h2 data-i18n="currency.chart.trend">債務趨勢</h2>
+          <div class="chart-gran-select" id="chartGranSelect">
+            <button type="button" class="chart-gran-btn" id="chartGranBtn">
+              <span id="chartGranText" data-i18n="currency.donutRange.all">全部</span>
+              <span class="chart-gran-caret">▾</span>
+            </button>
+            <div class="chart-gran-menu hidden" id="chartGranMenu">
+              <button type="button" class="chart-gran-option active" data-value="all" data-i18n="currency.donutRange.all">全部</button>
+              <button type="button" class="chart-gran-option" data-value="day" data-i18n="currency.gran.day">日</button>
+              <button type="button" class="chart-gran-option" data-value="week" data-i18n="currency.gran.week">週</button>
+              <button type="button" class="chart-gran-option" data-value="month" data-i18n="currency.gran.month">月</button>
+              <button type="button" class="chart-gran-option" data-value="year" data-i18n="currency.gran.year">年</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-range-nav hidden" id="chartRangeNav">
+          <button type="button" class="chart-nav-btn" id="chartPrevBtn" data-i18n-title="currency.prevGroup" aria-label="上一組">‹</button>
+          <span id="chartRangeLabel"></span>
+          <button type="button" class="chart-nav-btn" id="chartNextBtn" data-i18n-title="currency.nextGroup" aria-label="下一組">›</button>
+        </div>
+        <div id="spendChartWrap">
+          <div class="sb-skel-bars" role="status" data-i18n-title="common.loading" title="載入中…"><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:90%"></i><i style="height:60%"></i></div>
+        </div>
       </div>
     </div>
 
@@ -307,7 +308,7 @@ if("serviceWorker" in navigator){
         <p class="filter-hint export-hint" data-i18n="currency.exportCsvHint">會匯出符合上面篩選條件的支出跟還款紀錄</p>
       </div>
     </div><!-- /app-panel panelHistory -->
-    <script>sbFirstPaint(["myBalance", "curAlertSlot", "matrixScroll", "spendChartWrap"]);</script>
+    <script>sbFirstPaint(["myBalance", "curAlertSlot", "matrixScroll", "catCard", "spendChartWrap"]);</script>
 
     <div class="footer-location"><div class="location-weather-badge hidden" id="locationCard"><span id="locationText"></span></div></div>
     <button type="button" class="quick-exp-fab" id="currencyAddExpenseFab" data-i18n-title="summary.quickExpFab" title="一鍵快速記帳" aria-label="記一筆">
@@ -961,6 +962,6 @@ window.renderNavLinks = function(){
 };
 window.renderNavLinks();
 </script>
-<script src="app.min.js?v=81e289b6cc"></script>
+<script src="app.min.js?v=d11553dccf"></script>
 </body>
 </html>

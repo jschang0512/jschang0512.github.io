@@ -426,7 +426,7 @@ renderNavLinks();
   // 每人淨餘額改成呼叫資料庫的 member_balances() 函式算，跟各幣別頁
   // 共用同一份邏輯，不會有算法不一致的風險。傳 sinceDate 可以只算某天之後的。
   // balances 的形狀： { 幣別代碼: { 成員id: 淨餘額 } }，幣別完全依 RPC 實際
-  // 回傳的資料決定 ── 沒用過的幣別根本不會出現，總表跟我的款項都不用列出來。
+  // 回傳的資料決定 ── 沒用過的幣別根本不會出現，畫面上也不用列出來。
   async function loadBalances(sinceDate, sent){
     const req = sent || sbSend(sb.rpc("member_balances", { p_since: sinceDate || null }));
     if(!sinceDate) window.__sbBalReq = req;
@@ -434,7 +434,7 @@ renderNavLinks();
     if(window.__sbBalReq === req) window.__sbBalReq = null;
     if(!error && !sinceDate) window.__sbBalRows = { at: Date.now(), rows: data || [] };
     if(error){
-      // 讀取失敗不能回傳空物件——下面 renderMyAmtList() 會把「查無資料」
+      // 讀取失敗不能回傳空物件——下面 renderBalanceChart() 會把「查無資料」
       // 跟「這個人真的每個幣別都結清了」當成同一件事，顯示假的「已結清 🎉」，
       // 回傳 null 讓呼叫端知道這次是讀取失敗、不要拿去畫面。
       console.error("讀取餘額失敗：", error);
@@ -461,40 +461,37 @@ renderNavLinks();
     return CURRENCIES.map(c => c.code).filter(code => shownCurrencies.includes(code));
   }
 
-  // ---------- 淨餘額比較：頭貼＋名字＋長條，取代原本的文字總表。不同幣別數字
-  // 不能混在一起比，所以用下拉選單一次只看一種。
-  (function(){
-    const fold = document.getElementById("balanceFold");
-    if(!fold) return;
-    let saved = null;
-    try{ saved = localStorage.getItem("sb_fold_balance"); }catch(e){}
-    fold.open = saved === null ? window.matchMedia("(min-width: 1100px)").matches : saved === "1";
-    fold.addEventListener("toggle", () => { try{ localStorage.setItem("sb_fold_balance", fold.open ? "1" : "0"); }catch(e){} });
-  })();
+  // ---------- 全組每個人的淨額：頭貼＋名字、長條、金額。不同幣別數字不能混在一起比，一次看一種。
   let balanceChartCode = null;
   let balanceChartData = null; // 存最新一次的 balances，切換幣別時不用重算
 
-  function renderBalanceCurrencyMenu(codes){
-    const menu = document.getElementById("balanceCurrencyMenu");
-    const text = document.getElementById("balanceCurrencyText");
-    if(!menu || !text) return;
-    if(!codes.length){
-      menu.innerHTML = "";
-      text.textContent = "";
-      balanceChartCode = null;
-      return;
-    }
-    if(!balanceChartCode || !codes.includes(balanceChartCode)) balanceChartCode = codes[0];
-    menu.innerHTML = codes.map(code=>{
-      const meta = currencyMeta(code);
-      return `<button type="button" class="chart-gran-option${code === balanceChartCode ? " active" : ""}" data-code="${code}">${meta.label}</button>`;
-    }).join("");
-    text.textContent = currencyMeta(balanceChartCode).label;
+  // 幣別切換；沒選過就先看第一個還有人沒結清的幣別
+  function renderBalanceTabs(){
+    const box = document.getElementById("balanceTabs"), codes = activeCurrencyCodes();
+    if(!box) return;
+    const open = code => Object.values((balanceChartData || {})[code] || {}).some(v => Math.abs(v) > 0.05);
+    if(!codes.includes(balanceChartCode)) balanceChartCode = codes.find(open) || codes[0] || null;
+    box.hidden = codes.length < 2;
+    box.innerHTML = codes.map(c => `<button type="button" data-code="${c}" aria-pressed="${c === balanceChartCode}">${escapeHtml(currencyMeta(c).label)}</button>`).join("");
+    const link = document.getElementById("balanceOpen");
+    link.hidden = !balanceChartCode;
+    if(!balanceChartCode) return;
+    link.href = "currency.html?c=" + encodeURIComponent(balanceChartCode);
+    link.textContent = t("summary.openCurrency", { cur: currencyMeta(balanceChartCode).label });
   }
+  document.getElementById("balanceTabs").addEventListener("click", e => {
+    const b = e.target.closest("[data-code]");
+    if(!b || b.dataset.code === balanceChartCode) return;
+    balanceChartCode = b.dataset.code;
+    renderBalanceTabs();
+    renderBalanceChart();
+    document.querySelector('#balanceTabs [aria-pressed="true"]').focus({ preventScroll: true });
+  });
 
   function renderBalanceChart(){
-    const wrap = document.getElementById("balanceChartWrap");
+    const wrap = document.getElementById("balanceChartWrap"), nag = document.getElementById("nagCard");
     if(!wrap || !balanceChartData) return;
+    if(wrap.contains(nag)) wrap.before(nag);   // 重畫前先把派派搬出來，免得一起被清掉
     if(!balanceChartCode){
       wrap.innerHTML = `<p class="filter-hint">${t("summary.selectShownCurrenciesHint")}</p>`;
       return;
@@ -511,180 +508,24 @@ renderNavLinks();
       return;
     }
     if(!rows.some(r => Math.abs(r.amt) > 0.05)){
-      wrap.innerHTML = `<p class="filter-hint">${t("summary.allSettledHint", {currency: meta.label})}</p>`;
+      const pie = window.sbPieMascotSVG && window.sbNagMode && window.sbNagMode() !== "off" ? `<span class="sb-empty-pie" aria-hidden="true">${window.sbPieMascotSVG(0, "joy")}</span>` : "";
+      wrap.innerHTML = `<div class="bal-settled">${pie}${escapeHtml(t("summary.allSettledHint", {currency: meta.label}))}</div>`;
       return;
     }
 
     const max = Math.max(1, ...rows.map(r => Math.abs(r.amt)));
-
-    // 零線置中，左右兩欄天生等寬。紅色（欠款）那一側：頭貼－金額－長條，
-    // 長條尾端貼零線；綠色（該收）那一側鏡像：長條－金額－頭貼。長條長度
-    // 代表金額比例（上限抓這一側可用寬度的 55%），真的空間不夠時長條會
-    // 優先被壓縮（flex-shrink），永遠不會把頭貼、金額擠出畫面外。頭貼點
-    // 一下才彈出小小的暱稱懸浮框。
-    const rowsHtml = rows.map(r=>{
-      const isPos = r.amt > 0.05;
-      const isNeg = r.amt < -0.05;
-      const cls = isPos ? "pos" : isNeg ? "neg" : "zero";
-      // 臺幣只顯示到元（v1052）
-      const shownAmt = v => meta.code === "TWD" ? Math.round(v) : v;
-      const amtLabel = isPos ? `+${meta.symbol}${formatAmt(shownAmt(r.amt))}` : isNeg ? `-${meta.symbol}${formatAmt(shownAmt(Math.abs(r.amt)))}` : t("summary.settledShort");
-      const pct = Math.abs(r.amt) > 0.05 ? Math.max(8, Math.round((Math.abs(r.amt) / max) * 55)) : 0;
-      const avatarHtml = `
-        <span class="bal-cmp-avatar-wrap">
-          ${renderAvatarHTML(r.member, "avatar-sm")}
-        </span>
-      `;
-      const amtHtml = `<span class="bal-cmp-amt ${cls}">${amtLabel}</span>`;
-      const barHtml = `<div class="bal-cmp-bar-track" style="${pct > 0 ? `width:${pct}%;` : ""}">${pct > 0 ? `<div class="bal-cmp-fill ${cls}" style="width:100%;"></div>` : ""}</div>`;
-
-      if(isNeg){
-        // 欠錢：頭貼－金額－長條，長條貼零線
-        return `<div class="bal-cmp-side neg">${avatarHtml}${amtHtml}${barHtml}</div><div class="bal-cmp-side"></div>`;
-      }
-      // 該收錢／已結清：長條－金額－頭貼，長條貼零線
-      return `<div class="bal-cmp-side"></div><div class="bal-cmp-side pos">${barHtml}${amtHtml}${avatarHtml}</div>`;
+    // 一人一列：頭貼＋名字、長條、金額。中間是零線，左紅＝該付、右綠＝該收，長度照比例（v1061：以前手機上會被擠短）
+    const shownAmt = v => meta.code === "TWD" ? Math.round(v) : v;   // 臺幣只顯示到元（v1052）
+    const rowsHtml = rows.map(r => {
+      const cls = r.amt > 0.05 ? "pos" : r.amt < -0.05 ? "neg" : "zero";
+      const amtLabel = cls === "zero" ? t("summary.settledShort") : (cls === "pos" ? "+" : "−") + meta.symbol + formatAmt(shownAmt(Math.abs(r.amt)));
+      const me = myMember && r.member.id === myMember.id, name = me ? t("dash.me") : r.name;
+      return `<div class="bal-row${me ? " is-me" : ""}"><span class="hd-who-p">${renderAvatarHTML(r.member, "avatar-sm")}<span class="hd-who-name">${escapeHtml(name)}</span></span>
+        <span class="bal-track" aria-hidden="true">${cls === "zero" ? "" : `<i class="${cls}" style="--w:${(Math.abs(r.amt) / max * 50).toFixed(1)}%"></i>`}</span>
+        <b class="bal-amt ${cls}">${escapeHtml(amtLabel)}</b></div>`;
     }).join("");
-
-    wrap.innerHTML = `<div class="bal-cmp-grid"><div class="bal-cmp-zeroline"></div>${rowsHtml}</div>`;
-  }
-
-  let isSettledListExpanded = false;
-
-  function renderMyAmtList(balances){
-    const codes = activeCurrencyCodes();
-    const list = document.getElementById("myAmtList");
-    if(!list) return;
-    if(!codes.length){
-      list.innerHTML = `<p class="filter-hint">${t("summary.selectShownCurrenciesHint")}</p>`;
-      return;
-    }
-
-    const items = codes.map(code => {
-      const meta = currencyMeta(code);
-      const amt = (balances[code] && myMember && balances[code][myMember.id]) || 0;
-      const isPos = amt > 0.05;
-      const isNeg = amt < -0.05;
-      const isSettled = !isPos && !isNeg;
-      const cls = isPos ? "pos" : isNeg ? "neg" : "zero";
-      const label = isPos ? t("summary.owedLabel", {amount: meta.symbol + formatAmt(amt)}) : isNeg ? t("summary.oweLabel", {amount: meta.symbol + formatAmt(Math.abs(amt))}) : t("summary.settledCheer");
-      return { code, meta, amt, isPos, isNeg, isSettled, cls, label };
-    });
-
-    const activeItems = items.filter(it => !it.isSettled);
-    const settledItems = items.filter(it => it.isSettled);
-
-    // 全部都已結清時：顯示一個清爽精緻的歡呼卡片
-    if(!activeItems.length){
-      list.innerHTML = `
-        <div class="my-mini-balance zero all-settled-card">
-          <span>${window.sbPieMascotSVG && window.sbNagMode && window.sbNagMode() !== "off" ? `<span class="sb-settled-pie">${window.sbPieMascotSVG(0, "joy")}</span>` : ""}${t("summary.allSettledTitle")}</span>
-          <span class="amt zero">${t("summary.noBalanceDue")}</span>
-        </div>
-        ${settledItems.length > 1 ? `
-          <button type="button" class="settled-toggle-btn ${isSettledListExpanded ? 'open' : ''}" id="settledToggleBtn">
-            <span>${t("summary.viewByCurrency", {count: settledItems.length})}</span>
-            <span class="chevron">▾</span>
-          </button>
-          <div class="settled-collapse-body ${isSettledListExpanded ? '' : 'hidden'}" id="settledCollapseBody">
-            <div class="settled-grid">
-              ${settledItems.map(it => `
-                <a href="currency.html?c=${it.code}" class="my-mini-balance zero mini-pill">
-                  <span>${it.meta.label}</span>
-                  <span class="amt zero">${t("summary.settledCheckmark")}</span>
-                </a>
-              `).join("")}
-            </div>
-          </div>
-        ` : ''}
-      `;
-    } else {
-      // 有欠款/待收款幣別：高亮優先顯示
-      const activeHtml = activeItems.map(it => `
-        <a href="currency.html?c=${it.code}" class="my-mini-balance ${it.cls}">
-          <span>${it.meta.label}</span>
-          <span class="amt ${it.cls}">${it.label}</span>
-        </a>
-      `).join("");
-
-      // 已結清的幣別：自動折疊收納成一行
-      let settledHtml = "";
-      if(settledItems.length === 1){
-        settledHtml = `
-          <a href="currency.html?c=${settledItems[0].code}" class="my-mini-balance zero">
-            <span>${settledItems[0].meta.label}</span>
-            <span class="amt zero">${settledItems[0].label}</span>
-          </a>
-        `;
-      } else if(settledItems.length > 1){
-        const namesPreview = settledItems.slice(0, 3).map(it => it.meta.label).join("、") + (settledItems.length > 3 ? "…" : "");
-        settledHtml = `
-          <button type="button" class="settled-toggle-btn ${isSettledListExpanded ? 'open' : ''}" id="settledToggleBtn">
-            <span>${t("summary.othersSettledCount", {count: settledItems.length})} <small class="settled-preview">(${namesPreview})</small></span>
-            <span class="chevron">▾</span>
-          </button>
-          <div class="settled-collapse-body ${isSettledListExpanded ? '' : 'hidden'}" id="settledCollapseBody">
-            <div class="settled-grid">
-              ${settledItems.map(it => `
-                <a href="currency.html?c=${it.code}" class="my-mini-balance zero mini-pill">
-                  <span>${it.meta.label}</span>
-                  <span class="amt zero">${t("summary.settledCheckmark")}</span>
-                </a>
-              `).join("")}
-            </div>
-          </div>
-        `;
-      }
-
-      list.innerHTML = activeHtml + settledHtml;
-    }
-
-    // 幣別名稱長度隨語言/幣別差很多（日文尤其明顯），每一列都跑一次
-    // fitTextToOneLine() 自動縮字級塞進一行，不會跟旁邊的金額擠在一起。
-    if(typeof window.fitTextToOneLine === "function"){
-      list.querySelectorAll(".my-mini-balance > span:first-child").forEach(span => {
-        window.fitTextToOneLine(span, 11);
-      });
-    }
-
-    const toggleBtn = document.getElementById("settledToggleBtn");
-    const collapseBody = document.getElementById("settledCollapseBody");
-    if(toggleBtn && collapseBody){
-      toggleBtn.addEventListener("click", ()=>{
-        isSettledListExpanded = !isSettledListExpanded;
-        toggleBtn.classList.toggle("open", isSettledListExpanded);
-        collapseBody.classList.toggle("hidden", !isSettledListExpanded);
-      });
-    }
-  }
-
-  const balanceCurrencyBtn = document.getElementById("balanceCurrencyBtn");
-  const balanceCurrencyMenu = document.getElementById("balanceCurrencyMenu");
-  const balanceCurrencyText = document.getElementById("balanceCurrencyText");
-  if(balanceCurrencyBtn && balanceCurrencyMenu){
-    balanceCurrencyBtn.addEventListener("click", (e)=>{
-      e.stopPropagation();
-      const willOpen = balanceCurrencyMenu.classList.contains("hidden");
-      balanceCurrencyMenu.classList.toggle("hidden", !willOpen);
-      balanceCurrencyBtn.classList.toggle("open", willOpen);
-    });
-    balanceCurrencyMenu.addEventListener("click", (e)=>{
-      const opt = e.target.closest(".chart-gran-option");
-      if(!opt) return;
-      balanceChartCode = opt.dataset.code;
-      balanceCurrencyText.textContent = opt.textContent;
-      balanceCurrencyMenu.querySelectorAll(".chart-gran-option").forEach(o => o.classList.remove("active"));
-      opt.classList.add("active");
-      balanceCurrencyMenu.classList.add("hidden");
-      balanceCurrencyBtn.classList.remove("open");
-      renderBalanceChart();
-    });
-    document.addEventListener("click", (e)=>{
-      if(!balanceCurrencyMenu.classList.contains("hidden") && !balanceCurrencyMenu.contains(e.target) && e.target !== balanceCurrencyBtn){
-        balanceCurrencyMenu.classList.add("hidden");
-        balanceCurrencyBtn.classList.remove("open");
-      }
-    });
+    wrap.innerHTML = `<div class="bal-rows"><div class="bal-head" aria-hidden="true"><span></span><span class="hd-who-cols"><span>${escapeHtml(t("summary.balPay"))}</span><span>${escapeHtml(t("summary.balGet"))}</span></span><span></span></div>${rowsHtml}</div>`;
+    placeNag();
   }
 
   // 開頁要的資料
@@ -717,15 +558,13 @@ renderNavLinks();
     shownCurrencies = myMember.shown_currencies || shownCurrencies;
     showScreen();
     const balances = balancesFrom(bal.data);
-    renderMyAmtList(balances);
     balanceChartData = balances;
-    renderBalanceCurrencyMenu(activeCurrencyCodes());
-    renderBalanceChart();
     window.allGroupExpenses = window.cachedExpenses = exp.data || [];
     window.allGroupRepayments = window.cachedRepayments = rep.data || [];
+    renderBalanceTabs();
     renderNag();
     renderHomeDash();
-    sbPlace.free("myAmtCard");
+    sbPlace.free("balanceCard");
     drawnBal = printOf(balances);
     drawn = printOf(exp.data, rep.data, MEMBERS);
   }
@@ -822,9 +661,8 @@ renderNavLinks();
       // 不用等整份支出紀錄下載完；不靠支出的活動、留言板、固定支出也一起先發出去。
       const balReq = loadBalances(null, take("bal")).then(allTime => {
         if(allTime && printOf(allTime) !== drawnBal){
-          renderMyAmtList(allTime);
           balanceChartData = allTime;
-          renderBalanceCurrencyMenu(activeCurrencyCodes());
+          renderBalanceTabs();
           renderBalanceChart();
         }
       });
@@ -853,7 +691,7 @@ renderNavLinks();
       renderOnThisDay();
       settleToday("memory");
       if(!same){ renderNag(); renderHomeDash(); }
-      sbPlace.free("myAmtCard");
+      sbPlace.free("balanceCard");
       if(!bad) renderOnboarding();
       if(window.sbClaim) window.sbClaim.prompt().catch(e => console.error("claim prompt error:", e)); // 剛加入群組：你是誰？
       sbEnablePullToRefresh(refreshSummary);
@@ -934,38 +772,21 @@ renderNavLinks();
     });
   }
 
-  // 派派：所有幣別一起看，挑你欠最久的那筆；按「現在去還」跳到那個幣別、直接打開兩人的往來明細
-  // 首頁帳務圖卡（home-dash.js）：有圖卡就藏掉舊的「我的款項」清單
+  // 支出、還款讀到了：畫「這個月」
   function renderHomeDash(){
     if(!window.sbHomeDash || !myMember) return;
-    document.getElementById("myAmtCard").classList.add("has-dash");
-    window.sbHomeDash.render({ myId: myMember.id, members: memberRows, memberById, expenses: window.allGroupExpenses || [], repayments: window.allGroupRepayments || [] });
     placeNag();
+    window.sbHomeDash.render({ myId: myMember.id, expenses: window.allGroupExpenses || [], repayments: window.allGroupRepayments || [] });
+    sbPlace.free("hdMonthCard");
   }
 
-  // v1052：派派的卡片接在「帳務狀態」裡那個人的那一列下面（不再另外一張卡在最上面）。
-  // 那一列的金額含外幣換算時，派派講的金額旁邊寫「只算臺幣」，兩個數字才對得起來。
+  // 派派的卡片接在全組淨額裡你自己那一列下面（v1061：帳務狀態拿掉了）；沒有那一列就放在圖的上面
   function placeNag(){
-    const nag = document.getElementById("nagCard");
-    const home = document.getElementById("hdStatus");
-    if(!nag || !home) return;
-    const card = nag.hidden ? null : nag.querySelector(".sb-nag[data-other]");
-    const row = card && home.querySelector('.hd-who[data-pid="' + CSS.escape(card.dataset.other) + '"]');
-    home.querySelectorAll(".hd-who.has-nag").forEach(r => { if(r !== row) r.classList.remove("has-nag"); });
-    if(!row){
-      if(home.contains(nag)) home.before(nag);
-      nag.classList.remove("is-inrow");
-      return;
-    }
-    if(row.nextElementSibling !== nag) row.after(nag);
-    nag.classList.add("is-inrow");
-    row.classList.add("has-nag");
-    if(row.querySelector(".hd-fx") && !card.querySelector(".sb-nag-scope")){
-      const tag = document.createElement("span");
-      tag.className = "hd-fx sb-nag-scope";
-      tag.textContent = t("dash.fxOnlyCur", { cur: t("currencyName." + (card.dataset.cur || "TWD")) });
-      (card.querySelector(".sb-nag-sub:not([hidden])") || card.querySelector(".sb-nag-line")).appendChild(tag);
-    }
+    const nag = document.getElementById("nagCard"), wrap = document.getElementById("balanceChartWrap");
+    const row = nag.hidden ? null : wrap.querySelector(".bal-row.is-me");
+    nag.classList.toggle("is-inrow", !!row);
+    if(row){ if(row.nextElementSibling !== nag) row.after(nag); }
+    else if(wrap.contains(nag)) wrap.before(nag);
   }
   (function watchNag(){
     const nag = document.getElementById("nagCard");
@@ -974,6 +795,7 @@ renderNavLinks();
     new MutationObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(placeNag); }).observe(nag, { childList: true, attributes: true, attributeFilter: ["hidden"] });
   })();
 
+  // 派派：所有幣別一起看，挑你欠最久的那筆；按「現在去還」跳到那個幣別、直接打開兩人的往來明細
   function renderNag(){
     if(typeof sbRenderNag !== "function" || !myMember) return;
     sbRenderNag(document.getElementById("nagCard"), {
@@ -982,8 +804,6 @@ renderNavLinks();
       repayments: window.allGroupRepayments || [],
       nameOf: id => memberById[id], sb,
       surface: "home",
-      // 縮成一行時，首頁「誰欠誰」已經有這個人就不重複顯示（那一列會放派派小臉）
-      hideSlimFor: id => !!document.querySelector(".hd-whos .hd-who[data-pid=\"" + CSS.escape(id) + "\"]"),
       onPay: it => { location.href = "currency.html?c=" + encodeURIComponent(it.currency) + "&pay=" + encodeURIComponent(it.creditor); },
       onNudge: it => { location.href = "currency.html?c=" + encodeURIComponent(it.currency) + "&nudge=" + encodeURIComponent(it.debtor); }
     });
@@ -1238,10 +1058,8 @@ renderNavLinks();
   async function loadAndRenderAllBalances(){
     const allTime = await loadBalances(null);
     if(!allTime) return; // 讀取失敗，維持畫面上一次成功的內容，不要蓋成假的「已結清」
-    renderMyAmtList(allTime);
-
     balanceChartData = allTime;
-    renderBalanceCurrencyMenu(activeCurrencyCodes());
+    renderBalanceTabs();
     renderBalanceChart();
   }
 

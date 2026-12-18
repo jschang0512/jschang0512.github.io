@@ -1066,10 +1066,8 @@ async function initNotificationBell(sb, myMember){
   // 點一下捲回頂端、打開通知清單；沒有新的就整條拿掉。
   function renderUnreadAlert(n, latest){
     const balance = document.getElementById("myBalance");
-    const amtTitle = document.querySelector('#myAmtList')?.closest(".card")?.querySelector("h2");
     const slot = document.getElementById("homeAlertSlot") || document.getElementById("curAlertSlot"); // 首頁／幣別頁專門留的位置
-    const anchor = balance || amtTitle;
-    if(!anchor && !slot) return;
+    if(!balance && !slot) return;
     let el = document.getElementById("unreadNotifAlert");
     if(!n){ if(el) el.remove(); return; }
     if(!el){
@@ -1082,7 +1080,7 @@ async function initNotificationBell(sb, myMember){
         openPanel();
       });
       if(slot) slot.appendChild(el);
-      else if(balance) balance.after(el); else anchor.parentNode.insertBefore(el, anchor);
+      else balance.after(el);
     }
     if(latest){
       const txt = notifText(latest);
@@ -1530,16 +1528,13 @@ window.initNotificationBell = initNotificationBell;
 (function initAmountTween(){
   if(typeof window === "undefined" || !window.MutationObserver) return;
   if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const SEL = ".my-balance-amt, .my-mini-balance .amt";
+  const SEL = ".my-balance-amt";
   const NUM_RE = /-?\d[\d,]*(?:\.\d+)?/;
   const lastValue = new Map();   // key -> number last shown
   const running = new WeakSet();
 
   function keyOf(el){
-    if(el.id) return "#" + el.id;
-    const box = el.closest(".my-mini-balance");
-    const label = box ? (box.textContent || "").replace(NUM_RE, "").replace(/\s+/g, "").slice(0, 24) : "";
-    return "mini:" + label;
+    return "#" + el.id;
   }
   function numberNode(el){
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -2255,7 +2250,7 @@ document.addEventListener("click", e => {
     // 等登入、成員資料好了再抓
     let tries = 0;
     (function wait(){ if(window.myMember && window.sb) loadSideBalances(nav); else if(++tries < 40) setTimeout(wait, 500); })();
-    ["myBalanceAmt", "myAmtList"].forEach(id => {
+    ["myBalanceAmt", "balanceChartWrap"].forEach(id => {
       const el = document.getElementById(id);
       if(el) new MutationObserver(() => later(800)).observe(el, { childList: true, subtree: true, characterData: true });
     });
@@ -3036,7 +3031,6 @@ function sbRenderNag(el, opts){
   const mode = sbNagMode();
   const clear = () => { el.innerHTML = ""; el.hidden = true; };
   if(mode === "off"){ clear(); sbNagSetLogo(null); sbNagSetStreak(0); window.__sbNagCurrent = null; window.__sbNagItems = []; return; }
-  window.__sbNagSlim = null;
   const gentle = mode === "gentle";
   const today = sbNagToday();
   const items = sbNagItems(opts.myId, opts.expenses, opts.repayments);
@@ -3208,9 +3202,6 @@ function sbRenderNag(el, opts){
       + '<span class="sb-nag-slim-text">' + escapeHtml(t(it.iOwe ? "pai.slimOwe" : "pai.slimOwed", vars)) + '</span>'
       + '<span class="sb-nag-slim-chev" aria-hidden="true">›</span></button>';
     el.querySelector(".sb-nag-slim").addEventListener("click", () => sbRenderNag(el, Object.assign({}, opts, { expand: true })));
-    // 首頁的「誰欠誰」列表有同一個人時，這一行由列表接手（那一列換成派派小臉），見 home-dash.js
-    window.__sbNagSlim = { other, level: Math.min(level, 3), mood };
-    if(opts.hideSlimFor && opts.hideSlimFor(other)) el.hidden = true;
     return;
   }
   shownThisVisit[surfaceId] = true;

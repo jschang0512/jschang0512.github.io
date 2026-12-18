@@ -1439,7 +1439,7 @@
     }
     await renderBalances(expenses, repayments, { data: balRows, error: balError });
     renderSettleReminder(expenses, repayments);
-    ["myBalance", "matrixScroll", "spendChartWrap"].forEach(id => sbPlace.free(id));   // 開頁留的位子
+    ["myBalance", "matrixScroll", "catCard", "spendChartWrap"].forEach(id => sbPlace.free(id));   // 開頁留的位子
 
     // 如果「往來紀錄」視窗目前開著（例如別人在同一時間新增/編輯了帳目），
     // 用最新資料重新畫一次，數字才不會停在剛打開當下那一刻的舊快照。
@@ -2896,9 +2896,9 @@
   }
   let lastBalanceCls = null;
 
-  // ---------- 跟我有關的債務趨勢：可切換週／月／年為一組（一次看 4 格），
+  // ---------- 跟我有關的債務趨勢：預設從第一筆畫到今天；也可以選日／週／月／年，一次看 4 格、往前翻。
   // 畫我的淨額走勢（別人欠我 − 我欠別人），見 renderFlowChart。
-  let chartGranularity = "week"; // week | month | year
+  let chartGranularity = "all"; // all | day | week | month | year
   let chartOffset = 0; // 以「4 格」為單位，0=目前這組，負數=往回翻
   let chartExpensesCache = [];
   let chartRepaymentsCache = [];
@@ -2949,7 +2949,7 @@
 
   // 我的淨額走勢：每天結束時「別人欠我的 − 我欠別人的」連成一條線（往上＝別人欠你、往下＝你欠別人）。
   // 每個人的淨額＝付的 − 分攤的 ＋ 還出去的 − 收到的；兩兩沖銷不會改變總和，所以跟債務關係表加起來一致。
-  // 範圍跟原本一樣是目前選的 4 格（週／月／年），今天之後不畫
+  // 今天之後不畫
   function myNetSeries(expenses, repayments, from, to){
     const myId = myMember && myMember.id;
     const delta = {};
@@ -2977,52 +2977,103 @@
     return { before: Math.round(before * 100) / 100, pts };
   }
 
-  function renderFlowChart(bucketStarts){
+  // 「全部」：從我的淨額第一次有變動那天到今天
+  function flowAllRange(){
+    const myId = myMember && myMember.id, today = toDateStr(new Date());
+    let first = "";
+    const see = d => { if(d && d <= today && (!first || d < first)) first = d; };
+    (chartExpensesCache || []).forEach(e => { if((e.payers || []).concat(e.shares || []).some(x => x.member_id === myId && Number(x.amount))) see(e.expense_date); });
+    (chartRepaymentsCache || []).forEach(r => { if(r.from_member === myId || r.to_member === myId) see(r.payment_date); });
+    return { from: first || today, to: today };
+  }
+  // 日期短寫：同一年只寫月/日，跨年才加年份
+  const flowDay = (d, long) => { const [y, m, n] = d.split("-").map(Number); return (long ? y + "/" : "") + m + "/" + n; };
+  let flowReset = null;   // 點圖以外的地方：回到「現在」
+  document.addEventListener("pointerdown", e => { if(flowReset && !(e.target.closest && e.target.closest(".net-chart"))) flowReset(); });
+
+  // range：{ from, to（格子的最後一天，可以在今天之後）, ticks:[{ d, label }], all }
+  function renderFlowChart(range){
     const wrap = document.getElementById("spendChartWrap");
     if(!wrap) return;
-    const todayStr = toDateStr(new Date());
-    const from = toDateStr(bucketStarts[0]);
-    let to = toDateStr(bucketEnd(chartGranularity, bucketStarts[bucketStarts.length - 1]));
-    if(to > todayStr) to = todayStr;
-    if(from > to){ wrap.innerHTML = `<p class="filter-hint">${t("currency.noFlowChartData")}</p>`; return; }
+    flowReset = null;
+    const none = () => { wrap.innerHTML = `<p class="filter-hint">${t("currency.noFlowChartData")}</p>`; };
+    const todayStr = toDateStr(new Date()), from = range.from;
+    const to = range.to > todayStr ? todayStr : range.to;
+    if(from > to) return none();
     const { before, pts } = myNetSeries(chartExpensesCache, chartRepaymentsCache, from, to);
-    if(!pts.length || pts.every(p => Math.abs(p.v) < 0.005) && Math.abs(before) < 0.005){
-      wrap.innerHTML = `<p class="filter-hint">${t("currency.noFlowChartData")}</p>`;
-      return;
-    }
-    const fullTo = toDateStr(bucketEnd(chartGranularity, bucketStarts[bucketStarts.length - 1]));
-    const dayMs = 86400000, t0 = Date.parse(from + "T00:00:00"), span = Math.max(1, Math.round((Date.parse(fullTo + "T00:00:00") - t0) / dayMs));
+    if(!pts.length || pts.every(p => Math.abs(p.v) < 0.005) && Math.abs(before) < 0.005) return none();
+    const dayMs = 86400000, t0 = Date.parse(from + "T00:00:00"), span = Math.max(1, Math.round((Date.parse(range.to + "T00:00:00") - t0) / dayMs) + (range.all ? 1 : 0));
     const vals = [before].concat(pts.map(p => p.v));
     let hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
     if(hi - lo < 1){ hi += 1; lo -= 1; }
-    const W = 320, H = 138, L = 6, R = 6, T = 22, B = 24;
-    const X = d => L + Math.round((Date.parse(d + "T00:00:00") - t0) / dayMs) / span * (W - L - R);
+    const W = 320, H = 138, L = 6, R = 6, T = 12, B = 24, step = (W - L - R) / span;
+    const X = d => L + Math.round((Date.parse(d + "T00:00:00") - t0) / dayMs) * step;
     const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
     const zero = Y(0);
     let path = `M${L},${Y(before).toFixed(1)}`;
     pts.forEach(p => { path += `H${X(p.date).toFixed(1)}V${Y(p.v).toFixed(1)}`; });
-    const lastX = X(pts[pts.length - 1].date) + (W - L - R) / span;
-    path += `H${Math.min(W - R, lastX).toFixed(1)}`;
-    const endX = Math.min(W - R, lastX);
+    const endX = Math.min(W - R, X(pts[pts.length - 1].date) + step);
+    path += `H${endX.toFixed(1)}`;
     const area = `${path}V${zero.toFixed(1)}H${L}Z`;
-    const end = pts[pts.length - 1].v;
-    const netTxt = v => Math.abs(v) < 0.5 ? t("currency.netEven") : v > 0 ? t("currency.netOwedYou", { amt: SYM + formatAmt(v) }) : t("currency.netYouOwe", { amt: SYM + formatAmt(-v) });
-    const endTxt = netTxt(end);
-    // 副標寫「期初是多少」，比「+/− 多少」好懂（正負號在這裡容易看反）
-    const diffTxt = Math.abs(end - before) < 0.5 ? "" : t("currency.netStart", { d: bucketLabel(chartGranularity, bucketStarts[0]), txt: netTxt(before) });
-    const ticks = bucketStarts.map(s => `<text x="${X(toDateStr(s)).toFixed(1)}" y="${H - 6}" class="spend-bar-label" text-anchor="start">${bucketLabel(chartGranularity, s)}</text><line x1="${X(toDateStr(s)).toFixed(1)}" y1="${T - 6}" x2="${X(toDateStr(s)).toFixed(1)}" y2="${H - B}" class="net-grid"/>`).join("");
+    const end = pts[pts.length - 1].v, years = from.slice(0, 4) !== to.slice(0, 4);
+    const amt = v => SYM + formatAmt(CURRENCY === "TWD" ? Math.round(v) : v);   // 臺幣只顯示到元，跟上面的「我的款項」一致
+    const netTxt = v => Math.abs(v) < 0.5 ? t("currency.netEven") : v > 0 ? t("currency.netOwedYou", { amt: amt(v) }) : t("currency.netYouOwe", { amt: amt(-v) });
+    const cls = v => v > 0.5 ? "pos" : v < -0.5 ? "neg" : "";
+    // 副標：一段時間沒變動就說從哪天起沒變；選了某一段就寫那段開始時是多少（比「+/− 多少」好懂，正負號在這裡容易看反）
+    const prev = i => i ? pts[i - 1].v : before;
+    let lastMove = -1;
+    pts.forEach((p, i) => { if(Math.abs(p.v - prev(i)) > 0.004) lastMove = i; });
+    const sub = range.all ? (lastMove >= 0 && pts.length - 1 - lastMove > 14 ? t("currency.netQuiet", { d: flowDay(pts[lastMove].date, years) }) : t("currency.rangeLabel", { from: flowDay(from, years), to: t("dash.today") }))
+      : Math.abs(end - before) < 0.5 ? t("currency.netSame") : t("currency.netStart", { d: flowDay(from, years), txt: netTxt(before) });
+    const ticks = range.ticks.map(k => { const x = X(k.d), at = k.end ? "end" : k.mid ? "middle" : "start"; return `<text x="${(k.end ? W - R : x).toFixed(1)}" y="${H - 6}" class="spend-bar-label" text-anchor="${at}">${escapeHtml(k.label)}</text>${k.end ? "" : `<line x1="${x.toFixed(1)}" y1="${T - 4}" x2="${x.toFixed(1)}" y2="${H - B}" class="net-grid"/>`}`; }).join("");
     const id = "netClip" + Math.random().toString(36).slice(2, 7);
-    wrap.innerHTML = `<div class="net-head"><b class="${end > 0.5 ? "pos" : end < -0.5 ? "neg" : ""}">${escapeHtml(endTxt)}</b>${diffTxt ? `<span>${escapeHtml(diffTxt)}</span>` : ""}</div>
-    <svg viewBox="0 0 ${W} ${H}" class="spend-chart net-chart" role="img" aria-label="${escapeHtml(t("currency.flowChartAriaLabel") + "：" + endTxt + (diffTxt ? "，" + diffTxt : ""))}">
+    const head = (v, s) => `<b class="${cls(v)}">${escapeHtml(netTxt(v))}</b><span>${escapeHtml(s)}</span>`;
+    wrap.innerHTML = `<div class="net-head" aria-live="polite">${head(end, sub)}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="spend-chart net-chart" tabindex="0" role="img" aria-label="${escapeHtml(t("currency.flowChartAriaLabel") + "：" + netTxt(end) + "，" + sub)}">
       <defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${zero.toFixed(1)}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${zero.toFixed(1)}" width="${W}" height="${(H - zero).toFixed(1)}"/></clipPath></defs>
+      <rect x="0" y="0" width="${W}" height="${H}" class="net-hit"/>
       ${ticks}
       <path d="${area}" class="net-area pos" clip-path="url(#${id}a)"/>
       <path d="${area}" class="net-area neg" clip-path="url(#${id}b)"/>
       <line x1="${L}" y1="${zero.toFixed(1)}" x2="${W - R}" y2="${zero.toFixed(1)}" class="flow-zero-line"/>
       <path d="${path}" class="net-line"/>
+      <line y1="${T - 4}" y2="${H - B}" class="net-cur" visibility="hidden"/>
       <circle cx="${endX.toFixed(1)}" cy="${Y(end).toFixed(1)}" r="4.5" class="net-end"/>
     </svg>
-    <div class="flow-chart-legend net-legend">${hi > 0.5 && vals.some(v => v > 0.5) ? `<span class="legend-down">${t("currency.netAbove")}</span>` : ""}${vals.some(v => v < -0.5) ? `<span class="legend-up">${t("currency.netBelow")}</span>` : ""}</div>`;
+    <div class="flow-chart-legend net-legend">${vals.some(v => v > 0.5) ? `<span class="legend-down">${t("currency.netAbove")}</span>` : ""}${vals.some(v => v < -0.5) ? `<span class="legend-up">${t("currency.netBelow")}</span>` : ""}</div>`;
+
+    // 點或滑過線上：那一天是多少、前一天是多少。鍵盤左右鍵也可以
+    const svg = wrap.querySelector(".net-chart"), headEl = wrap.querySelector(".net-head"), cur = svg.querySelector(".net-cur"), dot = svg.querySelector(".net-end");
+    let at = -1;
+    const show = i => {
+      i = Math.max(0, Math.min(pts.length - 1, i));
+      if(i === at) return;
+      at = i;
+      const p = pts[i], x = Math.min(endX, X(p.date) + step / 2).toFixed(1);
+      cur.setAttribute("x1", x); cur.setAttribute("x2", x); cur.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", x); dot.setAttribute("cy", Y(p.v).toFixed(1));
+      headEl.innerHTML = head(p.v, flowDay(p.date, years) + "・" + (Math.abs(p.v - prev(i)) < 0.005 ? t("currency.netSame") : t("currency.netPrevDay", { txt: netTxt(prev(i)) })));
+    };
+    const reset = () => {
+      if(at < 0) return;
+      at = -1;
+      cur.setAttribute("visibility", "hidden");
+      dot.setAttribute("cx", endX.toFixed(1)); dot.setAttribute("cy", Y(end).toFixed(1));
+      headEl.innerHTML = head(end, sub);
+    };
+    const pick = e => { const r = svg.getBoundingClientRect(); show(Math.floor(((e.clientX - r.left) / r.width * W - L) / step)); };
+    svg.addEventListener("pointerdown", pick);
+    svg.addEventListener("pointermove", pick);
+    svg.addEventListener("pointerleave", e => { if(e.pointerType === "mouse") reset(); });
+    svg.addEventListener("blur", reset);
+    svg.addEventListener("keydown", e => {
+      if(e.key === "Escape") return reset();
+      const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      if(!d) return;
+      e.preventDefault();
+      show((at < 0 ? pts.length - 1 : at) + d);
+    });
+    flowReset = reset;
   }
 
   function updateChartRangeLabel(bucketStarts){
@@ -3039,9 +3090,22 @@
 
   function updateSpendChart(){
     if(!myMember) return;
+    const all = chartGranularity === "all", nav = document.getElementById("chartRangeNav");
+    if(nav) nav.classList.toggle("hidden", all);
+    if(all){
+      const { from, to } = flowAllRange();
+      const days = Math.round((Date.parse(to) - Date.parse(from)) / 86400000), n = Math.min(3, days), long = from.slice(0, 4) !== to.slice(0, 4);
+      const ticks = Array.from({ length: n + 1 }, (_, i) => {
+        const d = new Date(from + "T00:00:00"); d.setDate(d.getDate() + Math.round(days * i / Math.max(1, n)));
+        const k = toDateStr(d);
+        return i === n && n ? { d: k, label: t("dash.today"), end: true } : { d: k, label: flowDay(k, long), mid: i > 0 };
+      });
+      renderFlowChart({ from, to, ticks, all: true });
+      return;
+    }
     const bucketStarts = getBucketStarts(chartGranularity, chartOffset);
     updateChartRangeLabel(bucketStarts);
-    renderFlowChart(bucketStarts);
+    renderFlowChart({ from: toDateStr(bucketStarts[0]), to: toDateStr(bucketEnd(chartGranularity, bucketStarts[bucketStarts.length - 1])), ticks: bucketStarts.map(s => ({ d: toDateStr(s), label: bucketLabel(chartGranularity, s) })) });
   }
 
   const chartPrevBtn = document.getElementById("chartPrevBtn");
@@ -3212,7 +3276,6 @@
     chartRepaymentsCache = repayments;
     updateSpendChart();
     renderCategoryDonutChart(expenses);
-    renderSpendingInsights(expenses);
 
     // 這兩個畫面用的是同一份債務資料，算一次共用，不用各自重算一遍
     // buildDebtMatrix()（要重新掃過全部支出/還款，資料一多會是浪費）。
@@ -3224,7 +3287,7 @@
   // 派派（shared-ui.js 的 sbRenderNag）：你欠某人太久就出來情勒；別人欠你太久就問要不要幫你催。
   // 取代以前「上次結清是 N 天前」那條只看還款日期、跟你欠誰無關的提醒。
   function renderSettleReminder(expenses, repayments){
-    // v1052：派派的「該還錢了」卡片只放在分帳首頁（帳務狀態那一列），幣別頁不再出現
+    // v1052：派派的「該還錢了」卡片只放在分帳首頁（全組淨額裡你那一列），幣別頁不再出現
     const banner = document.getElementById("settleReminderBanner");
     if(banner){ banner.innerHTML = ""; banner.classList.add("hidden"); }
     if(!myMember) return;
@@ -3250,7 +3313,7 @@
   }
 
   // ==========================================================
-  // 🍩 花費類別分佈甜甜圈圖 (Category Donut Chart)
+  // 錢花去哪（類別長條）和收在下面的花錢習慣
   // ==========================================================
   let donutScope = "all"; // "all" | "my"
   let donutTimeRange = "all"; // "all" | "week" | "month" | "year" | "custom"
@@ -3280,38 +3343,124 @@
     return { from: "", to: "" }; // all
   }
 
-  // 📈 花費分析加強：最常記的品項排行——同一批 cachedExpenses 資料換角度呈現，
-  // 不用多打一次 API。放在花費類別分佈圖旁邊，跟圖表共用同一個「全團支出／
-  // 我的支出」範圍開關（donutScope），使用者切了圖表範圍，這裡也要跟著切。
-  function renderSpendingInsights(expenses){
-    const wrap = document.getElementById("spendingInsights");
-    if(!wrap) return;
-    const myId = myMember && myMember.id;
-    const scoped = donutScope === "my"
-      ? (expenses || []).filter(e => (e.shares || []).some(s => s.member_id === myId))
-      : (expenses || []);
-    if(!scoped.length){
-      wrap.innerHTML = "";
-      return;
-    }
+  // 這一筆算多少：全團＝整筆，我的＝我分攤的
+  function scopeAmt(e){
+    if(donutScope !== "my") return Number(e.amount) || 0;
+    const x = (e.shares || []).find(s => s.member_id === (myMember && myMember.id));
+    return x ? (Number(x.amount) || 0) : 0;
+  }
+  const uiLocale = () => ({ "zh-Hant": "zh-TW", ja: "ja-JP", en: "en-US" }[typeof getLang === "function" ? getLang() : "zh-Hant"] || "zh-TW");
+  const habitBlock = (title, unit, body, hint) => `<div class="wd-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(title)}</span>${unit ? `<span class="wd-unit">${escapeHtml(unit)}</span>` : ""}</div>${body}${hint ? `<p class="cat-bar-hint">${escapeHtml(hint)}</p>` : ""}</div>`;
+  const isoToDate = d => new Date(d + "T00:00:00");
+  const wkOf = d => (isoToDate(d).getDay() + 6) % 7;   // 0＝週一
 
-    const titleCounts = {};
-    scoped.forEach(e => {
-      const { title } = splitExpenseTitleAndNote(e.description || "", e.note || "");
-      const key = (title || "").trim();
-      if(key) titleCounts[key] = (titleCounts[key] || 0) + 1;
+  // 花錢習慣：每天或星期幾、常一起分帳的人、常記的品項。list 是類別長條用的同一批帳
+  (function(){
+    const fold = document.getElementById("habitFold");
+    if(!fold) return;
+    let saved = null;
+    try{ saved = localStorage.getItem("sb_fold_habit"); }catch(e){}
+    fold.open = saved === null ? window.matchMedia("(min-width: 1100px)").matches : saved === "1";
+    fold.addEventListener("toggle", () => { try{ localStorage.setItem("sb_fold_habit", fold.open ? "1" : "0"); }catch(e){} });
+  })();
+  function renderHabits(list){
+    const fold = document.getElementById("habitFold"), box = document.getElementById("habitWrap");
+    if(!fold || !box) return;
+    const use = (list || []).filter(e => e.expense_date && scopeAmt(e) > 0.01);
+    const days = use.map(e => e.expense_date).sort();
+    const span = days.length ? Math.round((isoToDate(days[days.length - 1]) - isoToDate(days[0])) / 86400000) + 1 : 0;
+    // 三週以內（一趟旅行、近一週）：每個星期幾最多出現三次，看不出習慣，改畫每天花多少
+    box.innerHTML = (span && span <= 21 ? perDayHtml(use, days[0], span) : weekdayHtml(use)) + pairsHtml(list || []) + topItemsHtml(list || []);
+    fold.hidden = !box.innerHTML;
+    wirePerDay(box);
+  }
+
+  function perDayHtml(list, first, span){
+    const sum = {}, n = {};
+    list.forEach(e => { sum[e.expense_date] = (sum[e.expense_date] || 0) + scopeAmt(e); n[e.expense_date] = (n[e.expense_date] || 0) + 1; });
+    if(Object.keys(sum).length < 2) return "";
+    const fmt = new Intl.DateTimeFormat(uiLocale(), { month: "numeric", day: "numeric", weekday: "short" });
+    const all = Array.from({ length: span }, (_, i) => { const d = isoToDate(first); d.setDate(d.getDate() + i); const k = toDateStr(d); return { k, d, v: sum[k] || 0, n: n[k] || 0 }; });
+    const max = Math.max(...all.map(x => x.v), 1), top = all.findIndex(x => x.v === max), every = Math.ceil(span / 7);
+    const say = (x, key) => t(key, { d: fmt.format(x.d), amt: SYM + formatAmt(Math.round(x.v)), n: x.n });
+    const cols = all.map((x, i) => `<button type="button" class="dy-col${i === top ? " is-picked" : ""}" aria-pressed="${i === top}" data-say="${escapeHtml(say(x, "currency.wdAria"))}" aria-label="${escapeHtml(say(x, "currency.wdAria"))}" title="${escapeHtml(say(x, "currency.wdAria"))}"><span class="dy-bar"><i style="height:${(x.v / max * 100).toFixed(1)}%"></i></span><span class="dy-d">${i % every ? "" : flowDay(x.k)}</span></button>`).join("");
+    return habitBlock(t("currency.dyTitle"), "", `<p class="dy-say" aria-live="polite">${escapeHtml(say(all[top], "currency.dyTop"))}</p><div class="dy-row" style="--n:${span}">${cols}</div>`);
+  }
+  function wirePerDay(box){
+    const say = box.querySelector(".dy-say"), cols = [...box.querySelectorAll(".dy-col")];
+    cols.forEach(b => b.addEventListener("click", () => {
+      cols.forEach(x => { x.classList.toggle("is-picked", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+      say.textContent = b.dataset.say;
+    }));
+  }
+
+  // 星期 × 時段：第一列是每個星期幾的合計（用帳上的日期）；下面的時段只看得到記帳時間，所以只算當天記的帳
+  function weekdayHtml(list){
+    const wd = [0, 0, 0, 0, 0, 0, 0], wdN = [0, 0, 0, 0, 0, 0, 0];
+    const grid = Array.from({ length: 5 }, () => new Array(7).fill(0)), gn = Array.from({ length: 5 }, () => new Array(7).fill(0));
+    const bandOf = h => h >= 5 && h < 11 ? 0 : h < 14 && h >= 11 ? 1 : h >= 14 && h < 17 ? 2 : h >= 17 && h < 22 ? 3 : 4;
+    let used = 0;
+    list.forEach(e => {
+      const amt = scopeAmt(e), w = wkOf(e.expense_date);
+      wd[w] += amt; wdN[w]++;
+      const c = e.created_at ? new Date(e.created_at) : null;
+      if(!c || isNaN(c)) return;
+      const h = c.getHours();
+      let same = sbIsoDay(c) === e.expense_date;
+      // 凌晨記、帳上寫前一天的宵夜也算
+      if(!same && h < 5){ const p = new Date(c); p.setDate(p.getDate() - 1); same = sbIsoDay(p) === e.expense_date; }
+      if(!same) return;
+      grid[bandOf(h)][w] += amt; gn[bandOf(h)][w]++; used++;
     });
+    if(list.length < 5 || wdN.filter(n => n > 0).length < 2) return "";
+    const wkName = i => t("currency.wd" + i), top = wd.indexOf(Math.max(...wd)), all = wd.reduce((a, b) => a + b, 0);
+    // 格子很窄（手機一格約 38px）：不放貨幣符號，一萬以上縮寫（1.2萬／12K）；完整金額在 title／aria
+    const short = v => v >= 10000 ? new Intl.NumberFormat(uiLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString(uiLocale());
+    const say = i => escapeHtml(t("currency.wdAria", { d: wkName(i), amt: SYM + formatAmt(Math.round(wd[i])), n: wdN[i] }));
+    let cells = `<span></span>` + wd.map((v, i) => `<span class="tod-wd">${escapeHtml(wkName(i))}</span>`).join("")
+      + `<span class="tod-b">${escapeHtml(t("currency.wdAll"))}</span>` + wd.map((v, i) => `<b class="tod-sum${i === top ? " is-top" : ""}" role="img" aria-label="${say(i)}" title="${say(i)}">${v > 0 ? short(v) : "—"}</b>`).join("");
+    const withBands = used >= 8;
+    if(withBands){
+      const max = Math.max(...grid.flat(), 1);
+      const bands = t("currency.todBands").split(","), bandsL = t("currency.todBandsLong").split(",");
+      grid.forEach((r, b) => {
+        cells += `<span class="tod-b">${escapeHtml(bands[b] || "")}</span>` + r.map((v, w) => {
+          const aria = escapeHtml(t("currency.todAria", { d: wkName(w), band: bandsL[b] || "", amt: SYM + formatAmt(Math.round(v)), n: gn[b][w] }));
+          return `<i class="tod-c" role="img" aria-label="${aria}" title="${aria}" style="--a:${v > 0 ? (0.12 + Math.sqrt(v / max) * 0.88).toFixed(2) : 0}"></i>`;
+        }).join("");
+      });
+    }
+    return habitBlock(t("currency.todTitle"), SYM.trim(), `<div class="tod-grid">${cells}</div>`,
+      t("currency.wdSummary", { d: wkName(top), p: Math.round((wd[5] + wd[6]) / all * 100) + "%" }) + (withBands ? "・" + t("currency.todHint") : ""));
+  }
 
-    const topTitles = Object.entries(titleCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    wrap.innerHTML = topTitles.length ? `<div class="spending-insight-row spending-insight-row-top">
+  // 最常一起分帳：同一筆裡都有份就算一次，前 5 組。每一組都一樣多（每筆都是大家一起分）就不畫
+  function pairsHtml(list){
+    const cnt = {}, myId = myMember && myMember.id;
+    list.forEach(e => {
+      const ids = [...new Set((e.shares || []).filter(s => (Number(s.amount) || 0) > 0.004).map(s => s.member_id))].sort();
+      for(let i = 0; i < ids.length; i++) for(let j = i + 1; j < ids.length; j++){ const k = ids[i] + "|" + ids[j]; cnt[k] = (cnt[k] || 0) + 1; }
+    });
+    const rows = Object.entries(cnt).map(([k, n]) => { const [a, b] = k.split("|"); return b === myId ? { a: b, b: a, n } : { a, b, n }; }).sort((x, y) => y.n - x.n);
+    if(rows.length < 3 || rows[0].n === rows[rows.length - 1].n) return "";
+    const nm = id => id === myId ? t("dash.me") : (memberById[id] || "?");
+    return habitBlock(t("currency.pairTitle"), "", `<div class="pr-rows">${rows.slice(0, 5).map(x => `<div class="pr-row"><span class="pr-n">${escapeHtml(t("currency.pairNames", { a: nm(x.a), b: nm(x.b) }))}</span><span class="cat-bar-track" aria-hidden="true"><i style="width:${(x.n / rows[0].n * 100).toFixed(1)}%"></i></span><span class="pr-v">${escapeHtml(t("dash.bills", { n: x.n }))}</span></div>`).join("")}</div>`);
+  }
+
+  function topItemsHtml(list){
+    const n = {};
+    list.forEach(e => { const k = (splitExpenseTitleAndNote(e.description || "", e.note || "").title || "").trim(); if(k) n[k] = (n[k] || 0) + 1; });
+    const top = Object.entries(n).filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return top.length ? `<div class="spending-insight-row spending-insight-row-top">
       <span class="spending-insight-label">${t("currency.insightTopItemsLabel")}</span>
-      <span class="spending-insight-top-list">${topTitles.map(([title, count]) => `<span class="spending-insight-top-chip">${escapeHtml(title)} ×${count}</span>`).join("")}</span>
+      <span class="spending-insight-top-list">${top.map(([title, count]) => `<span class="spending-insight-top-chip">${escapeHtml(title)} ×${count}</span>`).join("")}</span>
     </div>` : "";
   }
 
   function renderCategoryDonutChart(expenses){
     const wrap = document.getElementById("categoryDonutWrap");
     if(!wrap) return;
+    renderHabits([]);
     let expList = expenses || chartExpensesCache || [];
     const { from, to } = getDonutDateBounds();
     if(from) expList = expList.filter(e => e.expense_date >= from);
@@ -3387,117 +3536,6 @@
       }
     }
     const barMax = Math.max(1, ...catList.map(c => Math.max(c.amount, prevCat[c.type] || 0)));
-    // 星期幾分布：同一段期間、同一個範圍（我的／全組），看是週末花還是平日花。用帳上的日期，不用記帳時間
-    const wd = [0, 0, 0, 0, 0, 0, 0], wdN = [0, 0, 0, 0, 0, 0, 0];
-    filteredExp.forEach(e => {
-      if(!e.expense_date) return;
-      let amt = 0;
-      if(donutScope === "my"){ const x = (e.shares || []).find(y => y.member_id === myId); amt = x ? (Number(x.amount) || 0) : 0; }
-      else amt = Number(e.amount) || 0;
-      if(amt <= 0.01) return;
-      const i = (new Date(e.expense_date + "T00:00:00").getDay() + 6) % 7;   // 0＝週一
-      wd[i] += amt; wdN[i]++;
-    });
-    let weekdayHtml = "";
-    if(wdN.reduce((a, b) => a + b, 0) >= 5 && wdN.filter(n => n > 0).length >= 2){
-      const wmax = Math.max(...wd, 1);
-      const top = wd.indexOf(Math.max(...wd));
-      const wkName = i => t("currency.wd" + i);
-      // 格子很窄（手機一格約 44px）：格子裡不放貨幣符號，一萬以上縮寫（1.2萬／1.2万／12K）；完整金額在 title／aria
-      const wdLoc = { "zh-Hant": "zh-TW", ja: "ja-JP", en: "en-US" }[typeof getLang === "function" ? getLang() : "zh-Hant"] || "zh-TW";
-      const wdShort = v => v >= 10000 ? new Intl.NumberFormat(wdLoc, { notation: "compact", maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString(wdLoc);
-      const end = wd[5] + wd[6], all = wd.reduce((a, b) => a + b, 0);
-      const cells = wd.map((v, i) => {
-        const aria = t("currency.wdAria", { d: wkName(i), amt: SYM + formatAmt(v), n: wdN[i] });
-        return `<div class="wd-cell${i === top ? " is-top" : ""}${i >= 5 ? " is-end" : ""}${v / wmax > 0.6 ? " is-dark" : ""}" role="img" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}" style="--a:${v > 0 ? (0.14 + v / wmax * 0.86).toFixed(2) : 0}">
-          <span class="wd-d">${escapeHtml(wkName(i))}</span><b>${v > 0 ? wdShort(v) : "—"}</b></div>`;
-      }).join("");
-      weekdayHtml = `<div class="wd-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.wdTitle"))}</span><span class="wd-unit">${escapeHtml(SYM.trim())}</span></div>
-        <div class="wd-row">${cells}</div>
-        <p class="cat-bar-hint">${escapeHtml(t("currency.wdSummary", { d: wkName(top), p: Math.round(end / all * 100) + "%" }))}</p></div>`;
-    }
-    // 什麼時候花：星期 × 時段。時段只看得到記帳時間，所以只算當天記的帳（隔天補記的時間不準）
-    let todHtml = "";
-    {
-      const grid = Array.from({ length: 5 }, () => new Array(7).fill(0)), gn = Array.from({ length: 5 }, () => new Array(7).fill(0));
-      let used = 0, sum = 0;
-      const bandOf = h => h >= 5 && h < 11 ? 0 : h < 14 && h >= 11 ? 1 : h >= 14 && h < 17 ? 2 : h >= 17 && h < 22 ? 3 : 4;
-      filteredExp.forEach(e => {
-        if(!e.created_at || !e.expense_date) return;
-        const c = new Date(e.created_at);
-        if(isNaN(c)) return;
-        const h = c.getHours();
-        let same = sbIsoDay(c) === e.expense_date;
-        // 凌晨記、帳上寫前一天的宵夜也算
-        if(!same && h < 5){ const p = new Date(c); p.setDate(p.getDate() - 1); same = sbIsoDay(p) === e.expense_date; }
-        if(!same) return;
-        let amt = 0;
-        if(donutScope === "my"){ const x = (e.shares || []).find(y => y.member_id === myId); amt = x ? (Number(x.amount) || 0) : 0; }
-        else amt = Number(e.amount) || 0;
-        if(amt <= 0.01) return;
-        const w = (new Date(e.expense_date + "T00:00:00").getDay() + 6) % 7, b = bandOf(h);
-        grid[b][w] += amt; gn[b][w]++; used++; sum += amt;
-      });
-      if(used >= 8){
-        let max = 0, tb = 0, tw = 0;
-        grid.forEach((r, b) => r.forEach((v, w) => { if(v > max){ max = v; tb = b; tw = w; } }));
-        const bands = t("currency.todBands").split(","), bandsL = t("currency.todBandsLong").split(",");
-        const wkName = i => t("currency.wd" + i);
-        let cells = `<span></span>` + [0, 1, 2, 3, 4, 5, 6].map(i => `<span class="tod-wd">${escapeHtml(wkName(i))}</span>`).join("");
-        grid.forEach((r, b) => {
-          cells += `<span class="tod-b">${escapeHtml(bands[b] || "")}</span>` + r.map((v, w) => {
-            const aria = t("currency.todAria", { d: wkName(w), band: bandsL[b] || "", amt: SYM + formatAmt(Math.round(v)), n: gn[b][w] });
-            return `<i class="tod-c${b === tb && w === tw ? " is-top" : ""}" role="img" aria-label="${escapeHtml(aria)}" title="${escapeHtml(aria)}" style="--a:${v > 0 ? (0.12 + Math.sqrt(v / max) * 0.88).toFixed(2) : 0}"></i>`;
-          }).join("");
-        });
-        todHtml = `<div class="wd-block tod-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.todTitle"))}</span></div>
-          <div class="tod-grid">${cells}</div>
-          <p class="cat-bar-hint">${escapeHtml(t("currency.todSummary", { d: wkName(tw), band: bandsL[tb] || "", p: Math.round(max / sum * 100) + "%" }))}・${escapeHtml(t("currency.todHint"))}</p></div>`;
-      }
-    }
-    // 誰常跟誰一起分帳：同一筆裡都有份就連一條線，越常越粗
-    let pairHtml = "";
-    {
-      const cnt = {}, deg = {};
-      filteredExp.forEach(e => {
-        const ids = [...new Set((e.shares || []).filter(s => (Number(s.amount) || 0) > 0.004).map(s => s.member_id))];
-        if(ids.length < 2) return;
-        ids.forEach(a => { deg[a] = (deg[a] || 0) + 1; });
-        for(let i = 0; i < ids.length; i++) for(let j = i + 1; j < ids.length; j++){
-          const k = [ids[i], ids[j]].sort().join("|");
-          cnt[k] = (cnt[k] || 0) + 1;
-        }
-      });
-      const nodes = Object.keys(deg).sort((a, b) => ((b === myId) - (a === myId)) || (deg[b] - deg[a])).slice(0, 7);
-      const edges = Object.entries(cnt).map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; })
-        .filter(x => nodes.includes(x.a) && nodes.includes(x.b)).sort((x, y) => x.n - y.n);
-      if(nodes.length >= 3 && edges.length >= 2){
-        const nm = id => id === myId ? t("dash.me") : (memberById[id] || "?");
-        const W = 320, H = 214, cx = W / 2, cy = 106, rx = 112, ry = 70;
-        const pos = {};
-        nodes.forEach((id, i) => {
-          const ang = -Math.PI / 2 + i * 2 * Math.PI / nodes.length;
-          pos[id] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang) };
-        });
-        const maxN = Math.max(...edges.map(x => x.n)), maxD = Math.max(...nodes.map(id => deg[id]));
-        const lines = edges.map(x => {
-          const r = x.n / maxN, A = pos[x.a], B = pos[x.b];
-          return `<line x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}" stroke-width="${(1.5 + r * 8).toFixed(1)}" style="opacity:${(0.22 + r * 0.6).toFixed(2)}"><title>${escapeHtml(t("currency.pairAria", { a: nm(x.a), b: nm(x.b), n: x.n }))}</title></line>`;
-        }).join("");
-        const dots = nodes.map(id => {
-          const p = pos[id], r = 11 + deg[id] / maxD * 5, label = nm(id);
-          const short = label.length > 6 ? label.slice(0, 5) + "…" : label;
-          return `<g class="pg-n${id === myId ? " is-me" : ""}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}"></circle>
-            <text class="pg-i" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle">${escapeHtml(Array.from(label)[0] || "?")}</text>
-            <text class="pg-l" x="${p.x.toFixed(1)}" y="${(p.y < cy - 1 ? p.y - r - 5 : p.y + r + 13).toFixed(1)}" text-anchor="middle">${escapeHtml(short)}</text></g>`;
-        }).join("");
-        const top = edges[edges.length - 1];
-        const aria = edges.slice().reverse().slice(0, 6).map(x => t("currency.pairAria", { a: nm(x.a), b: nm(x.b), n: x.n })).join("、");
-        pairHtml = `<div class="wd-block pg-block"><div class="cat-bar-head wd-head"><span>${escapeHtml(t("currency.pairTitle"))}</span></div>
-          <svg class="pg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(aria)}">${lines}${dots}</svg>
-          <p class="cat-bar-hint">${escapeHtml(t("currency.pairSummary", { a: nm(top.a), b: nm(top.b), n: top.n }))}・${escapeHtml(t("currency.pairHint"))}</p></div>`;
-      }
-    }
     const rowsHtml = catList.map((cat, idx) => {
       const pct = ((cat.amount / totalAmt) * 100).toFixed(1);
       const prev = prevCat[cat.type] || 0;
@@ -3514,10 +3552,8 @@
       <div class="cat-bar-head"><span>${donutScope === "my" ? t("currency.myExpenseLabel") : t("currency.groupTotalLabel")}</span><b>${SYM}${formatAmt(totalAmt)}</b><span>${t("currency.categoryCountUnit", {count: catList.length})}</span></div>
       ${hasPrev ? `<p class="cat-bar-hint">${escapeHtml(t("currency.catPrevHint"))}</p>` : ""}
       <div class="cat-bars">${rowsHtml}</div>
-      ${weekdayHtml}
-      ${todHtml}
-      ${pairHtml}
     `;
+    renderHabits(filteredExp);
 
     // 點一類：打開這一類的支出明細
     wrap.querySelectorAll(".cat-bar-row").forEach(item => {
@@ -3645,24 +3681,6 @@
       if(modal) modal.classList.remove("show");
     });
   }
-  // 「債務趨勢」跟「花費類別分佈」合併成同一張卡片後，靠這組分頁切換
-  // 顯示哪一個內容——兩邊的圖表本來就會各自照原本邏輯載入/更新，這裡
-  // 只負責切換 .active class 決定顯示哪一塊，不用額外重新請求資料。
-  const summaryChartToggleTabs = document.getElementById("summaryChartToggleTabs");
-  if(summaryChartToggleTabs){
-    const trendView = document.getElementById("chartToggleViewTrend");
-    const donutView = document.getElementById("chartToggleViewDonut");
-    summaryChartToggleTabs.querySelectorAll(".chart-toggle-tab").forEach(tab => {
-      tab.addEventListener("click", ()=>{
-        summaryChartToggleTabs.querySelectorAll(".chart-toggle-tab").forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        const view = tab.dataset.view;
-        if(trendView) trendView.classList.toggle("active", view === "trend");
-        if(donutView) donutView.classList.toggle("active", view === "donut");
-      });
-    });
-  }
-
   const donutScopeTabs = document.getElementById("donutScopeTabs");
   if(donutScopeTabs){
     donutScopeTabs.querySelectorAll(".donut-scope-tab").forEach(tab => {
@@ -3671,12 +3689,11 @@
         tab.classList.add("active");
         donutScope = tab.dataset.scope || "all";
         renderCategoryDonutChart(chartExpensesCache);
-        renderSpendingInsights(chartExpensesCache);
       });
     });
   }
 
-  // ---- 花費類別分佈：時間區間篩選（全部/近一週/近一月/近一年/自訂）----
+  // ---- 錢花去哪：時間區間篩選（全部/近一週/近一月/近一年/自訂）----
   const donutTimeRangeBtn = document.getElementById("donutTimeRangeBtn");
   const donutTimeRangeMenu = document.getElementById("donutTimeRangeMenu");
   const donutTimeRangeText = document.getElementById("donutTimeRangeText");

@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1061",
+    date: "2026-12-19",
+    "zh-Hant": ["幣別頁的「債務趨勢」從第一筆畫到今天，點線上任何一天就看得到那天的金額", "旅行這種只有幾天的帳，「花錢習慣」改成每天花多少", "「星期幾花的」和「什麼時候花錢」合成一張圖；「最常一起分帳」改成排行", "分帳首頁：拿掉「帳務狀態」，「全組每個人的淨額」直接攤開，寫出名字，可以切幣別，也能打開那個幣別的頁面", "「錢花去哪」點一類就列出那幾筆；拿掉不準的月底預估，還有跟別處重複的「誰先墊錢」", "圖表重新排過順序：先看欠款，再看花費；電腦上「本月」移到右邊"],
+    ja: ["通貨ページの「負債の推移」は最初の記録から今日まで表示します。線の上をタップすると、その日の金額が出ます", "旅行のような数日だけの記録では、「使い方の傾向」に日ごとの支出を表示します", "曜日と時間帯のグラフを1つにまとめ、「よく一緒に割り勘する組み合わせ」はランキングにしました", "割り勘ホーム：「グループ全員の収支」だけにまとめ、名前を出しました。通貨を切り替えたり、その通貨のページを開いたりできます", "「使い道」は項目をタップすると内訳の記録が出ます。当たりにくい月末の予測と、ほかと重複していた「立て替えた人」のグラフをなくしました", "グラフの順番を見直しました。貸し借りが先、支出があとです。パソコンでは今月の支出が右側に移りました"],
+    en: ["Debt Trend on currency pages now runs from your first bill to today. Tap any point on the line to see that day's amount", "For a few days of bills, such as a trip, Spending habits shows what you spent each day", "The weekday and time-of-day charts are now one, and who splits together most is a ranking", "Splitbill home: the separate status card is gone. Everyone's net now shows names, lets you switch currency, and opens that currency's page", "Tap a category under Where it went to list its bills. Removed the month-end estimate, which was often wrong, and the chart of who paid first, which repeated other numbers", "Charts are in a new order: what's owed first, then spending. On a computer, this month is on the right"]
+  },
+  {
     version: "1060",
     date: "2026-12-18",
     "zh-Hant": ["沒有網路也能看帳：會先顯示上次的內容，並寫明是什麼時候的，網路回來自動更新", "分帳首頁和幣別頁打開就有數字，不用等", "網路不穩時不會再誤說你沒有群組，也不會被帶到登入頁", "「記一筆」填到一半離開，下次打開會接著填", "派派說話時不會再擋住金額", "出錯時改用看得懂的說明；幾個小按鈕變得好按"],

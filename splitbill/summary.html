@@ -31,23 +31,23 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
 <link rel="stylesheet" href="theme.min.css?v=ea17a01938">
-<link rel="stylesheet" href="shared.min.css?v=5c62b7cf4b">
-<link rel="stylesheet" href="summary.min.css?v=2118b1b6c8">
+<link rel="stylesheet" href="shared.min.css?v=912c3e09be">
+<link rel="stylesheet" href="summary.min.css?v=a866c604ce">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c90371baea"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="saved-data.min.js?v=446cc6a8e4"></script>
-<script src="i18n.min.js?v=1e07d24020"></script>
-<script src="i18n-zh/summary.min.js?v=bb6f9e6bb4"></script>
+<script src="i18n.min.js?v=7d8ec66c20"></script>
+<script src="i18n-zh/summary.min.js?v=225b9023cb"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
 <script src="category-words.min.js?v=48553136b1"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=2580687ffc"></script>
+<script src="version.min.js?v=3ed53e1c7e"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=2c50d723aa"></script>
-<script src="paipai.min.js?v=602707a12a"></script>
+<script src="shared-ui.min.js?v=9a11800662"></script>
+<script src="paipai.min.js?v=c43423bff7"></script>
 <script src="add-form.min.js?v=cc88641b25"></script>
-<script src="home-dash.min.js?v=9056776929"></script>
+<script src="home-dash.min.js?v=6ca9e95b43"></script>
 <script src="claim.min.js?v=b2e0764764"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.min.js?v=d6b3d8447d" defer></script>
@@ -172,7 +172,7 @@ if("serviceWorker" in navigator){
     <!-- 未讀通知橫幅（shared-ui.js 的 renderUnreadAlert 會放進來），首頁最上面 -->
     <div id="homeAlertSlot"></div>
 
-    <!-- 電腦版分成兩欄：左邊「今天、我的款項」，右邊其他；手機上照順序排成一欄 -->
+    <!-- 電腦版分成兩欄：左邊「今天、全組淨額」，右邊「這個月、留言」；手機上照順序排成一欄 -->
     <div class="sb-home-cols">
     <div class="sb-home-main">
     <!-- 今天：待辦（要填金額、今天自動記、今天的活動）＋最後一行「一年前的今天」 -->
@@ -197,41 +197,23 @@ if("serviceWorker" in navigator){
       <a href="settings.html"><span class="sb-ico" style="--ico:var(--ico-gear)" aria-hidden="true"></span><span data-i18n="nav.splitbillSettings">分帳設定</span></a>
     </nav>
 
-      <!-- 1. 我的餘額：只顯示有交易紀錄過的幣別 -->
-      <div class="card" id="myAmtCard">
-        <h2 data-i18n="dash.statusTitle">帳務狀態</h2>
+      <!-- 全組每個人的淨額：一次看一個幣別；派派的提醒接在你自己那一列下面 -->
+      <div class="card" id="balanceCard">
+        <h2 data-i18n="summary.balanceCompareTitle">全組每個人的淨額</h2>
+        <p class="filter-hint" data-i18n="summary.balanceCompareHint">每個人在這個群組裡，整體是多付還是少付</p>
+        <div class="bal-tabs" id="balanceTabs" role="group" hidden></div>
         <!-- 派派：太久沒還錢的情勒提醒（shared-ui.js 的 sbRenderNag） -->
         <div id="nagCard" hidden></div>
-        <!-- 首頁帳務圖卡：淨額、天平、關係圖（home-dash.js） -->
-        <div id="hdStatus"></div>
-        <div id="myAmtList">
-          <div class="my-mini-balance"><span class="skeleton skeleton-name"></span><span class="skeleton skeleton-mybalance"></span></div>
-          <div class="my-mini-balance"><span class="skeleton skeleton-name"></span><span class="skeleton skeleton-mybalance"></span></div>
-        </div>
-      </div>
-      <!-- 這個月：花費、步調、日曆、類別、誰先墊錢（home-dash.js） -->
-      <div class="card hidden"><h2 id="hdMonthTitle"></h2><div id="hdMonth"></div></div>
-
-    </div><!-- /sb-home-main -->
-    <div class="sb-home-side">
-<!-- 年度回顧入口：放在帳務之後，不擋最重要的帳務狀態 -->
-      <!-- 全組每個人的淨額（帳務狀態只看跟你有關的）：預設收起來，手機上不佔版面 -->
-      <details class="card hd-fold-card" id="balanceFold">
-        <summary class="hd-fold-sum"><span data-i18n="summary.balanceCompareTitle">全組每個人的淨額</span></summary>
-        <div class="chart-title-row">
-          <span class="hd-fold-hint" data-i18n="summary.balanceCompareHint">每個人在這個群組裡，整體是多付還是少付</span>
-          <div class="chart-gran-select" id="balanceCurrencySelect">
-            <button type="button" class="chart-gran-btn" id="balanceCurrencyBtn">
-              <span id="balanceCurrencyText"></span>
-              <span class="chart-gran-caret">▾</span>
-            </button>
-            <div class="chart-gran-menu hidden" id="balanceCurrencyMenu"></div>
-          </div>
-        </div>
         <div id="balanceChartWrap">
           <div class="sb-skel-bars" role="status" data-i18n-title="common.loading" title="載入中…"><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:90%"></i><i style="height:60%"></i></div>
         </div>
-      </details>
+        <a class="btn secondary bal-open" id="balanceOpen" hidden></a>
+      </div>
+
+    </div><!-- /sb-home-main -->
+    <div class="sb-home-side">
+      <!-- 這個月：花費、錢花去哪、每個月花費，日曆和累積收起來（home-dash.js） -->
+      <div class="card hidden" id="hdMonthCard"><h2 id="hdMonthTitle"></h2><div id="hdMonth"></div></div>
 
     <!-- 🔁 本月週期性支出總覽：純粹用 recurring_expenses 現有資料算出來，不用等
          自動記錄跑過才看得到，一打開總覽就知道每個月固定要繳多少、最近哪幾筆快到期 -->
@@ -258,7 +240,7 @@ if("serviceWorker" in navigator){
         </div>
     </div><!-- /sb-home-side -->
     </div><!-- /sb-home-cols -->
-    <script>sbFirstPaint(["emailReminderCard", "homeAlertSlot", "todayCard", "myAmtCard", "recurringOverviewCard"]);</script>
+    <script>sbFirstPaint(["emailReminderCard", "homeAlertSlot", "todayCard", "balanceCard", "hdMonthCard", "recurringOverviewCard"]);</script>
 
     <!-- ⚡ 浮動快速記帳按鈕 -->
     <button type="button" class="quick-exp-fab" id="openQuickExpenseBtn" data-i18n-title="summary.quickExpFab" title="一鍵快速記帳" aria-label="一鍵快速記帳">
@@ -288,6 +270,6 @@ if("serviceWorker" in navigator){
 </div>
 
 <script>document.getElementById("appFooter").textContent = "菘. v" + APP_VERSION;</script>
-<script src="summary.min.js?v=024c0c47a2"></script>
+<script src="summary.min.js?v=c511576834"></script>
 </body>
 </html>

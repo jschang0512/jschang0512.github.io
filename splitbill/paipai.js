@@ -349,8 +349,8 @@
   function watchLoading(){
     setTimeout(() => {
       if(mode() === "off") return;
-      const box = document.getElementById("myAmtList");
-      if(!box || !box.querySelector(".skeleton") || box.querySelector(".sb-pai-loading")) return;
+      const box = document.getElementById("balanceChartWrap");
+      if(!box || !box.querySelector(".sb-skel-bars") || box.querySelector(".sb-pai-loading")) return;
       box.insertAdjacentHTML("afterbegin", '<div class="sb-pai-loading" role="status">' + sbPieMascotSVG(0, "smile", true) + '<span>' + escapeHtml(t("pai.loading")) + '</span></div>');
     }, 2000);
   }
