@@ -2675,5 +2675,19 @@ I18N["en"] = {
     "af.editRepay": "Edit repayment",
     "af.saveEdit": "Save changes",
     "settings.paiLinkTitle": "Pie",
-    "settings.paiLinkHint": "Reminders, look, collection and wardrobe (in group settings, General)"
+    "settings.paiLinkHint": "Reminders, look, collection and wardrobe (in group settings, General)",
+    // 點派派、拉派派、把派派點裂的台詞（用 pick() 按編號挑，v1046 誤當成沒用到刪掉，v1055 加回來）
+    "pai.tap1": "Why do you keep tapping me?",
+    "pai.tap2": "Okay, okay, I heard you",
+    "pai.tapSoft1": "Hehe, that tickles",
+    "pai.tapSoft2": "I'm here. Not going anywhere",
+    "pai.tapMore1": "One more tap and I'll get mad",
+    "pai.tapMore2": "I'm counting to three. One, two…",
+    "pai.cracked1": "…I cracked.",
+    "pai.cracked2": "See? Now I'm broken!",
+    "pai.fixed1": "There, glued back. Gently next time.",
+    "pai.fixed2": "I'm fine. I'm a tough pie.",
+    "pai.drag1": "Whoa, don't pull me!",
+    "pai.drag2": "Boing! That was fun",
+    "pai.drag3": "I almost fell off"
 };

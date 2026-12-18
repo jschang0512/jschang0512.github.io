@@ -2797,6 +2797,18 @@ function sbMainTitleRow(){
   return document.querySelector(".app-header.g-head > .title-row, .app-header:has(> .header-utility-row) > .title-row") || document.querySelector(".app-header .title-row");
 }
 window.sbMainTitleRow = sbMainTitleRow;
+// 視窗打開過一次就標 .sb-woke（shared.css 只停放沒打開過的視窗；關的時候要照樣淡出，不能一關就把內容收掉）。
+// 有些視窗一建立就帶著 .show，所以關的時候看舊的 class 也算。
+(function(){
+  const open = c => /(^|\s)(show|open)(\s|$)/.test(c || "");
+  new MutationObserver(recs => {
+    for(const r of recs){
+      const el = r.target;
+      if(el.classList && el.classList.contains("calc-modal") && !el.classList.contains("sb-woke") && (open(el.className) || open(r.oldValue))) el.classList.add("sb-woke");
+    }
+  }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+})();
+
 function sbNagSetLogo(level, mood, onClick, idle){
   const row = sbMainTitleRow();
   const logo = row && row.querySelector(".app-logo");
@@ -2810,8 +2822,6 @@ function sbNagSetLogo(level, mood, onClick, idle){
     btn.className = "sb-title-pie";
     logo.parentNode.insertBefore(btn, logo);
   }
-  const size = Math.round(logo.getBoundingClientRect().width) || 32;
-  btn.style.width = btn.style.height = (size + 8) + "px";
   const label = t(idle ? "pai.logoAria" : "nag.logoAria");
   btn.setAttribute("aria-label", label);
   btn.title = label;

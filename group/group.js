@@ -56,8 +56,11 @@
     renderPolls();
     renderWish();
     renderActivity();
-    fitTitles();
+    // 下一個畫面再量（量寬度會逼瀏覽器先排一次版，跟剛畫好的東西一起排就好）
+    cancelAnimationFrame(fitRaf);
+    fitRaf = requestAnimationFrame(fitTitles);
   }
+  let fitRaf = 0;
 
   /* 活動與投票：同一張清單，最多 4 列。
      先放等你回的（還沒投的投票、還沒報名的活動，快截止的在前）→ 等別人的投票、你要去的活動（近的在前）→ 剛揭曉的投票。
@@ -200,13 +203,16 @@
 
   // 標題不換行：放不下時先把字縮小（最小到原本的 62%），還是放不下才用「…」
   function fit(el){
-    if(!el || !el.isConnected) return;
-    el.style.fontSize = "";
     const base = parseFloat(getComputedStyle(el).fontSize) || 16;
     let size = base;
     while(el.scrollWidth > el.clientWidth + 1 && size > base * 0.62){ size -= 1; el.style.fontSize = size + "px"; }
   }
-  function fitTitles(){ document.querySelectorAll(".g-name, .g-feat-title").forEach(fit); }
+  // 先把每個標題的字級都還原，再一次量完；放得下的（大多數）就不用一個一個量
+  function fitTitles(){
+    const els = [...document.querySelectorAll(".g-name, .g-feat-title")].filter((el)=> el.isConnected);
+    els.forEach((el)=>{ el.style.fontSize = ""; });
+    els.filter((el)=> el.scrollWidth > el.clientWidth + 1).forEach(fit);
+  }
   let fitTimer = 0;
   window.addEventListener("resize", ()=>{ clearTimeout(fitTimer); fitTimer = setTimeout(fitTitles, 120); });
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitles);

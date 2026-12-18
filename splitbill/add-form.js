@@ -905,8 +905,24 @@
     });
   }
 
+  // 自動猜類別的辭庫（category-words.js）：列支出的頁面已經載了，其他頁第一次打開面板時才載；
+  // 載好之前只是猜不出（還是「一般」），載好後照目前打的說明再猜一次
+  function loadCategoryWords(){
+    if(window.SB_CATEGORY_KEYWORDS || loadCategoryWords.p || typeof sbAssetUrl !== "function") return;
+    loadCategoryWords.p = true;
+    const s = document.createElement("script");
+    s.src = sbAssetUrl("category-words.js");
+    s.onload = () => {
+      if(!st || !root || st.catManual || !st.desc) return;
+      const g = guessCategory(st.desc) || "general";
+      if(g !== st.cat){ st.cat = g; updateCatChip(); }
+    };
+    s.onerror = () => { loadCategoryWords.p = false; };
+    document.head.appendChild(s);
+  }
   async function open(opts){
     opts = opts || {};
+    loadCategoryWords();
     if(root){ if(opts.mode && st.mode !== opts.mode && !st.edit && !st.editRepay){ st.mode = opts.mode; render(); } return; }
     lastFocus = document.activeElement;
     st = freshState(opts);

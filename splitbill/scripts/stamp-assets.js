@@ -17,6 +17,7 @@
 // 會更新的地方：
 //   0. 每個 .js / .css 旁邊的 .min 檔（第一行是原始檔的指紋）
 //   1. i18n.js 裡的 SB_LANG_V（日文、英文翻譯檔的指紋，i18n.js 自己動態載入用）
+//   1b. 中文翻譯按頁面拆開：i18n.min.js 只放核心，i18n-zh/<頁名>.js 每頁一個（scripts/i18n-split.js）
 //   2. version.js 裡的 SB_ASSET_V（按需載入的檔案：AI 拆單、表單、節日場景、更新公告…）
 //   3. 每個 .html 裡本地 .js / .css 的 ?v=
 // 順序有關係：被別人引用的檔案先算，引用它的檔案（i18n.js、version.js）改完才算自己的指紋。
@@ -63,8 +64,30 @@ function setConst(file, name, value){
 // 1. 翻譯檔 → i18n.js
 setConst("i18n.js", "SB_LANG_V", { ja: minHash("i18n-ja.js"), en: minHash("i18n-en.js") });
 
+// 1b. 中文翻譯按頁面拆開（見 scripts/i18n-split.js）：i18n.min.js 只放每頁都用到的，其他的每頁一個小檔
+//     i18n-zh/<頁名>.js，頁面在 i18n.min.js 後面緊接著載入。i18n.min.js 第一行的指紋還是整份 i18n.js 的。
+const split = require("./i18n-split.js");
+const pl = split.plan(path.resolve(dir, ".."));
+{
+  const abs = path.join(dir, "i18n.js"), out = minName(abs);
+  const code = "/*src:" + digest(fs.readFileSync(abs, "utf8").replace(/\r\n/g, "\n")) + "*/\n" + esbuild.transformSync(split.coreSource(pl), { loader: "js", minifyWhitespace: true, charset: "utf8", legalComments: "none", lineLimit: 500 }).code;
+  if(!fs.existsSync(out) || fs.readFileSync(out, "utf8").replace(/\r\n/g, "\n") !== code){ fs.writeFileSync(out, code); built++; }
+  done.set(abs, digest(code));
+}
+fs.mkdirSync(path.join(dir, "i18n-zh"), { recursive: true });
+for(const page of pl.pages){
+  const packFile = path.join(dir, "i18n-zh", page.name + ".js"), text = split.packSource(pl, page);
+  if(!fs.existsSync(packFile) || fs.readFileSync(packFile, "utf8").replace(/\r\n/g, "\n") !== text) fs.writeFileSync(packFile, text);
+  const html = fs.readFileSync(page.html, "utf8");
+  if(html.includes("i18n-zh/" + page.name + ".min.js")) continue;
+  const eol = html.includes("\r\n") ? "\r\n" : "\n";
+  const next = html.replace(/(<script src="(?:\.\.\/splitbill\/)?i18n\.min\.js\?v=[^"]*"><\/script>)/, (m) => m + eol + split.packTag(page));
+  if(next === html) throw new Error(page.html + " 裡找不到 i18n.min.js 的 <script>");
+  fs.writeFileSync(page.html, next);
+}
+
 // 2. 按需載入的檔案 → version.js
-const onDemand = ["ai-receipt.js", "ai-receipt.css", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
+const onDemand = ["ai-receipt.js", "ai-receipt.css", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
 const assetV = {};
 onDemand.forEach(f => { if(fs.existsSync(path.join(dir, f))) assetV[f] = minHash(f); });
 setConst("version.js", "SB_ASSET_V", assetV);
@@ -86,4 +109,4 @@ for(const p of htmlFiles){
   });
   if(out !== src){ fs.writeFileSync(p, out); changed++; }
 }
-console.log("stamped " + seen.size + " files in " + htmlFiles.length + " pages (" + changed + " pages changed, " + built + " minified files written); on-demand: " + Object.keys(assetV).length + "; languages: 2");
+console.log("stamped " + seen.size + " files in " + htmlFiles.length + " pages (" + changed + " pages changed, " + built + " minified files written); zh core " + pl.core.length + " keys + " + pl.pages.length + " page packs; on-demand: " + Object.keys(assetV).length + "; languages: 2");

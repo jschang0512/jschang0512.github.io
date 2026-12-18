@@ -4350,6 +4350,9 @@ html body .calc-modal{
   display:flex; visibility:hidden; opacity:0; pointer-events:none; animation:none;
   transition:opacity .2s cubic-bezier(.7,0,.84,0), visibility 0s linear .2s;
 }
+/* v1055：還沒打開過的視窗，裡面的東西先不排版（content-visibility:hidden）——開頁時少算好幾百個元素，
+   慢手機上快半秒。打開過一次的視窗會被 shared-ui.js 標上 .sb-woke，之後就不再停放，關的時候照樣淡出。 */
+html body .calc-modal:not(.show, .open, .sb-woke) > *{ content-visibility:hidden; }
 html body .calc-modal.show, html body .calc-modal.open{
   visibility:visible; opacity:1; pointer-events:auto; animation:none;
   transition:opacity .22s cubic-bezier(.16,1,.3,1), visibility 0s;
@@ -4706,7 +4709,8 @@ html body .sb-pie-blush{ fill:#F4A7C0; opacity:.75; }
 
 /* ---------- v976 派派：logo、開心、記帳吐槽、往來明細探頭、設定 ---------- */
 /* 標題旁的 logo 變成派派（有話要說時），點了展開卡片 */
-html body .sb-title-pie{ display:none; flex:none; padding:0; margin:-4px; border:0; border-radius:50%; background:none; cursor:pointer; }
+/* v1055：派派固定 40px（原本用 JS 量 logo，開頁要多排版一次，而且第二次量到藏起來的 logo 也是 40） */
+html body .sb-title-pie{ display:none; flex:none; width:40px; height:40px; padding:0; margin:-4px; border:0; border-radius:50%; background:none; cursor:pointer; }
 html body .title-row.has-pie .sb-title-pie{ display:inline-grid; place-items:center; }
 html body .title-row.has-pie > .app-logo{ display:none !important; }
 html body .sb-title-pie .sb-pie{ width:100%; height:100%; animation:sbPieWiggle .6s cubic-bezier(.16,1,.3,1) .3s both; transform-origin:50% 90%; }

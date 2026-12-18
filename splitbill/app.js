@@ -500,10 +500,16 @@
   }
 
   const tabIndicator = document.querySelector(".app-tabs .tab-indicator");
+  // 分頁底下的滑動條：下一個畫面才量（開頁時不要逼瀏覽器先排一次版）
+  let tabRaf = 0;
   function moveTabIndicator(activeTab){
     if(!tabIndicator || !activeTab) return;
-    tabIndicator.style.width = activeTab.offsetWidth + "px";
-    tabIndicator.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+    cancelAnimationFrame(tabRaf);
+    tabRaf = requestAnimationFrame(() => {
+      if(!activeTab.isConnected) return;
+      tabIndicator.style.width = activeTab.offsetWidth + "px";
+      tabIndicator.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+    });
   }
   document.querySelectorAll(".app-tab").forEach(tab=>{
     tab.addEventListener("click", ()=>{

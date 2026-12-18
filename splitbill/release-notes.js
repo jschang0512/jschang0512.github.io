@@ -7,6 +7,31 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1055",
+    date: "2026-12-18",
+    "zh-Hant": [
+      "每一頁打開時少下載約四成到七成五的中文字串：每頁只載入自己用得到的",
+      "幣別頁、群組首頁打開更快：還沒打開過的視窗先不排版，標題大小一次量完",
+      "分類關鍵字表等到要猜分類時才下載",
+      "修正：連點派派、拉派派、把派派點裂時，派派又會說話了",
+      "派派的大小固定，開頁時不會先小一點再變大"
+    ],
+    ja: [
+      "各ページで読み込む中国語の文字列が約40〜75%減りました。ページごとに使う分だけを読み込みます",
+      "通貨ページとグループのホームが速く開くようになりました。まだ開いていない画面はレイアウトを後回しにし、タイトルの大きさもまとめて測ります",
+      "カテゴリーのキーワード表は、カテゴリーを推測するときに初めて読み込みます",
+      "修正：パイパイを連続でタップしたり、引っ張ったり、ひびが入るまでタップしたときに、パイパイがまた話すようになりました",
+      "パイパイの大きさが固定になり、ページを開いたときに小さい状態から大きくなることがなくなりました"
+    ],
+    en: [
+      "Every page downloads about 40–75% less Chinese text: each page loads only what it uses",
+      "The currency page and the group home open faster: windows you haven't opened yet are laid out later, and titles are sized in one pass",
+      "The category keyword list downloads only when a category needs guessing",
+      "Fixed: Pie talks again when you tap it repeatedly, pull it, or tap until it cracks",
+      "Pie stays one size, instead of starting smaller when a page opens"
+    ]
+  },
+  {
     version: "1054",
     date: "2026-12-18",
     "zh-Hant": [

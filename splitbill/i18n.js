@@ -2700,7 +2700,21 @@ const I18N = {
     "af.editRepay": "編輯還款",
     "af.saveEdit": "儲存修改",
     "settings.paiLinkTitle": "派派",
-    "settings.paiLinkHint": "提醒、樣子、圖鑑和衣櫃（在群組設定的「一般」）"
+    "settings.paiLinkHint": "提醒、樣子、圖鑑和衣櫃（在群組設定的「一般」）",
+    // 點派派、拉派派、把派派點裂的台詞（用 pick() 按編號挑，v1046 誤當成沒用到刪掉，v1055 加回來）
+    "pai.tap1": "一直點我做什麼？",
+    "pai.tap2": "好啦好啦，我聽到了",
+    "pai.tapSoft1": "嘿嘿，好癢",
+    "pai.tapSoft2": "我在這裡，不會跑掉的",
+    "pai.tapMore1": "再點我要生氣了喔",
+    "pai.tapMore2": "我數到三。一、二……",
+    "pai.cracked1": "……我裂開了。",
+    "pai.cracked2": "你看啦！碎掉了！",
+    "pai.fixed1": "好了，黏回去了。下次輕一點。",
+    "pai.fixed2": "沒事，我是很堅強的派。",
+    "pai.drag1": "哇啊——不要拉我！",
+    "pai.drag2": "彈回來了，好好玩",
+    "pai.drag3": "我差點掉下去耶"
   }
 };
 
@@ -2722,7 +2736,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "2daa6331ab", "ja": "a1786d52e8"};
+const SB_LANG_V = {"en": "77b768d454", "ja": "2c52e56145"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

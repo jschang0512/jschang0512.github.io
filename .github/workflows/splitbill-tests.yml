@@ -11,6 +11,8 @@ on:
       - "splitbill/*.js"
       - "splitbill/*.css"
       - "splitbill/*.html"
+      - "splitbill/i18n-zh/**"
+      - "splitbill/scripts/**"
       - "group/**"
       - "trip/**/*.css"
       - "splitbill/tests/**"
@@ -20,6 +22,8 @@ on:
       - "splitbill/*.js"
       - "splitbill/*.css"
       - "splitbill/*.html"
+      - "splitbill/i18n-zh/**"
+      - "splitbill/scripts/**"
       - "group/**"
       - "trip/**/*.css"
       - "splitbill/tests/**"
@@ -47,3 +51,5 @@ jobs:
         run: node splitbill/tests/style-scale-test.mjs
       - name: Add form reads typed sums
         run: node splitbill/tests/add-form-test.mjs
+      - name: Chinese text split per page
+        run: node splitbill/tests/i18n-split-test.mjs
