@@ -101,6 +101,64 @@ await test('everyday words: a class name or a Chinese ingredient name finds its 
   return page;
 });
 
+await test('class names as people type them, raw materials last, and a word on self-paid drugs', async () => {
+  const page = await open();
+  // with a hyphen, with 抑制劑 after a space, without the last character; a disease stays a search of the indications
+  const got = await page.evaluate(() => ['pd-1', 'PD-L1 抑制劑', 'CDK4/6', '降血壓', '抗凝血', 'z-drug', '糖尿病', '氣喘'].map((q) => { const a = plan(TW.fold(q).split(' ')); return a.length + ':' + (a[0].c ? a[0].c.atc[0] || a[0].c.ing : '-'); }));
+  ok(got.join(' ') === '1:L01FF 1:L01FF 1:*ciclib 1:C02 1:B01AA 1:N05CF 1:- 1:-', 'class names: ' + got.join(' '));
+  await type(page, '避孕藥'); await type(page, '攝護腺藥');          // finasteride: ten in the fixture
+  await page.waitForSelector('#out .self-pay [data-scope="every"]', { timeout: 10000 });
+  await page.click('#out .self-pay [data-scope="every"]'); await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => S.scope) === 'every' && !(await page.$('#out .self-pay')), 'the button did not widen the search');
+  await type(page, 'colchicine'); await page.waitForFunction(() => last.lic.some(isRaw), null, { timeout: 15000 });
+  ok(await page.evaluate(() => { const k = last.lic.map(isRaw); return k.some((x) => !x) && k.indexOf(true) > k.lastIndexOf(false); }), 'a raw material comes before a medicine');
+  await page.selectOption('#scope', 'paid');
+  return page;
+});
+await test('a question about using a drug finds the drug and points at its leaflet', async () => {
+  const p = await open('?view=search');
+  await type(p, 'colchicine 交互作用'); await p.waitForSelector('#out .fix-note.ask', { timeout: 10000 });
+  ok(/交互作用.*仿單/.test(await p.innerText('#out .fix-note.ask')) && await p.evaluate(() => last.rows.length > 5 && last.rows.every((r) => /COLCHICINE/i.test(r[N.ingredient]))), 'the drug was not looked up without the question');
+  await type(p, '可以磨粉'); await p.waitForSelector('#out .empty-state.ask', { timeout: 10000 });
+  ok(/先打藥名/.test(await p.innerText('#out .empty-state.ask')), 'no word on what to do');
+  const rest = await p.evaluate(() => ['孕婦可以吃的止痛藥', 'warfarin交互作用', 'metformin 腎功能不好', 'amlodipine side effects', 'metformin'].map((q) => { const a = askOf(q); return a ? a.rest : null; }));
+  ok(JSON.stringify(rest) === '["止痛藥","warfarin","metformin","amlodipine",null]', 'what is left to look up: ' + JSON.stringify(rest));
+  return p;
+});
+await test('leaflet button on an open drug, and small photos until the original is asked for', async () => {
+  const p = await open('?view=search');
+  const want = await p.evaluate(async () => { await loadFda(); await loadExtra(); const r = nhiD.rows.find((x) => x[N.price] > 0 && photoOf(x) && !licOf(x)[F.status]); return [r[N.code], licOf(r)[F.licence], photoOf(r)]; });
+  ok(/\/shapeImg\/[^?]+$/.test(want[2]), 'the list asks for the original photo: ' + want[2]);
+  await type(p, want[0]); await p.waitForSelector('#out .detail .leaf', { timeout: 10000 });
+  ok(await p.getAttribute('#out .detail .leaf', 'href') === 'https://mcp.fda.gov.tw/im_detail_1/' + encodeURIComponent(want[1]), 'the leaflet link is wrong');
+  ok(await p.evaluate(() => { const gone = [...licOf(nhiD.rows.find(licOf))]; gone[F.status] = '已註銷'; return leafRow(gone) === '' && leafRow(null) === ''; }), 'a cancelled licence has a leaflet button');
+  await p.click('#out .d-pic .zoom');
+  const ph = await p.evaluate(() => [document.getElementById('phImg').src, document.getElementById('phLink').href]);
+  ok(ph[0] === want[2] && ph[1] === want[2] + '?c=o', 'photo viewer: ' + ph.join(' '));
+  return p;
+});
+await test('news about the drugs on the medication card', async () => {
+  const p = await open('?view=search');
+  const iso = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const c = await p.evaluate(async () => { await loadFda(); const a = nhiD.rows.filter((r) => r[N.price] > 0 && licOf(r)); const l = new Set(), out = []; a.forEach((r) => { const k = licOf(r)[F.licence]; if (!l.has(k) && !lastRecall(licOf(r)) && out.length < 4) { l.add(k); out.push([r[N.code], k]); } }); S.mcard = null; mcAdd(out.slice(0, 3).map((x) => x[0])); return out; });
+  // last week: the first drug fell in price, the fourth (not on the card) too; three weeks ago: the second left the shortage list; long ago: the third
+  const none = { added: [], up: [], down: [], delisted: [], relisted: [], rules: [], newShort: [], resolved: [], newRecalls: [] };
+  const weeks = [{ from: iso(9), to: iso(2), ...none, down: [[c[0][0], 5, 4], [c[3][0], 9, 8]] }, { from: iso(28), to: iso(21), ...none, resolved: [c[1][1]], down: [[c[0][0], 6, 5]] }, { from: iso(90), to: iso(83), ...none, up: [[c[2][0], 1, 2]] }];
+  await p.context().route('**/data/tw-drugs/changes.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ v: 'x', weeks }) }));
+  await p.goto(URL0, { waitUntil: 'load' }); await p.waitForSelector('#out .cnews', { timeout: 15000 });
+  const li = await p.$$eval('#out .cnews .cn', (a) => a.map((x) => x.dataset.go + ' ' + x.innerText.replace(/\s+/g, ' ')));
+  ok(li.length === 2 && li[0].startsWith(c[0][0]) && /調降.*\$6\.00 → \$4\.00/.test(li[0]) && li[1].startsWith(c[1][0]) && /恢復供應/.test(li[1]), 'news: ' + li.join(' | '));
+  await p.click('#out [data-cnseen]');
+  ok(!(await p.locator('#out .cnews').count()), 'still there after Got it');
+  await p.goto(URL0 + '?view=card', { waitUntil: 'load' }); await p.waitForSelector('#vCard .mc-list li', { timeout: 15000 }); await p.waitForTimeout(800);
+  ok(!(await p.locator('#vCard .cnews').count()), 'it came back');
+  // one more drug with news: only that one shows, and a tap opens it
+  await p.evaluate((k) => { mcAdd([k]); renderCard(); }, c[3][0]); await p.waitForSelector('#vCard .cnews .cn', { timeout: 10000 });
+  ok(await p.locator('#vCard .cnews .cn').count() === 1, 'expected only the new one');
+  await p.click('#vCard .cnews .cn'); await p.waitForSelector('#d-' + c[3][0], { timeout: 10000 });
+  return p;
+});
+
 await test('nothing reimbursed has the name: delisted codes and licences are searched, and it says so', async () => {
   const page = await open();
   // a word that only the delisted list has
