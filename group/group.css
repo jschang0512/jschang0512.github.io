@@ -823,3 +823,11 @@ html body .g-set-head .title-row.has-pie{ grid-template-columns:minmax(auto, 1fr
 /* 派派說話時，泡泡放不到旁邊的話會蓋在成員那一排上：先整排淡出，收起來就回來，不要露一半 */
 .g-home .g-crew{ transition:background-color .15s ease, opacity .18s ease; }
 html body:has(.sb-pai-bubble:not(.is-side):not(.is-out)) .g-home .g-crew{ opacity:0; pointer-events:none; }
+/* 只有一個帳號看得到的入口（group.js 的 renderMoney），接在分帳那張卡下面 */
+html body .g-money{ display:flex; align-items:center; gap:10px; min-height:48px; margin-top:8px; padding:0 24px 0 22px; border-radius:20px; box-sizing:border-box; color:var(--ink); font-size:15px; font-weight:600; text-decoration:none; transition:background-color .15s ease; }
+html body .g-money:hover{ background:color-mix(in srgb, var(--line) 30%, var(--card)); }
+html body .g-money:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+.g-money .sb-ico{ flex:none; width:20px; height:20px; color:var(--ink-soft); }
+.g-money-t{ flex:1; min-width:0; }
+.g-money .g-go{ translate:0 -2px; }   /* 這個箭頭的字形偏低 */
+@media (max-width: 400px){ html body .g-money{ padding:0 14px 0 16px; } }

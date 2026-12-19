@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FILES = ['splitbill/shared.css', 'splitbill/currency.css', 'splitbill/summary.css', 'splitbill/events.css', 'splitbill/settings.css', 'splitbill/recurring.css', 'splitbill/index.css',
-  'group/group.css', 'group/members.css', 'group/memory.css', 'group/poll.css', 'group/search.css', 'group/wish.css', 'trip/engine/modern.css', 'trip/engine/edit.css'];
+  'group/group.css', 'group/members.css', 'group/memory.css', 'group/money.css', 'group/poll.css', 'group/search.css', 'group/wish.css', 'trip/engine/modern.css', 'trip/engine/edit.css'];
 // 不管：債務關係表、節日場景、啟動畫面、年度回顧、動畫的每一格
 const SKIP = /matrix|holiday|sb-has-scene|pwa-splash|sb-scene|recap|\brc-stage/i, FRAME = /^\s*(from|to|[\d.]+%)(\s*,\s*(from|to|[\d.]+%))*\s*$/;
 const TYPE = [11, 12, 13, 14, 15, 16, 18, 20, 24, 30], RADIUS = [0, 1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 999];

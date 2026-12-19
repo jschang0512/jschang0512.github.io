@@ -30,7 +30,7 @@
   const snapshot = ()=> JSON.stringify([state.mine, state.active, state.people, state.trips, state.bal]);
   function writeCache(){
     if(!state.uid || state.partial) return;   // 不要把空的存起來
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, wish: state.wish })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, wish: state.wish, money: state.money })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
@@ -56,6 +56,7 @@
     renderPolls();
     renderWish();
     renderActivity();
+    renderMoney();
     // 下一個畫面再量（量寬度會逼瀏覽器先排一次版，跟剛畫好的東西一起排就好）
     cancelAnimationFrame(fitRaf);
     fitRaf = requestAnimationFrame(fitTitles);
@@ -476,6 +477,27 @@
     renderTrips();
   }
 
+  // 只有一個帳號打得開的頁面：入口由資料庫說可以（money_ok）才畫出來，其他人的畫面上沒有這一列。
+  // 記在這台裝置上：可以的不用再問，不可以的一週問一次。
+  function renderMoney(){
+    const old = $("moneyTile"), yes = !!(state.money && state.money.ok);
+    if(!yes){ if(old) old.remove(); return; }
+    if(old) return;
+    const a = document.createElement("a");
+    a.id = "moneyTile"; a.className = "sbs-list g-money"; a.href = "/group/money.html";
+    a.innerHTML = '<span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span><span class="g-money-t">個人帳本</span><span class="g-go" aria-hidden="true">›</span>';
+    $("splitbillTile").after(a);
+  }
+  async function askMoney(){
+    const m = state.money;
+    if(m && (m.ok || Date.now() - m.at < 7 * 864e5)) return;
+    const { data, error } = await sb.rpc("money_ok");
+    if(error) return;
+    state.money = { ok: data === true, at: Date.now() };
+    writeCache();
+    renderMoney();
+  }
+
   /* ---------- 讀資料 ---------- */
   const readMine = (uid)=> sb.from("members").select("id, group_id, groups(name)").eq("user_id", uid).is("left_at", null);
   const readBalances = ()=> sb.rpc("member_balances", { p_since: null });
@@ -630,6 +652,7 @@
       $("home").setAttribute("aria-busy", "false");
       if(state.missed && typeof showToast === "function") showToast(T("group.offline"));
       lastLive = Date.now();
+      askMoney().catch(()=>{});
       window.sbRefresh = async ()=>{ await liveRefresh(); bell(); };
       liveGroup(state.active);
       quickPrepare();
