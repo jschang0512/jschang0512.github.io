@@ -170,6 +170,16 @@ test("接下來：照日期排，沒有日期的放月底；存款最少的那�
   assert.deepEqual(u.list.map((x) => [x.name, x.day, x.amount]), [["薪水", "2030-03-31", 500], ["卡", "2030-04-02", -900], ["投資", "2030-04-03", -40], ["保險", null, -300]]);
   assert.equal(u.low.name, "保險"); near(u.low.have, 1000 + 500 - 900 - 40 - 300);
 });
+test("月曆：以前是記過的，今天以後是計畫；轉帳不算進出，繳卡費算", () => {
+  const b = live({ accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 1000 }, { id: "c", kind: "card", name: "卡", currency: "TWD", amount: 100, card_limit: 1000, installment_left: 0, due_day: 25 }], pay_day: 31, invest_day: 5,
+    months: [month("2030-03", 500, 0, 40, { items: [{ n: "保險", a: -300 }] }), month("2030-04", 600, 0, 40)],
+    moves: [{ id: "1", day: "2030-03-04", kind: "spend", name: "", twd: 70, from_id: "a" }, { id: "2", day: "2030-03-04", kind: "move", name: "", twd: 200, from_id: "a", to_id: "c" }, { id: "3", day: "2030-03-06", kind: "move", name: "領錢", twd: 9, from_id: "a", to_id: "b" }, { id: "4", day: "2030-03-07", kind: "stock", name: "0050", twd: 41, ref: "t" }],
+    trades: [{ id: "t", traded_on: "2030-03-07", market: "TW", symbol: "0050", side: "buy", shares: 1, price: 40, total: 41 }], dividends: [{ id: "d", paid_on: "2030-02-09", symbol: "0050", amount: 5, total: 5 }] });
+  const at = (m) => { const c = C.calendar(b, "2030-03-20", m); return { days: Object.fromEntries(Object.entries(c.days).map(([d, x]) => [d, x.map((e) => [e.name, e.amount, !!e.of])])), loose: c.loose.map((e) => [e.name, e.amount]) }; };
+  assert.deepEqual(at("2030-03"), { days: { "2030-03-04": [["花費", -70, true], ["繳卡費", -200, true]], "2030-03-06": [["領錢", 0, true]], "2030-03-07": [["買進 0050", -41, true]], "2030-03-31": [["薪水", 500, false]], "2030-03-25": [["卡", -900, false]] }, loose: [["保險", -300]] });
+  assert.deepEqual(at("2030-04"), { days: { "2030-04-30": [["薪水", 600, false]], "2030-04-05": [["投資", -40, false]] }, loose: [] });
+  assert.deepEqual(at("2030-02"), { days: { "2030-02-09": [["0050 股息", 5, true]] }, loose: [] });
+});
 test("對餘額要問的：發薪日過了就先勾；計畫裡的大筆先不勾；記過的不再問", () => {
   const b = live({ now: "2030-04", pay_day: 5, months: [month("2030-03", 500, 0, 0, { items: [{ n: "學費", a: -90 }] }), month("2030-04", 600, 0, 0)] });
   assert.deepEqual(C.asks(b, "2030-04-08").map((x) => [x.name, x.day, x.amount, x.kind, x.on]), [["學費", "2030-03-31", 90, "spend", false], ["薪水", "2030-04-05", 600, "income", true]]);

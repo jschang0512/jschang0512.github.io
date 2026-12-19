@@ -220,24 +220,43 @@
     });
     return out;
   }
+  // m 這個月計畫裡要進出、還沒記過的。沒有指定日子的 day 是 null
+  function planned(book, today, m){
+    const row = monthRow(book, m), k = m > ym(today), out = [], add = (x)=>{ if(Math.abs(x.amount) >= .5) out.push(Object.assign({ month: m, day: null }, x)); };
+    if(row){
+      if(book.pay_day && num(row.salary) && !done(book, m, PAY, "income")) add({ kind: "pay", name: PAY, day: dayOf(m, book.pay_day), amount: num(row.salary) });
+      if(book.invest_day && num(row.invest) && (k || row.actual == null)) add({ kind: "invest", name: "投資", day: dayOf(m, book.invest_day), amount: -Math.max(0, num(row.invest) - bought(book.trades || [], m)) });
+      if(k || row.actual == null) (row.items || []).filter((i)=> !done(book, m, i.n)).forEach((i)=> add({ kind: "item", name: i.n, amount: num(i.a) }));
+    }
+    (book.installments || []).filter((i)=> !i.account_id && !done(book, m, i.name) && (k || !row || row.actual == null)).forEach((i)=>{ const x = instAt(i, m); if(x) add({ kind: "inst", name: i.name, amount: -x.pay }); });
+    return out;
+  }
+  // 每張卡下一次要繳的
+  function cardDues(book, today){
+    const now = ym(today);
+    return book.accounts.filter((a)=> a.kind === "card" && a.due_day).map((a)=>{ const d = dayOf(now, a.due_day) >= today ? dayOf(now, a.due_day) : dayOf(addMonth(now, 1), a.due_day); return { kind: "card", name: a.name, id: a.id, month: ym(d), day: d, amount: -cardUsed(book, a) }; }).filter((x)=> Math.abs(x.amount) >= .5);
+  }
   // 接下來 n 天會進出的錢；沒有日期的排在那個月最後。low 是照順序扣下來，存款最少的時候
   function upcoming(book, today, n = 35){
-    const now = ym(today), end = addDays(today, n), list = [], months = [now, addMonth(now, 1)];
-    const add = (x)=>{ if(Math.abs(x.amount) >= .5 && (!x.day || (x.day >= today && x.day <= end))) list.push(x); };
-    months.forEach((m, k)=>{
-      const row = monthRow(book, m);
-      if(row){
-        if(book.pay_day && num(row.salary) && !done(book, m, PAY, "income")) add({ kind: "pay", name: PAY, month: m, day: dayOf(m, book.pay_day), amount: num(row.salary) });
-        if(book.invest_day && num(row.invest) && (k || row.actual == null)) add({ kind: "invest", name: "投資", month: m, day: dayOf(m, book.invest_day), amount: -Math.max(0, num(row.invest) - bought(book.trades || [], m)) });
-        if(k || row.actual == null) (row.items || []).filter((i)=> !done(book, m, i.n)).forEach((i)=> add({ kind: "item", name: i.n, month: m, day: null, amount: num(i.a) }));
-      }
-      (book.installments || []).filter((i)=> !i.account_id && !done(book, m, i.name) && (k || !row || row.actual == null)).forEach((i)=>{ const x = instAt(i, m); if(x) add({ kind: "inst", name: i.name, month: m, day: null, amount: -x.pay }); });
-    });
-    book.accounts.filter((a)=> a.kind === "card" && a.due_day).forEach((a)=>{ const d = dayOf(now, a.due_day) >= today ? dayOf(now, a.due_day) : dayOf(months[1], a.due_day); add({ kind: "card", name: a.name, id: a.id, month: ym(d), day: d, amount: -cardUsed(book, a) }); });
-    list.sort((a, b)=> (a.day || a.month + "-99") < (b.day || b.month + "-99") ? -1 : (a.day || a.month + "-99") > (b.day || b.month + "-99") ? 1 : b.amount - a.amount);
+    const now = ym(today), end = addDays(today, n), at = (x)=> x.day || x.month + "-99";
+    const list = planned(book, today, now).concat(planned(book, today, addMonth(now, 1)), cardDues(book, today)).filter((x)=> !x.day || (x.day >= today && x.day <= end));
+    list.sort((a, b)=> at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.amount - a.amount);
     let have = totals(book).cash, low = null;
     list.forEach((x)=>{ have += x.amount; x.have = have; if(!low || have < low.have) low = x; });
     return { list, low };
+  }
+  // 月曆的一個月：days[日期] 是那天進出的錢（of 是記過的那一筆，沒有 of 的是計畫），loose 是計畫裡沒有指定日子的。
+  // 自己帳戶之間轉帳不算進出（amount 是 0）；繳卡費算出去
+  function calendar(book, today, m){
+    const days = {}, loose = [], put = (x)=> (x.day ? days[x.day] || (days[x.day] = []) : loose).push(x), isCard = (id)=> book.accounts.some((a)=> a.id === id && a.kind === "card"), here = (d)=> ym(d) === m;
+    (book.moves || []).filter((x)=> here(x.day) && ["spend", "income", "move"].includes(x.kind)).forEach((x)=>{
+      const fee = x.kind === "move" && isCard(x.to_id);
+      put({ kind: x.kind, name: x.name || (x.kind === "income" ? "收入" : x.kind === "spend" ? "花費" : fee ? "繳卡費" : "轉帳"), day: x.day, amount: x.kind === "income" ? num(x.twd) : x.kind === "spend" || fee ? -num(x.twd) : 0, of: x });
+    });
+    (book.trades || []).filter((x)=> here(x.traded_on)).forEach((x)=> put({ kind: "trade", name: (x.side === "sell" ? "賣出 " : "買進 ") + x.symbol, day: x.traded_on, amount: num(x.total) * (x.side === "sell" ? 1 : -1), of: x }));
+    (book.dividends || []).filter((x)=> here(x.paid_on)).forEach((x)=> put({ kind: "dividend", name: x.symbol + " 股息", day: x.paid_on, amount: num(x.total), of: x }));
+    if(m >= ym(today)) planned(book, today, m).concat(cardDues(book, today).filter((x)=> x.month === m)).filter((x)=> !x.day || x.day >= today).forEach(put);
+    return { days, loose };
   }
   // 對餘額時要問的：這段時間計畫裡該有、但還沒記的
   function asks(book, today){
@@ -426,6 +445,6 @@
   }
 
   const api = { ym, addMonth, monthsBetween, rate, held, cardUsed, cashValue, instPay, instAt, instLeft, instEnd, instsAt, sharesOn, splitValue, splitTotal, reach, holdings, totals, flow, extras, forecast, stockPath, bought, tradeTotal, marketOf, parseAmount, ticks,
-    daysIn, addDays, daysBetween, dayOf, lastCheck, since, gap, spentIn, share, budget, rest, project, upcoming, asks, closing, changes, setFrom, setEvent, yearly, extend, evalAmount, cnNum, parseWords, treemap };
+    daysIn, addDays, daysBetween, dayOf, lastCheck, since, gap, spentIn, share, budget, rest, project, upcoming, calendar, asks, closing, changes, setFrom, setEvent, yearly, extend, evalAmount, cnNum, parseWords, treemap };
   if(typeof module !== "undefined" && module.exports) module.exports = api; else root.MoneyCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);

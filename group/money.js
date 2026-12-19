@@ -13,7 +13,7 @@
   const { h, ico } = window.GPoll, C = window.MoneyCalc, G = window.MoneyChart;
   const $ = (id)=> document.getElementById(id), main = $("main");
   const NO_IF = { save: 0, invest: 0, spend: 0, rate: null };
-  const M = { book: null, tab: "home", form: null, hide: false, sym: null, mode: "total", range: "mid", open: {}, what: Object.assign({}, NO_IF) };
+  const M = { book: null, tab: "home", form: null, hide: false, sym: null, mode: "total", range: "mid", open: {}, cal: { m: null, day: null }, what: Object.assign({}, NO_IF) };
   let sb = null, sayTimer = 0;
   try{ M.hide = localStorage.getItem("money-hide") === "1"; }catch(e){}
 
@@ -167,7 +167,7 @@
   function homeView(){
     const b = M.book;
     if(!b.accounts.length) return { a: [card(h("p", { class: "m-say", text: "先加一個帳戶，總資產就會算出來。" }), btn("btn m-go", "新增帳戶", ()=> accountForm(null, "cash")))] };
-    return { top: homeHero(), a: [spendCard(), comingCard()], b: [whereCard(), owedCard()] };
+    return { top: homeHero(), a: [spendCard(), calCard()], b: [whereCard(), owedCard()] };
   }
 
   // 最上面：一個數字和一條線。線從以前接到一年後，拖到哪裡，數字就變成那時候的
@@ -201,17 +201,54 @@
       h("span", { class: "m-two" }, h("span", { text: start + money(g.spent.total) + "／" + money(g.full) }), over ? null : h("span", { text: "還有 " + g.days + " 天，一天 " + money(g.perDay) }))), ()=> monthPage());
   }
 
-  // 接下來一個月會進出的錢。按一下就記成已經發生
-  function comingCard(){
-    const b = M.book, { list: all, low } = C.upcoming(b, today()), unset = [!b.pay_day && "發薪日", cardAccts().some((a)=> !a.due_day) && "繳卡費的日子"].filter(Boolean);
-    const days = unset.length ? btn("m-link is-wide", "填上" + unset.join("和"), daysForm, "calendar") : null;
-    if(!all.length) return card(head("接下來"), note(days ? "填上日子以後，這裡會照日期排出快要進出的錢。" : "一個月內沒有固定要進出的錢。"), days);
+  // 月曆：每一天進出多少。以前的是記過的，今天以後的是計畫裡的；按一天，下面列出那天的每一筆
+  function calCard(){
+    const b = M.book, t0 = today(), now = nowYm(), soon = C.addDays(t0, 35), el = h("section", { class: "m-card" }), cell = (cardW() + 16) / 7;
+    const first = [b.checks[0] && b.checks[0].day, ...b.moves.map((x)=> x.day), ...b.trades.map((x)=> x.traded_on)].filter(Boolean).reduce((x, y)=> y < x ? y : x, t0).slice(0, 7), last = b.months.reduce((x, r)=> C.ym(r.month) > x ? C.ym(r.month) : x, C.addMonth(now, 1));
+    const { list: next, low } = C.upcoming(b, t0), unset = [!b.pay_day && "發薪日", cardAccts().some((a)=> !a.due_day) && "繳卡費的日子"].filter(Boolean);
+    // 格子很小：放不下的大金額用「萬」，完整的數字在下面
+    const tiny = (n)=> M.hide ? DOTS : Math.abs(n) < 1e4 || (cell >= 44 && Math.abs(n) < 1e5) ? signed(n) : (n > 0 ? "+" : "−") + fmt(Math.abs(n) / 1e4, Math.abs(n) < 1e6 ? 1 : 0) + "萬";
     const act = { pay: (x)=> quickForm({ kind: "income", amount: x.amount, name: x.name, plan: true, to_id: b.pay_to || mainBank() }), card: (x)=> quickForm({ kind: "move", amount: -x.amount, name: "繳卡費", from_id: mainBank(), to_id: x.id }), invest: ()=> tradeForm(),
       item: (x)=> quickForm({ kind: x.amount < 0 ? "spend" : "income", amount: Math.abs(x.amount), name: x.name, plan: true }), inst: (x)=> quickForm({ kind: "spend", amount: -x.amount, name: x.name, plan: true }) };
-    const near = (d)=> d === today() ? "今天" : d === C.addDays(today(), 1) ? "明天" : week(d);
-    return card(head("接下來", "按一下就記成已經發生"),
-      list(all.map((x)=> row({ text: x.kind === "card" ? x.name + "，繳款" : x.name, date: x.day ? [md(x.day), near(x.day)] : [Number(x.month.slice(5)) + " 月", ""] }, { value: signed(x.amount), cls: x.amount > 0 ? "m-up" : null }, ()=> act[x.kind](x)))),
-      low && low.have < C.totals(b).cash ? note(low.have < 0 ? "注意：" + (low.day ? md(low.day) : mName(low.month)) + "「" + low.name + "」之後，存款會不夠 " + money(-low.have) + "。" : "存款最少的時候是 " + (low.day ? md(low.day) : mName(low.month)) + "「" + low.name + "」之後，剩 " + money(low.have) + "。", "m-foot" + (low.have < 0 ? " m-down" : "")) : null, days);
+    const canDo = (x)=> x.of || (x.day ? x.day <= soon : x.month <= C.addMonth(now, 1));
+    const go = (x)=> !x.of ? act[x.kind](x) : x.kind === "trade" ? tradeForm(x.of) : x.kind === "dividend" ? dividendForm(x.of) : quickForm(x.of);
+    const line = (x)=>{
+      const o = x.of, who = o && x.kind !== "trade" && x.kind !== "dividend" ? [o.from_id, o.to_id].map(acct).filter(Boolean).map((a)=> a.name).join(" → ") : "";
+      return row({ text: !o && x.kind === "card" ? x.name + "，繳款" : x.name, sub: who || null }, { value: x.amount ? signed(x.amount) : money(Number(o.twd)), cls: x.amount > 0 ? "m-up" : null }, canDo(x) ? ()=> go(x) : null);
+    };
+    const hint = (xs)=> xs.some((x)=> !x.of && canDo(x)) ? "按一下就記成已經發生" : null;
+    const draw = (focus)=>{
+      const m = M.cal.m || now, { days, loose } = C.calendar(b, t0, m), has = Object.keys(days).sort(), day = M.cal.day && M.cal.day.startsWith(m) ? M.cal.day : has.find((d)=> days[d].some((x)=> !x.of)) || (m === now ? t0 : has[0] || null);
+      const move = (to, d, f)=>{ M.cal = { m: to, day: d || null }; draw(f); };
+      const step = (cls, label, to, ok)=>{ const x = on(h("button", { type: "button", class: "m-step " + cls, "aria-label": label }, ico("chevron")), ()=> move(to, null, "." + cls)); x.disabled = !ok; return x; };
+      const grid = h("div", { class: "m-cal-g", role: "group", "aria-label": mName(m, true) }, Array.from({ length: new Date(m + "-01T12:00:00").getDay() }, ()=> h("span")));
+      for(let i = 1; i <= C.daysIn(m); i++){
+        const d = m + "-" + pad(i), xs = days[d] || [], inn = xs.reduce((s, x)=> s + Math.max(0, x.amount), 0), out = xs.reduce((s, x)=> s + Math.min(0, x.amount), 0);
+        grid.append(on(h("button", { type: "button", "data-d": d, class: (d < t0 ? "is-past" : "") + (d === t0 ? " is-today" : ""), "aria-pressed": String(d === day), tabindex: d === (day || m + "-01") ? "0" : "-1",
+          "aria-label": [Number(m.slice(5)) + " 月 " + i + " 日" + week(d) + (d === t0 ? "，今天" : ""), inn ? "進來 " + money(inn) : "", out ? "出去 " + money(-out) : ""].filter(Boolean).join("，") },
+        h("b", { text: String(i) }), inn ? h("span", { class: "m-up", text: tiny(inn) }) : null, out ? h("span", { text: tiny(out) }) : null, !inn && !out && xs.length ? h("i") : null), ()=> move(m, d, "[aria-pressed=true]")));
+      }
+      grid.addEventListener("keydown", (e)=>{
+        const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], at = e.target.closest("[data-d]");
+        if(!n || !at) return;
+        e.preventDefault();
+        const d = C.addDays(at.dataset.d, n), to = d.slice(0, 7);
+        if(to >= first && to <= last) move(to, d, "[aria-pressed=true]");
+      });
+      const xs = day ? days[day] || [] : [], title = day ? Number(day.slice(5, 7)) + " 月 " + Number(day.slice(8)) + " 日，" + (day === t0 ? "今天" : day === C.addDays(t0, 1) ? "明天" : week(day)) : "";
+      el.replaceChildren(...[
+        h("div", { class: "m-steps" }, step("is-prev", "上一個月", C.addMonth(m, -1), m > first), h("h2", { text: mName(m, true) }), step("is-next", "下一個月", C.addMonth(m, 1), m < last)),
+        h("div", { class: "m-cal-w", "aria-hidden": "true" }, [..."日一二三四五六"].map((text)=> h("span", { text }))), grid,
+        day ? h("div", { class: "m-foot m-cal-d" }, h("div", { class: "m-h" }, h("h3", { text: title }), day <= t0 ? btn("m-link", "記一筆", ()=> quickForm({ day }), "plus") : hint(xs) ? note(hint(xs)) : null),
+          xs.length ? list(xs.map(line)) : note(day < t0 ? "這天沒有記東西。" : "這天沒有要進出的錢。")) : h("div", { class: "m-foot" }, note(loose.length ? "這個月的都還沒有指定日子。" : "這個月沒有要進出的錢。")),
+        loose.length ? h("div", { class: "m-foot m-cal-d" }, h("div", { class: "m-h" }, h("h3", { text: "這個月，沒有指定日子" }), hint(loose) && !(day > t0 && hint(xs)) ? note(hint(loose)) : null), list(loose.map(line))) : null,
+        m === now && low && low.have < C.totals(b).cash ? note(low.have < 0 ? "注意：" + (low.day ? md(low.day) : mName(low.month)) + "「" + low.name + "」之後，存款會不夠 " + money(-low.have) + "。" : "存款最少的時候是 " + (low.day ? md(low.day) : mName(low.month)) + "「" + low.name + "」之後，剩 " + money(low.have) + "。", "m-foot" + (low.have < 0 ? " m-down" : "")) : null,
+        m !== now ? btn("m-link is-wide", "回到這個月", ()=> move(null, null, "[tabindex='0']")) : null,
+        m === now && unset.length ? h("div", { class: "m-foot" }, next.length ? null : note("填上日子以後，月曆會排出快要進出的錢。"), btn("m-link is-wide", "填上" + unset.join("和"), daysForm, "calendar")) : null].filter(Boolean));
+      if(focus){ const f = el.querySelector(focus); if(f) f.focus({ preventScroll: true }); }
+    };
+    draw();
+    return el;
   }
 
   // 錢在哪裡：每一塊的大小就是金額
@@ -620,7 +657,7 @@
       return commit(sb.rpc("money_move_save", { p }), ()=>{ const k = a || z, q = k && acct(k.id); return (old ? "改好了" : (n || { spend: "花費", income: "收入", move: "轉帳" }[s.kind]) + "記好了") + (q ? "，" + q.name + (q.kind === "card" ? "還沒繳 " + money(C.cardUsed(M.book, q)) : "剩 " + money(Number(q.amount))) : ""); }, err);
     }, old ? { text: "刪除這一筆", job: ()=> sb.rpc("money_move_save", { p: { id: old.id, del: true } }), done: "刪除了，餘額也改回來了" } : null);
     if(more) ui.form.append(more);
-    // 薪水和計畫裡的收入記過以後，「接下來」就不再出現。名字改掉就不算
+    // 薪水和計畫裡的收入記過以後，月曆上就不再出現。名字改掉就不算
     s.name0 = s.name;
     [amount, got].forEach((el)=>{ el.addEventListener("input", draw); el.addEventListener("blur", draw); }); [from, to].forEach((el)=> el.addEventListener("change", draw));
     if(ask) ask.addEventListener("input", ()=>{ const r = words(ask.value); fill(r.kind ? r : { kind: "spend", amount: null, day: today(), name: "" }); });
