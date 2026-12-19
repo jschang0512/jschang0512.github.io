@@ -205,28 +205,30 @@
   function calCard(){
     const b = M.book, t0 = today(), now = nowYm(), soon = C.addDays(t0, 35), el = h("section", { class: "m-card" }), cell = (cardW() + 16) / 7;
     const first = [b.checks[0] && b.checks[0].day, ...b.moves.map((x)=> x.day), ...b.trades.map((x)=> x.traded_on)].filter(Boolean).reduce((x, y)=> y < x ? y : x, t0).slice(0, 7), last = b.months.reduce((x, r)=> C.ym(r.month) > x ? C.ym(r.month) : x, C.addMonth(now, 1));
-    const { list: next, low } = C.upcoming(b, t0), unset = [!b.pay_day && "發薪日", cardAccts().some((a)=> !a.due_day) && "繳卡費的日子"].filter(Boolean);
+    const unset = [!b.pay_day && "發薪日", cardAccts().some((a)=> !a.due_day) && "繳卡費的日子"].filter(Boolean);
     // 格子很小：放不下的大金額用「萬」，完整的數字在下面
     const tiny = (n)=> M.hide ? DOTS : Math.abs(n) < 1e4 || (cell >= 44 && Math.abs(n) < 1e5) ? signed(n) : (n > 0 ? "+" : "−") + fmt(Math.abs(n) / 1e4, Math.abs(n) < 1e6 ? 1 : 0) + "萬";
+    const left = (n)=> (n < 0 ? "−" : "") + (Math.abs(n) < 1e4 ? fmt(Math.abs(n)) : fmt(Math.abs(n) / 1e4, Math.abs(n) < 1e6 ? 1 : 0) + "萬");
     const act = { pay: (x)=> quickForm({ kind: "income", amount: x.amount, name: x.name, plan: true, to_id: b.pay_to || mainBank() }), card: (x)=> quickForm({ kind: "move", amount: -x.amount, name: "繳卡費", from_id: mainBank(), to_id: x.id }), invest: ()=> tradeForm(),
       item: (x)=> quickForm({ kind: x.amount < 0 ? "spend" : "income", amount: Math.abs(x.amount), name: x.name, plan: true }), inst: (x)=> quickForm({ kind: "spend", amount: -x.amount, name: x.name, plan: true }) };
-    const canDo = (x)=> x.of || (x.day ? x.day <= soon : x.month <= C.addMonth(now, 1));
+    const canDo = (x)=> x.of || !x.bill && (x.day ? x.day <= soon : x.month <= C.addMonth(now, 1));
     const go = (x)=> !x.of ? act[x.kind](x) : x.kind === "trade" ? tradeForm(x.of) : x.kind === "dividend" ? dividendForm(x.of) : quickForm(x.of);
     const line = (x)=>{
       const o = x.of, who = o && x.kind !== "trade" && x.kind !== "dividend" ? [o.from_id, o.to_id].map(acct).filter(Boolean).map((a)=> a.name).join(" → ") : "";
-      return row({ text: !o && x.kind === "card" ? x.name + "，繳款" : x.name, sub: who || null }, { value: x.amount ? signed(x.amount) : money(Number(o.twd)), cls: x.amount > 0 ? "m-up" : null }, canDo(x) ? ()=> go(x) : null);
+      return row({ text: !o && x.kind === "card" ? x.name + "，繳款" : x.name, sub: who || (x.bill && acct(x.bill) ? "分期，刷" + acct(x.bill).name : null) }, { value: x.amount ? signed(x.amount) : money(Number(o.twd)), cls: x.amount > 0 ? "m-up" : null }, canDo(x) ? ()=> go(x) : null);
     };
     const hint = (xs)=> xs.some((x)=> !x.of && canDo(x)) ? "按一下就記成已經發生" : null;
     const draw = (focus)=>{
       const m = M.cal.m || now, { days, loose } = C.calendar(b, t0, m), has = Object.keys(days).sort(), day = M.cal.day && M.cal.day.startsWith(m) ? M.cal.day : has.find((d)=> days[d].some((x)=> !x.of)) || (m === now ? t0 : has[0] || null);
+      const all = C.balances(b, t0, m >= now && m < soon.slice(0, 7) ? soon.slice(0, 7) : m), ahead = m === now ? Object.keys(all).filter((d)=> d > t0 && d <= soon).sort() : [], low = ahead.reduce((x, d)=> !x || all[d] < all[x] ? d : x, null), short = ahead.find((d)=> all[d] < 0), live = b.months.find((r)=> C.ym(r.month) === m);
       const move = (to, d, f)=>{ M.cal = { m: to, day: d || null }; draw(f); };
       const step = (cls, label, to, ok)=>{ const x = on(h("button", { type: "button", class: "m-step " + cls, "aria-label": label }, ico("chevron")), ()=> move(to, null, "." + cls)); x.disabled = !ok; return x; };
       const grid = h("div", { class: "m-cal-g", role: "group", "aria-label": mName(m, true) }, Array.from({ length: new Date(m + "-01T12:00:00").getDay() }, ()=> h("span")));
       for(let i = 1; i <= C.daysIn(m); i++){
         const d = m + "-" + pad(i), xs = days[d] || [], inn = xs.reduce((s, x)=> s + Math.max(0, x.amount), 0), out = xs.reduce((s, x)=> s + Math.min(0, x.amount), 0);
         grid.append(on(h("button", { type: "button", "data-d": d, class: (d < t0 ? "is-past" : "") + (d === t0 ? " is-today" : ""), "aria-pressed": String(d === day), tabindex: d === (day || m + "-01") ? "0" : "-1",
-          "aria-label": [Number(m.slice(5)) + " 月 " + i + " 日" + week(d) + (d === t0 ? "，今天" : ""), inn ? "進來 " + money(inn) : "", out ? "出去 " + money(-out) : ""].filter(Boolean).join("，") },
-        h("b", { text: String(i) }), inn ? h("span", { class: "m-up", text: tiny(inn) }) : null, out ? h("span", { text: tiny(out) }) : null, !inn && !out && xs.length ? h("i") : null), ()=> move(m, d, "[aria-pressed=true]")));
+          "aria-label": [Number(m.slice(5)) + " 月 " + i + " 日" + week(d) + (d === t0 ? "，今天" : ""), inn ? "進來 " + money(inn) : "", out ? "出去 " + money(-out) : "", all[d] == null ? "" : "餘額 " + money(all[d])].filter(Boolean).join("，") },
+        h("b", { text: String(i) }), inn ? h("span", { class: "m-up", text: tiny(inn) }) : null, out ? h("span", { text: tiny(out) }) : null, !inn && !out && xs.length ? h("i") : null, all[d] == null || M.hide ? null : h("small", { class: all[d] < 0 ? "m-down" : null, text: left(all[d]) })), ()=> move(m, d, "[aria-pressed=true]")));
       }
       grid.addEventListener("keydown", (e)=>{
         const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], at = e.target.closest("[data-d]");
@@ -240,11 +242,13 @@
         h("div", { class: "m-steps" }, step("is-prev", "上一個月", C.addMonth(m, -1), m > first), h("h2", { text: mName(m, true) }), step("is-next", "下一個月", C.addMonth(m, 1), m < last)),
         h("div", { class: "m-cal-w", "aria-hidden": "true" }, [..."日一二三四五六"].map((text)=> h("span", { text }))), grid,
         day ? h("div", { class: "m-foot m-cal-d" }, h("div", { class: "m-h" }, h("h3", { text: title }), day <= t0 ? btn("m-link", "記一筆", ()=> quickForm({ day }), "plus") : hint(xs) ? note(hint(xs)) : null),
-          xs.length ? list(xs.map(line)) : note(day < t0 ? "這天沒有記東西。" : "這天沒有要進出的錢。")) : h("div", { class: "m-foot" }, note(loose.length ? "這個月的都還沒有指定日子。" : "這個月沒有要進出的錢。")),
-        loose.length ? h("div", { class: "m-foot m-cal-d" }, h("div", { class: "m-h" }, h("h3", { text: "這個月，沒有指定日子" }), hint(loose) && !(day > t0 && hint(xs)) ? note(hint(loose)) : null), list(loose.map(line))) : null,
-        m === now && low && low.have < C.totals(b).cash ? note(low.have < 0 ? "注意：" + (low.day ? md(low.day) : mName(low.month)) + "「" + low.name + "」之後，存款會不夠 " + money(-low.have) + "。" : "存款最少的時候是 " + (low.day ? md(low.day) : mName(low.month)) + "「" + low.name + "」之後，剩 " + money(low.have) + "。", "m-foot" + (low.have < 0 ? " m-down" : "")) : null,
+          xs.length ? null : note(day < t0 ? "這天沒有記東西。" : "這天沒有要進出的錢。"),
+          list([...xs.map(line), all[day] == null ? null : row({ text: day === t0 ? "現在的餘額" : "當天餘額" }, { value: money(all[day]), cls: all[day] < 0 ? "m-down" : null }, null, "is-sum")])) : h("div", { class: "m-foot" }, note(loose.length ? "這個月的都還沒有指定日子。" : "這個月沒有要進出的錢。")),
+        loose.length ? h("div", { class: "m-foot m-cal-d" }, h("div", { class: "m-h" }, h("h3", { text: "這個月，沒有指定日子" }), note("餘額算在月底")), list(loose.map(line))) : null,
+        m < now ? null : h("div", { class: "m-foot" }, short ? note("注意：" + md(short) + " 起帳戶會不夠錢，最多差 " + money(-all[low]) + "。", "m-down") : low ? note("接下來一個月，餘額最少的一天是 " + md(low) + "，剩 " + money(all[low]) + "。") : null,
+          note("日期下面灰色的是當天餘額" + (live && Number(live.living) ? "，已經扣掉每天 " + money(Number(live.living) / C.daysIn(m)) + " 的生活費" : "") + "。卡費到繳款日才扣。")),
         m !== now ? btn("m-link is-wide", "回到這個月", ()=> move(null, null, "[tabindex='0']")) : null,
-        m === now && unset.length ? h("div", { class: "m-foot" }, next.length ? null : note("填上日子以後，月曆會排出快要進出的錢。"), btn("m-link is-wide", "填上" + unset.join("和"), daysForm, "calendar")) : null].filter(Boolean));
+        m === now && unset.length ? h("div", { class: "m-foot" }, has.some((d)=> d > t0) ? null : note("填上日子以後，月曆會排出快要進出的錢。"), btn("m-link is-wide", "填上" + unset.join("和"), daysForm, "calendar")) : null].filter(Boolean));
       if(focus){ const f = el.querySelector(focus); if(f) f.focus({ preventScroll: true }); }
     };
     draw();

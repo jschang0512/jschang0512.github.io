@@ -163,12 +163,21 @@ test("試算：少花不會超過生活費，多投資從存款移到股票，�
   const p = C.project(b, "2030-03-31"), q = C.project(b, "2030-03-31", { save: 50, invest: 10, spend: 200 });
   near(q[2].net - p[2].net, 50 + 20 - 20 - 200); near(q[2].stock, 20);
 });
-test("接下來：照日期排，沒有日期的放月底；存款最少的那一刻", () => {
+test("每天的餘額：照日期加減，生活費平均扣，沒有日期的算月底，卡費到繳款日才扣", () => {
   const b = live({ accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 1000 }, { id: "c", kind: "card", name: "卡", currency: "TWD", amount: 100, card_limit: 1000, installment_left: 0, due_day: 2 }], pay_day: 31, invest_day: 3,
-    months: [month("2030-03", 500, 0, 40, { actual: 1 }), month("2030-04", 500, 0, 40, { items: [{ n: "保險", a: -300 }] })] });
-  const u = C.upcoming(b, "2030-03-20");
-  assert.deepEqual(u.list.map((x) => [x.name, x.day, x.amount]), [["薪水", "2030-03-31", 500], ["卡", "2030-04-02", -900], ["投資", "2030-04-03", -40], ["保險", null, -300]]);
-  assert.equal(u.low.name, "保險"); near(u.low.have, 1000 + 500 - 900 - 40 - 300);
+    months: [month("2030-03", 500, 310, 40, { actual: 1 }), month("2030-04", 500, 300, 40, { items: [{ n: "保險", a: -300 }] })], worth: [{ day: "2030-03-10", cash: 1, stock: 0, bank: 700 }, { day: "2030-03-12", cash: 1, stock: 0, bank: 800 }, { day: "2030-03-20", cash: 1, stock: 0, bank: 999 }] });
+  const at = C.balances(b, "2030-03-20", "2030-04"), is = (d, v) => near(at[d], v);
+  assert.equal(at["2030-03-09"], undefined); is("2030-03-11", 700); is("2030-03-19", 800); is("2030-03-20", 1000); is("2030-03-21", 990); is("2030-03-30", 900); is("2030-03-31", 890 + 500);
+  is("2030-04-01", 1380); is("2030-04-02", 1370 - 900); is("2030-04-03", 460 - 40); is("2030-04-29", 420 - 260); is("2030-04-30", 150 + 500 - 300);
+  const old = C.balances(b, "2030-03-20", "2030-03"); near(old["2030-03-11"], 700); near(old["2030-03-19"], 800); near(old["2030-03-20"], 1000); assert.equal(old["2030-03-05"], undefined); assert.deepEqual(C.balances(b, "2030-03-20", "2030-02"), {});
+});
+test("每天的餘額：月底跟「未來」對得上；刷卡的分期和過了發薪日還沒記的薪水都算進去", () => {
+  const b = live({ accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 1000 }, { id: "c", kind: "card", name: "卡", currency: "TWD", amount: 1000 - 70 - 600, card_limit: 1000, installment_left: 0, due_day: 25 }], installments: [{ id: "i", account_id: "c", name: "手機", total: 900, periods: 3, start_month: "2030-03-01" }],
+    pay_day: 5, invest_day: null, annual_return: 0, checks: [{ id: "k", at: "2030-03-01T00:00:00Z", day: "2030-03-01", from_day: "2030-03-01", net: 0, gap: 0, as_kind: "skip" }], months: [month("2030-03", 500, 310, 40), month("2030-04", 500, 300, 40, { items: [{ n: "保險", a: -30 }] }), month("2030-05", 500, 310, 40)] });
+  assert.deepEqual(C.calendar(b, "2030-03-08", "2030-03").days["2030-03-08"].map((x) => [x.name, x.amount]), [["薪水", 500]]);
+  assert.deepEqual(C.calendar(b, "2030-03-08", "2030-04").days["2030-04-25"].map((x) => [x.name, x.amount, x.bill]), [["手機", -300, "c"]]);
+  const at = C.balances(b, "2030-03-08", "2030-05"), p = C.project(b, "2030-03-08");
+  ["2030-03-31", "2030-04-30", "2030-05-31"].forEach((d, i) => near(at[d], p[i].net));
 });
 test("月曆：以前是記過的，今天以後是計畫；轉帳不算進出，繳卡費算", () => {
   const b = live({ accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 1000 }, { id: "c", kind: "card", name: "卡", currency: "TWD", amount: 100, card_limit: 1000, installment_left: 0, due_day: 25 }], pay_day: 31, invest_day: 5,
