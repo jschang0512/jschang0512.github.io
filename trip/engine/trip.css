@@ -1321,112 +1321,6 @@ body{
     margin-right:7px;
   }
   @keyframes spin{ to{ transform:rotate(360deg); } }
-  .spin-icon{ display:inline-block; animation:spin 1.6s linear infinite; }
-  .wx-current{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin-bottom:12px;
-    padding-bottom:12px;
-    border-bottom:1px dashed var(--line);
-  }
-  .wx-current .wx-icon{ font-size:28px; display:inline-block; }
-
-  /* weather icon animations */
-  .wx-anim-sun{ animation: wxSpin 9s linear infinite; }
-  @keyframes wxSpin{ from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
-
-  .wx-anim-cloud, .wx-anim-cloud-sun{ animation: wxDrift 3.5s ease-in-out infinite; }
-  @keyframes wxDrift{
-    0%,100%{ transform:translateX(0); }
-    50%{ transform:translateX(4px); }
-  }
-
-  .wx-anim-rain{ animation: wxRainBounce 1.2s ease-in-out infinite; }
-  @keyframes wxRainBounce{
-    0%,100%{ transform:translateY(0); }
-    50%{ transform:translateY(3px); }
-  }
-
-  .wx-anim-storm{ animation: wxFlicker 1.6s ease-in-out infinite; }
-  @keyframes wxFlicker{
-    0%,100%{ opacity:1; filter:brightness(1); }
-    46%{ opacity:1; filter:brightness(1); }
-    48%{ opacity:.7; filter:brightness(1.6); }
-    50%{ opacity:1; filter:brightness(1); }
-    52%{ opacity:.8; filter:brightness(1.4); }
-    54%{ opacity:1; filter:brightness(1); }
-  }
-
-  .wx-anim-snow{ animation: wxSway 2.4s ease-in-out infinite; }
-  @keyframes wxSway{
-    0%,100%{ transform:rotate(-8deg) translateY(0); }
-    50%{ transform:rotate(8deg) translateY(2px); }
-  }
-  .wx-current .wx-temp{
-    font-family:"JetBrains Mono",monospace;
-    font-size:22px;
-    font-weight:700;
-    color:var(--ink);
-  }
-  .wx-current .wx-desc{
-    font-size:12.5px;
-    color:var(--ink-soft);
-  }
-
-  .wx-pager{
-    display:flex;
-    align-items:stretch;
-    gap:8px;
-    margin:14px 0 4px;
-  }
-  .wx-pager-btn{
-    flex:0 0 auto;
-    align-self:center;
-    background:var(--card);
-    border:1px solid var(--line);
-    color:var(--ink);
-    font-size:14px;
-    font-weight:700;
-    width:34px; height:34px;
-    display:flex; align-items:center; justify-content:center;
-    border-radius:50%;
-    cursor:pointer;
-    transition:background .15s ease, opacity .15s ease;
-  }
-  .wx-pager-btn:hover:not(:disabled){ background:var(--paper); }
-  .wx-pager-btn:disabled{ opacity:.3; cursor:default; }
-  .wx-daycols{
-    flex:1;
-    min-width:0;
-    display:flex;
-    gap:8px;
-    overflow:hidden;
-    justify-content:center;
-  }
-  .wx-daycol{
-    flex:0 0 auto;
-    width:84px;
-    text-align:center;
-    background:var(--tint);
-    border-radius:12px;
-    padding:10px 2px 8px;
-  }
-  .wx-daycol-label{ font-size:11px; color:var(--ink-soft); margin-bottom:6px; font-weight:700; }
-  .wx-p-row{
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:2px;
-    padding:7px 2px;
-    border-top:1px solid rgba(0,0,0,.06);
-  }
-  .wx-p-row:first-of-type{ border-top:none; }
-  .wx-p-name{ font-size:9.5px; color:var(--ink-soft); }
-  .wx-p-icon{ font-size:18px; display:inline-block; line-height:1.1; }
-  .wx-p-temp{ font-size:13px; font-weight:700; color:var(--ink); }
-  .wx-p-pop{ font-size:9.5px; color:var(--accent-text); }
-  .wx-p-na{ font-size:11px; color:var(--ink-soft); padding:12px 0; }
 
   /* ---------- Earthquake info ---------- */
   .quake-tsunami{
@@ -1810,8 +1704,6 @@ body{
   :root[data-theme="dark"] .sun-info,
   :root[data-theme="dark"] .chip,
   :root[data-theme="dark"] .addr-box,
-  :root[data-theme="dark"] .wx-daycol{ background:#2A2A2A; }
-  :root[data-theme="dark"] .wx-p-row{ border-top-color:rgba(255,255,255,.08); }
   :root[data-theme="dark"] .chip.price,
   :root[data-theme="dark"] .note,
   :root[data-theme="dark"] .wx-note{

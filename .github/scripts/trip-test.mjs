@@ -153,6 +153,7 @@ async function openStubbed(path, mobile, server, { signedIn = false, time = null
     if (u.pathname.endsWith('/trips')) return json(r, server.trips[(u.searchParams.get('group_id') || '').replace('eq.', '')] || []);
     return json(r, { message: 'not stubbed' }, 404);
   });
+  if (server.weather) await ctx.route(/api\.open-meteo\.com/, (r) => { server.calls.push(r.request().url()); return server.weather === 'down' ? r.abort() : json(r, server.weather); });
   if (signedIn) await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); if (!localStorage.getItem('sb_login_time')) localStorage.setItem('sb_login_time', String(Date.now())); }, [TOKEN_KEY, fakeSession(time ? +time : Date.now())]);
   if (errlog) await ctx.addInitScript(() => { window.__SB_ERRLOG_TEST = true; });
   if (time) await ctx.clock.install({ time });
@@ -224,6 +225,64 @@ await test('a member edits a day: saves, catches a clash, shows it after 完成'
     ok(!(await p.$('#cloudUpdate')), 'an update bar showed for our own save');
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
+});
+
+// sixteen days from 5 August: a storm in the afternoon on the 18th, light rain at 40% on the 19th, snow at night on the 20th, sun on the others
+const madeWeather = () => {
+  const two = (n) => String(n).padStart(2, '0'), h = { time: [], temperature_2m: [], weather_code: [], precipitation_probability: [] };
+  for (let d = 5; d < 21; d++) for (let i = 0; i < 24; i++) {
+    const storm = d === 18 && i >= 12 && i < 18, rain = d === 19 && i < 12, snow = d === 20 && i >= 18;
+    h.time.push(`2026-08-${two(d)}T${two(i)}:00`); h.temperature_2m.push(d === 20 ? -2 : 26); h.weather_code.push(storm ? 95 : rain ? 61 : snow ? 73 : 0); h.precipitation_probability.push(storm || snow ? 80 : rain ? 40 : 0);
+  }
+  return { utc_offset_seconds: 32400, current: { time: '2026-08-05T10:00', temperature_2m: 27.6, weather_code: 2, relative_humidity_2m: 70 }, hourly: h };
+};
+await test('weather: ten days drawn as skies, the same day in every city; a thin strip on the trip days the forecast reaches', async () => {
+  const server = fresh(); server.weather = madeWeather();
+  const p = await openStubbed('/trip/' + TRIPS[0] + '/schedule.html#day-0', true, server, { time: new Date('2026-08-05T09:00:00+08:00') });
+  const strip = (i) => p.evaluate((i) => { const e = document.getElementById('wxd-' + i); return { h: e.offsetHeight, text: e.innerText.replace(/\s+/g, ' ') }; }, i);
+  const go = async (hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(250); };
+  try {
+    await p.waitForSelector('#wxd-0 .wxd-row', { timeout: 15000 });
+    let st = await strip(0);
+    ok(st.h >= 60 && st.h <= 72, 'the strip is ' + st.h + 'px high');
+    ok(/下午有雷雨，帶傘/.test(st.text) && /26° \/ 26°・降雨 80%/.test(st.text), 'the strip says: ' + st.text);
+    await p.click('#wxd-0 .wxd-row');
+    ok(await p.isVisible('#wxd-more-0 .wx-big svg') && (await strip(0)).h > 200 && (await p.locator('#wxd-more-0 .wx-parts > div').count()) === 3, 'a tap does not open the large picture');
+    await p.click('#wxd-0 .wxd-row');
+    ok((await strip(0)).h === st.h, 'a second tap does not fold it again');
+    await go('#day-1'); await p.waitForSelector('#wxd-1 .wxd-row');
+    ok(/上午可能有雨，帶把折傘/.test((await strip(1)).text), 'a 40% chance reads as certain: ' + (await strip(1)).text);
+    await go('#day-2'); await p.waitForSelector('#wxd-2 .wxd-row');
+    ok(/晚上會下雪/.test((await strip(2)).text), 'snow: ' + (await strip(2)).text);
+    await go('#day-3');   // 8/21 is the 17th day
+    ok((await strip(3)).h === 0, 'a strip on a day the forecast does not reach');
+    // the weather page
+    await go('#weather'); await p.waitForFunction(() => document.querySelectorAll('#page-weather .wx-d').length === WEATHER_CITIES.length * 10, null, { timeout: 8000 });
+    const page = () => p.evaluate(() => ({ tips: [...document.querySelectorAll('.wx-tip')].map((e) => e.textContent), on: [...document.querySelectorAll('.wx-d[aria-pressed="true"]')].map((e) => e.dataset.iso), trip: [...document.querySelectorAll('.wx-city')][0].querySelectorAll('.wx-d.is-trip').length,
+      now: document.querySelector('.wx-now').textContent, legend: document.getElementById('wxLegend').textContent, wide: document.documentElement.scrollWidth - innerWidth, n: WEATHER_CITIES.length }));
+    let w = await page();
+    ok(w.on.length === w.n && w.on.every((x) => x === '2026-08-18') && w.tips.every((t) => /^8\/18（二） 下午有雷雨，帶傘/.test(t)), 'does not start on the first day of the trip: ' + JSON.stringify(w));
+    ok(w.trip === 3 && /有顏色的日期是行程的日子/.test(w.legend), 'trip days are not marked: ' + w.trip + ' ' + w.legend);
+    ok(w.now === '現在 28°・多雲・濕度 70%', 'now: ' + w.now);
+    ok(w.wide <= 0, 'the page scrolls sideways');
+    await p.click('.wx-city:last-child .wx-d[data-iso="2026-08-20"]');
+    w = await page();
+    ok(w.on.every((x) => x === '2026-08-20') && w.tips.every((t) => /晚上會下雪，路滑慢慢走；最冷 -2°，穿厚外套/.test(t)), 'the other cities stay on another day: ' + JSON.stringify(w));
+    const asked = server.calls.filter((u) => /open-meteo/.test(u));
+    ok(new Set(asked).size === asked.length, 'the same place was asked for twice');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+  // no forecast: the day page stays as it was, the weather page says so
+  const off = fresh(); off.weather = 'down';
+  const q = await openStubbed('/trip/' + TRIPS[0] + '/schedule.html#day-0', true, off, { time: new Date('2026-08-05T09:00:00+08:00') });
+  try {
+    await q.waitForFunction(() => document.getElementById('wxd-0')?.dataset.at === undefined && document.querySelector('#day-0.active'), null, { timeout: 15000 });
+    await q.waitForTimeout(400);
+    ok(await q.evaluate(() => document.getElementById('wxd-0').offsetHeight) === 0, 'an empty strip stays when there is no forecast');
+    await q.evaluate(() => { location.hash = '#weather'; });
+    await q.waitForFunction(() => document.querySelectorAll('#page-weather .wx-error').length === WEATHER_CITIES.length, null, { timeout: 8000 });
+    ok(!q.errs.length, q.errs.join('; '));
+  } finally { await q.context().close(); }
 });
 
 await test('someone outside the group cannot edit', async () => {

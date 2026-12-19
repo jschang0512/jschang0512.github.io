@@ -330,6 +330,7 @@ function buildPage(day, idx){
         ${hotelChip}
       </div>
       ${TRIP.sun ? `<div class="sun-info" id="sun-${idx}">${SB_ICON.sun} ${tl("讀取中…")}</div>` : ""}
+      <div class="wxd" id="wxd-${idx}" hidden></div>
     </div>
     ${dayStops(day).length >= 2 ? `<div class="daymap-wrap">
       <div class="daymap-label">${tl("今日移動路線")}</div>
@@ -380,31 +381,24 @@ function buildPackingPage(){
 }
 
 // ---- Weather ----
-const WMO = {
-  0:["☀️","晴朗"],1:["🌤","晴時多雲"],2:["⛅","多雲"],3:["☁️","陰天"],
-  45:["🌫","有霧"],48:["🌫","有霧（霜）"],
-  51:["🌦","毛毛雨"],53:["🌦","毛毛雨"],55:["🌧","毛毛雨（強）"],
-  61:["🌧","小雨"],63:["🌧","中雨"],65:["🌧","大雨"],
-  66:["🌧","凍雨"],67:["🌧","凍雨（強）"],
-  71:["🌨","小雪"],73:["🌨","中雪"],75:["❄️","大雪"],
-  80:["🌦","陣雨"],81:["🌧","陣雨"],82:["⛈","強陣雨"],
-  95:["⛈","雷雨"],96:["⛈","雷雨（冰雹）"],99:["⛈","雷雨（強冰雹）"]
-};
-const WX_KEY = { "☀️":"sun", "🌤":"partly", "⛅":"partly", "☁️":"cloud", "🌫":"fog", "🌦":"drizzle", "🌧":"rain", "🌨":"snow", "❄️":"snow", "⛈":"storm" };
-function wmoInfo(code){ const w = WMO[code]; return w ? [SB_ICON.wx[WX_KEY[w[0]]] || SB_ICON.wx.na, w[1]] : [SB_ICON.wx.na, "—"]; }
-function wmoAnimClass(code){
-  if(code === 0) return "wx-anim-sun";
-  if(code === 1 || code === 2) return "wx-anim-cloud-sun";
-  if(code === 3 || code === 45 || code === 48) return "wx-anim-cloud";
-  if([95,96,99,82].includes(code)) return "wx-anim-storm";
-  if([71,73,75].includes(code)) return "wx-anim-snow";
-  if(code >= 51) return "wx-anim-rain";
-  return "";
+// drawing, reading and wording live in weather.js, loaded the first time they are needed
+const WX_JS = document.currentScript && document.currentScript.src ? new URL("weather.js", document.currentScript.src).href : "../engine/weather.js";
+let wxJob = null;
+function needWx(){
+  if(window.TripWx) return Promise.resolve();
+  return wxJob = wxJob || new Promise((ok, no)=>{
+    const s = document.createElement("script");
+    s.src = WX_JS; s.onload = ()=> ok(); s.onerror = ()=>{ wxJob = null; s.remove(); no(new Error("weather.js")); };
+    document.head.appendChild(s);
+  });
 }
+const WX_REACH = 16;   // the forecast covers today and the 15 days after it
+const wxRecent = (el)=> Date.now() - Number(el.dataset.at || 0) < 18e5;   // asked within the last half hour
+const daysFromToday = (date)=>{ const t = new Date(); t.setHours(0, 0, 0, 0); return date ? Math.round((date - t) / 864e5) : NaN; };
 function buildWeatherPage(){
   const cityBlocks = WEATHER_CITIES.map(c=>`
     <div class="wx-city">
-      <div class="wx-city-head">${c.name}</div>
+      <div class="wx-city-head"><b>${c.name}</b><span class="wx-now" id="wxnow-${c.key}"></span></div>
       <div class="wx-body" id="wx-${c.key}">
         <div class="wx-loading"><span class="spinner"></span>${tl("讀取天氣資料中…")}</div>
       </div>
@@ -418,128 +412,91 @@ function buildWeatherPage(){
         <div class="dtitle">${tl("天氣預報")}</div>
       </div>
     </div>
-    <p class="wx-note">${TRIP.weatherNote}</p>
+    <p class="wx-note">${TRIP.weatherNote}<span class="wx-legend" id="wxLegend"></span></p>
     ${cityBlocks}
   </section>`;
 }
-const WX_PERIODS = [
-  { key:"morning",   label:tl("上午"), hours:[6,7,8,9,10,11] },
-  { key:"afternoon", label:tl("下午"), hours:[12,13,14,15,16,17] },
-  { key:"evening",   label:tl("晚上"), hours:[18,19,20,21,22,23] }
-];
-const wxState = {}; // { [cityKey]: { current, days: [...], idx } }
-function wxAggregatePeriod(hourly, dayIdx, hours){
-  const temps=[], pops=[], codes=[];
-  hours.forEach(h=>{
-    const idx = dayIdx*24 + h;
-    if(hourly.temperature_2m[idx] !== undefined){
-      temps.push(hourly.temperature_2m[idx]);
-      pops.push(hourly.precipitation_probability[idx]);
-      codes.push(hourly.weather_code[idx]);
-    }
-  });
-  if(!temps.length) return null;
-  const avgTemp = Math.round(temps.reduce((a,b)=>a+b,0)/temps.length);
-  const maxPop = Math.max(...pops);
-  const worstCode = Math.max(...codes); // heuristic: higher WMO code ≈ more severe weather
-  return { avgTemp, maxPop, worstCode };
+const wxState = {};   // city key → { current, fresh, days }
+let wxPicked = null;  // the day being looked at, the same one for every city
+const tripIsos = ()=> new Set(days.map((_, i)=> tripDayDate(i)).filter(Boolean).map(TripWx.isoOf));
+// ten days at a time: from today, or moved along so that the days of the trip are in view
+function wxTen(list){
+  const trip = tripIsos(), n = Math.min(10, list.length), on = list.map((d, i)=> trip.has(d.iso) ? i : -1).filter((i)=> i >= 0);
+  return !on.length || on[on.length - 1] < n ? list.slice(0, n) : list.slice(Math.min(on[0], list.length - n), Math.min(on[0], list.length - n) + n);
 }
-function wxDayColumnWidth(){ return 92; } // 84px column + 8px gap — matches .wx-daycol width in CSS
-function renderWeatherDay(key){
-  const state = wxState[key];
-  if(!state) return;
-  const el = document.getElementById("wx-"+key);
-  if(!el) return;
-
-  // how many day-columns fit at the current width — this is what makes
-  // wider screens show more days at once without any fixed breakpoint
-  const containerWidth = el.clientWidth || el.parentElement.clientWidth || 320;
-  const PAGER_BTNS_WIDTH = 34*2 + 8*2; // two 34px round buttons + their gaps, reserved space around .wx-daycols
-  const daycolsWidth = Math.max(0, containerWidth - PAGER_BTNS_WIDTH);
-  const visible = Math.max(1, Math.min(state.days.length, Math.floor(daycolsWidth / wxDayColumnWidth())));
-  if(state.idx > state.days.length - visible) state.idx = Math.max(0, state.days.length - visible);
-
-  const slice = state.days.slice(state.idx, state.idx + visible);
-  const dayCols = slice.map(day=>{
-    const periods = WX_PERIODS.map(p=>{
-      const agg = day.periods[p.key];
-      if(!agg) return `<div class="wx-p-row"><span class="wx-p-name">${p.label}</span><span class="wx-p-na">－</span></div>`;
-      const [icon] = wmoInfo(agg.worstCode);
-      const animClass = wmoAnimClass(agg.worstCode);
-      return `<div class="wx-p-row">
-        <span class="wx-p-name">${p.label}</span>
-        <span class="wx-p-icon ${animClass}">${icon}</span>
-        <span class="wx-p-temp">${agg.avgTemp}°</span>
-        <span class="wx-p-pop mono">${agg.maxPop}%</span>
-      </div>`;
-    }).join("");
-    return `<div class="wx-daycol">
-      <div class="wx-daycol-label mono">${day.label}</div>
-      ${periods}
-    </div>`;
-  }).join("");
-
-  el.innerHTML = `
-    <div class="wx-current">
-      <span class="wx-icon ${wmoAnimClass(state.current.weather_code)}">${wmoInfo(state.current.weather_code)[0]}</span>
-      <span class="wx-temp">${Math.round(state.current.temperature_2m)}°C</span>
-      <span class="wx-desc">${wmoInfo(state.current.weather_code)[1]}・${tl("濕度")}${state.current.relative_humidity_2m}%</span>
-    </div>
-    <div class="wx-pager">
-      <button type="button" class="wx-pager-btn" data-dir="prev" ${state.idx<=0?"disabled":""}>◀</button>
-      <div class="wx-daycols">${dayCols}</div>
-      <button type="button" class="wx-pager-btn" data-dir="next" ${state.idx+visible>=state.days.length?"disabled":""}>▶</button>
-    </div>
-  `;
-
-  el.querySelectorAll(".wx-pager-btn").forEach(btn=>{
-    btn.addEventListener("click", ()=>{
-      const dir = btn.dataset.dir;
-      if(dir === "next") state.idx = Math.min(state.days.length - visible, state.idx + visible);
-      else state.idx = Math.max(0, state.idx - visible);
-      renderWeatherDay(key);
-    });
-  });
+function drawWxDay(key){
+  const el = document.getElementById("wx-" + key), state = wxState[key], d = state && (state.days.find((x)=> x.iso === wxPicked) || state.days[0]);
+  if(!el || !d) return;
+  el.querySelector(".wx-day").innerHTML = `${TripWx.big(d)}<p class="wx-tip"><b>${TripWx.dateName(d.date)}</b> ${TripWx.join(TripWx.advice(d))}</p>`;
+  el.querySelectorAll(".wx-d").forEach((b)=> b.setAttribute("aria-pressed", String(b.dataset.iso === d.iso)));
+  TripWx.watch(el);
 }
-window.addEventListener("resize", (()=>{
-  let t = null;
-  return ()=>{
-    clearTimeout(t);
-    t = setTimeout(()=>{
-      Object.keys(wxState).forEach(key=>{
-        if(document.getElementById("wx-"+key)) renderWeatherDay(key);
-      });
-    }, 200);
-  };
-})());
+function drawWxCity(key){
+  const el = document.getElementById("wx-" + key), state = wxState[key], ten = wxTen(state.days), trip = tripIsos(), now = state.current;
+  if(!ten.some((d)=> d.iso === wxPicked)) wxPicked = (trip.has(ten[0].iso) ? ten[0] : ten.find((d)=> trip.has(d.iso)) || ten[0]).iso;
+  el.innerHTML = `<div class="wx-day"></div><div class="wx-days" role="group" aria-label="${tl("選一天")}">${ten.map((d, i)=>{
+    const label = !i || d.date.getDate() === 1 ? `${d.date.getMonth() + 1}/${d.date.getDate()}` : d.date.getDate();
+    return `<button type="button" class="wx-d${trip.has(d.iso) ? " is-trip" : ""}" data-iso="${d.iso}" aria-pressed="false" aria-label="${TripWx.dateName(d.date)} ${TripWx.name(d.code)} ${tl("最高 {0}°，最低 {1}°", d.hi, d.lo)}"><span class="wx-dn">${label}</span><span class="wx-pane">${TripWx.pane(d)}</span><b>${d.hi}°</b><span class="wx-lo">${d.lo}°</span></button>`;
+  }).join("")}</div>`;
+  if(now) document.getElementById("wxnow-" + key).textContent = [state.fresh ? tl("現在 {0}°", Math.round(now.temperature_2m)) : tl("{0} 時 {1}°", Number(now.time.slice(11, 13)), Math.round(now.temperature_2m)), TripWx.name(now.weather_code), tl("濕度 {0}%", now.relative_humidity_2m)].join(TRIP_LANG === "en" ? " · " : "・");
+  drawWxDay(key);
+}
+// a tap on a day shows that day in every city, and the row stays where the finger is
+function pickWxDay(b){
+  const y = b.getBoundingClientRect().top;
+  wxPicked = b.dataset.iso;
+  Object.keys(wxState).forEach(drawWxDay);
+  const moved = b.getBoundingClientRect().top - y;
+  if(Math.abs(moved) > 1) window.scrollBy(0, moved);
+}
+function wxLegend(){
+  const el = document.getElementById("wxLegend"); if(!el) return;
+  const at = days.map((_, i)=> daysFromToday(tripDayDate(i))), pick = tl("點一天就看那天。"), first = tripDayDate(0);
+  if(at.some((n)=> n >= 0 && n < WX_REACH)) el.innerHTML = `<b>${tl("有顏色的日期")}</b>${tl("是行程的日子。")}${pick}`;
+  else if(at[0] >= WX_REACH){ first.setDate(first.getDate() - WX_REACH + 1); el.textContent = tl("{0} 起看得到行程第一天的天氣。", `${first.getMonth() + 1}/${first.getDate()}`) + pick; }
+  else el.textContent = pick;
+}
 async function loadWeather(){
-  for(const c of WEATHER_CITIES){
-    const el = document.getElementById("wx-"+c.key);
-    if(!el || el.dataset.loaded) continue;
-    try{
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,weather_code,relative_humidity_2m&hourly=temperature_2m,weather_code,precipitation_probability&timezone=Asia%2FTokyo&forecast_days=10`;
-      const res = await fetch(url);
-      if(!res.ok) throw new Error("fetch failed");
-      const data = await res.json();
-      el.dataset.loaded = "1";
+  wxLegend();
+  const fail = (el)=>{ el.innerHTML = `<div class="wx-error">${tl("天氣資料載入失敗，請確認網路連線後重新整理頁面。")}</div>`; };
+  await Promise.all(WEATHER_CITIES.map(async (c)=>{
+    const el = document.getElementById("wx-" + c.key);
+    if(!el || wxRecent(el)) return;
+    el.dataset.at = Date.now();
+    try{ await needWx(); wxState[c.key] = await TripWx.load(c.lat, c.lng); drawWxCity(c.key); }
+    catch(err){ delete el.dataset.at; if(!wxState[c.key]) fail(el); }
+  }));
+}
 
-      const hourly = data.hourly;
-      const dayCount = Math.floor(hourly.time.length / 24);
-      const days = [];
-      for(let d=0; d<dayCount; d++){
-        const dateObj = new Date(hourly.time[d*24]);
-        const label = (dateObj.getMonth()+1)+"/"+dateObj.getDate();
-        const periods = {};
-        WX_PERIODS.forEach(p=>{ periods[p.key] = wxAggregatePeriod(hourly, d, p.hours); });
-        days.push({ label, periods });
-      }
-
-      wxState[c.key] = { current: data.current, days, idx: 0 };
-      renderWeatherDay(c.key);
-    }catch(err){
-      el.innerHTML = `<div class="wx-error">${tl("天氣資料載入失敗，請確認網路連線後重新整理頁面。")}</div>`;
-    }
-  }
+/* ---------- the weather of one day, as a thin strip under its heading ----------
+   Only when the forecast already reaches that day. Asked for where the day is spent: the stop in the middle of
+   the others (so an airport at either end does not count), or the trip's weather city when one is close by. */
+const kmApart = (a, b)=> Math.hypot((a.lat - b.lat) * 111, (a.lng - b.lng) * 111 * Math.cos(a.lat * Math.PI / 180));
+function dayWxPlace(idx){
+  const stops = dayStops(days[idx]), cities = WEATHER_CITIES.filter((c)=> Number.isFinite(c.lat) && Number.isFinite(c.lng));
+  if(!stops.length) return cities.length === 1 ? cities[0] : null;
+  let best = null, least = Infinity;
+  stops.forEach((s)=>{ const far = stops.reduce((n, o)=> n + kmApart(s, o), 0); if(far < least || (far === least && idx === 0)){ least = far; best = s; } });
+  const near = cities.slice().sort((a, b)=> kmApart(a, best) - kmApart(b, best))[0];
+  return near && kmApart(near, best) <= 25 ? near : best;
+}
+async function loadDayWeather(idx){
+  const box = document.getElementById("wxd-" + idx), date = tripDayDate(idx), n = daysFromToday(date);
+  if(!box || wxRecent(box) || !(n >= 0 && n < WX_REACH)) return;
+  const at = dayWxPlace(idx); if(!at) return;
+  box.dataset.at = Date.now(); box.hidden = false;   // keeps its height while loading, so the page does not jump
+  let d = null;
+  try{ await needWx(); const iso = TripWx.isoOf(date); d = (await TripWx.load(at.lat, at.lng)).days.find((x)=> x.iso === iso); }catch(err){}
+  if(!d){ delete box.dataset.at; box.hidden = !box.firstElementChild; return; }
+  const [first, ...more] = TripWx.advice(d);
+  box.innerHTML = `<button type="button" class="wxd-row" aria-expanded="false" aria-controls="wxd-more-${idx}"><span class="wxd-pic">${TripWx.scene(d, true)}</span><span class="wxd-tx"><b>${first}</b><span>${d.hi}° / ${d.lo}°${d.pop == null ? "" : (TRIP_LANG === "en" ? " · " : "・") + tl("降雨 {0}%", d.pop)}</span></span><span class="wxd-arr" aria-hidden="true"></span></button>
+    <div class="wxd-more" id="wxd-more-${idx}" hidden>${TripWx.big(d)}${more.length ? `<p class="wxd-say">${TripWx.join(more)}</p>` : ""}<p>${tl("{0}的預報", at.name)}</p></div>`;
+  TripWx.watch(box);
+}
+function openWxStrip(b){
+  const open = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", String(open));
+  b.nextElementSibling.hidden = !open;
 }
 function buildNav(){
   const dayTabs = days.map((d,i)=>`
@@ -605,7 +562,7 @@ function refreshMenuStatus(){
     bar.firstChild.style.width = Math.round(done / boxes.length * 100) + "%";
   }
   const c0 = typeof WEATHER_CITIES !== "undefined" ? WEATHER_CITIES[0] : null, w = c0 && wxState[c0.key];
-  set("weather", w && w.current ? `${c0.name.split(/[／\/]/)[0]} ${Math.round(w.current.temperature_2m)}°・${wmoInfo(w.current.weather_code)[1]}` : (typeof WEATHER_CITIES !== "undefined" ? `${WEATHER_CITIES.length} 個城市` : ""));
+  set("weather", w && w.current ? `${c0.name.split(/[／\/]/)[0]} ${Math.round(w.current.temperature_2m)}°・${TripWx.name(w.current.weather_code)}` : (typeof WEATHER_CITIES !== "undefined" ? `${WEATHER_CITIES.length} 個城市` : ""));
   set("food", TRIP.food ? tl("{0}美食・伴手禮", TRIP.food.city || "") : "");
   set("driving", tl("取還車・注意事項"));
   set("quake", tl("最近的地震"));
@@ -1056,6 +1013,8 @@ main.addEventListener("click", (e)=>{
 });
 const toggleCard = (card)=>{ const open = card.classList.toggle("open"); card.setAttribute("aria-expanded", String(open)); };
 main.addEventListener("click", (e)=>{
+  const wx = e.target.closest(".wx-d, .wxd-row");
+  if(wx){ wx.classList.contains("wx-d") ? pickWxDay(wx) : openWxStrip(wx); return; }
   const go = e.target.closest("[data-goto]");
   if(go){ activatePage(go.dataset.goto); return; }
   const drv = e.target.closest(".show-driver");
@@ -1522,7 +1481,7 @@ function activatePage(page, {jump=true, dir=null}={}){
 
   if(page==="weather") loadWeather();
   else if(page==="quake") loadQuakes();
-  else if(!isExtra){ buildDayMap(Number(page)); if(TRIP.sun) loadSunTimes(Number(page)); }
+  else if(!isExtra){ buildDayMap(Number(page)); if(TRIP.sun) loadSunTimes(Number(page)); loadDayWeather(Number(page)); }
 
   if(jump){
     // land on the page's own heading, just under the fixed menu and the date bar
@@ -1794,7 +1753,7 @@ window.TRIP_REFRESH = function(){
     page.querySelectorAll(".row, .reveal").forEach((el)=> el.classList.add("revealed"));
     page.querySelectorAll(".move").forEach((mv)=>{ if(opened.includes(mv.querySelector(".ms-title")?.textContent)){ mv.dataset.touched = "1"; setMoveOpen(mv, true); } });
     if(idx === t) markNext(idx);
-    if(page.classList.contains("active")){ buildDayMap(idx); if(TRIP.sun) loadSunTimes(idx); }
+    if(page.classList.contains("active")){ buildDayMap(idx); if(TRIP.sun) loadSunTimes(idx); loadDayWeather(idx); }
     page.classList.add("just-updated");
     setTimeout(()=> page.classList.remove("just-updated"), 1600);
     changed++;
