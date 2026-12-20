@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1069",
+    date: "2026-12-20",
+    "zh-Hant": ["節日裝飾從前兩天就開始，到後一天才收起來；新年和春節的日子不變", "標題下面的倒數只留跨年，其他節日直接是問候"],
+    ja: ["季節の飾りは2日前から始まり、翌日まで続きます。お正月と旧正月の期間は変わりません", "タイトルの下のカウントダウンは年越しだけになり、ほかの日はあいさつが出ます"],
+    en: ["Holiday decorations now start two days early and stay up one day after. New Year and Lunar New Year keep their own dates", "Only New Year counts down under the title. Other holidays simply show their greeting"]
+  },
+  {
     version: "1063",
     date: "2026-12-19",
     "zh-Hant": ["跨年換新裝：標題下面的標籤會倒數到午夜，然後換成新的年份；點年份可以再看一次換年"],

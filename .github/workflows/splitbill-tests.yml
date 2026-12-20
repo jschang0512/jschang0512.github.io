@@ -59,3 +59,5 @@ jobs:
         run: node splitbill/tests/saved-data-test.mjs
       - name: Money page calculations
         run: node splitbill/tests/money-calc-test.mjs
+      - name: Holiday dates
+        run: node splitbill/tests/holiday-test.mjs

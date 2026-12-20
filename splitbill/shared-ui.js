@@ -2598,7 +2598,7 @@ function sbPieAccessory(mood, opts){
   const outfit = opts.outfit != null ? opts.outfit : sbPaiOutfit();
   return outfit && outfit !== "none" ? sbPieOutfitSVG(outfit, mood) : "";
 }
-// 節日當天派派頭上的小配件（跟著 holiday.js 掛在 <html> 的 data-holiday）
+// 節日期間派派頭上的小配件（跟著 holiday.js 掛在 <html> 的 data-holiday）
 function sbPieHolidaySVG(){
   const id = document.documentElement.getAttribute("data-holiday");
   const g = body => '<g class="sb-pie-acc" aria-hidden="true">' + body + '</g>';

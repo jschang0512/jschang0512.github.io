@@ -304,7 +304,7 @@
       if(n && once("month-" + ym)) list.push({ key: "month-" + ym, mood: "smile", text: t("pai.lastMonth", { month: lm.getMonth() + 1, amount: sbNagMoney(Math.round(total), "TWD"), n }) });
     }
     // 6. 節日當天
-    const hol = document.documentElement.getAttribute("data-holiday");
+    const hol = window.splitbillHolidayToday ? window.splitbillHolidayToday() : null;
     if(hol && has("pai.holiday." + hol) && once("hol-" + hol + "-" + T)) list.push({ key: "hol-" + hol + "-" + T, mood: "sweet", text: t("pai.holiday." + hol) });
     // 6.5 天氣：下雨、很熱、很冷，一天講一次
     const wx = typeof sbPaiWeatherKind === "function" ? sbPaiWeatherKind() : "";

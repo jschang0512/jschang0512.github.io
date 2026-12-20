@@ -648,6 +648,19 @@ await test('holiday: the same picture-book header on the group pages and Splitbi
   } finally { await p.context().close(); }
 });
 
+await test('holiday: dressed from two days before until the day after, with the greeting and no countdown', async () => {
+  const people = [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }], start = () => { const s = fresh(); s.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }]; s.active = 'g1'; s.people = { g1: people }; return s; };
+  await Promise.all([[[2026, 11, 21], null, null, null], [[2026, 11, 22], '聖誕快樂', 'christmas', null], [[2026, 11, 26], '聖誕快樂', 'christmas', null], [[2027, 8, 14], '中秋節快樂', 'midautumn', null], [[2027, 8, 15], '中秋節快樂', 'midautumn', 'midautumn']].map(async ([d, text, dressed, today], i) => {
+    const p = await openStubbed(i % 2 || d[0] > 2026 ? '/group/members.html' : '/splitbill/summary.html', true, start(), { signedIn: true, time: new Date(...d, 12) });   // Splitbill asks for a new sign-in months later, so 2027 uses the group page
+    try {
+      if (dressed) await p.waitForSelector('.sb-scene', { state: 'attached', timeout: 15000 }); else { await p.waitForSelector('.title-row', { state: 'attached', timeout: 15000 }); await p.waitForTimeout(800); }
+      const st = await p.evaluate(() => ({ text: document.querySelector('.sb-holiday-greet')?.textContent ?? null, dressed: document.documentElement.getAttribute('data-holiday'), today: window.splitbillHolidayToday(), scene: !!document.querySelector('.sb-scene') }));
+      ok(st.text === text && st.dressed === dressed && st.today === today && st.scene === !!dressed, d.join('/') + ' ' + JSON.stringify(st)); ok(!p.errs.length, p.errs.join('; '));
+      if (process.env.SHOT_DIR) { await p.waitForTimeout(1200); await p.screenshot({ path: process.env.SHOT_DIR + '/hol-' + i + '.png', clip: { x: 0, y: 0, width: 375, height: 420 } }); }
+    } finally { await p.context().close(); }
+  }));
+});
+
 await test('New Year: a countdown under the title, at midnight Taipei 101 turns the year and the label shows it, once, and again on a tap', async () => {
   const people = [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }], start = () => { const s = fresh(); s.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }]; s.active = 'g1'; s.people = { g1: people }; return s; };
   const look = (p) => p.evaluate(() => { const seen = (q) => { const e = document.querySelector(q); return !!e && Number(getComputedStyle(e).opacity) > .5; }, chip = document.querySelector('.sb-holiday-greet'), c = document.querySelector('.sb-scene-c').getBoundingClientRect(), h = document.querySelector('.app-header').getBoundingClientRect();
@@ -666,7 +679,7 @@ await test('New Year: a countdown under the title, at midnight Taipei 101 turns 
     ok(!p.errs.length, p.errs.join('; '));
   } finally { await p.context().close(); }
   // the days before count to 1 January, the last day counts the hours
-  for (const [time, text] of [[new Date(2026, 11, 26, 12), /^新年倒數 6 天$/], [new Date(2026, 11, 30, 12), /^新年倒數 2 天$/], [new Date(2026, 11, 31, 20, 47, 10), /^新年倒數 3:1[12]:\d\d$/]]) {
+  for (const [time, text] of [[new Date(2026, 11, 27, 12), /^新年倒數 5 天$/], [new Date(2026, 11, 30, 12), /^新年倒數 2 天$/], [new Date(2026, 11, 31, 20, 47, 10), /^新年倒數 3:1[12]:\d\d$/]]) {
     const q = await openStubbed('/group/members.html', true, start(), { signedIn: true, time });
     try { await q.waitForSelector('.sb-holiday-greet', { state: 'attached', timeout: 15000 }); const t = await q.textContent('.sb-holiday-greet'); ok(text.test(t), time.toDateString() + ': ' + t); } finally { await q.context().close(); }
   }

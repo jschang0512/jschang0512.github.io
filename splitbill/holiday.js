@@ -1,15 +1,17 @@
-// 節日主題：節日當天在 <html> 掛上 data-holiday，配色由 shared.css 底部的 token
-// 覆寫，並載入頁首場景（holiday-scene.js）。節日前五天只在標題旁放倒數小標，
-// 當天才完整呈現。放在 <head> 同步載入，第一次繪製就是節日配色，不會閃一下紫色。
+// 節日主題：節日期間在 <html> 掛上 data-holiday，配色由 shared.css 底部的 token
+// 覆寫，並載入頁首場景（holiday-scene.js）。節日前兩天就換上裝飾，
+// 到後一天才收起來（新年和春節照自己的日子，不多加）。只有新年會倒數，從前五天開始。放在 <head> 同步載入，第一次繪製就是節日配色，不會閃一下紫色。
 //
 // 開關存在 splitbill-holiday-off（設定頁「節日裝飾」）。網址加 ?holiday=christmas
-// 可以預覽當天的樣子、?holiday=christmas-soon 預覽倒數、?holiday=newyear-eve 預覽
+// 可以預覽當天的樣子、?holiday=newyear-soon 預覽新年的倒數、?holiday=newyear-eve 預覽
 // 跨年那一刻（每次打開都從午夜前 15 秒開始）（留在這個分頁的
 // sessionStorage），?holiday=off 取消預覽。
 (function holidayTheme(){
   const OFF_KEY = "splitbill-holiday-off";
   const PREVIEW_KEY = "splitbill-holiday-preview";
   const SOON_DAYS = 5;
+  const BEFORE = 2;   // 前幾天就換上裝飾，後一天才收
+  const LONGER = ["lantern","valentine","dragonboat","qixi","midautumn","halloween","christmas"];
 
   // 農曆節日用對照表：瀏覽器的 Intl 農曆在新月貼近午夜時會差一天
   // （例如 2027 春節），這幾個日期不能算錯。2035 之後要再補。
@@ -44,13 +46,18 @@
     return null;
   }
 
-  // 回傳 { id, days }：days 是 0 代表正在節日中，1～5 是還有幾天
+  // 回傳 { id, days, on, past }：days 是還有幾天（節日當天和後一天是 0），
+  // on 是要不要換上裝飾，past 是節日剛過的那一天。下一個節日快到了就先讓給它
   function holidayState(date){
-    for(let days = 0; days <= SOON_DAYS; days++){
-      const id = holidayOn(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
-      if(id) return { id, days };
+    const on = n => holidayOn(new Date(date.getFullYear(), date.getMonth(), date.getDate() + n));
+    let next = null;
+    for(let days = 0; days <= SOON_DAYS && !next; days++){
+      const id = on(days);
+      if(id) next = { id, days, on: days === 0 || (days <= BEFORE && LONGER.includes(id)) };
     }
-    return null;
+    if(next && next.on) return next;
+    const id = on(-1);
+    return LONGER.includes(id) ? { id, days: 0, on: true, past: true } : next;
   }
 
   const KNOWN = ["newyear","lunar","lantern","valentine","dragonboat","qixi","midautumn","halloween","christmas"];
@@ -61,7 +68,7 @@
       else if(q && (q === "newyear-eve" || KNOWN.includes(q.replace(/-soon$/, "")))) sessionStorage.setItem(PREVIEW_KEY, q);
       const saved = sessionStorage.getItem(PREVIEW_KEY);
       if(!saved) return null;
-      return { id: saved.replace(/-(soon|eve)$/, ""), days: saved.endsWith("-soon") ? 3 : 0, preview: true, eve: saved.endsWith("-eve") };
+      return { id: saved.replace(/-(soon|eve)$/, ""), days: saved.endsWith("-soon") ? 3 : 0, on: !saved.endsWith("-soon"), preview: true, eve: saved.endsWith("-eve") };
     }catch(e){ return null; }
   }
   function isOff(){
@@ -71,7 +78,7 @@
   let state = null;
   function apply(){
     state = previewState() || (isOff() ? null : holidayState(new Date()));
-    if(state && state.days === 0) document.documentElement.setAttribute("data-holiday", state.id);
+    if(state && state.on) document.documentElement.setAttribute("data-holiday", state.id);
     else document.documentElement.removeAttribute("data-holiday");
   }
 
@@ -86,6 +93,8 @@
   window.splitbillSyncHolidayChip = () => syncChip();
 
   window.splitbillHolidayState = holidayState;
+  // 今天真的是節日才有（派派的問候用），前兩天和後一天是 null
+  window.splitbillHolidayToday = () => state && state.on && state.days === 0 && !state.past ? state.id : null;
   window.splitbillHolidayEnabled = () => !isOff();
   window.splitbillSetHolidayEnabled = (on) => {
     try{
@@ -112,7 +121,7 @@
   const GLYPH_COLORS = { newyear:"#B8891F", lunar:"#C0272D", lantern:"#C2540A", valentine:"#D94C86", dragonboat:"#2F7D5B", qixi:"#6B4FBF", midautumn:"#C9962E", halloween:"#E06A12", christmas:"#1F7A4D" };
   const glyphSVG = (h, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${GLYPHS[h]}</svg>`;
 
-  // 大標下方的小標：倒數期間是倒數，節日當天是問候語，每一頁都一樣
+  // 大標下方的小標：換上裝飾的那幾天是問候語，每一頁都一樣；只有新年在那之前會倒數
   let chipTimer = 0;
   // 距離午夜還有多久：3:12:45，最後一小時是 12:45
   function clockText(ms){
@@ -124,14 +133,12 @@
     document.querySelectorAll(".sb-holiday-line").forEach(el => el.remove());
     // 群組首頁的登入畫面也有 .title-row，先找主畫面頁首裡的那個
     const row = document.querySelector(".app-header.g-head > .title-row, .app-header:has(> .header-utility-row) > .title-row") || document.querySelector(".title-row");
-    if(!state || !row || typeof window.t !== "function") return;
-    const name = window.t("holiday.name." + state.id), ny = state.id === "newyear" && state.days === 0 ? newYear() : null;
+    if(!state || !(state.on || state.id === "newyear") || !row || typeof window.t !== "function") return;
+    const name = window.t("holiday.name.newyear"), ny = state.id === "newyear" && state.days === 0 ? newYear() : null;
     const clock = () => window.t("holiday.clock", { name, t: clockText(ny.midnight - Date.now()) });
     const text = ny && ny.eve ? clock()
-      : state.days === 0 ? window.t("holiday." + state.id, ny && { y: ny.to })
-      : state.id === "newyear" ? window.t("holiday.countdown", { name, n: state.days + 1 })   // 節日從 12/31 算起，倒數要數到 1/1
-      : state.days === 1 ? window.t("holiday.tomorrow", { name })
-      : window.t("holiday.countdown", { name, n: state.days });
+      : state.on ? window.t("holiday." + state.id, ny && { y: ny.to })
+      : window.t("holiday.countdown", { name, n: state.days + 1 });   // 新年從 12/31 算起，倒數要數到 1/1
     // 元旦的小標點一下，換年的動畫就再放一次
     const again = ny && !ny.eve, el = document.createElement(again ? "button" : "span");
     el.className = "sb-holiday-greet";
@@ -159,7 +166,7 @@
     }
   }
 
-  // 節日期間的常見花費：新增支出時點一下就帶入名稱和類別，倒數期間也有，
+  // 節日期間的常見花費：新增支出時點一下就帶入名稱和類別，前五天就有，
   // 因為多半是節日前就開始採買。
   const SPENDS = {
     newyear: [["countdownDinner","food"],["countdownEvent","ticket"]],
@@ -204,9 +211,9 @@
     });
   }
 
-  // 場景插畫只有節日當天才需要，平常不下載
+  // 場景插畫只有換上裝飾的那幾天才需要，平常不下載
   function syncScene(){
-    const h = state && state.days === 0 ? state.id : null;
+    const h = state && state.on ? state.id : null;
     if(window.splitbillMountHolidayScene){ window.splitbillMountHolidayScene(h); return; }
     if(!h || document.body.classList.contains("rc-page")) return;
     const s = document.createElement("script");
@@ -220,7 +227,7 @@
     syncSpends();
     syncScene();
     const meta = document.querySelector('meta[name="theme-color"]');
-    if(meta && document.body && state && state.days === 0){
+    if(meta && document.body && state && state.on){
       const bg = getComputedStyle(document.body).backgroundColor;
       if(bg) meta.setAttribute("content", bg);
     }
