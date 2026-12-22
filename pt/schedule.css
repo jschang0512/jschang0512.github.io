@@ -32,3 +32,11 @@
   .grid{ gap: 4px; padding: 0 8px; } .grid > li{ min-height: 100px; padding: 5px 3px; border-radius: 11px; } .pick{ font-size: var(--f1); border-radius: 8px; } .pick.ks{ font-size: 12px; letter-spacing: -.03em; } .day-h small{ font-size: 11px; }
 }
 @media (max-width: 370px){ .mon h2{ min-width: 5.6em; font-size: 17px; } .step{ width: 34px; } .wish .head-t{ gap: 4px; } .wish .head-t .btn{ padding-inline: 11px; font-size: var(--f2); } .grid{ gap: 3px; padding: 0 6px; } .grid > li{ padding: 5px 1px; } .pick{ font-size: 11px; } .pick.ks{ font-size: 10.500px; } }
+
+/* 手機匯出：秀出圖片，下載、分享或長按儲存 */
+.shot{ width: min(560px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 14px; border: 0; border-radius: var(--r3); background: var(--paper); color: var(--ink); box-shadow: var(--lift); }
+.shot::backdrop{ background: oklch(15% .012 262 / .6); }
+.shot img{ display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 190px); margin: 0 auto; border: 1px solid var(--rule); border-radius: var(--r1); -webkit-touch-callout: default; }
+.shot p{ margin: 12px 4px; color: var(--soft); font-size: var(--f2); text-wrap: pretty; }
+.shot-b{ display: flex; gap: 8px; }
+.shot-b .btn{ flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-inline: 14px; text-decoration: none; }

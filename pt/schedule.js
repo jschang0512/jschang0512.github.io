@@ -89,12 +89,24 @@
     if(!S.name){ box.name.setAttribute("aria-invalid", "true"); box.name.focus(); say("還沒填姓名。", true); return; }
     if(!used()){ say(title(S.ym) + "還沒選班。", true); return; }
     const m = title(S.ym), file = m.replace(/ /g, "") + "_" + S.name.replace(/[\\/:*?"<>|]/g, "") + ".png";
-    const blob = await new Promise((done)=> picture(S.ym, [...S.picks].sort(), S.name, S.notes).toBlob(done, "image/png")); if(!blob){ say("沒有做出圖片，再試一次。", true); return; }
-    // 手機：叫出分享選單，可以存進相簿或直接傳出去；電腦：下載
-    const f = new File([blob], file, { type: "image/png" });
-    if(matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [f] })) try{ await navigator.share({ files: [f] }); return; }catch(e){ if(e.name === "AbortError") return; }
-    const url = URL.createObjectURL(blob), a = h("a", { href: url, download: file }); document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000);
+    const cv = picture(S.ym, [...S.picks].sort(), S.name, S.notes), blob = await new Promise((done)=> cv.toBlob(done, "image/png")); if(!blob){ say("沒有做出圖片，再試一次。", true); return; }
+    // 手機：先秀出圖片，讓人選怎麼存；電腦：直接下載
+    const url = URL.createObjectURL(blob);
+    if(matchMedia("(pointer: coarse)").matches){ show(m, cv.toDataURL("image/png"), url, new File([blob], file, { type: "image/png" })); return; }
+    const a = h("a", { href: url, download: file }); document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000);
     say("已下載 " + m + "的圖片。");
+  }
+
+  // 手機三種存法：下載、分享、長按。不能只靠分享：Android 的分享選單常常沒有「儲存圖片」；LINE 這類 App 內建的瀏覽器不能下載，只能長按（所以圖片用 data:，不用 blob:）
+  const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
+  function show(m, src, url, f){
+    const hint = h("p", { role: "status", text: IN_APP ? "這個 App 裡不能下載，請長按圖片儲存。不行的話，改用手機的瀏覽器打開這一頁再選一次。" : "也可以長按圖片，直接存進相簿。" });
+    const can = navigator.share && navigator.canShare && navigator.canShare({ files: [f] });
+    const share = async ()=>{ try{ await navigator.share({ files: [f] }); }catch(e){ if(e.name !== "AbortError") hint.textContent = "這裡不能分享，請" + (IN_APP ? "" : "按「下載圖片」或") + "長按圖片儲存。"; } };
+    const dlg = h("dialog", { class: "shot", "aria-label": m + "的圖片", onclick: (e)=>{ if(e.target === dlg) dlg.close(); }, onclose: ()=>{ dlg.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000); } },
+      h("img", { src, alt: m + " " + S.name + "選的班" }), hint,
+      h("div", { class: "shot-b" }, IN_APP ? null : h("a", { class: "btn", href: url, download: f.name, text: "下載圖片", onclick: ()=>{ hint.textContent = "已開始下載。找不到的話，長按圖片儲存。"; } }), can ? btn("分享", share, "btn line") : null, btn("關閉", ()=> dlg.close(), "btn line")));
+    document.body.append(dlg); dlg.showModal();
   }
 
   /* ---------- 開始 ---------- */
