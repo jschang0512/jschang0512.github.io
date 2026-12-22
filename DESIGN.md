@@ -149,8 +149,6 @@ components:
 | NMA 教學 | **教科書** | 逐步閱讀並照做 | 藍色、程式碼底色 |
 | 行程頁 | **日系繪本**（Storybook） | 旅途中在手機上查看 | 和紙白 #FFFCF6、3px 墨灰 #3E3A39 粗框、大圓角、平塗；珊瑚粉／山吹黃／水色／若竹綠；Huninn 字型；只用淺色；每趟一張手繪 SVG 插圖（`trip/engine/storybook.css`、`illustrations.js`） |
 | menu 書籤 | 深夜藍（Midnight） | 私人索引 | 深藍底、青綠 accent |
-| PhD 追蹤 | **學術期刊**（Garden，同 404） | 私人：每天掃一眼新的 PhD 職缺 | 森林綠＋銅色；清單以細線分隔，銅色只用在「新」與按鈕 |
-| 調劑台複習 | 藥局綠 | 執業時手機上複習 | 深綠＋米紙色 |
 
 splitbill 是獨立的公開工具，維持現狀，不受本系統約束。
 
@@ -296,7 +294,7 @@ CV 的按鈕是 6px 圓角的長方形、1px 鈷藍外框；主要按鈕整塊�
 
 ### Cards / Containers
 - **Corner Style**：學術頁幾乎不用卡片；聯絡區與工具區是 4px 圓角的森林綠色帶（見 The Bold Field Rule）。
-- **Background**：生活工具（行程、調劑台）的卡片底色比紙張略亮。
+- **Background**：生活工具（行程、書籤）的卡片底色比紙張略亮。
 - **Shadow Strategy**：見 Elevation & Depth 的 Ambient Card。
 - **Border**：1px，顏色用 rule。有語意的卡片（危險、要調整）把整圈 1px 邊框換成語意色，不用粗側邊條。
 - **Internal Padding**：12–16px。
@@ -320,7 +318,7 @@ Toolkit 首頁的一行：Fraunces 工具名後面接主題色的「→」，中
 ### Named Rules
 **The Storybook Exception.** 行程頁依使用者指定的繪本風：3px 墨灰粗框、大圓角、平塗、Huninn 單一字型、只用淺色、插圖輕微動態與換日彈跳（皆支援減少動態效果）。這一區不套用全站的細線分隔與 Fraunces 規則。
 
-**The Two Temperaments Rule.** 工作工具（CV、Toolkit、NMA）精準而大膽：細邊框、膠囊按鈕、大字級標題、成塊的主題色帶；狀態仍以換色為主。生活工具（行程、調劑台、書籤）溫和而親切：圓角可以放寬到 12–14px、底色更柔和，也可以用輕微的陰影，但仍然不用漸層和 emoji 圖示。
+**The Two Temperaments Rule.** 工作工具（CV、Toolkit、NMA）精準而大膽：細邊框、膠囊按鈕、大字級標題、成塊的主題色帶；狀態仍以換色為主。生活工具（行程、書籤）溫和而親切：圓角可以放寬到 12–14px、底色更柔和，也可以用輕微的陰影，但仍然不用漸層和 emoji 圖示。
 
 ## Do's and Don'ts
 

@@ -19,7 +19,6 @@ There are also private audiences. These areas are internal, noindex, and not a d
 
 - **Trip pages:** the owner and his travel companions.
 - **menu:** the owner's bookmarks.
-- **Pharmacy (調劑台複習):** the owner's own review tool for dispensing work.
 
 ## Product Purpose
 
@@ -30,7 +29,7 @@ Success over the next one to two years means four things:
 - The CV is convincing enough for further study or a research post.
 - People get in touch to collaborate after seeing the research or the tools.
 - The Research Toolkit and the NMA tutorial get real use and are cited in papers' methods sections.
-- The personal tools (pharmacy review, trip pages, splitbill) work smoothly in daily use.
+- The personal tools (trip pages, splitbill) work smoothly in daily use.
 
 ## Positioning
 
@@ -49,7 +48,6 @@ The research tools are built by a working pharmacoepidemiology researcher for th
 - **Languages.** The CV is trilingual (中文 / English / 日本語). The Research Toolkit is bilingual (中文 / English).
 - **Blog.** It lives at `personalcv/blog/`, with scheduled publishing via GitHub Actions.
 - **Trip pages.** They share one engine in `trip/engine/`. Each trip is `schedule.html` + `data.js` + `theme.css`, and new trips start from `trip/_template/`.
-- **Pharmacy.** It is an installable PWA used on a phone during dispensing work.
 - **splitbill.** A public tool for splitting trip expenses.
 
 ## Capabilities and Constraints
@@ -59,10 +57,9 @@ The research tools are built by a working pharmacoepidemiology researcher for th
 - **Site root:** shows the 404 page. It must not auto-redirect to `personalcv/`.
 - **NMA tutorial:** must not link to the bookmarks page (`menu/`).
 - **Research Toolkit developer card:** carries no link to the personal site.
-- **Private pages:** trip pages, `menu/` and Pharmacy stay noindex.
+- **Private pages:** trip pages and `menu/` stay noindex.
 - **Trip pages:** must keep their localStorage keys (`<key>-theme`, `<key>-packing-v1`), or saved checklists are lost.
 - **Risk-of-bias tools:** use only domain names and judgement categories. The official signalling questions live in the official tools and are not reproduced.
-- **Pharmacy content:** a review aid, not clinical advice. Any calculator added there must say so.
 - **Toolkit libraries:** external libraries (pdf.js, docx-preview, jsPDF, JSZip) load from a CDN only when needed.
 
 ## Brand Commitments

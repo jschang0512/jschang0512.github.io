@@ -62,7 +62,3 @@ defaults:
       path: menu
     values:
       sitemap: false
-  - scope:
-      path: Pharmacy/docs
-    values:
-      sitemap: false
