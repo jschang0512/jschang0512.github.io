@@ -149,6 +149,7 @@ components:
 | NMA 教學 | **教科書** | 逐步閱讀並照做 | 藍色、程式碼底色 |
 | 行程頁 | **日系繪本**（Storybook） | 旅途中在手機上查看 | 和紙白 #FFFCF6、3px 墨灰 #3E3A39 粗框、大圓角、平塗；珊瑚粉／山吹黃／水色／若竹綠；Huninn 字型；只用淺色；每趟一張手繪 SVG 插圖（`trip/engine/storybook.css`、`illustrations.js`） |
 | menu 書籤 | 深夜藍（Midnight） | 私人索引 | 深藍底、青綠 accent |
+| 薪資申請單 `salary/` | 薪資單本身 | 自己和同事：每月填一次申請單 | 標題用標楷體；T 藍字、O／H 紅字照表單；綠色只給按鈕，琥珀色是要確認的地方 |
 
 splitbill 是獨立的公開工具，維持現狀，不受本系統約束。
 

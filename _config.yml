@@ -27,6 +27,8 @@ exclude:
   - Research-toolkit/submissions/native
   - Research-toolkit/submissions/src
   - Research-toolkit/submissions/build.js
+  - salary/private
+  - salary/scripts
 
 markdown: kramdown
 kramdown:
@@ -60,5 +62,9 @@ defaults:
       sitemap: false
   - scope:
       path: menu
+    values:
+      sitemap: false
+  - scope:
+      path: salary
     values:
       sitemap: false
