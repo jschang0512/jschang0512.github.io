@@ -11,6 +11,8 @@
   --amb: oklch(94% .055 85); --amb-ink: oklch(38% .080 65); --sure: var(--amb); --sure-ink: var(--amb-ink); --focus: oklch(56% .170 256); --lift: 0 8px 28px oklch(25% .020 260 / .16);
   --sans: "Noto Sans TC", "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
   --f1: 13px; --f2: 14px; --f3: 16px; --f4: 18px; --f5: 22px; --f6: 28px;
+  --top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)); --bot: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));   /* 瀏海和下面的橫條；後面那個是 Android App 給的 */
+  --out: cubic-bezier(.2, .8, .3, 1);
   --r1: 8px; --r2: 14px; --r3: 24px; --pill: 99px;
 }
 :root[data-theme="dark"]{
@@ -24,7 +26,8 @@
 }
 *{ box-sizing: border-box; }
 html, body{ overflow-x: clip; }
-body{ margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--f3)/1.5 var(--sans); -webkit-text-size-adjust: 100%; caret-color: var(--focus); }
+body{ margin: 0; padding-top: var(--top); background: var(--bg); color: var(--ink); font: 400 var(--f3)/1.5 var(--sans); -webkit-text-size-adjust: 100%; caret-color: var(--focus); }
+body::before{ content: ""; position: fixed; inset: 0 0 auto; z-index: 9; height: var(--top); background: var(--bg); }   /* 往下捲時，不要跟手機最上面的時間疊在一起 */
 body.has-bar{ padding-bottom: 112px; }
 h1, h2, h3, p, ol{ margin: 0; padding: 0; }
 button, input, textarea{ font: inherit; color: inherit; }
@@ -74,7 +77,7 @@ button{ cursor: pointer; }
 .gate:empty{ display: none; }
 .gate h1, .long h1{ font-size: var(--f6); font-weight: 700; line-height: 1.3; text-align: center; text-wrap: balance; } .gate h1 span, .long h1 span{ display: inline-block; white-space: nowrap; }
 .logo{ display: block; width: 72px; height: 72px; margin: 0 auto 14px; }
-.corner{ position: absolute; top: 20px; right: 20px; }
+.corner{ position: absolute; top: calc(20px + var(--top)); right: 20px; }
 .gate > p{ text-align: center; }
 .gate form{ display: grid; }
 .gate form > label:first-child{ margin-bottom: 6px; font-size: var(--f2); color: var(--soft); }
@@ -180,7 +183,7 @@ button.day-b:hover{ background: var(--field); }
 .e-act{ display: flex; gap: 8px; }
 
 /* 金額和下載：浮在下面的一張卡片，深色時整塊藍 */
-.bar{ position: fixed; inset: auto 0 calc(16px + env(safe-area-inset-bottom)); z-index: 10; padding: 0 20px; pointer-events: none; }
+.bar{ position: fixed; inset: auto 0 calc(16px + var(--bot)); z-index: 10; padding: 0 20px; pointer-events: none; }
 .bar[hidden]{ display: none; }
 .bar-in{ max-width: 1080px; margin: 0 auto; padding: 11px 14px 11px 26px; display: flex; gap: 12px 24px; align-items: center; justify-content: space-between; border-radius: 26px; background: var(--slab); color: var(--slab-ink); box-shadow: var(--lift); pointer-events: auto; }
 .done{ width: fit-content; max-width: 100%; margin: 0 auto 10px; padding: 10px 10px 10px 20px; display: flex; gap: 8px 18px; align-items: center; border-radius: 20px; background: var(--amb); color: var(--amb-ink); box-shadow: var(--lift); pointer-events: auto; }
@@ -223,13 +226,13 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
   .panel, .todo{ margin-inline: 8px; } .todo{ padding-inline: 0; }
   .day-e{ grid-template-columns: minmax(0, 1fr); }
   .seg button{ padding-inline: 10px; }
-  .bar{ inset: auto 0 calc(8px + env(safe-area-inset-bottom)); padding: 0 8px; }
+  .bar{ inset: auto 0 calc(8px + var(--bot)); padding: 0 8px; }
   .bar-in{ display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 9px 12px 11px 18px; border-radius: 22px; }
   .sum, .tot{ display: contents; }
   .tot span{ grid-area: 1 / 1; font-size: var(--f1); } .tot b{ grid-area: 2 / 1; } .tot small{ grid-area: 3 / 1 / auto / -1; margin-left: -7px; font-size: var(--f1); } .det{ grid-area: 4 / 1 / auto / -1; font-size: var(--f1); }
   .bar .btn{ grid-area: 1 / 2 / 3; min-height: 48px; padding-inline: 20px; }
   .bar .btn.sure{ grid-area: 5 / 1 / auto / -1; margin-top: 6px; }
-  body.has-bar{ padding-bottom: 150px; } body:has(.btn.sure){ padding-bottom: 206px; } body.has-bar:has(.done){ padding-bottom: 260px; } .done{ padding-left: 16px; } .say{ bottom: 154px; } .panel{ scroll-margin-bottom: 160px; }
+  body.has-bar{ padding-bottom: 150px; } body:has(.btn.sure){ padding-bottom: 206px; } body.has-bar:has(.done){ padding-bottom: 260px; } .done{ padding-left: 16px; } .done:has(button + button){ flex-wrap: wrap; padding: 14px; } .done:has(button + button) p{ flex: 1 1 100%; padding: 0 4px; } .done button + button, .done button:has(+ button){ flex: 1; } body.has-bar:has(.done button + button){ padding-bottom: 310px; } .say{ bottom: 154px; } .panel{ scroll-margin-bottom: 160px; }
 }
 @media (max-width: 370px){
   :root{ --f5: 18px; }
@@ -238,4 +241,43 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
   .rg{ font-size: var(--f2); } .cal .rg{ font-size: 11px; } .cal .pos{ font-size: var(--f2); } .cal .day-b{ grid-template: "d" auto "m" auto "p" auto "a" 1fr "h" auto / minmax(0, 1fr); padding-inline: 4px 2px; } .cal .mk{ justify-self: start; }
   .rates{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* 裝到手機 */
+.get{ display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; } .get[hidden]{ display: none; }
+.get .btn{ display: inline-flex; align-items: center; background: none; color: var(--soft); font-size: var(--f2); text-decoration: none; box-shadow: inset 0 0 0 1px var(--edge); } .get .btn:hover{ background: var(--paper); color: var(--ink); }
+
+/* 彈出的視窗：匯出的圖片、加到主畫面的步驟 */
+.shot{ width: min(560px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 14px; border: 0; border-radius: var(--r3); background: var(--paper); color: var(--ink); box-shadow: var(--lift); }
+.shot::backdrop{ background: oklch(15% .012 262 / .6); }
+.shot img{ display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 190px); margin: 0 auto; border: 1px solid var(--rule); border-radius: var(--r1); -webkit-touch-callout: default; }
+.shot p{ margin: 12px 4px; color: var(--soft); font-size: var(--f2); text-wrap: pretty; }
+.shot-b{ display: flex; gap: 8px; }
+.shot-b .btn{ flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-inline: 14px; text-decoration: none; }
+.shot h2{ margin: 6px 4px 0; font-size: var(--f4); font-weight: 700; }
+.steps{ margin: 14px 4px 0; padding-left: 1.4em; display: grid; gap: 8px; } .steps li::marker{ color: var(--soft); font-variant-numeric: tabular-nums; }
+
+/* 動畫：短，只動位置、大小和透明度。手機設定「減少動態效果」就全部不動 */
+@media (prefers-reduced-motion: no-preference){
+  :is(.btn, .link, .seg button, .top nav a, .top-r button, .home a, .names button, .pick, .step, .day-b){ transition: background-color 140ms, color 140ms, border-color 140ms, transform 180ms var(--out); }
+  :is(.btn, .seg button, .top nav a, .top-r button, .names button, .step):active{ transform: scale(.95); } .home a:active{ transform: scale(.985); }
+  .top > *, .lead, .cols, .wish, .home li, .get, .gate form{ animation: rise 380ms var(--out) backwards; }
+  .lead{ animation-delay: 30ms; } .cols, .wish{ animation-delay: 60ms; }
+  .home li:nth-child(1){ animation-delay: 70ms; } .home li:nth-child(2){ animation-delay: 130ms; } .home li:nth-child(3){ animation-delay: 190ms; } .get{ animation-delay: 260ms; }
+  .turn svg{ animation: turn 420ms var(--out); }
+  .tap{ animation: tap 260ms var(--out); } .bump{ display: inline-block; animation: bump 320ms var(--out); }
+  .swap{ animation: rise 240ms var(--out); } .from-r{ --x: 28px; animation: slide 260ms var(--out); } .from-l{ --x: -28px; animation: slide 260ms var(--out); }
+  .day-e{ animation: rise 220ms var(--out); } .bar:not([hidden]){ animation: up 360ms var(--out); } .done{ animation: up 320ms var(--out); }
+  .gate-pw input[aria-invalid="true"], .me input[aria-invalid="true"], .who input[aria-invalid="true"]{ animation: shake 340ms; }
+  .shot{ animation: sheet 280ms var(--out); } .shot::backdrop{ animation: fade 200ms; }
+  .shot.is-out{ animation: sheet-out 180ms ease-in forwards; } .shot.is-out::backdrop{ animation: fade 180ms reverse forwards; }
+}
+@keyframes rise{ from{ opacity: 0; transform: translateY(10px); } }
+@keyframes slide{ from{ opacity: 0; transform: translateX(var(--x)); } }
+@keyframes up{ from{ opacity: 0; transform: translateY(24px); } }
+@keyframes fade{ from{ opacity: 0; } }
+@keyframes tap{ 0%{ transform: scale(.86); } 60%{ transform: scale(1.06); } }
+@keyframes bump{ 0%{ transform: translateY(6px); opacity: .3; } }
+@keyframes turn{ from{ transform: rotate(-90deg) scale(.6); opacity: 0; } }
+@keyframes shake{ 20%{ transform: translateX(-6px); } 45%{ transform: translateX(5px); } 70%{ transform: translateX(-3px); } }
+@keyframes sheet{ from{ opacity: 0; transform: translateY(26px) scale(.97); } }
+@keyframes sheet-out{ to{ opacity: 0; transform: translateY(18px) scale(.98); } }
 @media (prefers-reduced-motion: reduce){ .say{ transition: none; } }

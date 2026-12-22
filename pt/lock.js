@@ -38,13 +38,14 @@
     forget(); return null;
   }
   function el(tag, props, ...kids){ const e = document.createElement(tag); for(const k in props){ if(k === "text") e.textContent = props[k]; else if(k.startsWith("on")) e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]); } e.append(...kids); return e; }
-  const heading = ()=> el("h1", null, el("img", { class: "logo", src: document.querySelector("link[rel=icon]").href, width: "72", height: "72", alt: "" }), el("span", { text: "北醫兼職藥師" }), " ", el("span", { text: "輔助工具" }));   // 固定，不跟著頁面換（使用者指定）
+  const heading = ()=> el("h1", null, el("img", { class: "logo", src: document.querySelector("link[rel=icon]").href.replace("icon.svg", matchMedia("(prefers-reduced-motion: reduce)").matches ? "icon.svg" : "logo.svg"), width: "72", height: "72", alt: "" }), el("span", { text: "北醫兼職藥師" }), " ", el("span", { text: "輔助工具" }));   // 固定，不跟著頁面換（使用者指定）
   function ask(gate, vault){
     return new Promise((resolve)=>{
       const err = el("p", { class: "gate-err", id: "gate-err", role: "alert" });
       const pw = el("input", { id: "gate-pw", type: "password", autocomplete: "current-password", autocapitalize: "none", spellcheck: "false", maxlength: "100", "aria-describedby": "gate-err", oninput: ()=>{ err.textContent = ""; pw.removeAttribute("aria-invalid"); } });
       const eye = el("button", { type: "button", class: "link", text: "顯示", "aria-pressed": "false", onclick: ()=>{ const on = pw.type === "password"; pw.type = on ? "text" : "password"; eye.textContent = on ? "隱藏" : "顯示"; eye.setAttribute("aria-pressed", String(on)); pw.focus(); } });
       const keep = el("input", { type: "checkbox", id: "gate-keep" }), btn = el("button", { type: "submit", class: "btn", text: "登入" });
+      keep.checked = !!(window.PtApp && window.PtApp.installed);   // 裝在自己手機上的，先幫忙勾好；不勾的話每次打開都要登入
       const bad = (text)=>{ err.textContent = text; pw.setAttribute("aria-invalid", "true"); btn.disabled = false; btn.textContent = "登入"; pw.focus(); pw.select(); };
       gate.replaceChildren(heading(), el("form", { onsubmit: async (e)=>{
         e.preventDefault(); if(btn.disabled) return;

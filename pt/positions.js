@@ -27,7 +27,7 @@
     const numbered = items.some((x)=> /^\d\. /.test(x));
     return h("ul", { class: "do" }, items.map((x)=>{ const m = /^(\d\.) (.*)$/.exec(x); return m ? h("li", null, h("i", { text: m[1] }), h("span", { text: m[2] })) : h("li", { class: numbered && /^(若|請)/.test(x) ? "sub" : null }, h("span", { text: x })); }));
   }
-  function go(next, look){ Object.assign(S, next); draw(); if(look && innerWidth <= 860) $("out").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+  function go(next, look){ Object.assign(S, next); draw(); window.PtApp.play($("out").querySelector(".plan"), "swap"); if(look && innerWidth <= 860) $("out").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   const pick = (cls, list, label)=> h("div", { class: cls, role: "group", "aria-label": label }, list.map(([text, on, fn, small])=> h("button", { type: "button", "aria-pressed": String(on), onclick: fn }, text, small ? h("small", { text: small }) : null)));
 
   function draw(){

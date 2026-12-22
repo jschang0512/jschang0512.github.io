@@ -2,7 +2,7 @@
    選的班只記在自己的瀏覽器（localStorage "pt-wishes"），不上傳；姓名跟薪資申請單共用（"salary-info"）。規則在 wishes.js。 */
 (function(){
   "use strict";
-  const W = window.PtWishes, C = window.SalaryCalc, INFO = "salary-info", KEEP = "pt-wishes";
+  const A = window.PtApp, W = window.PtWishes, C = window.SalaryCalc, INFO = "salary-info", KEEP = "pt-wishes";
   const $ = (id)=> document.getElementById(id);
   function h(tag, props, ...kids){
     const el = document.createElement(tag);
@@ -40,8 +40,8 @@
       h("div", { class: "notes" }, h("h3", { text: "備註" }), h("p", { text: "選的日子都可以排，就留「全排」；如果只是列出有空的時間，寫下想怎麼排，例如「排 4 個班就好」。" }),
         h("div", { class: "notes-f" }, box.notes.map(([k, inp])=> h("div", { class: "f k" + k }, h("label", { for: "nt-" + k, text: W.NAME[k] }), inp)))));
   }
-  function go(n){ S.ym = W.addMonths(S.ym, n); draw(); }
-  function tap(c){ if(!S.picks.delete(c)) S.picks.add(c); keepPicks(); sync(); }
+  function go(n){ S.ym = W.addMonths(S.ym, n); draw(); A.play(box.body, n > 0 ? "from-r" : "from-l"); A.play(box.title, "swap"); }
+  function tap(c){ if(!S.picks.delete(c)) S.picks.add(c); keepPicks(); sync(); A.play(S.btns.get(c), "tap"); }
   function sync(){
     for(const [c, b] of S.btns) b.setAttribute("aria-pressed", String(S.picks.has(c)));
     box.sum.textContent = W.words([...S.picks]) || "這個月還沒選"; box.wipe.hidden = !used();
@@ -91,22 +91,20 @@
     const m = title(S.ym), file = m.replace(/ /g, "") + "_" + S.name.replace(/[\\/:*?"<>|]/g, "") + ".png";
     const cv = picture(S.ym, [...S.picks].sort(), S.name, S.notes), blob = await new Promise((done)=> cv.toBlob(done, "image/png")); if(!blob){ say("沒有做出圖片，再試一次。", true); return; }
     // 手機：先秀出圖片，讓人選怎麼存；電腦：直接下載
-    const url = URL.createObjectURL(blob);
-    if(matchMedia("(pointer: coarse)").matches){ show(m, cv.toDataURL("image/png"), url, new File([blob], file, { type: "image/png" })); return; }
-    const a = h("a", { href: url, download: file }); document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000);
-    say("已下載 " + m + "的圖片。");
+    const f = new File([blob], file, { type: "image/png" });
+    if(A.native || matchMedia("(pointer: coarse)").matches){ show(m, cv.toDataURL("image/png"), f); return; }
+    await A.save(f); say("已下載 " + m + "的圖片。");
   }
 
   // 手機三種存法：下載、分享、長按。不能只靠分享：Android 的分享選單常常沒有「儲存圖片」；LINE 這類 App 內建的瀏覽器不能下載，只能長按（所以圖片用 data:，不用 blob:）
-  const IN_APP = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
-  function show(m, src, url, f){
-    const hint = h("p", { role: "status", text: IN_APP ? "這個 App 裡不能下載，請長按圖片儲存。不行的話，改用手機的瀏覽器打開這一頁再選一次。" : "也可以長按圖片，直接存進相簿。" });
-    const can = navigator.share && navigator.canShare && navigator.canShare({ files: [f] });
-    const share = async ()=>{ try{ await navigator.share({ files: [f] }); }catch(e){ if(e.name !== "AbortError") hint.textContent = "這裡不能分享，請" + (IN_APP ? "" : "按「下載圖片」或") + "長按圖片儲存。"; } };
-    const dlg = h("dialog", { class: "shot", "aria-label": m + "的圖片", onclick: (e)=>{ if(e.target === dlg) dlg.close(); }, onclose: ()=>{ dlg.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000); } },
-      h("img", { src, alt: m + " " + S.name + "選的班" }), hint,
-      h("div", { class: "shot-b" }, IN_APP ? null : h("a", { class: "btn", href: url, download: f.name, text: "下載圖片", onclick: ()=>{ hint.textContent = "已開始下載。找不到的話，長按圖片儲存。"; } }), can ? btn("分享", share, "btn line") : null, btn("關閉", ()=> dlg.close(), "btn line")));
-    document.body.append(dlg); dlg.showModal();
+  // 裝成 App 的：Android 直接存進相簿；iPhone 從主畫面打開的，用分享選單存
+  function show(m, src, f){
+    const home = A.ios && A.installed && A.canShare(f);
+    const hint = h("p", { role: "status", text: A.inApp ? "這個 App 裡不能下載，請長按圖片儲存。不行的話，改用手機的瀏覽器打開這一頁再選一次。" : A.native ? "存好後，會在相簿的「藥師工具」裡。" : home ? "按「儲存或分享」，選「儲存影像」就會存進照片。" : "也可以長按圖片，直接存進相簿。" });
+    const down = async ()=>{ try{ if(!await A.save(f)) return; hint.textContent = A.native ? "已存到相簿的「藥師工具」。" : "已開始下載。找不到的話，長按圖片儲存。"; }catch(e){ hint.textContent = "沒有存成功，改按「分享」試試。"; } };
+    const share = async ()=>{ try{ await A.share(f); }catch(e){ hint.textContent = "這裡不能分享，請" + (A.inApp ? "" : "按「下載圖片」或") + "長按圖片儲存。"; } };
+    const dlg = A.sheet(m + "的圖片", h("img", { src, alt: m + " " + S.name + "選的班" }), hint,
+      h("div", { class: "shot-b" }, A.inApp || home ? null : btn(A.native ? "存到相簿" : "下載圖片", down, "btn"), A.canShare(f) ? btn(home ? "儲存或分享" : "分享", share, home ? "btn" : "btn line") : null, btn("關閉", ()=> dlg.leave(), "btn line")));
   }
 
   /* ---------- 開始 ---------- */

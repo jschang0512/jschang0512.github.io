@@ -4,7 +4,7 @@
    這個檔案是公開的：姓名、員編、時薪都不能寫進來。空白薪資單在加密的 vault.json 裡，輸入密碼才解得開（lock.js）；單位、職稱、時薪、獎勵金照表單上的，頁面不提供修改（使用者指定）。 */
 (function(){
   "use strict";
-  const C = window.SalaryCalc, X = window.SalaryXlsx, KEY = "salary-info";
+  const A = window.PtApp, C = window.SalaryCalc, X = window.SalaryXlsx, KEY = "salary-info";
   const $ = (id)=> document.getElementById(id);
   const S = { form: null, extra: {}, me: null, roster: [], hr: [], ym: "", edits: {}, open: "", view: "list", book: null, sure: false, done: "", lis: new Map(), marks: [] };
 
@@ -211,6 +211,7 @@
         h("div", { class: "seg view", role: "group", "aria-label": "怎麼看" }, [["list", "表格"], ["cal", "月曆"]].map(([v, text])=> h("button", { type: "button", "aria-pressed": String(S.view === v), text, onclick: ()=> setView(v) })))),
       ...top.map((n)=> h("p", { class: "nt warn" }, h("span", { text: n.text }))));
   }
+  let seen = "";   // 換月份、換看法才跑動畫，打字重算不跑
   function drawMonth(){
     S.open = ""; S.lis.clear();
     if(!S.ym){ S.book = null; $("out").replaceChildren(h("p", { class: "empty", text: "貼上班表以後，這裡會列出每一天要填的時段和時數。" })); drawBar(); return; }
@@ -224,19 +225,24 @@
     drawHead();
     $("out").replaceChildren(headBox, h("div", { class: cal ? "cap week" : "cap", "aria-hidden": "true" }, (cal ? [...C.WEEK] : ["日期", "預排班表", "實際上班", "時數"]).map((text)=> h("span", { text }))), ul, ...(cal ? [panel, todo] : []));
     panel.replaceChildren(); drawUnder();
+    if(seen !== S.ym + S.view){ seen = S.ym + S.view; A.play(ul, "swap"); }
     drawBar();
   }
 
   /* ---------- 最下面：金額和下載 ---------- */
   const badDays = ()=> S.book.days.filter(isBad);
   function drawBar(){
+    const old = $("bar").querySelector(".tot b"), before = old ? old.textContent : "";
+    paintBar(); const now = $("bar").querySelector(".tot b"); if(before && now && now.textContent !== before) A.play(now, "bump");   // 金額變了，跳一下
+  }
+  function paintBar(){
     const bar = $("bar"), b = S.book, f = S.form && S.form.info;
     bar.hidden = !b; document.body.classList.toggle("has-bar", !!b);
     if(!b) return;
     const s = b.sum, hours = C.round2(s.n + s.g + s.h + s.i + s.j), bad = badDays().length, p = f ? C.pay(s, f) : null;
     const extra = RATE.filter(([c])=> s[c] > 0).map(([c, r])=> fmt(s[c]) + " 小時 ×" + r).join("、");
     // 下載後提醒打開再確認一次，留著等人按「知道了」，不會自己消失（使用者指定要提醒）
-    const done = S.done ? h("div", { class: "done", role: "alert" }, h("p", null, h("b", { text: "已下載 " + S.done + "的薪資單" }), h("span", { text: "請打開 Excel 再確認一次姓名、時數和總金額。" })), h("button", { type: "button", text: "知道了", onclick: ()=>{ S.done = ""; drawBar(); $("bar").querySelector(".btn").focus({ preventScroll: true }); } })) : "";
+    const done = S.done ? h("div", { class: "done", role: "alert" }, h("p", null, h("b", { text: "已下載 " + S.done + "的薪資單" }), h("span", { text: "請打開 Excel 再確認一次姓名、時數和總金額。" })), S.openFile ? h("button", { type: "button", text: "打開", onclick: ()=> S.openFile().catch(()=> say("手機裡沒有能開 Excel 的 App。檔案在「下載」資料夾。", true)) }) : null, h("button", { type: "button", text: "知道了", onclick: ()=>{ S.done = ""; drawBar(); $("bar").querySelector(".btn").focus({ preventScroll: true }); } })) : "";
     bar.replaceChildren(done, h("div", { class: "bar-in" },
       h("div", { class: "sum" },
         h("p", { class: "tot" }, h("span", { text: p ? "最後總金額" : "總時數" }), h("b", { text: p ? fmt(p.total) + " 元" : fmt(hours) + " 小時" }), p && S.extra.totalNote ? h("small", { text: "（" + S.extra.totalNote + "）" }) : null),
@@ -252,9 +258,8 @@
     try{
       const u8 = await X.fill(S.form, { rows: b.days.map((x)=> C.cells(x, me.job)), sum: b.sum, pay: C.pay(b.sum, S.form.info), info: me, y: b.y, m: b.m });
       const name = (b.y - 1911) + String(b.m).padStart(2, "0") + "部分工時人員薪資申請單" + "_" + me.name.replace(/[\\/:*?"<>|]/g, "") + ".xlsx";
-      const url = URL.createObjectURL(new Blob([u8], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = h("a", { href: url, download: name });
-      document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 60000);
-      $("say").classList.remove("is-on"); S.done = (b.y - 1911) + " 年 " + b.m + " 月";
+      const got = await A.save(new File([u8], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); if(!got){ drawBar(); return; }   // 自己取消的
+      $("say").classList.remove("is-on"); S.openFile = got.open || null; S.done = (b.y - 1911) + " 年 " + b.m + " 月";
     }catch(e){ say("沒有做出檔案，請重新整理再試一次。", true); }
     drawBar();
   }

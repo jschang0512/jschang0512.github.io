@@ -1,0 +1,34 @@
+{
+  "id": "/pt/",
+  "name": "北醫兼職藥師 輔助工具",
+  "short_name": "藥師工具",
+  "lang": "zh-Hant",
+  "start_url": "/pt/home.html",
+  "scope": "/pt/",
+  "display": "standalone",
+  "background_color": "#eef0f3",
+  "theme_color": "#eef0f3",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

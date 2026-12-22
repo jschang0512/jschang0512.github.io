@@ -7,18 +7,23 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <!-- 首頁：三個工具的入口 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <title>北醫兼職藥師 輔助工具</title>
-<link rel="icon" href="icon.svg?v=43" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png?v=43">
-<script src="theme.js?v=43"></script>
-<link rel="stylesheet" href="pt.css?v=43">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="藥師工具">
+<meta name="theme-color" content="#eef0f3">
+<link rel="manifest" href="manifest.webmanifest?v=44">
+<link rel="icon" href="icon.svg?v=44" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png?v=44">
+<script src="theme.js?v=44"></script>
+<link rel="stylesheet" href="pt.css?v=44">
 </head>
 <body>
 <div class="gate" id="gate"></div>
 <main class="wrap" id="app" hidden>
   <header class="top long">
-    <h1><img class="logo" src="icon.svg?v=43" width="72" height="72" alt=""><span>北醫兼職藥師</span> <span>輔助工具</span></h1>
+    <h1><picture><source srcset="logo.svg?v=44" media="(prefers-reduced-motion: no-preference)"><img class="logo" src="icon.svg?v=44" width="72" height="72" alt=""></picture><span>北醫兼職藥師</span> <span>輔助工具</span></h1>
     <div class="top-r"><button type="button" class="icon" id="theme" aria-label="換深色或淺色"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/></svg></button><button type="button" id="lock">登出</button></div>
   </header>
   <ul class="home">
@@ -26,9 +31,11 @@
     <li><a href="schedule.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4M8.500 15l2.300 2.300 4.700-4.600"/></svg><span><b>預排班表</b><small>點選每個月有空的班，匯出一張月曆圖片</small></span></a></li>
     <li><a href="positions.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.200l3.500 2"/></svg><span><b>時刻表</b><small>每個位置、每個時段要做什麼</small></span></a></li>
   </ul>
+  <p class="get" id="get" hidden></p>
 </main>
 <noscript><p class="wrap">這一頁需要開啟 JavaScript。</p></noscript>
-<script src="lock.js?v=43"></script>
-<script src="home.js?v=43"></script>
+<script src="app.js?v=44"></script>
+<script src="lock.js?v=44"></script>
+<script src="home.js?v=44"></script>
 </body>
 </html>
