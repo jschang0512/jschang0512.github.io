@@ -1,4 +1,4 @@
-// 每個位置的工作：時段要接得起來、沒有空的、沒有黏在一起的字。跑法：node --test salary/tests/positions-test.mjs
+// 每個位置的工作：時段要接得起來、沒有空的、沒有黏在一起的字。跑法：node --test pt/tests/positions-test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; 
 const file = new URL('../private/positions.json', import.meta.url); if (!fs.existsSync(file)) { console.log('沒有 private/positions.json，略過'); process.exit(0); }   // 原檔只在作者的電腦上
 const D = JSON.parse(fs.readFileSync(file, 'utf8')), all = D.days.flatMap((d) => d.list.map((p) => [d.key + ' ' + p.name, p]));

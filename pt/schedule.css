@@ -1,0 +1,34 @@
+/* schedule.css — /pt/schedule.html 才有的樣式，其他跟 pt.css 共用。
+   三種班三種顏色（使用者指定）：白班琥珀、夜診藍、週六班藍綠，明暗也不同，黑白列印也分得出來；圖片用的在 schedule.js 的 COLOR。 */
+.kd{ --k: #f3b340; --k-ink: #33240a; --k-line: #b9801a; } .kn{ --k: #1f5fc4; --k-ink: #fff; --k-line: #4a7fd6; } .ks{ --k: #0f7464; --k-ink: #fff; --k-line: #2f9282; }
+:root[data-theme="dark"] .kd{ --k-line: #b98a35; } :root[data-theme="dark"] .kn{ --k: #2a6ad6; --k-line: #5f92ea; } :root[data-theme="dark"] .ks{ --k: #12806e; --k-line: #36a18f; }
+.wish{ max-width: 920px; margin: 10px auto 0; padding-bottom: 18px; }
+.wish .head{ grid-template-columns: minmax(0, 1fr); }
+.mon{ display: flex; align-items: center; gap: 4px; margin: 0 auto 0 -8px; }
+.mon h2{ min-width: 7.6em; margin: 0; text-align: center; white-space: nowrap; }
+.step{ width: 44px; height: 44px; padding: 0 0 4px; border: 0; border-radius: var(--pill); background: var(--field); font-size: 24px; line-height: 1; }
+.step:hover{ background: var(--rule); }
+.step:disabled{ background: none; color: var(--edge); cursor: default; }
+.who{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 44px; }
+.who .f{ display: flex; align-items: center; gap: 10px; } .who label{ margin: 0; white-space: nowrap; } .who input{ width: 168px; }
+.sum-w{ font-weight: 600; font-variant-numeric: tabular-nums; }
+.grid{ list-style: none; margin: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0 14px; }
+.grid > li{ min-width: 0; min-height: 116px; display: grid; align-content: start; gap: 5px; padding: 8px; border-radius: var(--r2); background: var(--row); }
+.grid > .no{ min-height: 40px; background: none; }
+.day-h{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; padding: 0 3px; } .day-h b{ font-weight: 600; font-variant-numeric: tabular-nums; } .no .day-h b{ font-weight: 400; color: var(--soft); }
+.day-h small{ font-size: 12px; line-height: 1.35; color: var(--soft); }
+.grid .fest .day-h b, .grid .fest small{ color: var(--o); font-weight: 600; }
+.pick{ width: 100%; min-height: 36px; padding: 4px 0; border: 1.500px solid var(--k-line); border-radius: 10px; background: var(--paper); font-size: var(--f2); white-space: nowrap; }
+.pick:hover{ background: var(--field); }
+.pick[aria-pressed="true"]{ border-color: var(--k); background: var(--k); color: var(--k-ink); font-weight: 700; }
+.pick:disabled{ border-color: transparent; background: none; color: var(--soft); cursor: default; }
+.pick[aria-pressed="true"]:disabled{ background: var(--field); font-weight: 700; }
+.notes{ padding: 18px 22px 4px; } .notes h3{ margin: 0; font-size: var(--f3); font-weight: 700; } .notes p{ margin: 2px 0 10px; font-size: var(--f2); color: var(--soft); text-wrap: pretty; }
+.notes-f{ display: grid; gap: 8px; } .notes .f{ display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; } .notes label{ margin: 0; padding: 7px 0; border-radius: 10px; background: var(--k); color: var(--k-ink); font-weight: 700; text-align: center; }
+@media (max-width: 560px){
+  .mon{ gap: 0; } .mon h2{ min-width: 6.6em; font-size: 20px; } .step{ width: 40px; } .wish .head{ padding-inline: 12px; } .wish .head-t{ flex-wrap: nowrap; } .wish .head-t .btn{ padding-inline: 14px; }
+  .notes{ padding: 16px 12px 0; } .notes .f{ grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
+  .who .f{ flex: 1 1 100%; min-width: 0; } .who input{ flex: 1; width: auto; min-width: 0; }
+  .grid{ gap: 4px; padding: 0 8px; } .grid > li{ min-height: 100px; padding: 5px 3px; border-radius: 11px; } .pick{ font-size: var(--f1); border-radius: 8px; } .pick.ks{ font-size: 12px; letter-spacing: -.03em; } .day-h small{ font-size: 11px; }
+}
+@media (max-width: 370px){ .mon h2{ min-width: 5.6em; font-size: 17px; } .step{ width: 34px; } .wish .head-t{ gap: 4px; } .wish .head-t .btn{ padding-inline: 11px; font-size: var(--f2); } .grid{ gap: 3px; padding: 0 6px; } .grid > li{ padding: 5px 1px; } .pick{ font-size: 11px; } .pick.ks{ font-size: 10.500px; } }

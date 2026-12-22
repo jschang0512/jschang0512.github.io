@@ -2,35 +2,13 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
-<meta name="color-scheme" content="light dark">
-<!-- 這一頁只讀自己網站上加密過的空白表單（vault.json），另外只在輸入密碼時連到資料庫核對（見 lock.js）：班表、打卡和基本資料都只在使用者的裝置上 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://ofevarwtqzvzrvhbanmf.supabase.co; form-action 'none'; base-uri 'none'">
-<title>薪資申請單</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="salary.css?v=8">
+<!-- 2026-12 搬到 /pt/，留著給舊的連結 -->
+<meta http-equiv="refresh" content="0; url=../pt/salary.html">
+<title>搬到新網址</title>
 </head>
 <body>
-<div class="gate" id="gate"></div>
-<main class="wrap" id="app" hidden>
-  <header class="top">
-    <h1>薪資申請單</h1>
-    <p>貼上排班表和打卡紀錄，自動填好當月的 Excel。</p>
-    <nav><a href="positions.html">時刻表</a><button type="button" class="link" id="lock">上鎖</button></nav>
-  </header>
-  <div class="cols">
-    <section class="ins" id="ins" aria-label="要用的資料"></section>
-    <section class="out" id="out" aria-label="當月每一天"></section>
-  </div>
-</main>
-<div class="bar" id="bar" hidden></div>
-<p class="say" id="say" role="status" aria-live="polite"></p>
-<noscript><p class="wrap">這一頁需要開啟 JavaScript。</p></noscript>
-<script src="lock.js?v=8"></script>
-<script src="calc.js?v=8"></script>
-<script src="xlsx.js?v=8"></script>
-<script src="salary.js?v=8"></script>
+<p><a href="../pt/salary.html">這一頁搬到新網址了，點這裡過去</a></p>
 </body>
 </html>

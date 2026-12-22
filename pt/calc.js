@@ -1,5 +1,5 @@
-/* calc.js — /salary/ 的計算：讀排班表、讀人資打卡紀錄、算每天的時數和倍率。全部是純函式，不碰畫面也不上網。
-   檢查：node --test salary/tests/salary-test.mjs
+/* calc.js — /pt/salary.html 的計算：讀班表、讀人資打卡紀錄、算每天的時數和倍率。全部是純函式，不碰畫面也不上網。
+   檢查：node --test pt/tests/salary-test.mjs
    這個檔案是公開的：不要把姓名、員編、時薪或任何人的班寫在這裡。
 
    時間一律用「從 0 點起的分鐘」；一段班是 [開始, 結束]。
@@ -43,7 +43,7 @@
     return [...out].sort((a, b)=> a - b);
   }
 
-  /* ---------- 排班表 ---------- */
+  /* ---------- 班表 ---------- */
   // 一列一天：12/01（二）	夜診/假日	發1	18:00–22:00	✓	換班。沒有年份，用星期幾對出來。
   function parseRoster(text, year){
     const s = clean(text), hits = [...s.matchAll(/(?:^|\n)[ \t]*(?:(\d{2,4})[\/.\-年])?(\d{1,2})[\/月](\d{1,2})日?[ \t]*(?:\([ ]*([日一二三四五六])[ ]*\))?(?=\s|$)/g)];
@@ -153,7 +153,8 @@
     const set = new Set([...roster, ...hr].map((x)=> x.iso.slice(0, 7)));
     return [...set].sort();
   }
-  /* opt = { ym:"2026-12", roster:[], hr:[], today:"2026-12-23", edits:{ iso:{ kind, plan, act, rest, job } } }
+  /* opt = { ym:"2026-12", roster:[], hr:[], today:"2026-12-23", edits:{ iso:{ kind, plan, act, rest, job, k } } }
+     edits 的 k 是自己填的各倍率時數 { n, g, h, i, j }，有填就不照規則分
      回傳 { y, m, days:[…], sum, notes:[…] }；每一天的 notes 是 { level:"bad"|"warn", text, fix } */
   function build(opt){
     const y = +opt.ym.slice(0, 4), m = +opt.ym.slice(5, 7), edits = opt.edits || {}, today = opt.today;
@@ -167,7 +168,7 @@
       if(!e.plan && !plan.length && punches.length){
         const g = guessPlan(punches);
         if(!hasRoster && g.length){ plan = g; guessed = true; say.push({ level: "warn", text: "沒有班表，先照打卡推成 " + rangeText(g) + "。" }); }
-        else if(!e.act) say.push({ level: "bad", text: "有打卡 " + punches.map(clock).join("、") + "，但班表沒有這天的班。", fix: g.length ? { text: "加上 " + rangeText(g), set: { plan: g, act: g } } : null });
+        else if(!e.act) say.push({ level: "bad", text: "有打卡 " + punches.map(clock).join("、") + "，但班表沒有這天的班，請確認。", fix: g.length ? { text: "加上 " + rangeText(g), set: { plan: g, act: g } } : null });
       }
       if(e.plan) plan = e.plan;
       // 種類
@@ -180,17 +181,18 @@
       const off = w === 0 || w === 6 || kind === "H";
       if(plan.length && !e.kind){
         if(kind === "T") say.push({ level: "warn", text: "休息日有班，照表單規則算休息日加班。", fix: { text: "改成工作日", set: { kind: "W" } } });
-        if(kind === "O") say.push({ level: "bad", text: "例假日有班，表單沒有這種算法，先照一般工作日算。", fix: { text: "改成工作日", set: { kind: "W" } } });
+        if(kind === "O") say.push({ level: "bad", text: "例假日有班，表單沒有這種算法，請確認。", fix: { text: "改成工作日", set: { kind: "W" } } });
       }
-      // 實際
+      // 實際。打卡跟班表對不上時不替人決定：時段照班表不動，不扣、不補、不歸零，只說要確認（使用者指定）
       let act = [], state = "none";
+      const sure = { text: "沒問題", set: { act: plan } };
       if(e.act){ act = e.act; state = "edit"; }
       else if(plan.length && guessed){ act = plan; state = "guess"; }
       else if(plan.length && !hasHR){ act = plan; state = "plan"; }
       else if(plan.length && !punches.length && iso >= today){ act = plan; state = "plan"; }
       else if(plan.length && !punches.length){
-        state = "miss";
-        say.push({ level: "bad", text: (p ? "這天沒有打卡" + (p.leave ? "，請假欄寫「" + p.leave + "」" : "") : "人資紀錄沒有貼到這天") + "，先不算時數。", fix: { text: "照班表填", set: { act: plan } } });
+        state = "miss"; act = plan;
+        say.push({ level: "bad", text: (p ? "這天沒有打卡" + (p.leave ? "，請假欄寫「" + p.leave + "」" : "") : "人資紀錄沒有貼到這天") + "，請確認。", fix: sure });
       }
       else if(plan.length){
         state = "ok";
@@ -199,11 +201,10 @@
           if(x.in === null || x.out === null){
             if(iso >= today && x.out === null && x.in !== null){ act.push(x.plan); state = "plan"; continue; }   // 今天還沒下班
             state = "miss"; act.push(x.plan);
-            say.push({ level: "bad", text: (x.in === null && x.out === null ? hm(a) + "-" + hm(b) + " 沒有打卡" : x.in === null ? "少了上班的打卡" : "少了下班的打卡") + "，先照班表填，請確認。", fix: { text: "沒問題", set: { act: plan } } });
+            say.push({ level: "bad", text: (x.in === null && x.out === null ? hm(a) + "-" + hm(b) + " 沒有打卡" : x.in === null ? "少了上班的打卡" : "少了下班的打卡") + "，請確認。", fix: sure });
           } else if(late || early){
-            const cut = [late ? Math.min(b, upTo(x.in)) : a, early ? Math.max(a, downTo(x.out)) : b];
-            state = "cut"; if(cut[1] > cut[0]) act.push(cut);
-            say.push({ level: "bad", text: [late ? clock(x.in) + " 才上班打卡，晚了 " + (x.in - a) + " 分鐘" : "", early ? clock(x.out) + " 就下班打卡，早了 " + (b - x.out) + " 分鐘" : ""].filter(Boolean).join("；") + "，先扣到半小時。", fix: { text: "照班表填", set: { act: plan } } });
+            state = "late"; act.push(x.plan);
+            say.push({ level: "bad", text: [late ? clock(x.in) + " 才上班打卡，晚了 " + (x.in - a) + " 分鐘" : "", early ? clock(x.out) + " 就下班打卡，早了 " + (b - x.out) + " 分鐘" : ""].filter(Boolean).join("；") + "，請確認。", fix: sure });
           } else act.push(x.plan);
         }
       }
@@ -213,8 +214,10 @@
       const planRest = typeof e.rest === "number" ? e.rest : restOf(plan), actRest = typeof e.rest === "number" ? e.rest : restOf(act);
       if(typeof e.rest !== "number" && plan.some((x, i)=> !rests[i].known)) say.push({ level: "warn", text: "時刻表沒有這麼長的班，先扣 " + planRest + " 分鐘休息，請確認。" });
       const planH = round2(Math.max(0, span(plan) - planRest) / 60), actH = round2(Math.max(0, span(act) - actRest) / 60);
-      const k = split(kind === "O" ? "W" : kind, actH);
-      days.push({ d, iso, w, kind, fest, plan, act, rest: act.length ? actRest : planRest, planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], known: !!p, notes: say });
+      const rule = split(kind === "O" ? "W" : kind, actH), k = e.k ? Object.assign({ n: 0, g: 0, h: 0, i: 0, j: 0 }, e.k) : rule;
+      const all = (o)=> round2(o.n + o.g + o.h + o.i + o.j);
+      if(e.k && all(k) !== all(rule)) say.push({ level: "warn", text: "各倍率加起來是 " + all(k) + " 小時，照規則是 " + all(rule) + " 小時，請確認。", fix: { text: "照規則算", set: { k: null } } });
+      days.push({ d, iso, w, kind, fest, plan, act, rest: act.length ? actRest : planRest, planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], same: Object.keys(e).join() === "act" && rangeText(act) === rangeText(plan), own: !!e.k, known: !!p, notes: say });
     }
     // 表單規定每七天要有 T 和 O：完整的一週（日到六）少了就提醒
     if(hasHR) for(let i = 0; i + 6 < days.length; i++) if(days[i].w === 0){

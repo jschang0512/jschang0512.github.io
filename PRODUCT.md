@@ -19,7 +19,7 @@ There are also private audiences. These areas are internal, noindex, and not a d
 
 - **Trip pages:** the owner and his travel companions.
 - **menu:** the owner's bookmarks.
-- **salary:** the monthly part-time pay form for the owner and colleagues, filled from a pasted roster and punch records. Each person types their own name, staff number and work description, which stay in their browser; unit, job title, pay rate and bonuses come from the form and cannot be changed on the page. `positions.html` lists what each position does, by position or by time of day. Both pages open with one shared password, checked by `salary_unlock` in the Splitbill database (which then gives the key): the blank form and the timetable are only public as the encrypted `salary/vault.json`; the originals stay in `salary/private/` (not in git), and `node salary/scripts/lock.mjs` encrypts them again after a change.
+- **pt:** tools for the owner and other part-time pharmacists. `/pt/` is the login page (one shared password, checked by `salary_unlock` in the Splitbill database, which then gives the key), `home.html` leads to the three tools; a page opened without the key goes back to the login page and returns after logging in. `salary.html` is the monthly part-time pay form, filled from a pasted roster and punch records: each person types their own name, staff number and work description, which stay in their browser; unit, job title, pay rate and bonuses come from the form and cannot be changed. `positions.html` lists what each position does, by position or by time of day. `schedule.html` is a calendar per month where each person taps the shifts they are free for (day, evening clinic, Saturday) and exports a picture; nobody can see anyone else's, picks stay in their own browser. The blank form and the timetable are only public as the encrypted `pt/vault.json`; the originals stay in `pt/private/` (not in git), and `node pt/scripts/lock.mjs` encrypts them again after a change. The old `/salary/` addresses only redirect.
 
 ## Product Purpose
 
@@ -58,7 +58,7 @@ The research tools are built by a working pharmacoepidemiology researcher for th
 - **Site root:** shows the 404 page. It must not auto-redirect to `personalcv/`.
 - **NMA tutorial:** must not link to the bookmarks page (`menu/`).
 - **Research Toolkit developer card:** carries no link to the personal site.
-- **Private pages:** trip pages, `menu/` and `salary/` stay noindex.
+- **Private pages:** trip pages, `menu/` and `pt/` stay noindex.
 - **Trip pages:** must keep their localStorage keys (`<key>-theme`, `<key>-packing-v1`), or saved checklists are lost.
 - **Risk-of-bias tools:** use only domain names and judgement categories. The official signalling questions live in the official tools and are not reproduced.
 - **Toolkit libraries:** external libraries (pdf.js, docx-preview, jsPDF, JSZip) load from a CDN only when needed.

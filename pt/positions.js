@@ -1,4 +1,4 @@
-/* positions.js — /salary/positions.html：每個位置每個時段做什麼。內容在加密的 vault.json（原檔 private/positions.json），這裡只負責顯示。
+/* positions.js — /pt/positions.html：每個位置每個時段做什麼。內容在加密的 vault.json（原檔 private/positions.json），這裡只負責顯示。
    網址 # 後面記著選了什麼（例如 #週六/P1、#週六/12:00），可以直接傳給別人。 */
 (function(){
   "use strict";
@@ -62,8 +62,10 @@
   }
 
   window.SalaryLock.unlock().then((files)=>{
-    D = JSON.parse(new TextDecoder().decode(files["positions.json"]));
-    $("from").textContent = D.month + "，每個位置的工作。"; read(); addEventListener("hashchange", read);
+    const json = (f)=> JSON.parse(new TextDecoder().decode(files[f])), url = files["extra.json"] ? (json("extra.json").links || {}).timetable : "";
+    D = json("positions.json");
+    if(url) $("from").after(h("a", { class: "btn line mini", href: url, target: "_blank", rel: "noopener noreferrer", text: "開啟試算表" }));   // 原始的時刻表
+    $("from").textContent = D.month.replace(/\s/g, "") + "版"; read(); addEventListener("hashchange", read);
     let last = ""; setInterval(()=>{ const t = clock(); if(!S.slot && S.day === todayKey() && t.slice(3) % 30 === 0 && t !== last){ last = t; draw(); } }, 20000);
   });
 })();

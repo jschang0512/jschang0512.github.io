@@ -1,5 +1,5 @@
-// salary/calc.js 和 salary/xlsx.js。班、打卡、金額和表單都是編的。
-// 執行：node --test salary/tests/salary-test.mjs
+// pt/calc.js 和 pt/xlsx.js。班、打卡、金額和表單都是編的。
+// 執行：node --test pt/tests/salary-test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { existsSync, readFileSync } from 'node:fs';
 const need = createRequire(import.meta.url), C = need('../calc.js'), X = need('../xlsx.js');
 const eq = assert.deepEqual, T = (s) => C.parseRanges(s);
@@ -18,8 +18,16 @@ test('休息：平日 9 小時休 60、8 小時休 30；假日 8-8 休 60、9 �
 test('倍率：超過 8 小時 1.34，超過 10 小時 1.67', () => { eq(C.split('W', 8.5), { n: 8, g: 0.5, h: 0, i: 0, j: 0 }); eq(C.split('W', 11), { n: 8, g: 2, h: 1, i: 0, j: 0 }); });
 test('倍率：休息日湊成 4／8／12，國定假日至少 8', () => { eq(C.split('T', 3.5), { n: 0, g: 2, h: 2, i: 0, j: 0 }); eq(C.split('T', 12), { n: 0, g: 2, h: 6, i: 4, j: 0 }); eq(C.split('H', 4), { n: 0, g: 0, h: 0, i: 0, j: 8 }); });
 test('打卡對得上就照班表，早到晚走不多算', () => { const b = make(); eq([day(b, 2).actH, day(b, 2).state], [4, 'ok']); eq([day(b, 9).actH, day(b, 9).rest], [7.5, 30]); eq(day(b, 6).kind + day(b, 7).kind, 'TO'); });
-test('遲到先扣到半小時，要確認；確認後照班表', () => { const b = make(); eq(C.rangeText(day(b, 11).act), '0930-1800'); eq(day(b, 11).actH, 7.5); const n = day(b, 11).notes[0]; eq(n.level, 'bad'); const c = make({ edits: { '2027-03-11': n.fix.set } }); eq([day(c, 11).actH, day(c, 11).notes.length], [8, 0]); });
-test('過了的班沒打卡不算時數，還沒到的先照班表', () => { eq([day(make(), 16).actH, day(make(), 16).notes[0].level], [0, 'bad']); eq([day(make({ today: '2027-03-15' }), 16).actH, day(make({ today: '2027-03-15' }), 16).state], [3.5, 'plan']); });
+test('打卡對不上：時段照班表不動，只說要確認；確認過就不再提醒', () => {
+  const b = make(), hrOf = (d, w, data) => C.parseHR(HR.replace(hr('02', '二', '8-5 H正常班8-5', '1745,2204'), hr('02', '二', '8-5 H正常班8-5', data)));
+  eq([C.rangeText(day(b, 11).act), day(b, 11).actH, day(b, 11).notes.map((n) => n.level + n.text)], ['0900-1800', 8, ['bad09:07 才上班打卡，晚了 7 分鐘，請確認。']]);   // 遲到
+  eq([C.rangeText(day(b, 16).act), day(b, 16).actH, day(b, 16).notes[0].text], ['1830-2200', 3.5, '這天沒有打卡，請確認。']);   // 整天沒打卡
+  for (const [data, text] of [['1745,2110', '21:10 就下班打卡，早了 50 分鐘，請確認。'], ['1745', '少了下班的打卡，請確認。']]) { const x = day(make({ hr: hrOf(2, '二', data) }), 2); eq([C.rangeText(x.act), x.actH, x.notes[0].level, x.notes[0].text], ['1800-2200', 4, 'bad', text]); }
+  const c = day(make({ edits: { '2027-03-11': day(b, 11).notes[0].fix.set } }), 11); eq([c.actH, c.notes.length, c.same], [8, 0, true]);
+  const off = day(make({ edits: { '2027-03-16': { act: [] } } }), 16); eq([off.actH, off.notes.length, off.same], [0, 0, false]);   // 沒上班：實際時段清空
+  for (const x of b.days) for (const n of x.notes) if (n.level === 'bad') assert.match(n.text, /請確認。$/), assert.doesNotMatch(n.text, /先/);
+});
+test('還沒到的班先照班表', () => eq([day(make({ today: '2027-03-15' }), 16).actH, day(make({ today: '2027-03-15' }), 16).state, day(make({ today: '2027-03-15' }), 16).notes.length], [3.5, 'plan', 0]));
 test('有打卡沒有班：不自動算，給一個可以加上的時段', () => { const x = day(make(), 17); eq(x.actH, 0); eq(C.rangeText(x.notes[0].fix.set.plan), '1830-2230'); });
 test('兩段班：四次打卡各自對上；中間沒打卡也算一直在', () => { const plan = T('0830-1300/1830-2230'); eq(C.match(plan, [476, 781, 1102, 1350]).map((x) => [x.in, x.out]), [[476, 781], [1102, 1350]]); eq(C.match(T('0900-1300/1400-1800'), [519, 1081]).every((x) => x.in !== null && x.out !== null), true); });
 test('沒有人資紀錄：先照班表，星期日填 O', () => { const b = make({ hr: [] }); eq(b.hasHR, false); eq(b.sum.n, 23); eq(day(b, 7).kind, 'O'); });
@@ -58,4 +66,10 @@ test('下載的檔案用標準模式從最上面打開，列印設定不變', { 
   const form = await X.readForm(new Uint8Array(readFileSync(new URL('../private/form.xlsx', import.meta.url)))), zero = { n: 0, g: 0, h: 0, i: 0, j: 0 }, out = await X.unzip(await X.fill(form, { rows: [], sum: { ...zero, plan: 0 }, pay: { ...zero, work: 0, total: 0 }, info: { name: '小張', no: '00123' }, y: 2027, m: 3 }));
   const view = (s) => s.match(/<sheetView\b[^>]*>/)[0], print = (s) => (s.match(/<(pageMargins|pageSetup|printOptions|sheetPr|rowBreaks|colBreaks)\b[^>]*>/g) || []).join(''); let sheets = 0;
   for (const f of out.filter((x) => /^xl\/worksheets\/[^/]+\.xml$/.test(x.name))) { const now = dec.decode(f.data), old = dec.decode(form.files.find((x) => x.name === f.name).data); sheets++; assert.ok(!/\sview=|topLeftCell|zoomScale="(?!100")/.test(view(now)), view(now)); eq(print(now), print(old)); eq(/tabSelected="1"/.test(view(now)), /tabSelected="1"/.test(view(old))); } assert.ok(sheets >= 4);
+});
+test('自己填各倍率的時數：照填的算錢和填表，加起來不對就提醒，拿掉就回到規則', () => {
+  const iso = '2027-03-02', k = { n: 3, g: 1, h: 0, i: 0, j: 0 }, rule = day(make(), 2), own = day(make({ edits: { [iso]: { k } } }), 2); eq(rule.k, { n: 4, g: 0, h: 0, i: 0, j: 0 }); eq([rule.own, own.own, own.actH], [false, true, 4]); eq(own.k, k);
+  const c = C.cells(own, '發藥'); eq([c.C, c.F, c.G, c.H, c.I, c.J], [4, 3, 1, null, null, null]); assert.ok(!own.notes.some((n) => /各倍率/.test(n.text)));
+  const a = make().sum, b = make({ edits: { [iso]: { k } } }).sum; eq([b.n - a.n, b.g - a.g], [-1, 1]);
+  const off = day(make({ edits: { [iso]: { k: { n: 2 } } } }), 2), note = off.notes.find((n) => /各倍率加起來是 2 小時，照規則是 4 小時/.test(n.text)); assert.equal(note.level, 'warn'); eq(note.fix.set, { k: null }); eq(off.k, { n: 2, g: 0, h: 0, i: 0, j: 0 });
 });
