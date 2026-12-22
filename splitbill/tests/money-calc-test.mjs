@@ -364,9 +364,61 @@ test("一句話：股票、股息、分期", () => {
   const i = say("手機分期 35900 12期"); assert.deepEqual([i.kind, i.name, i.amount, i.periods], ["inst", "手機", 35900, 12]);
 });
 
-test("樹狀圖：面積照金額、不重疊、剛好填滿", () => {
-  const r = C.treemap([60, 25, 10, 4, 1].map((value) => ({ value })), 300, 200);
-  r.forEach((x) => near(x.w * x.h, x.value / 100 * 60000)); near(r.reduce((a, x) => a + x.w * x.h, 0), 60000);
-  r.forEach((a, i) => { assert.ok(a.x >= -1e-6 && a.y >= -1e-6 && a.x + a.w <= 300.001 && a.y + a.h <= 200.001); r.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6, "重疊")); });
-  assert.deepEqual(C.treemap([], 1, 1), []);
+/* ---------- 沒對餘額的那幾天、準不準、補紀錄 ---------- */
+// 上次對：2029-12-20，帳戶 50,000。之後每月薪水 30,000（5 號）、生活費 9,300、投資 0
+const stale = (more = {}) => ({
+  accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 50000 }, { id: "c", kind: "card", currency: "TWD", amount: 8000, card_limit: 10000, installment_left: 0, due_day: 28 }],
+  items: [], trades: [], prices: {}, dividends: [], installments: [], fixed: [], moves: [], split: [], split_spent: [], annual_return: 0, floor: 0, pay_day: 5, pay_to: "a",
+  months: [month("2029-12", 30000, 9300, 0), month("2030-01", 30000, 9300, 0), month("2030-02", 30000, 8400, 0), month("2030-03", 30000, 9300, 0), month("2030-04", 30000, 9000, 0)],
+  checks: [{ id: "k", at: "2029-12-20T04:00:00Z", day: "2029-12-20", from_day: "2029-12-20", net: 48000, gap: 0, as_kind: "skip" }], worth: [{ day: "2029-12-20", cash: 48000, stock: 0, bank: 50000 }], ...more
+});
+const cashOn = (b, today, day) => C.outlook(b, today, day).days.find((x) => x.day === day).cash;
+
+test("估到今天：今天剛對過、從來沒對過，都不動", () => {
+  const b = stale(); assert.equal(C.carry(b, "2029-12-20", null), b);
+  const n = stale({ checks: [] }); assert.equal(C.carry(n, "2030-01-10", null), n);
+});
+test("估到今天：扣平常花的和到期的卡費，發薪日過了就加薪水", () => {
+  const b = C.carry(stale(), "2030-01-10", null), est = b.est;
+  assert.equal(est.from, "2029-12-20"); assert.equal(est.days, 21);
+  assert.deepEqual(est.lines.map((x) => [x.kind, x.day, Math.round(x.amount)]).sort((x, y) => x[1] < y[1] ? -1 : 1), [["card", "2029-12-28", -2000], ["pay", "2030-01-05", 30000]]);
+  near(est.spend, 21 * 300); const t = C.totals(b); near(t.cash, 50000 - 2000 + 30000 - 21 * 300, "cash"); near(t.card, 0, "card");
+});
+test("估到今天：幾天沒對，之後同一天的預測還是一樣", () => {
+  const want = cashOn(stale(), "2029-12-20", "2030-03-31");
+  for (const d of ["2029-12-23", "2029-12-31", "2030-01-04", "2030-01-06", "2030-01-31", "2030-02-10"]) near(cashOn(C.carry(stale(), d, null), d, "2030-03-31"), want, d);
+});
+test("估到今天：記過的不會再估一次", () => {
+  const pay = { id: "m", day: "2030-01-05", kind: "income", name: "薪水", amount: 30000, twd: 30000, to_amount: null, from_id: null, to_id: "a", plan: true, ref: null, created_at: "2030-01-05T04:00:00Z" };
+  const b = stale({ moves: [pay] }); b.accounts[0].amount = 80000;
+  const c = C.carry(b, "2030-01-10", null); assert.equal(c.est.lines.some((x) => x.kind === "pay"), false); near(C.totals(c).cash, C.totals(C.carry(stale(), "2030-01-10", null)).cash);
+});
+test("估到今天：月曆把估的標出來，還能花多少也扣掉", () => {
+  const b = C.carry(stale(), "2030-01-10", null), day = C.calendar(b, "2030-01-10", "2030-01").days["2030-01-05"];
+  const x = day.find((e) => e.kind === "pay"); assert.equal(x.guess, true); assert.equal(x.of, undefined);
+  const g = C.budget(b, "2030-01-10"); near(g.spent.guess, 9 * 300); near(g.left, 9300 - 2700); near(g.now, 6600 / 22);
+});
+test("準不準：一直很準就收窄，常常超出就放寬，沒有紀錄是 1", () => {
+  const S = (day, said, wide, real) => ({ day, made: day, ahead: 30, said, wide, real }), many = (off) => Array.from({ length: 12 }, (_, i) => S("2030-" + String(i + 1).padStart(2, "0") + "-20", 10000, 1000, 10000 + off));
+  assert.equal(C.tune({}), 1); assert.equal(C.tune({ scores: [] }), 1);
+  assert.ok(C.tune({ scores: many(100) }) < .8); assert.ok(C.tune({ scores: many(3000) }) > 2); assert.ok(C.tune({ scores: many(1e6) }) <= 2.5); assert.ok(C.tune({ scores: many(0) }) >= .6);
+});
+test("補月底餘額：列出沒有的月份；月底發薪的看發薪前一天；補了就是那個月的結存", () => {
+  const b = stale({ months: [month("2029-08", 30000, 9000, 0), month("2029-09", 30000, 9000, 0, { actual: 40000, planned: 39000 }), month("2029-10", 30000, 9000, 0), month("2029-11", 30000, 9000, 0), month("2029-12", 30000, 9300, 0)] });
+  assert.deepEqual(C.blanks(b, "2030-01-10"), [{ month: "2029-08", day: "2029-08-31", pay: false }, { month: "2029-10", day: "2029-10-31", pay: false }, { month: "2029-11", day: "2029-11-30", pay: false }]);
+  assert.deepEqual(C.blanks({ ...b, pay_day: 31 }, "2030-01-10").map((x) => [x.day, x.pay]), [["2029-08-30", true], ["2029-10-30", true], ["2029-11-29", true]]);
+  const r = C.fill(b, { "2029-10": 60000 }); assert.equal(r.length, 1); assert.deepEqual([r[0].month, r[0].actual], ["2029-10-01", 60000]); near(r[0].planned, 40000 + 30000 - 9000);
+});
+test("補日子：每年的一起改，別的項目不動", () => {
+  const it = (n, a) => ({ n, a }), ms = Array.from({ length: 25 }, (_, k) => month(C.addMonth("2030-03", k), 1, 1, 0, { items: [...(k % 12 ? [] : [it("保險", -500)]), ...(k ? [] : [it("旅行", -900)])] }));
+  const list = C.undated(ms, "2030-01"); assert.deepEqual(list.map((x) => [x.name, x.months.length]), [["保險", 3], ["旅行", 1]]);
+  const out = C.setDays(ms, [{ line: list[0], day: 12 }, { line: list[1], day: 20 }]); assert.deepEqual(out.map((r) => r.month).sort(), ["2030-03-01", "2031-03-01", "2032-03-01"]);
+  const mar = out.find((r) => r.month === "2030-03-01").items; assert.equal(mar.find((i) => i.n === "保險").d, 12); assert.equal(mar.find((i) => i.n === "旅行").d, 20); assert.equal(C.undated(out, "2030-01").length, 0);
+});
+test("一句話：對餘額", () => {
+  const ctx = { today: "2030-03-10", bank: "b1", accounts: [{ id: "b1", kind: "cash", name: "東方銀行", currency: "TWD" }, { id: "b2", kind: "cash", name: "西方銀行", currency: "TWD" }, { id: "w", kind: "cash", name: "現金", currency: "TWD" }, { id: "k", kind: "card", name: "東方信用卡", currency: "TWD" }] }, say_ = (t, more) => C.parseWords(t, { ...ctx, ...more });
+  const L = (t) => { const r = say_(t); return r.kind === "balance" ? r.list.map((x) => [x.id, x.amount]) : r.kind; };
+  assert.deepEqual(L("東方 35200 現金 800"), [["b1", 35200], ["w", 800]]); assert.deepEqual(L("銀行 1.2萬"), [["b1", 12000]]); assert.deepEqual(L("現金剩 800"), [["w", 800]]); assert.deepEqual(L("東方信用卡 5,000"), [["k", 5000]]);
+  for (const t of ["120 現金", "午餐 120 現金", "現金 120 午餐", "昨天 現金 300"]) assert.equal(L(t), "spend", t);
+  assert.equal(L("領 3000"), "move"); assert.equal(say_("現金 800", { flat: true }).kind, "spend");
 });

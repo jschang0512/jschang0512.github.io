@@ -5,7 +5,7 @@ html[data-theme="dark"] .m-page{ --m-cash:#8E95DC; --m-stock:#D08A45; }
 html body .m-eye{ display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border:1px solid var(--card-border); border-radius:999px; background:var(--card); box-shadow:none; color:var(--ink-soft); cursor:pointer; }
 html body .m-eye[hidden]{ display:none; }
 html body .m-eye .sb-ico{ width:20px; height:20px; }
-html body.m-page :is(.m-eye, .m-go, .m-link, .m-step, .m-del, .m-tile, .m-acts .btn):focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+html body.m-page :is(.m-eye, .m-go, .m-link, .m-step, .m-del, .m-acts .btn):focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 
 .m-view{ display:grid; gap:14px; min-width:0; }
 .m-cols{ display:grid; gap:12px; align-content:start; min-width:0; }
@@ -28,7 +28,7 @@ html body.m-page :is(.m-eye, .m-go, .m-link, .m-step, .m-del, .m-tile, .m-acts .
 @media (max-width: 350px){ .m-big{ font-size:36px; } .m-big.is-mid{ font-size:30px; } .m-big.is-pair{ font-size:24px; } }
 /* 現在剩多少｜那一天會有多少 */
 .m-pair{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin-top:12px; } .m-pair > .is-then{ padding-left:12px; border-left:1px solid var(--line); }
-.m-pair .m-hero-k{ justify-content:flex-start; gap:6px; } .m-pair .m-hero-k i{ flex:none; width:10px; height:10px; border-radius:999px; background:var(--m-cash); }
+.m-pair .m-hero-k{ justify-content:flex-start; gap:6px; } .m-pair :is(.m-big, .m-hero-s){ display:block; } .m-pair .m-hero-k i{ flex:none; width:10px; height:10px; border-radius:999px; background:var(--m-cash); }
 .m-when-d{ margin:8px 0 0; } .m-when-d .dp-wrap{ flex:1 1 auto; min-width:0; }
 html body.m-page .m-spans .m-seg button{ padding:0 2px; white-space:nowrap; }
 @media (max-width: 350px){ .m-pair .m-hero-s{ font-size:13px; } .m-when-d .dp-ico{ display:none; } }
@@ -125,14 +125,17 @@ html body.m-page .m-step .sb-ico{ width:18px; height:18px; } .m-step.is-next .sb
 .m-prog i{ display:block; height:100%; min-width:4px; border-radius:999px; background:var(--m-cash); } .m-prog.is-over i{ background:var(--negative-text); }
 
 /* 錢在哪裡：面積就是金額 */
-.m-tiles{ position:relative; margin:0 -1px; }
-html body.m-page .m-tile{ position:absolute; display:block; min-width:0; min-height:0; margin:0; padding:1px; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; transform:none; filter:none; }
-.m-tile-in{ display:block; width:100%; height:100%; padding:7px 9px; border-radius:8px; background:color-mix(in srgb, var(--m-cash) 24%, var(--card)); box-sizing:border-box; overflow:hidden; line-height:1.35; }
-.m-tile.is-stock .m-tile-in{ background:color-mix(in srgb, var(--m-stock) 26%, var(--card)); } .m-tile.is-more .m-tile-in{ background:var(--line); }
-.m-tile:hover .m-tile-in{ box-shadow:inset 0 0 0 1.5px var(--ink-soft); }
-.m-tile span span{ display:block; font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.m-tile.is-small .m-tile-in{ padding:6px 4px 4px 7px; } .m-tile.is-small span span{ font-size:12px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; text-overflow:clip; } .m-tile b{ display:block; font-size:14px; font-weight:700; white-space:nowrap; }
-.m-tile.is-big b{ font-size:20px; }
+.m-accts{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+html body.m-page .m-acct{ display:grid; gap:1px; align-content:start; min-width:0; min-height:76px; margin:0; padding:10px 12px; border:0; border-radius:12px; background:color-mix(in srgb, var(--m-cash) 13%, var(--card)); box-shadow:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; transform:none; filter:none; }
+html body.m-page .m-acct.is-card{ background:var(--card-2, color-mix(in srgb, var(--ink) 5%, var(--card))); }
+html body.m-page .m-acct:hover{ box-shadow:inset 0 0 0 1.5px var(--ink-soft); }
+html body.m-page .m-acct:focus-visible, html body.m-page .m-now:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+.m-acct span{ font-size:13px; font-weight:600; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .m-acct b{ font-size:18px; font-weight:700; line-height:1.35; overflow-wrap:anywhere; } .m-acct small{ font-size:12px; line-height:1.4; color:var(--ink-soft); }
+.m-accts + .m-all{ margin-top:8px; } .m-foot.is-list{ padding-top:2px; } .m-all .m-accts{ padding-top:4px; }
+/* 現在剩：整塊都可以按，按了就對餘額 */
+html body.m-page .m-now{ display:block; width:100%; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; transform:none; filter:none; }
+.m-now .m-hero-k .sb-ico{ width:15px; height:15px; color:var(--g-acc-ink); } .m-say + div > .m-seg{ margin-top:8px; }
+.m-h.m-hint{ margin:8px 0 4px; }
 
 /* 計畫：由上往下的一條線，只有變化的月份 */
 .m-path{ margin:8px 0 0; padding:0; list-style:none; }
@@ -228,7 +231,7 @@ html body.m-page :is(.m-mp-g, .m-days) button:focus-visible{ outline:2px solid v
 @media (max-width: 350px){ .m-f:has(select){ grid-template-columns:minmax(0, 1fr) minmax(0, 168px); } }
 /* 固定的日子：一次打開一個 */
 html body.m-page .m-dayrow{ display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:52px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--ink); font:inherit; font-size:15px; font-weight:600; text-align:left; cursor:pointer; transform:none; filter:none; }
-html body.m-page .m-dayrow:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:-2px; border-radius:8px; } .m-dayrow span:last-child{ font-weight:700; } .m-dayrow.is-empty span:last-child{ font-weight:600; color:var(--g-acc-ink); }
+html body.m-page .m-dayrow:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:-2px; border-radius:8px; } .m-dayrow span:last-child{ font-weight:700; } .m-dayrow.is-empty span:last-child{ flex:none; font-weight:600; color:var(--g-acc-ink); }
 .m-dayset + .m-dayset{ border-top:1px solid var(--line); }
 /* 數字鍵盤 */
 .m-pad{ position:fixed; left:0; right:0; bottom:0; z-index:60; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--card-border); background:var(--bg-canvas); box-shadow:var(--sh-up); }
@@ -274,5 +277,10 @@ html body.m-page .m-cal-g button{ display:flex; flex-direction:column; align-ite
 .m-cal-g i{ width:4px; height:4px; margin-top:4px; border-radius:999px; background:var(--ink-soft); }   /* 只有轉帳 */
 html body.m-page .m-cal-g button:hover{ background:color-mix(in srgb, var(--line) 45%, transparent); }
 html body.m-page .m-cal-g button[aria-pressed="true"]{ background:color-mix(in srgb, var(--btn-primary) 13%, transparent); }
+/* 發薪日、餘額最低的那天。選到的時候留著底色，外面加一圈 */
+.m-page{ --m-pay:color-mix(in srgb, var(--positive-text) 17%, transparent); --m-low:color-mix(in srgb, var(--m-stock) 30%, transparent); }
+html body.m-page .m-cal-g button.is-pay{ background:var(--m-pay); } html body.m-page .m-cal-g button.is-low{ background:var(--m-low); }
+html body.m-page .m-cal-g button:is(.is-pay, .is-low)[aria-pressed="true"]{ box-shadow:inset 0 0 0 2px var(--btn-primary); }
+.m-legend i.is-pay{ background:var(--m-pay); box-shadow:inset 0 0 0 1px var(--positive-text); } .m-legend i.is-low{ background:var(--m-low); box-shadow:inset 0 0 0 1px var(--m-stock); }
 html body.m-page .m-cal-g button:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:-2px; }
 .m-cal-d h3{ margin:0; font-size:14px; font-weight:700; line-height:1.4; color:var(--ink); } .m-cal-d .m-h{ margin-bottom:2px; }

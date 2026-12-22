@@ -72,20 +72,6 @@
     return svgEl(w, h, label, g.map((v)=> `<line class="ln" x1="${L}" x2="${w - R_}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>` + (hide ? "" : `<text class="t-y" x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${yText(v)}</text>`)).join("") + bars
       + `<rect class="t-band" x="${n0.toFixed(1)}" width="${(w - R_ - n0).toFixed(1)}" y="${Y(hi).toFixed(1)}" height="${(Y(lo) - Y(hi)).toFixed(1)}"/><line class="t-line" x1="${n0.toFixed(1)}" x2="${w - R_}" y1="${Y(level).toFixed(1)}" y2="${Y(level).toFixed(1)}"/><line class="s-plan" x1="${L}" x2="${w - R_}" y1="${Y(plan).toFixed(1)}" y2="${Y(plan).toFixed(1)}"/>` + ticks.join(""));
   }
-  function tiles({ w, h, list, money }){
-    const box = document.createElement("div");
-    box.className = "m-tiles"; box.style.height = h + "px";
-    C.treemap(list, w, h).forEach((r)=>{
-      const b = document.createElement("button"), big = r.w >= 62 && r.h >= 46, some = r.w >= 30 && r.h >= 22, name = document.createElement("span"), v = document.createElement("b");
-      b.type = "button"; b.className = "m-tile is-" + r.kind + (r.w > 130 && r.h > 90 ? " is-big" : !big ? " is-small" : "");
-      b.style.cssText = `left:${r.x / w * 100}%;top:${r.y / h * 100}%;width:${r.w / w * 100}%;height:${r.h / h * 100}%`;
-      b.setAttribute("aria-label", r.name + "，" + money(r.value)); b.title = r.name;
-      name.textContent = r.name; v.textContent = money(r.value);
-      const inn = document.createElement("span"); inn.className = "m-tile-in"; if(some) inn.append(name); if(big) inn.append(v);
-      b.append(inn); b.addEventListener("click", r.go); box.append(b);
-    });
-    return box;
-  }
 
   /* 每次買賣的價格：橫軸是日期，圓的大小是股數 */
   function trades({ w, s, today, hide, pick }){
@@ -116,5 +102,5 @@
     return svg;
   }
 
-  window.MoneyChart = { timeline, spending, tiles, trades, yText };
+  window.MoneyChart = { timeline, spending, trades, yText };
 })();

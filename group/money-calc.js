@@ -1,5 +1,5 @@
 /* money-calc.js — /group/money.html 的計算，全部是純函式，不碰畫面也不上網（splitbill/tests/money-calc-test.mjs 會檢查）。
-   book 是資料庫 money_all() 的整份回答：{ accounts, items, months, trades, dividends, installments, fixed, worth, moves, checks, split, split_spent, split_off, prices, annual_return, goal, floor, pay_day, invest_day, pay_to }，
+   book 是資料庫 money_all() 的整份回答：{ accounts, items, months, trades, dividends, installments, fixed, worth, moves, checks, split, split_spent, split_off, scores, guessed, prices, annual_return, goal, floor, pay_day, invest_day, pay_to }，
    頁面再加上 now（現在的月份）。月份一律用 "YYYY-MM"；金額是台幣，股價是當地的幣別。 */
 (function(root){
   const num = (x)=> Number(x) || 0;
@@ -188,8 +188,12 @@
     const m = ym(today), row = monthRow(book, m), first = (book.checks || [])[0];
     const living = row ? num(row.living) : 0, start = first && first.day > m + "-01" ? first.day : m + "-01", dim = daysIn(m), mine = fixedAt(book, m).filter((f)=> f.in_living);
     const full = lead(book, row, m).spread * (dim - Number(start.slice(8)) + 1) / dim + sum(mine.filter((f)=> !f.day || dayOf(m, f.day) >= start), (f)=> num(f.amount));
-    const due = sum(mine.filter((f)=> fixedDue(book, today, m, f) !== false), (f)=> num(f.amount)), spent = spentIn(book, start, today), days = dim - Number(today.slice(8)) + 1, left = full - spent.total - due;
-    return { living, start, part: start !== m + "-01", full, spent, due, left, days, perDay: left / days };
+    const due = sum(mine.filter((f)=> fixedDue(book, today, m, f) !== false), (f)=> num(f.amount)), spent = spentIn(book, start, today), days = dim - Number(today.slice(8)) + 1;
+    // carry() 估過的：到昨天為止沒記到的也算花掉了
+    if(book.est){ spent.guess = book.est.month + sum(book.est.lines.filter((x)=> x.kind === "fixed" && x.fix.in_living && x.month === m), (x)=> -x.amount); spent.total += spent.guess; }
+    const left = full - spent.total - due, t = spentIn(book, today, today), used = t.moves + t.split;
+    // now：今天還能花多少。這個月剩下的平均分給今天和之後每一天，再扣掉今天已經花的
+    return { living, start, part: start !== m + "-01", full, spent, due, left, days, perDay: left / days, now: (left + used) / days - used };
   }
 
   /* ---------- 計畫 ---------- */
@@ -197,12 +201,14 @@
   const monthRow = (book, m)=> (book.months || []).find((x)=> ym(x.month) === m) || null;
   // 計畫裡的這一筆，這個月已經記過了嗎
   const done = (book, m, name, kind)=> (book.moves || []).some((x)=> x.plan && x.name === name && (!kind || x.kind === kind) && ym(x.day) === m);
-  // 有日期的計畫什麼時候算進來：還沒到就是那天；過了、但之後還沒對過餘額，帳上可能還沒有，排在今天；對過了就是已經發生（null）
-  function when(book, today, d){ const last = lastCheck(book); return today < d ? d : last && last.day < d ? today : null; }
+  // 有日期的計畫什麼時候算進來：還沒到就是那天；過了、但之後還沒對過餘額，帳上可能還沒有，排在今天；對過了就是已經發生（null）。
+  // carry() 估過的帳本，昨天以前的都已經估進去了（asof）
+  function when(book, today, d){ const last = lastCheck(book), seen = book.asof || (last && last.day); return today < d ? d : seen && seen < d ? today : null; }
+  const paid = (book, m, f)=> (book.moves || []).some((x)=> x.kind === "spend" && x.name === f.name && ym(x.day) === m);
   // 固定支出這個月還沒付的話在哪一天；沒有指定日子是 null，已經付了是 false
   function fixedDue(book, today, m, f){
     const now = ym(today), row = monthRow(book, m);
-    if((book.moves || []).some((x)=> x.kind === "spend" && x.name === f.name && ym(x.day) === m)) return false;
+    if(paid(book, m, f)) return false;
     if(!f.day) return m > now || !row || row.actual == null ? null : false;
     return m > now ? dayOf(m, f.day) : when(book, today, dayOf(m, f.day)) || false;
   }
@@ -212,6 +218,13 @@
     if(done(book, m, i.n)) return false;
     if(!i.d) return m > now || !row || row.actual == null ? null : false;
     return m > now ? dayOf(m, i.d) : when(book, today, dayOf(m, i.d)) || false;
+  }
+  // 不刷卡的分期也一樣
+  function instDue(book, today, m, i){
+    const now = ym(today), row = monthRow(book, m);
+    if(done(book, m, i.name)) return false;
+    if(!i.day) return m > now || !row || row.actual == null ? null : false;
+    return m > now ? dayOf(m, i.day) : when(book, today, dayOf(m, i.day)) || false;
   }
   function payPending(book, today, row){
     const m = ym(today);
@@ -228,11 +241,48 @@
     if(spread && left) out.push({ n: "剩下 " + left + " 天的生活費", a: -cents(spread * left / dim) });
     fixedAt(book, m).filter((f)=> fixedDue(book, today, m, f) !== false).forEach((f)=> out.push({ n: f.name, a: -num(f.amount) }));
     (row.items || []).filter((i)=> itemDue(book, today, m, i) !== false).forEach((i)=> out.push({ n: i.n, a: num(i.a) }));
-    (book.installments || []).filter((i)=> !i.account_id && !done(book, m, i.name)).forEach((i)=>{ const x = instAt(i, m); if(x && row.actual == null) out.push({ n: i.name, a: -x.pay }); });
+    (book.installments || []).filter((i)=> !i.account_id && instDue(book, today, m, i) !== false).forEach((i)=>{ const x = instAt(i, m); if(x) out.push({ n: i.name, a: -x.pay }); });
     const invest = row.actual == null ? Math.max(0, num(row.invest) - bought(book.trades || [], m)) : 0;
     if(invest) out.push({ n: "投資", a: -invest });
     return { parts: out, invest };
   }
+  /* ---------- 沒有對餘額的這幾天 ---------- */
+  // 帳上的數字停在上次對餘額那天。從那天到今天，計畫裡該進出的、平常會花的先估進來，
+  // 「現在剩」和之後每一天才不會因為沒記，就少算一次薪水，或越放越多。g 是 spendModel() 的結果（照計畫的生活費估就不用給）。
+  // 回傳一本新的帳本：估出來的差放在一個看不見的現金帳戶（id 是 est），過了繳款日的卡費當作繳了。今天對過就原封不動。
+  // est：from 上次對的那天、days 幾天、spend 估的平常花費、lines 當作已經發生的每一筆、cash 帳戶差多少、month 這個月到昨天為止估花了多少、at 每一天各差多少 { cash, net, stock }
+  function carry(book, today, g){
+    const last = lastCheck(book);
+    if(!last || last.day >= today) return book;
+    const from = last.day, now = ym(today), lines = [], bills = new Map(), moves = book.moves || [], passed = (d)=> d > from && d < today, t = Date.parse(last.at);
+    const add = (kind, name, d, amount, more)=>{ if(passed(d) && Math.abs(amount) >= .5) lines.push(Object.assign({ kind, name, day: d, month: ym(d), amount, guess: true }, more)); };
+    for(let m = ym(from); m <= now; m = addMonth(m, 1)){
+      const row = monthRow(book, m), open = !row || row.actual == null;   // open：這個月還沒記結存，沒有指定日子的才算在月底
+      if(row && num(row.salary) && (book.pay_day || open) && !done(book, m, PAY, "income")) add("pay", PAY, dayOf(m, book.pay_day || 10), num(row.salary));
+      ((row && row.items) || []).forEach((i)=>{ if((i.d || open) && !done(book, m, i.n)) add("item", i.n, dayOf(m, i.d || 31), num(i.a)); });
+      fixedAt(book, m).forEach((f)=>{ if((f.day || open) && !paid(book, m, f)) add("fixed", f.name, dayOf(m, f.day || 31), -num(f.amount), { fix: f }); });
+      (book.installments || []).filter((i)=> !i.account_id).forEach((i)=>{ const x = instAt(i, m); if(x && (i.day || open) && !done(book, m, i.name)) add("inst", i.name, dayOf(m, i.day || 31), -x.pay); });
+      if(row && m < now && open) add("invest", "投資", dayOf(m, 31), -Math.max(0, num(row.invest) - bought(book.trades || [], m)));
+      book.accounts.filter((a)=> a.kind === "card" && a.due_day).forEach((a)=>{
+        const d = dayOf(m, a.due_day);
+        if(!passed(d) || moves.some((x)=> x.kind === "move" && x.to_id === a.id && x.day > from && Math.abs(daysBetween(x.day, d)) <= 20)) return;
+        const later = sum(moves.filter((x)=> x.from_id === a.id && x.day > d), (x)=> num(x.amount)), was = bills.get(a.id) || 0, owe = cents(cardUsed(Object.assign({}, book, { now: m }), a) - was - later);
+        if(owe >= .5){ bills.set(a.id, was + owe); add("card", a.name, d, -owe, { id: a.id }); }
+      });
+    }
+    // 平常的花費：每天照估的扣，已經記下來的（和分帳裡自己的份）抵掉。一次很大筆的不拿來抵
+    const each = new Map(), rate_ = (d)=>{ const m = ym(d); if(!each.has(m)){ const r = monthRow(book, m), v = !r ? 0 : r.part != null ? num(r.living) - num(r.big) : g ? g.expect(num(r.living)) : num(r.living); each.set(m, lead(book, { living: v }, m).spread / daysIn(m)); } return each.get(m); };
+    const inn = new Set((book.fixed || []).filter((f)=> f.in_living).map((f)=> f.name)), first = addDays(from, 1), yes = addDays(today, -1), big = Math.max(3000, rate_(today) * 30.44 * .4), got = [];
+    moves.filter((x)=> x.kind === "spend" && !x.plan && Date.parse(x.created_at) > t && x.day >= from && !inn.has(x.name) && num(x.twd) < big).forEach((x)=> got.push([x.day > from ? x.day : first, num(x.twd)]));
+    (book.split_spent || []).filter((s)=> s.day > from && !(book.split_off || []).includes(s.group_id)).forEach((s)=> got.push([s.day, num(s.amount) * (rate(book.prices, s.currency) || 0)]));
+    const missing = (a, z)=>{ let v = 0; for(let d = a; d <= z; d = addDays(d, 1)) v += rate_(d); return Math.max(0, v - sum(got.filter((x)=> x[0] >= a && x[0] <= z), (x)=> x[1])); };
+    const at = {};
+    for(let d = first; d <= today; d = addDays(d, 1)){ const on = lines.filter((x)=> x.day <= d), cash = cents(sum(on, (x)=> x.amount) - missing(first, d)); at[d] = { cash, net: cents(cash - sum(on.filter((x)=> x.kind === "card"), (x)=> x.amount)), stock: cents(-sum(on.filter((x)=> x.kind === "invest"), (x)=> x.amount)) }; }
+    const m0 = now + "-01", est = { from, days: daysBetween(from, today), spend: cents(missing(first, today)), lines: lines.sort((a, b)=> a.day < b.day ? -1 : 1), cash: at[today].cash, month: missing(first > m0 ? first : m0, yes), at };
+    const buy = lines.filter((x)=> x.kind === "invest").map((x)=> ({ symbol: "est", market: "TW", side: "buy", shares: -x.amount, price: 1, total: -x.amount, traded_on: x.day, created_at: x.day, guess: true }));   // 估成已經投資的，照成本算進股票
+    return Object.assign({}, book, { asof: yes, est, trades: (book.trades || []).concat(buy), accounts: book.accounts.map((a)=> bills.has(a.id) ? Object.assign({}, a, { amount: num(a.amount) + bills.get(a.id) }) : a).concat({ id: "est", kind: "cash", name: "", currency: "TWD", amount: est.cash }) });
+  }
+
   // 從現在的實際金額往後推：每個月底的存款（淨額）、股票、總資產。
   function project(book, today){
     const m = ym(today), t = totals(book), now = rest(book, today), r = Math.pow(1 + num(book.annual_return), 1 / 12);
@@ -258,8 +308,8 @@
     }
     fixedAt(book, m).forEach((f)=>{ const at = fixedDue(book, today, m, f); if(at !== false) add({ kind: "fixed", name: f.name, amount: -num(f.amount), day: at, fix: f }); });
     (book.installments || []).forEach((i)=>{
-      const x = instAt(i, m), card = i.account_id && book.accounts.find((a)=> a.id === i.account_id);
-      if(x && (i.account_id ? k : open && !done(book, m, i.name))) add({ kind: "inst", name: i.name, amount: -x.pay, bill: i.account_id || null, day: card ? (card.due_day ? dayOf(m, card.due_day) : null) : i.day ? (dayOf(m, i.day) < today ? today : dayOf(m, i.day)) : null });
+      const x = instAt(i, m), card = i.account_id && book.accounts.find((a)=> a.id === i.account_id), at = i.account_id ? null : instDue(book, today, m, i);
+      if(x && (i.account_id ? k : at !== false)) add({ kind: "inst", name: i.name, amount: -x.pay, bill: i.account_id || null, day: card ? (card.due_day ? dayOf(m, card.due_day) : null) : at });
     });
     return out;
   }
@@ -276,7 +326,7 @@
     const back = m < now ? m : now;
     for(let i = 1; i <= daysIn(back); i++){
       const d = back + "-" + pad2(i), w = worth.filter((x)=> x.day <= d).pop();
-      if(w && d < today) out[d] = num(w.bank);
+      if(w && d < today) out[d] = cents(num(w.bank) + (book.est && book.est.at[d] ? book.est.at[d].cash : 0));
     }
     if(m < now) return out;
     let have = out[today] = totals(book).cash;
@@ -291,7 +341,7 @@
     }
     return out;
   }
-  // 月曆的一個月：days[日期] 是那天進出的錢（of 是記過的那一筆，沒有 of 的是計畫），loose 是計畫裡沒有指定日子的。
+  // 月曆的一個月：days[日期] 是那天進出的錢（of 是記過的那一筆，沒有 of 的是計畫），loose 是計畫裡沒有指定日子的，guess 是估成已經發生、還沒記的。
   // 自己帳戶之間轉帳不算進出（amount 是 0）；繳卡費算出去
   function calendar(book, today, m){
     const days = {}, loose = [], put = (x)=> (x.day ? days[x.day] || (days[x.day] = []) : loose).push(x), isCard = (id)=> book.accounts.some((a)=> a.id === id && a.kind === "card"), here = (d)=> ym(d) === m;
@@ -299,8 +349,9 @@
       const fee = x.kind === "move" && isCard(x.to_id);
       put({ kind: x.kind, name: x.name || (x.kind === "income" ? "收入" : x.kind === "spend" ? "花費" : fee ? "繳卡費" : "轉帳"), day: x.day, amount: x.kind === "income" ? num(x.twd) : x.kind === "spend" || fee ? -num(x.twd) : 0, of: x });
     });
-    (book.trades || []).filter((x)=> here(x.traded_on)).forEach((x)=> put({ kind: "trade", name: (x.side === "sell" ? "賣出 " : "買進 ") + x.symbol, day: x.traded_on, amount: num(x.total) * (x.side === "sell" ? 1 : -1), of: x }));
+    (book.trades || []).filter((x)=> !x.guess && here(x.traded_on)).forEach((x)=> put({ kind: "trade", name: (x.side === "sell" ? "賣出 " : "買進 ") + x.symbol, day: x.traded_on, amount: num(x.total) * (x.side === "sell" ? 1 : -1), of: x }));
     (book.dividends || []).filter((x)=> here(x.paid_on)).forEach((x)=> put({ kind: "dividend", name: x.symbol + " 股息", day: x.paid_on, amount: num(x.total), of: x }));
+    if(book.est) book.est.lines.filter((x)=> x.month === m).forEach(put);   // 過了、還沒記的：當作已經發生，等著確認
     if(m >= ym(today)) planned(book, today, m).concat(cardDues(book, today).filter((x)=> x.month === m)).filter((x)=> !x.day || x.day >= today).forEach(put);
     return { days, loose };
   }
@@ -390,6 +441,13 @@
 
   /* ---------- 預測準不準 ---------- */
   // 以前每次記結存，實際跟計畫差多少：{ from、to 哪幾個月, n 隔了幾個月, plan 計畫的生活費, err 實際 − 計畫 }。開始對餘額以後改看 checks
+  // 存起來的預估，有的是從前一個月的「實際」接下去，有的是從前一個月的「預估」接下去（slip）；後面這種要扣掉前一個月本來就差的，不然會算兩次
+  function slip(p, k){
+    const off = num(p.actual) - num(p.planned);
+    if(p.planned == null || k.planned == null || Math.abs(off) < 1) return 0;
+    const f = flow(k) - num(k.inst), far = (from)=> Math.min(Math.abs(num(k.planned) - from - f), Math.abs(num(k.planned) - from - f + num(k.salary) - num(p.salary)));   // 月底發薪的，預估裡放的是上個月那份薪水
+    return far(num(p.planned)) < far(num(p.actual)) ? off : 0;
+  }
   function misses(book, today){
     const rows = (book.months || []).filter((r)=> ym(r.month) <= ym(today)).sort((a, b)=> a.month < b.month ? -1 : 1), first = (book.checks || [])[0], out = [];
     const closed = (m)=> (book.checks || []).slice(1).some((c)=> { const d = Number(c.day.slice(8)), k = ym(c.day); return (k === m && d >= 25) || (k === addMonth(m, 1) && d <= 7); });
@@ -397,7 +455,7 @@
     rows.forEach((r, j)=>{
       if(r.actual == null) return;
       const m = ym(r.month);
-      if(i >= 0 && r.planned != null && (!first || m < ym(first.day) || (m === ym(first.day) && !closed(m)))){ const part = rows.slice(i + 1, j + 1); out.push({ from: ym(part[0].month), to: m, n: part.length, plan: sum(part, (x)=> num(x.living)), err: num(r.actual) - num(r.planned) }); }
+      if(i >= 0 && r.planned != null && (!first || m < ym(first.day) || (m === ym(first.day) && !closed(m)))){ const part = rows.slice(i + 1, j + 1); out.push({ from: ym(part[0].month), to: m, n: part.length, plan: sum(part, (x)=> num(x.living)), err: cents(num(r.actual) - num(r.planned) - slip(rows[i], rows[i + 1])) }); }
       i = j;
     });
     return out;
@@ -406,14 +464,21 @@
   /* ---------- 之後會花多少 ---------- */
   // 過去實際花的，拆成兩種。
   // segs：平常的花費，一段一段的 { from, to 月份, n 幾個月, spent 花了多少, plan 計畫寫多少, off 不能用 }。以前看結存，開始對餘額以後看每次對出來的。
-  //   多出來的比生活費還多（off），一定有沒記到的收入，不能拿來算
-  // big：偶爾一次的大筆 { month, name, amount }。每個月都一樣的是分期或固定支出，不算
+  //   多出來的比生活費還多：隔壁那段剛好又少回去的，是晚一點才付，兩段併成一段；不然就是有沒記到的收入（off），不能拿來算
+  // big：偶爾一次的大筆 { month, name, amount }，只看對過餘額的月份。每個月都一樣的是分期或固定支出，不算
   function spendPast(book, today){
     const now = ym(today), rows = (book.months || []).slice().sort((x, y)=> x.month < y.month ? -1 : 1), seen = new Map(), key = (i)=> i.n + "|" + num(i.a), segs = [], big = [];
     rows.forEach((r)=> (r.items || []).forEach((i)=>{ const k = key(i); seen.set(k, (seen.get(k) || []).concat(ym(r.month))); }));
     const often = (k)=>{ const l = seen.get(k) || []; return l.length > 2 && monthsBetween(l[0], l[l.length - 1]) / (l.length - 1) <= 2; }, isBig = (i)=> num(i.a) < 0 && !/^分期/.test(i.n) && !often(key(i));
-    misses(book, today).forEach((x)=> segs.push({ from: x.from, to: x.to, n: x.n, plan: x.plan, spent: x.plan - x.err, off: x.plan <= x.err }));
-    const done_ = rows.filter((r)=> ym(r.month) < now || (ym(r.month) === now && r.actual != null)), usual = sum(done_, (r)=> num(r.living)) / (done_.length || 1) || 1e4, fixed = new Set((book.fixed || []).map((f)=> f.name));
+    misses(book, today).forEach((x)=> segs.push({ from: x.from, to: x.to, n: x.n, plan: x.plan, spent: x.plan - x.err }));
+    for(let i = 0; i < segs.length; i++){
+      const s = segs[i]; if(s.spent > 0) continue;
+      const j = [i + 1, i - 1].find((k)=> segs[k] && addMonth(segs[Math.min(i, k)].to, 1) === segs[Math.max(i, k)].from && segs[k].spent - segs[k].plan >= (s.plan - s.spent) / 2);
+      if(j == null) continue;
+      const a = segs[Math.min(i, j)], z = segs[Math.max(i, j)]; segs.splice(Math.min(i, j), 2, { from: a.from, to: z.to, n: a.n + z.n, plan: a.plan + z.plan, spent: a.spent + z.spent }); i = -1;
+    }
+    segs.forEach((s)=>{ s.off = s.spent <= 0; });
+    const last = lastCheck(book), upto = last && ym(last.day) < now ? ym(last.day) : now, done_ = rows.filter((r)=> ym(r.month) < upto || (ym(r.month) === upto && r.actual != null)), usual = sum(done_, (r)=> num(r.living)) / (done_.length || 1) || 1e4, fixed = new Set((book.fixed || []).map((f)=> f.name));
     done_.forEach((r)=> (r.items || []).filter(isBig).forEach((i)=> big.push({ month: ym(r.month), name: i.n, amount: -num(i.a) })));
     // 記下來的花費裡，一次就花掉四成生活費的也是大筆
     const huge = (book.moves || []).filter((m)=> m.kind === "spend" && !m.plan && !fixed.has(m.name) && num(m.twd) >= Math.max(3000, usual * .4));
@@ -427,7 +492,7 @@
       for(let d = from; d <= x.day; d = addDays(d, 1)){ const r = monthRow(book, ym(d)); if(r) plan += num(r.living) / daysIn(ym(d)); }
       segs.push({ from: ym(from), to: ym(x.day), n, plan, spent, off: spent <= 0 }); a = x;
     });
-    return { segs, big, months: done_.length, isBig };
+    return { segs, big, huge, months: done_.length, isBig };
   }
   // 平常的花費用「會慢慢變的水準」來看（卡爾曼濾波）：一開始相信計畫，每多一段紀錄就往實際靠，越近的越重要。
   // 每個月會跳多少、水準變多快都不知道，所以各種可能都算一次，跟紀錄比較像的說話比較大聲
@@ -459,17 +524,23 @@
     if(past.months >= 6 && past.big.length){
       const by = new Map(), year = next.slice(0, 12), want = (r)=> -sum((r.items || []).filter(past.isBig), (i)=> num(i.a)); past.big.forEach((x)=> by.set(x.month, (by.get(x.month) || 0) + x.amount));
       const sizes = [...by.values()], planned = sum(year, want) / year.length;
-      big = { list: past.big, months: past.months, hits: by.size, sizes, planned, often: by.size / past.months, rate: sum(sizes, (x)=> x) / past.months, want };
+      big = { list: past.big, huge: past.huge, months: past.months, hits: by.size, sizes, planned, often: by.size / past.months, rate: sum(sizes, (x)=> x) / past.months, want };
     }
     return Object.assign(l, { months: known ? n : 0, segs: past.segs, base, soon: expect(base), expect, big, proof: tests.length > 1 ? { n: tests.length, model: sum(tests, (x)=> x.model * x.n) / tn, plan: sum(tests, (x)=> x.plan * x.n) / tn } : null });
   }
   // 把計畫裡之後的生活費換成預測的：平常的看 expect（計畫寫 0 的月份還是 0），
-  // 大筆是以前的平均減掉那一年已經排的，平均算在每一天（那個月的 big）。其他的都跟計畫一樣
+  // 大筆是以前的平均減掉那一年已經排的，平均算在每一天（那個月的 big）。其他的都跟計畫一樣。
+  // 上次對餘額以後過了幾天，那幾天份的大筆還不知道有沒有花：沒記到就當作還沒花，併到下個月
   function foresee(book, today){
     const g = spendModel(book, today), now = ym(today);
     if(!g) return book;
     const order = book.months.filter((r)=> ym(r.month) > now).sort((a, b)=> a.month < b.month ? -1 : 1), extra = new Map();
     if(g.big) for(let i = 0; i < order.length; i += 12){ const year = order.slice(i, i + 12), left = Math.max(0, g.big.rate - sum(year, g.big.want) / year.length); if(!i) extra.set(now, left); year.forEach((r)=> extra.set(ym(r.month), left)); }
+    const last = lastCheck(book);
+    if(g.big && last && last.day < today && order.length){
+      const late = (extra.get(now) || 0) / daysIn(now) * daysBetween(last.day, today) - sum(g.big.huge.filter((x)=> Date.parse(x.created_at) > Date.parse(last.at)), (x)=> num(x.twd)), k = ym(order[0].month);
+      if(late > 0) extra.set(k, (extra.get(k) || 0) + late);
+    }
     return Object.assign({}, book, { guess: g, months: book.months.map((r)=>{
       const m = ym(r.month), was = num(r.living), big = was ? cents(extra.get(m) || 0) : 0;
       const usual = g.expect(was), part = usual / g.level;   // part：平常一個月的幾倍
@@ -494,15 +565,23 @@
       return Math.min(.8, Math.sqrt((moved + base * base * 2) / (years + 2))) * h.value;
     }) / all;
   }
+  // 之前的預測實際差多少，拿來調整存款的範圍：一直都很準就收窄，常常超出就放寬。一開始當作已經有六次剛好，一兩次不會動太多
+  function tune(book){
+    const by = new Map();
+    (book.scores || []).filter((x)=> num(x.wide) > 0).forEach((x)=> by.set(x.day, (by.get(x.day) || []).concat(Math.min(16, Math.pow((num(x.real) - num(x.said)) / num(x.wide) * 1.2816, 2)))));
+    const z = [...by.values()].map((l)=> sum(l, (x)=> x) / l.length);
+    return z.length ? Math.min(2.5, Math.max(.6, Math.sqrt((6 + sum(z, (x)=> x)) / (6 + z.length)))) : 1;
+  }
   // 每個月底大概會落在哪裡：照上面的起伏，把之後走 400 次，取中間的八成。花費有預測的話，平常的和大筆的分開走。亂數固定，同樣的資料每次都一樣
-  // path 是 project() 的結果；回傳 [{ month, lo, hi, netLo, netHi }]，跟 path 一一對應
+  // path 是 project() 的結果；回傳 [{ month, lo, hi, netLo, netHi }]，跟 path 一一對應。「現在」也是估的話，多一個 now：{ lo, hi } 是現在就可能差多少
   function spread(book, today, path, runs = 400){
-    const gs = book.guess, B = gs && gs.big, avg = B ? sum(B.sizes, (x)=> x) / B.sizes.length : 0, sc = gs ? 0 : cashSwing(book, today), ss = stockSwing(book) / Math.sqrt(12), g = Math.log(1 + num(book.annual_return)) / 12, n = path.length, dim = daysIn(ym(today)), part = (dim - Number(today.slice(8))) / dim;
+    const gs = book.guess, B = gs && gs.big, avg = B ? sum(B.sizes, (x)=> x) / B.sizes.length : 0, sc = gs ? 0 : cashSwing(book, today), ss = stockSwing(book) / Math.sqrt(12), g = Math.log(1 + num(book.annual_return)) / 12, n = path.length, dim = daysIn(ym(today)), part = (dim - Number(today.slice(8))) / dim, k0 = book.est ? book.est.days / 30.44 : 0, q0 = tune(book), start = new Float64Array(runs);
     let seed = 0; const rnd = ()=>{ seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const z = ()=> Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), tot = path.map(()=> new Float64Array(runs)), net = path.map(()=> new Float64Array(runs));
     for(let r = 0; r < runs; r++){
       seed = 20261220 + r * 7919;   // 每一次都從固定的地方開始：只看一年和看全部，同一個月的數字一樣
       let off = 0, stock = path[0].stock, e = gs ? z() * gs.sd : 0;
+      if(k0){ if(gs){ e = Math.max(-gs.level, e + z() * gs.drift * Math.sqrt(k0)); off = -(e * k0 + z() * gs.noise * Math.sqrt(k0)); } else off = z() * sc * Math.sqrt(k0); start[r] = off * q0; }
       for(let i = 0; i < n; i++){
         const k = i ? 1 : part, put = i ? path[i].stock - path[i - 1].stock * Math.exp(g) : 0;   // put：那個月放進去的
         if(gs){
@@ -511,17 +590,20 @@
           if(big) off -= (a < B.often * k ? B.sizes[Math.floor(b * B.sizes.length)] * big / (B.often * avg) : 0) - big * k;
         }else off += z() * sc * Math.sqrt(k);
         stock = stock * Math.exp((i ? g : 0) + z() * ss * Math.sqrt(k)) + put;
-        net[i][r] = path[i].net + off; tot[i][r] = net[i][r] + stock;
+        net[i][r] = path[i].net + off * q0; tot[i][r] = net[i][r] + stock;
       }
     }
     const at = (a, q)=> a[Math.round(q * (runs - 1))];
-    return path.map((p, i)=>{ const a = tot[i].sort(), b = net[i].sort(); return { month: p.month, lo: at(a, .1), hi: at(a, .9), netLo: at(b, .1), netHi: at(b, .9) }; });
+    const out = path.map((p, i)=>{ const a = tot[i].sort(), b = net[i].sort(); return { month: p.month, lo: at(a, .1), hi: at(a, .9), netLo: at(b, .1), netHi: at(b, .9) }; });
+    if(k0){ start.sort(); out.now = { lo: at(start, .1), hi: at(start, .9) }; }
+    return out;
   }
   // 從今天到計畫結束，每一天有多少。cash：帳戶裡的錢，跟 balances 一樣；total：總資產（卡費和沒結清的都算，加上股票）。
   // 後面的 Lo、Hi 是十次有八次的範圍。events 是這段時間要進出的每一筆，沒有指定日子的算在月底
   function outlook(book, today){
     const path = project(book, today), band = spread(book, today, path), all = balances(book, today, path[path.length - 1].month), dues = cardDues(book, today), t = totals(book), events = [], days = [];
-    let paid = 0, big = 0, was = { stock: t.stock, c: [0, 0], t: [0, 0] };
+    const w0 = band.now ? [band.now.lo, band.now.hi] : [0, 0];
+    let paid = 0, big = 0, was = { stock: t.stock, c: w0, t: w0 };
     path.forEach((p, i)=>{
       const m = p.month, dim = daysIn(m), from = i ? 0 : Number(today.slice(8)), mine = planned(book, today, m).concat(dues.filter((e)=> e.month === m)).map((e)=> Object.assign({}, e, { day: e.day || dayOf(m, 31) }));
       const put = -sum(mine.filter((e)=> e.kind === "invest"), (e)=> e.amount), grow = p.stock - was.stock - put, b = band[i], c = [b.netLo - p.net, b.netHi - p.net], tt = [b.lo - p.total, b.hi - p.total];
@@ -560,6 +642,25 @@
     const m = ym(today), d = Number(today.slice(8)), prev = addMonth(m, -1), p = monthRow(book, prev);
     if(d >= 25) return monthRow(book, m) ? m : null;
     return d <= 7 && p && p.actual == null ? prev : null;
+  }
+
+  // 開始對餘額以前，哪幾個月沒有月底的紀錄。day 是要查哪一天：月底才發薪的，看發薪前一天（那時候的預估還沒算進那份薪水）
+  function blanks(book, today){
+    const first = (book.checks || [])[0], end = first && ym(first.day) < ym(today) ? ym(first.day) : ym(today);
+    return (book.months || []).filter((r)=> r.actual == null && ym(r.month) < end).map((r)=>{ const m = ym(r.month), pay = book.pay_day >= 25 ? dayOf(m, book.pay_day) : null; return { month: m, day: pay ? addDays(pay, -1) : dayOf(m, 31), pay: !!pay }; }).sort((a, b)=> a.month < b.month ? -1 : 1);
+  }
+  // 補上去：values 是 { 月份: 結存 }，回傳要存的列。還沒有固定預估的月份，照補完以後的順序算一個
+  function fill(book, values){
+    const months = book.months.map((r)=> values[ym(r.month)] == null ? r : Object.assign({}, r, { actual: values[ym(r.month)] }));
+    return forecast(months, book.installments, book.fixed).filter((x)=> values[x.month] != null).map((x)=> monthOut(x.row, x.row.planned == null ? { planned: cents(x.est), inst: x.inst || null } : {}));
+  }
+  // 之後的大筆裡，還沒寫哪一天的
+  const undated = (months, from)=> changes(months, from).flatMap((x)=> x.lines).filter((l)=> l.type === "event" && !l.day);
+  // list：[{ line: undated() 的一條, day }]，一次改完；同一個月有兩筆也只存一列
+  function setDays(months, list){
+    const out = new Map(); let now = months;
+    list.forEach(({ line, day })=>{ const old = { name: line.name, amount: line.amount, months: line.months, day: null, save: line.save }; setEvent(now, old, Object.assign({}, old, { day })).forEach((r)=> out.set(r.month, r)); now = months.map((r)=> out.get(r.month) || r); });
+    return [...out.values()];
   }
 
   const KEYS = ["salary", "living", "invest"];
@@ -641,11 +742,31 @@
     }
     return total + sec + (d ? d * (last >= 100 && !zero ? last / 10 : 1) : 0);
   }
-  // 一句話 → 要記的東西。ctx：{ accounts, symbols, today, spendFrom, bank, payTo }
+  // 帳戶會被怎麼叫：全名、去掉銀行／帳戶／卡之後的名字、前兩個字
+  const callOf = (a)=>{ const short = a.name.replace(/(銀行|信用卡|帳戶|活存|戶頭|卡)+$/, ""); return [a.name, short, short.length > 2 ? short.slice(0, 2) : ""].filter((x)=> x.length >= 2); };
+  // 「銀行 35200 現金 800」：整句只有帳戶和數字，就是在說現在各有多少。只講一個帳戶時，帳戶要在前面（「現金 800」），不然是花費（「120 現金」）
+  function balanceWords(s, ctx){
+    const names = ctx.accounts.flatMap((a)=> callOf(a).map((text)=> ({ a, text }))).concat(ctx.bank ? [{ a: ctx.accounts.find((a)=> a.id === ctx.bank), text: "銀行" }] : []), list = new Map();
+    let left = s.replace(/更新|餘額|對帳/g, " "), told = /餘額|剩|還有|現在有/.test(s), pairs = 0;
+    for(;;){
+      let hit = null;
+      names.forEach((n)=>{ const at = left.indexOf(n.text); if(at < 0 || (hit && (at > hit.at || (at === hit.at && n.text.length < hit.text.length)))) return; const card = /^\s*(信用)?卡/.test(left.slice(at + n.text.length)) || /卡$/.test(n.text); if(hit && at === hit.at && n.text.length === hit.text.length && (n.a.kind === "card") !== card) return; hit = Object.assign({ at }, n); });
+      if(!hit) break;
+      if(left.slice(0, hit.at).trim() && !/^[\s和跟及還有現在]+$/.test(left.slice(0, hit.at))) return null;
+      const m = /^\s*(信用卡|卡|銀行|帳戶)?\s*(現在|還|只|剩下|剩|有|是|變成|=|:)*\s*(\d+(?:\.\d+)?)\s*(萬|千|[kK](?![A-Za-z]))?\s*(元|塊|圓)?(?!\d|\s*[號日月股張期\/])/.exec(left.slice(hit.at + hit.text.length));
+      if(!m) return null;
+      list.set(hit.a.id, cents(Number(m[3]) * (m[4] === "萬" ? 1e4 : m[4] ? 1e3 : 1))); pairs++;
+      left = left.slice(hit.at + hit.text.length + m[0].length);
+    }
+    return pairs && !left.trim() && (told || pairs > 1 || /\D/.test(s.trim()[0])) ? [...list].map(([id, amount])=> ({ id, amount })) : null;
+  }
+  // 一句話 → 要記的東西。ctx：{ accounts, symbols, today, spendFrom, bank, payTo, flat }，flat 是使用者說了「不是更新餘額」
   function parseWords(text, ctx){
     let s = " " + String(text || "").normalize("NFKC").replace(/[，,](?=\d{3}(\D|$))/g, "").replace(/[，。、]/g, " ").replace(/\d+(?:\.\d+)?(?:\s*[+*×xX]\s*\d+(?:\.\d+)?)+/g, (x)=> evalAmount(x)) + " ";
     const raw = s, cut = (m)=>{ s = s.replace(m, " "); }, out = { kind: null, amount: null, day: ctx.today, name: "" };
     if(!s.trim()) return out;
+    const said = ctx.flat ? null : balanceWords(s, ctx);
+    if(said) return Object.assign(out, { kind: "balance", list: said });
     const cash = ctx.accounts.filter((a)=> a.kind === "cash"), cards = ctx.accounts.filter((a)=> a.kind === "card"), coin = cash.find((a)=> /現金|錢包$/.test(a.name) && a.currency === "TWD");
     // 每月固定
     let m = /每個?月/.exec(s);
@@ -685,12 +806,10 @@
     if(pick && pick.v > 0){ out.amount = pick.v; const i = s.lastIndexOf(pick.text); s = s.slice(0, i) + " " + s.slice(i + pick.text.length); }
     else if((m = /[零〇一二兩三四五六七八九十百千萬]{2,}(元|塊)?/.exec(s)) && /[十百千萬]/.test(m[0])){ const v = cnNum(m[0].replace(/[元塊]/, "")); if(v){ out.amount = v; cut(m[0]); } }
     if(per){ cut(/分期(付款)?/); return Object.assign(out, { kind: "inst", periods: Number(per[1]), name: tidy(s) }); }
-    // 帳戶：全名、去掉銀行／帳戶／卡之後的名字、前兩個字都認得；後面接「卡」就優先找信用卡
+    // 帳戶：後面接「卡」就優先找信用卡
     const hits = [];
     ctx.accounts.forEach((a)=>{
-      const short = a.name.replace(/(銀行|信用卡|帳戶|活存|戶頭|卡)+$/, "");
-      const names = [a.name, short, short.length > 2 ? short.slice(0, 2) : ""].filter((x)=> x.length >= 2);
-      const hit = names.map((x)=> ({ a, text: x, at: s.indexOf(x) })).filter((x)=> x.at >= 0).sort((x, y)=> y.text.length - x.text.length)[0];
+      const hit = callOf(a).map((x)=> ({ a, text: x, at: s.indexOf(x) })).filter((x)=> x.at >= 0).sort((x, y)=> y.text.length - x.text.length)[0];
       if(hit) hits.push(Object.assign(hit, { card: /^\s*(信用)?卡/.test(s.slice(hit.at + hit.text.length)) || /卡$/.test(hit.text) }));
     });
     const best = [];
@@ -717,26 +836,7 @@
   // 拿掉剩下的虛字和符號（後面有空格才算虛字，「花生」不會變成「生」）
   const tidy = (s)=> (" " + s.replace(/[+=@:：]|-(?!\d)|(?<!\d)-/g, " ") + " ").replace(/\s(花了|付了|買了)/g, " ").replace(/(\s(用|從|到|在|付|花|刷|元|塊))+(?=\s)/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 
-  /* ---------- 圖 ---------- */
-  // 樹狀圖：每一塊的面積照金額。list 由大到小，回傳 { x, y, w, h }（百分比以外的單位照傳進來的寬高）
-  function treemap(list, W, H){
-    const total = sum(list, (x)=> x.value), out = [];
-    if(!(total > 0)) return out;
-    let x = 0, y = 0, w = W, h = H, rest_ = list.map((i)=> ({ i, a: i.value / total * W * H }));
-    const worst = (row, side)=>{ const s = sum(row, (r)=> r.a), mx = Math.max(...row.map((r)=> r.a)), mn = Math.min(...row.map((r)=> r.a)); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); };
-    while(rest_.length){
-      const side = Math.min(w, h), row = [rest_[0]];
-      let k = 1;
-      while(k < rest_.length && worst(row.concat(rest_[k]), side) <= worst(row, side)) row.push(rest_[k++]);
-      const thick = sum(row, (r)=> r.a) / side; let at = 0;
-      row.forEach((r)=>{ const len = r.a / thick; out.push(Object.assign({}, r.i, w >= h ? { x, y: y + at, w: thick, h: len } : { x: x + at, y, w: len, h: thick })); at += len; });
-      if(w >= h){ x += thick; w -= thick; } else{ y += thick; h -= thick; }
-      rest_ = rest_.slice(k);
-    }
-    return out;
-  }
-
   const api = { ym, addMonth, monthsBetween, rate, held, cardUsed, cashValue, instPay, instAt, instLeft, instEnd, instsAt, sharesOn, splitValue, splitTotal, reach, holdings, totals, flow, extras, forecast, stockPath, bought, tradeTotal, marketOf, parseAmount, ticks,
-    daysIn, addDays, daysBetween, dayOf, lastCheck, since, gap, spentIn, share, budget, rest, project, balances, calendar, fixedAt, fixedDue, lead, keeps, keptAt, buyer, HOLD, misses, spendPast, spendModel, foresee, cashSwing, stockSwing, spread, outlook, between, deflate, asks, closing, changes, setFrom, setEvent, yearly, extend, evalAmount, cnNum, parseWords, treemap };
+    daysIn, addDays, daysBetween, dayOf, lastCheck, since, gap, spentIn, share, budget, rest, carry, project, balances, calendar, fixedAt, fixedDue, lead, keeps, keptAt, buyer, HOLD, misses, spendPast, spendModel, foresee, cashSwing, stockSwing, tune, spread, outlook, between, deflate, asks, closing, blanks, fill, undated, setDays, changes, setFrom, setEvent, yearly, extend, evalAmount, cnNum, parseWords };
   if(typeof module !== "undefined" && module.exports) module.exports = api; else root.MoneyCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);
