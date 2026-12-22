@@ -9,10 +9,10 @@
 <!-- 這一頁只讀自己網站上加密過的空白表單（vault.json），沒登入就回登入頁（見 lock.js）：班表、打卡和基本資料都只在使用者的裝置上 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <title>薪資申請單</title>
-<link rel="icon" href="icon.svg?v=39" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png?v=39">
-<script src="theme.js?v=39"></script>
-<link rel="stylesheet" href="pt.css?v=39">
+<link rel="icon" href="icon.svg?v=42" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png?v=42">
+<script src="theme.js?v=42"></script>
+<link rel="stylesheet" href="pt.css?v=42">
 </head>
 <body>
 <div class="gate" id="gate"></div>
@@ -22,7 +22,6 @@
     <h1>薪資申請單</h1>
     <div class="top-r"><button type="button" class="icon" id="theme" aria-label="換深色或淺色"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/></svg></button><button type="button" id="lock">登出</button></div>
   </header>
-  <p class="lead">貼上班表和打卡紀錄，自動填好當月的 Excel。</p>
   <div class="cols">
     <section class="ins" id="ins" aria-label="要用的資料"></section>
     <section class="out" id="out" aria-label="當月每一天"></section>
@@ -31,9 +30,9 @@
 <div class="bar" id="bar" hidden></div>
 <p class="say" id="say" role="status" aria-live="polite"></p>
 <noscript><p class="wrap">這一頁需要開啟 JavaScript。</p></noscript>
-<script src="lock.js?v=39"></script>
-<script src="calc.js?v=39"></script>
-<script src="xlsx.js?v=39"></script>
-<script src="salary.js?v=39"></script>
+<script src="lock.js?v=42"></script>
+<script src="calc.js?v=42"></script>
+<script src="xlsx.js?v=42"></script>
+<script src="salary.js?v=42"></script>
 </body>
 </html>

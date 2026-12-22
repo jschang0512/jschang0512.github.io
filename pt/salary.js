@@ -91,8 +91,7 @@
     return h("div", { class: "src" }, h("div", { class: "src-h" }, h("h2", { id: "title-" + kind, text: p.title }), url ? h("a", { class: "btn line mini", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": "開啟網頁：" + p.title, text: "開啟網頁" }) : null, wipe), note, box);
   }
   function drawInputs(){
-    $("ins").replaceChildren(meBox(), pasteBox("roster"), pasteBox("hr"),
-      h("p", { class: "priv", text: "全部在這台裝置上算，不會上傳。貼上的班表和打卡關掉就沒了。" }));
+    $("ins").replaceChildren(meBox(), pasteBox("roster"), pasteBox("hr"));
   }
 
   /* ---------- 右邊：每一天 ---------- */

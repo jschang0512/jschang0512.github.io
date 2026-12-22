@@ -65,7 +65,7 @@
     const json = (f)=> JSON.parse(new TextDecoder().decode(files[f])), url = files["extra.json"] ? (json("extra.json").links || {}).timetable : "";
     D = json("positions.json");
     if(url) $("from").after(h("a", { class: "btn line mini", href: url, target: "_blank", rel: "noopener noreferrer", text: "開啟試算表" }));   // 原始的時刻表
-    $("from").textContent = D.month.replace(/\s/g, "") + "版"; read(); addEventListener("hashchange", read);
+    $("from").textContent = D.month.replace(/\s/g, "") + "版，非即時更新"; read(); addEventListener("hashchange", read);
     let last = ""; setInterval(()=>{ const t = clock(); if(!S.slot && S.day === todayKey() && t.slice(3) % 30 === 0 && t !== last){ last = t; draw(); } }, 20000);
   });
 })();

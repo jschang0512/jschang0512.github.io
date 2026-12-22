@@ -107,7 +107,6 @@ button{ cursor: pointer; }
 .me{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
 .me .fixed{ grid-column: 1 / -1; font-size: var(--f2); color: var(--soft); font-variant-numeric: tabular-nums; }
 .me .fixed span{ display: block; }
-.priv{ padding: 0 18px; font-size: var(--f1); color: var(--soft); text-wrap: pretty; }
 
 /* 右邊的卡片 */
 .out{ position: relative; background: var(--paper); border-radius: var(--r3); overflow: clip; }
