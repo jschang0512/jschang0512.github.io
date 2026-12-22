@@ -130,8 +130,8 @@
   .mchip .del:hover { color: var(--color-bad); }
 
   /* app tiles */
-  .apps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
-  @media (max-width: 720px) { .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .apps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg); }
+  @media (max-width: 720px) { .apps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); } }
   .app { display: grid; justify-items: center; gap: var(--space-xs); padding: var(--space-md) var(--space-2xs) var(--space-sm); border-radius: var(--radius); background: var(--color-paper-2); border: 1px solid var(--color-rule); text-decoration: none; text-align: center; transition: border-color 120ms var(--ease-out), background-color 120ms var(--ease-out); }
   .app:hover { border-color: var(--color-accent); }
   .app:active { background: var(--color-paper-3); }
@@ -149,6 +149,9 @@
   h2.group { font-size: 0.875rem; font-weight: 700; color: var(--color-muted); margin: var(--space-xl) 0 var(--space-xs); }
   .grid { display: grid; column-gap: var(--space-xl); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
   .card { border-top: 1px solid var(--color-rule); padding: var(--space-md) 0 var(--space-sm); min-width: 0; }
+  .card.wide { grid-column: 1 / -1; }
+  .card.wide ul { display: grid; column-gap: var(--space-xl); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+  @media (min-width: 960px) { .card.wide { grid-column: span 2; } }
   .card h3 { margin: 0; font-size: 1rem; }
   .card h3 a { text-decoration: none; }
   .card h3 a:hover { color: var(--color-accent); }
@@ -206,7 +209,7 @@
       <div id="tripBody"><div class="sk" style="width:60%;height:1.6em"></div><div class="sk" style="width:80%"></div></div>
     </a>
     <div class="tcard" id="sbCard">
-      <h2><a href="/splitbill/">分帳</a><a class="act" href="/splitbill/summary.html">總覽</a></h2>
+      <h2><a href="/splitbill/summary.html">分帳</a><a class="act" href="/group/">群組</a></h2>
       <div id="sbBody"><div class="sk" style="width:70%"></div><div class="sk" style="width:50%"></div></div>
     </div>
     <div class="tcard" id="trCard">
@@ -218,9 +221,12 @@
   <nav class="apps" aria-label="常用網站">
     <a class="app" href="/personalcv/" data-k="cv 簡歷 personal 個人"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M15 10h3M15 13h3"/></svg></span><b>個人網站</b></a>
     <a class="app" href="/Research-toolkit/" data-k="research toolkit 研究 工具 圖"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><b>Toolkit</b></a>
+    <a class="app" href="/Research-toolkit/drugs/" data-k="drugs 台灣 藥品 藥物 查詢"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="7.500" width="19" height="9" rx="4.500" transform="rotate(-45 12 12)"/><path d="M8.800 8.800l6.400 6.400"/></svg></span><b>藥品速查</b></a>
     <a class="app" href="/Research-toolkit/submissions/" data-k="投稿 追蹤 submission tracker 專案 論文"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><b>投稿追蹤</b></a>
-    <a class="app" href="/splitbill/" data-k="splitbill 分帳 帳"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><b>Splitbill</b></a>
+    <a class="app" href="/group/" data-k="group 群組"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.5-3.800 3-5.500 6.500-5.500s6 1.700 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.900c2.100.7 3.300 2.400 3.600 5.100"/></svg></span><b>群組</b></a>
+    <a class="app" href="/splitbill/summary.html" data-k="splitbill 分帳 帳"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><b>Splitbill</b></a>
     <a class="app" href="/trip/" data-k="trip 旅遊 行程 travel"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5L3 11l1.5-1.5 7 1 4-4c1-1 2.6-1.5 3.5-.5s.5 2.5-.5 3.5l-4 4 1 7L14 22l-2.5-7.5"/></svg></span><b>旅遊</b></a>
+    <a class="app" href="/pt/" data-k="pt 兼職 藥師"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 2.500v4M16 2.500v4"/><rect x="7" y="10.800" width="10" height="5" rx="2.500" transform="rotate(-40 12 13.300)"/></svg></span><b>藥師工具</b></a>
   </nav>
 
   <section class="recent mine" id="mine" aria-label="我的連結">
@@ -238,6 +244,62 @@
   <h2 class="group">網站</h2>
   <div class="grid">
     <section class="card">
+      <h3><a href="/group/">群組</a></h3>
+      <p class="desc">和朋友一起用的首頁</p>
+      <ul>
+        <li><a href="/group/">群組首頁 <small>/group</small></a></li>
+        <li><a href="/group/events.html">活動 <small>events</small></a></li>
+        <li><a href="/group/poll.html">投票 <small>poll</small></a></li>
+        <li data-k="願望 抽籤"><a href="/group/wish.html">想去清單 <small>wish</small></a></li>
+        <li><a href="/group/recap.html">年度回顧 <small>recap</small></a></li>
+        <li><a href="/group/members.html">成員 <small>members</small></a></li>
+        <li><a href="/group/settings.html">群組與帳號設定 <small>settings</small></a></li>
+        <li><a href="/group/groups.apk">Android App <small>apk</small></a></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3><a href="/splitbill/summary.html">Splitbill</a></h3>
+      <p class="desc">多人分帳與 AI 收據拆單</p>
+      <ul>
+        <li data-k="總覽 帳務"><a href="/splitbill/summary.html">首頁 <small>summary</small></a></li>
+        <li data-k="新增 支出"><a href="/splitbill/summary.html?quick=1">記一筆 <small>quick</small></a></li>
+        <li><a href="/splitbill/recurring.html">固定收支 <small>recurring</small></a></li>
+        <li><a href="/splitbill/settings.html">設定 <small>settings</small></a></li>
+        <li><a href="/splitbill/about.html">功能介紹 <small>about</small></a></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3><a href="/trip/">旅遊行程</a></h3>
+      <p class="desc">不被搜尋引擎收錄</p>
+      <ul>
+        <li><a href="/trip/">行程總覽 <small>/trip</small></a></li>
+        <li><a href="/trip/niigata/schedule.html">上越行程表（暫） <small>2027</small></a></li>
+        <li><a href="/trip/fukuoka/schedule.html">九州行程表 <small>2026</small></a></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3><a href="/pt/">兼職藥師工具</a></h3>
+      <p class="desc">要輸入密碼</p>
+      <ul>
+        <li data-k="薪水 pay"><a href="/pt/salary.html">薪資申請單 <small>salary</small></a></li>
+        <li data-k="排班 夜診 白班 週六班"><a href="/pt/schedule.html">預排班表 <small>schedule</small></a></li>
+        <li data-k="位置"><a href="/pt/positions.html">時刻表 <small>positions</small></a></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3><a href="/Research-toolkit/submissions/">投稿與專案追蹤</a></h3>
+      <p class="desc">研究專案、投稿進度、審稿往來、待辦與行事曆</p>
+      <ul>
+        <li><a href="/Research-toolkit/submissions/">開啟 <small>/submissions</small></a></li>
+        <li><a href="/Research-toolkit/submissions/tracker.apk">Android App <small>apk</small></a></li>
+      </ul>
+    </section>
+
+    <section class="card">
       <h3><a href="/personalcv/">個人網站</a></h3>
       <p class="desc">簡歷、部落格、履歷與名片</p>
       <ul>
@@ -249,7 +311,7 @@
       </ul>
     </section>
 
-    <section class="card">
+    <section class="card wide">
       <h3><a href="/Research-toolkit/">Research Toolkit</a></h3>
       <p class="desc">研究論文圖表小工具</p>
       <ul>
@@ -263,6 +325,7 @@
         <li><a href="/Research-toolkit/sankey/">治療路徑 Sankey <small>sankey</small></a></li>
         <li><a href="/Research-toolkit/exposure/">暴露定義示意圖 <small>exposure</small></a></li>
         <li><a href="/Research-toolkit/panels/">多面板圖組合 <small>panels</small></a></li>
+        <li data-k="graphical abstract"><a href="/Research-toolkit/graphical/">圖文摘要 <small>graphical</small></a></li>
         <li><a href="/Research-toolkit/rob2/">RoB 2 <small>rob2</small></a></li>
         <li><a href="/Research-toolkit/robinsi/">ROBINS-I V2 <small>robinsi</small></a></li>
         <li><a href="/Research-toolkit/figureconvert/">圖片 DPI 與格式轉換 <small>figureconvert</small></a></li>
@@ -279,35 +342,6 @@
         <li><a href="/NMA/">教學 <small>/NMA</small></a></li>
         <li><a href="/NMA/nma-toolkit.zip">程式碼 <small>zip</small></a></li>
         <li><a href="/NMA/example/example_data.csv">示範資料 <small>csv</small></a></li>
-      </ul>
-    </section>
-
-    <section class="card">
-      <h3><a href="/Research-toolkit/submissions/">投稿與專案追蹤</a></h3>
-      <p class="desc">研究專案、投稿進度、審稿往來、待辦與行事曆</p>
-      <ul>
-        <li><a href="/Research-toolkit/submissions/">開啟 <small>/submissions</small></a></li>
-        <li><a href="/Research-toolkit/submissions/tracker.apk">Android App <small>apk</small></a></li>
-      </ul>
-    </section>
-
-    <section class="card">
-      <h3><a href="/splitbill/">Splitbill</a></h3>
-      <p class="desc">多人分帳與 AI 收據拆單</p>
-      <ul>
-        <li><a href="/splitbill/">首頁 <small>/splitbill</small></a></li>
-        <li><a href="/splitbill/summary.html">帳務總覽 <small>summary</small></a></li>
-        <li><a href="/splitbill/splitbill.apk">Android App <small>apk</small></a></li>
-      </ul>
-    </section>
-
-    <section class="card">
-      <h3><a href="/trip/">旅遊行程</a></h3>
-      <p class="desc">不被搜尋引擎收錄</p>
-      <ul>
-        <li><a href="/trip/">行程總覽 <small>/trip</small></a></li>
-        <li><a href="/trip/niigata/schedule.html">上越行程表（暫） <small>2027</small></a></li>
-        <li><a href="/trip/fukuoka/schedule.html">九州行程表 <small>2026</small></a></li>
       </ul>
     </section>
   </div>
@@ -585,12 +619,12 @@
   var money = function (cur, v) { var whole = ['TWD', 'JPY', 'KRW', 'VND'].indexOf(cur) >= 0; return (SYM[cur] || cur + ' ') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : 0 }); };
   function paintSplit() {
     var box = $('sbBody');
-    if (!signedIn(SB.url)) { box.innerHTML = '<div class="sub">登入分帳 App 後，你的款項會出現在這裡</div>'; return; }
+    if (!signedIn(SB.url)) { box.innerHTML = '<div class="sub">登入群組後，你的款項會出現在這裡</div>'; return; }
     supa().then(function (lib) {
       var sb = lib.createClient(SB.url, SB.key);
       return sb.auth.getSession().then(function (s) {
         var user = s.data && s.data.session && s.data.session.user;
-        if (!user) { box.innerHTML = '<div class="sub">登入分帳 App 後，你的款項會出現在這裡</div>'; return; }
+        if (!user) { box.innerHTML = '<div class="sub">登入群組後，你的款項會出現在這裡</div>'; return; }
         return sb.rpc('my_group_id').then(function (g) {
           var q = sb.from('members').select('id,group_id').eq('user_id', user.id).is('left_at', null);
           if (g.data) q = q.eq('group_id', g.data);
