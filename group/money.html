@@ -26,14 +26,14 @@
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=e670cafc65">
 <link rel="stylesheet" href="group.min.css?v=5cabd37a98">
 <link rel="stylesheet" href="poll.min.css?v=55f9fa6e11">
-<link rel="stylesheet" href="money.min.css?v=58a550cab4">
+<link rel="stylesheet" href="money.min.css?v=4455ccd315">
 <script src="../splitbill/error-log.min.js?v=e46092abb3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="../splitbill/saved-data.min.js?v=446cc6a8e4"></script>
 <script src="../splitbill/i18n.min.js?v=1150f2a147"></script>
 <script src="../splitbill/i18n-zh/group-money.min.js?v=08638aa373"></script>
 <script src="../splitbill/currencies.min.js?v=4ca46fcd83"></script>
-<script src="../splitbill/version.min.js?v=4935260334"></script>
+<script src="../splitbill/version.min.js?v=15beca45c4"></script>
 <script src="../splitbill/shared-ui.min.js?v=36c2c97b4f"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
 </head>
@@ -48,7 +48,10 @@
     <div class="title-row">
       <h1 class="g-set-title" id="pageTitle">&nbsp;</h1>
     </div>
-    <button type="button" class="m-eye" id="eye" hidden></button>
+    <div class="m-tools">
+      <button type="button" class="m-eye" id="eye" hidden></button>
+      <button type="button" class="m-eye" id="gear" aria-label="設定" hidden></button>
+    </div>
   </div>
 
   <!-- 是不是本人由資料庫決定（money_all）；不是的話直接回群組首頁，這裡什麼都不會顯示 -->
@@ -59,8 +62,8 @@
 </div>
 
 <script src="poll-common.min.js?v=42326d5f3d"></script>
-<script src="money-calc.min.js?v=68ebd458ab"></script>
+<script src="money-calc.min.js?v=bb2eed2095"></script>
 <script src="money-chart.min.js?v=9ac22ab997"></script>
-<script src="money.min.js?v=552dcbde8d"></script>
+<script src="money.min.js?v=364b2d737e"></script>
 </body>
 </html>

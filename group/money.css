@@ -4,6 +4,10 @@ html[data-theme="dark"] .m-page{ --m-cash:#8E95DC; --m-stock:#D08A45; }
 .m-page .m-main{ max-width:640px; font-variant-numeric:tabular-nums; }
 html body .m-eye{ display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border:1px solid var(--card-border); border-radius:999px; background:var(--card); box-shadow:none; color:var(--ink-soft); cursor:pointer; }
 html body .m-eye[hidden]{ display:none; }
+.m-tools{ display:flex; justify-content:flex-end; gap:6px; }
+html body.m-page .app-header.g-set-head:has(> .header-utility-row){ grid-template-columns:86px minmax(0, 1fr) 86px; }
+html body.m-page:is(.m-form-open, .m-sub-open) .app-header.g-set-head:has(> .header-utility-row){ grid-template-columns:40px minmax(0, 1fr) 40px; }
+html body.m-page:is(.m-form-open, .m-sub-open) #gear{ display:none; }
 html body .m-eye .sb-ico{ width:20px; height:20px; }
 html body.m-page :is(.m-eye, .m-go, .m-link, .m-step, .m-del, .m-acts .btn):focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
 
@@ -43,6 +47,22 @@ html body.m-page button.m-card.is-link:focus-visible{ outline:2px solid var(--bt
 .is-link .m-two, .m-hold .m-two{ margin:0; }
 .m-gap{ margin-top:8px; } .m-below{ margin-bottom:12px; }
 .m-acts{ display:flex; gap:8px; }
+/* 幫你帶進來的：左邊整列可以改，右邊按「對」 */
+.m-give{ display:flex; align-items:center; gap:10px; } .m-give .m-row{ flex:1 1 auto; min-width:0; }
+html body.m-page .m-ok{ flex:none; width:44px; height:40px; min-height:40px; margin:0; padding:0; border:0; border-radius:999px; background:var(--btn-primary); box-shadow:none; color:var(--btn-primary-fg); font:inherit; font-size:15px; font-weight:700; cursor:pointer; transform:none; filter:none; }
+html body.m-page .m-ok:hover{ background:color-mix(in srgb, var(--btn-primary) 88%, #000); } html body.m-page .m-ok:disabled{ opacity:.55; cursor:default; }
+html body.m-page .m-ok:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; }
+/* 大概什麼時候：左邊是哪一筆，右邊三個選項 */
+.m-ask3{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:10px 0; } .m-ask3 + .m-ask3{ border-top:1px solid var(--line); }
+.m-ask3 .m-t{ flex:1 1 96px; min-width:0; font-size:15px; line-height:1.4; overflow-wrap:anywhere; } .m-ask3 small{ display:block; font-size:13px; line-height:1.45; color:var(--ink-soft); }
+@media (max-width: 350px){ .m-h:has(+ div > .m-ask3){ flex-wrap:wrap; gap:0 12px; } html body.m-page .app-header.g-set-head:has(> .header-utility-row){ column-gap:0; padding-inline:8px; } html body.m-page .g-set-title{ white-space:nowrap; } }
+.m-ask3 .m-chips{ flex:none; flex-wrap:nowrap; gap:6px; } html body.m-page .m-ask3 .m-chip{ padding:0 12px; }
+.m-when3{ padding:12px 0; } .m-when3 .m-f-t{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; margin-top:0; } .m-when3 .m-f-t small{ font-size:13px; font-weight:400; color:var(--ink-soft); } html body.m-page .m-when3 .m-seg button{ padding:0 2px; white-space:nowrap; } .m-when3 .m-days{ margin-top:10px; }
+/* 試算：選到的那一種買法 */
+html body.m-page .m-row.is-pick[aria-pressed="true"]{ background:color-mix(in srgb, var(--btn-primary) 9%, transparent); box-shadow:0 0 0 1px color-mix(in srgb, var(--btn-primary) 45%, transparent); border-radius:10px; }
+html body.m-page .m-row.is-pick{ padding-inline:10px; margin-inline:-10px; width:calc(100% + 20px); }
+.m-card[hidden]{ display:none; } .m-long .m-segs{ margin-top:12px; } .m-seg + .m-amount{ margin:12px 0 10px; } .m-keys .is-dash::before{ background:repeating-linear-gradient(to right, currentColor 0 4px, transparent 4px 7px) !important; color:var(--m-cash); }
+@media (max-width: 767px){ html body.m-page .m-nav{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 html body.m-page .m-acts .btn{ flex:1 1 0; width:auto; min-width:0; min-height:46px; margin:0; padding:0 8px; font-size:15px !important; }
 html body.m-page .m-acts .btn.is-sure{ background:var(--ink); color:var(--card); }
 .m-acts:not(:first-child){ margin-top:12px; } .m-form > .m-acts{ margin-top:0; }
@@ -114,7 +134,7 @@ html[data-theme="dark"] body.m-page .m-seg button[aria-pressed="true"]{ backgrou
 .m-legend i.is-stock{ background:var(--m-stock); }
 .m-legend i.is-tick{ width:2px; height:14px; border-radius:1px; background:var(--ink); }
 .m-legend i.is-ring{ border:2px solid var(--m-stock); border-radius:999px; background:none; box-sizing:border-box; }
-.m-legend .m-end{ margin-left:auto; }
+
 .m-say{ margin:10px 0 0; font-size:14px; line-height:1.6; color:var(--ink); } .m-say.is-first{ margin-top:0; }
 html body.m-page .m-step{ display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border:1px solid var(--card-border); border-radius:999px; background:var(--card); box-shadow:none; color:var(--ink); cursor:pointer; transform:none; filter:none; }
 html body.m-page .m-step:disabled{ opacity:.35; cursor:default; }
@@ -135,7 +155,7 @@ html body.m-page .m-acct:focus-visible, html body.m-page .m-now:focus-visible{ o
 /* 現在剩：整塊都可以按，按了就對餘額 */
 html body.m-page .m-now{ display:block; width:100%; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; transform:none; filter:none; }
 .m-now .m-hero-k .sb-ico{ width:15px; height:15px; color:var(--g-acc-ink); } .m-say + div > .m-seg{ margin-top:8px; }
-.m-h.m-hint{ margin:8px 0 4px; }
+
 
 /* 計畫：由上往下的一條線，只有變化的月份 */
 .m-path{ margin:8px 0 0; padding:0; list-style:none; }
@@ -175,7 +195,6 @@ html body.m-page .m-hold.is-keep{ gap:4px; padding:8px 0; font-size:15px; } .m-h
 .m-all > summary .sb-ico{ width:18px; height:18px; color:var(--ink-soft); rotate:-90deg; transition:rotate .18s ease; }
 .m-all[open] > summary .sb-ico{ rotate:90deg; }
 .m-all > summary:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:4px; border-radius:8px; }
-.m-yr{ margin:14px 0 2px; font-size:13px; font-weight:700; color:var(--ink-soft); }
 html body.m-page .m-mrow{ display:grid; grid-template-columns:56px minmax(0, 1fr) minmax(0, 1fr); }
 .m-mrow > span:not(:first-child){ text-align:right; }
 .m-mhead{ display:grid; grid-template-columns:56px minmax(0, 1fr) minmax(0, 1fr); gap:12px; margin-top:8px; font-size:13px; color:var(--ink-soft); }
@@ -237,7 +256,7 @@ html body.m-page .m-dayrow:focus-visible{ outline:2px solid var(--btn-primary); 
 .m-pad{ position:fixed; left:0; right:0; bottom:0; z-index:60; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--card-border); background:var(--bg-canvas); box-shadow:var(--sh-up); }
 html body.m-page .m-pad button{ width:auto; height:48px; min-height:0; margin:0; padding:0; border:0; border-radius:10px; background:var(--card); box-shadow:var(--sh-1); color:var(--ink); font:inherit; font-size:20px; font-weight:600; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transform:none; filter:none; }
 html body.m-page .m-pad button:active{ background:var(--line); } html body.m-page .m-pad button.is-op{ background:color-mix(in srgb, var(--line) 70%, transparent); box-shadow:none; } html body.m-page .m-pad button.is-next{ background:var(--btn-primary); color:var(--btn-primary-fg); font-size:16px; }
-html body.m-page.has-pad .m-form{ padding-bottom:calc(250px + env(safe-area-inset-bottom)); }
+html body.m-page.has-pad :is(.m-form, .m-view){ padding-bottom:calc(250px + env(safe-area-inset-bottom)); }
 
 /* 手機：底部列（跟 Splitbill 同一個樣子）。電腦：標題下面的一排 */
 html body.m-page.m-form-open .m-nav.m-nav{ display:none; }

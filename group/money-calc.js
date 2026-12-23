@@ -1,5 +1,5 @@
 /* money-calc.js — /group/money.html 的計算，全部是純函式，不碰畫面也不上網（splitbill/tests/money-calc-test.mjs 會檢查）。
-   book 是資料庫 money_all() 的整份回答：{ accounts, items, months, trades, dividends, installments, fixed, worth, moves, checks, split, split_spent, split_off, scores, guessed, prices, annual_return, goal, floor, pay_day, invest_day, pay_to }，
+   book 是資料庫 money_all() 的整份回答：{ accounts, items, months, trades, dividends, installments, fixed, worth, moves, checks, split, split_spent, split_off, scores, guessed, was, closes, skips, prices, annual_return, goal, floor, pay_day, invest_day, pay_to }，
    頁面再加上 now（現在的月份）。月份一律用 "YYYY-MM"；金額是台幣，股價是當地的幣別。 */
 (function(root){
   const num = (x)=> Number(x) || 0;
@@ -166,16 +166,30 @@
     return sum((book.moves || []).filter(after).concat(extra || []), (m)=> (sign[m.kind] || 0) * num(m.twd))
       + sum((book.trades || []).filter((x)=> after(x) && x.traded_on >= last.day), (x)=> num(x.total) * (x.side === "sell" ? 1 : -1))
       + sum((book.dividends || []).filter((x)=> after(x) && x.paid_on >= last.day), (x)=> num(x.total))
-      - sum(book.installments || [], (i)=> (after(i) ? num(i.total) : instLeft(i, from)) - instLeft(i, book.now));
+      - sum(book.installments || [], (i)=> (after(i) ? num(i.total) : instLeft(i, from)) - instLeft(i, book.now))
+      + sum(splitNew(book).filter((s)=> s.move), (s)=> -s.share + (s.paid > 0 ? 1 : -1) * num(s.move.twd));   // 分帳和這裡都記過的：真的少的只有自己的份
   }
   // 現在的淨額，跟「上次的淨額加上後來記的東西」差多少：負的是有花費沒記到，正的是有錢進來沒記到
   function gap(book, net, extra){ const last = lastCheck(book); return last ? cents(net - num(last.net) - since(book, extra)) : null; }
-  // from～to（都包含）花了多少：自己記的、對餘額算出來的（平均攤在那幾天）、上次對餘額以後分帳裡自己的份
+  // 上次對餘額以後，分帳裡的每一筆（換成台幣）：share 我的份；paid 我先付的，還款也在這裡（還別人是正的、收到是負的）。
+  // move：自己也記過同一筆（差一天以內、金額一樣），那筆錢帳戶已經扣過了；out 是還要再從帳戶扣多少
+  function splitNew(book){
+    const last = lastCheck(book), used = new Set();
+    if(!last) return [];
+    const t = Date.parse(last.at), fresh = (s)=> s.day > last.day || (s.day === last.day && !!s.at && Date.parse(s.at) > t);
+    return (book.split_spent || []).filter((s)=> fresh(s) && !(book.split_off || []).includes(s.group_id)).map((s)=>{
+      const r = rate(book.prices, s.currency) || 0, share = num(s.amount) * r, paid = num(s.paid) * r, same = (m, v)=> Math.abs(v) >= .5 && Math.abs(num(m.twd) - Math.abs(v)) < 1;
+      const move = Math.abs(paid) < .5 ? null : (book.moves || []).find((m)=> !used.has(m) && m.kind === (paid > 0 ? "spend" : "income") && Date.parse(m.created_at) > t && Math.abs(daysBetween(m.day, s.day)) <= 1 && (same(m, paid) || (paid > 0 && same(m, share)))) || null;
+      if(move) used.add(move);
+      return { day: s.day, name: s.name || "", group_id: s.group_id, back: !!s.back, share, paid, move, out: cents(paid - (move ? num(move.twd) * (paid > 0 ? 1 : -1) : 0)) };
+    });
+  }
+  // from～to（都包含）花了多少：自己記的、對餘額算出來的（平均攤在那幾天）、上次對餘額以後分帳裡自己的份。兩邊都記過的只算自己的份
   function spentIn(book, from, to){
-    const moves = sum((book.moves || []).filter((m)=> m.kind === "spend" && !m.plan && m.day >= from && m.day <= to), (m)=> num(m.twd));
+    const fresh = splitNew(book).filter((s)=> !(s.move && s.move.plan)), twice = new Set(fresh.map((s)=> s.move).filter(Boolean));
+    const moves = sum((book.moves || []).filter((m)=> m.kind === "spend" && !m.plan && !twice.has(m) && m.day >= from && m.day <= to), (m)=> num(m.twd));
     const checks = sum((book.checks || []).filter((c)=> c.as_kind === "spend"), (c)=> -num(c.gap) * share(c, from, to));
-    const last = lastCheck(book);
-    const split = last ? sum((book.split_spent || []).filter((s)=> s.day > last.day && s.day >= from && s.day <= to && !(book.split_off || []).includes(s.group_id)), (s)=> num(s.amount) * (rate(book.prices, s.currency) || 0)) : 0;
+    const split = sum(fresh.filter((s)=> s.day >= from && s.day <= to), (s)=> s.share);
     return { moves, checks, split, total: moves + checks + split };
   }
   // 這次對餘額涵蓋的日子（上次的隔天～這次），有幾成落在 from～to
@@ -212,13 +226,19 @@
     if(!f.day) return m > now || !row || row.actual == null ? null : false;
     return m > now ? dayOf(m, f.day) : when(book, today, dayOf(m, f.day)) || false;
   }
-  // 大筆也一樣
+  // 大筆也一樣。只知道月初、月中、月底的（w），d 是那段時間的第一天：還沒到就算在第一天，在那段時間裡就算今天，過完了才跟有日子的一樣
+  const PARTS = [null, [1, 10], [11, 20], [21, 31]];
   function itemDue(book, today, m, i){
-    const now = ym(today), row = monthRow(book, m);
+    const now = ym(today), row = monthRow(book, m), part = PARTS[i.w];
     if(done(book, m, i.n)) return false;
     if(!i.d) return m > now || !row || row.actual == null ? null : false;
-    return m > now ? dayOf(m, i.d) : when(book, today, dayOf(m, i.d)) || false;
+    if(m > now) return dayOf(m, i.d);
+    if(!part) return when(book, today, dayOf(m, i.d)) || false;
+    const a = dayOf(m, part[0]), z = dayOf(m, part[1]);
+    return today < a ? a : today <= z ? today : when(book, today, z) || false;
   }
+  // 沒有指定日子的算在哪一天：要付的大筆先算在月初（這個月的就算今天），剩下的錢才不會高估；其他的算在月底
+  const placed = (e, today)=> e.day || (e.kind === "item" && e.amount < 0 ? (e.month === ym(today) ? today : dayOf(e.month, 1)) : dayOf(e.month, 31));
   // 不刷卡的分期也一樣
   function instDue(book, today, m, i){
     const now = ym(today), row = monthRow(book, m);
@@ -252,17 +272,18 @@
   // 回傳一本新的帳本：估出來的差放在一個看不見的現金帳戶（id 是 est），過了繳款日的卡費當作繳了。今天對過就原封不動。
   // est：from 上次對的那天、days 幾天、spend 估的平常花費、lines 當作已經發生的每一筆、cash 帳戶差多少、month 這個月到昨天為止估花了多少、at 每一天各差多少 { cash, net, stock }
   function carry(book, today, g){
-    const last = lastCheck(book);
-    if(!last || last.day >= today) return book;
-    const from = last.day, now = ym(today), lines = [], bills = new Map(), moves = book.moves || [], passed = (d)=> d > from && d < today, t = Date.parse(last.at);
+    const last = lastCheck(book), fresh = splitNew(book).filter((s)=> s.day <= today);
+    if(!last || last.day > today || (last.day === today && !fresh.some((s)=> Math.abs(s.out) >= .5))) return book;
+    const from = last.day, due = buysDue(book, today).filter((x)=> x.day >= from && x.day < today), now = ym(today), lines = [], bills = new Map(), moves = book.moves || [], passed = (d)=> d > from && d < today, t = Date.parse(last.at);
     const add = (kind, name, d, amount, more)=>{ if(passed(d) && Math.abs(amount) >= .5) lines.push(Object.assign({ kind, name, day: d, month: ym(d), amount, guess: true }, more)); };
     for(let m = ym(from); m <= now; m = addMonth(m, 1)){
       const row = monthRow(book, m), open = !row || row.actual == null;   // open：這個月還沒記結存，沒有指定日子的才算在月底
       if(row && num(row.salary) && (book.pay_day || open) && !done(book, m, PAY, "income")) add("pay", PAY, dayOf(m, book.pay_day || 10), num(row.salary));
-      ((row && row.items) || []).forEach((i)=>{ if((i.d || open) && !done(book, m, i.n)) add("item", i.n, dayOf(m, i.d || 31), num(i.a)); });
+      ((row && row.items) || []).forEach((i)=>{ if((i.d || open) && !done(book, m, i.n)) add("item", i.n, dayOf(m, i.w ? PARTS[i.w][1] : i.d || 31), num(i.a)); });
       fixedAt(book, m).forEach((f)=>{ if((f.day || open) && !paid(book, m, f)) add("fixed", f.name, dayOf(m, f.day || 31), -num(f.amount), { fix: f }); });
       (book.installments || []).filter((i)=> !i.account_id).forEach((i)=>{ const x = instAt(i, m); if(x && (i.day || open) && !done(book, m, i.name)) add("inst", i.name, dayOf(m, i.day || 31), -x.pay); });
-      if(row && m < now && open) add("invest", "投資", dayOf(m, 31), -Math.max(0, num(row.invest) - bought(book.trades || [], m)));
+      const mine = due.filter((x)=> ym(x.day) === m); mine.forEach((x)=> add("invest", x.symbol + " 定期定額", x.day > from ? x.day : addDays(from, 1), -x.total, { due: x }));
+      if(row && m < now && open) add("invest", "投資", dayOf(m, 31), -Math.max(0, num(row.invest) - bought(book.trades || [], m) - sum(mine, (x)=> x.total)));
       book.accounts.filter((a)=> a.kind === "card" && a.due_day).forEach((a)=>{
         const d = dayOf(m, a.due_day);
         if(!passed(d) || moves.some((x)=> x.kind === "move" && x.to_id === a.id && x.day > from && Math.abs(daysBetween(x.day, d)) <= 20)) return;
@@ -273,14 +294,16 @@
     // 平常的花費：每天照估的扣，已經記下來的（和分帳裡自己的份）抵掉。一次很大筆的不拿來抵
     const each = new Map(), rate_ = (d)=>{ const m = ym(d); if(!each.has(m)){ const r = monthRow(book, m), v = !r ? 0 : r.part != null ? num(r.living) - num(r.big) : g ? g.expect(num(r.living)) : num(r.living); each.set(m, lead(book, { living: v }, m).spread / daysIn(m)); } return each.get(m); };
     const inn = new Set((book.fixed || []).filter((f)=> f.in_living).map((f)=> f.name)), first = addDays(from, 1), yes = addDays(today, -1), big = Math.max(3000, rate_(today) * 30.44 * .4), got = [];
-    moves.filter((x)=> x.kind === "spend" && !x.plan && Date.parse(x.created_at) > t && x.day >= from && !inn.has(x.name) && num(x.twd) < big).forEach((x)=> got.push([x.day > from ? x.day : first, num(x.twd)]));
-    (book.split_spent || []).filter((s)=> s.day > from && !(book.split_off || []).includes(s.group_id)).forEach((s)=> got.push([s.day, num(s.amount) * (rate(book.prices, s.currency) || 0)]));
+    const twice = new Set(fresh.map((s)=> s.move).filter(Boolean)), dayIn = (d)=> d > from ? d : first;
+    moves.filter((x)=> x.kind === "spend" && !x.plan && !twice.has(x) && Date.parse(x.created_at) > t && x.day >= from && !inn.has(x.name) && num(x.twd) < big).forEach((x)=> got.push([dayIn(x.day), num(x.twd)]));
+    fresh.filter((s)=> s.share < big && !(s.move && s.move.plan)).forEach((s)=> got.push([dayIn(s.day), s.share]));
     const missing = (a, z)=>{ let v = 0; for(let d = a; d <= z; d = addDays(d, 1)) v += rate_(d); return Math.max(0, v - sum(got.filter((x)=> x[0] >= a && x[0] <= z), (x)=> x[1])); };
+    // 分帳裡我先付的，帳戶已經少了（別人欠我的那一塊，分帳那邊會加回來）
     const at = {};
-    for(let d = first; d <= today; d = addDays(d, 1)){ const on = lines.filter((x)=> x.day <= d), cash = cents(sum(on, (x)=> x.amount) - missing(first, d)); at[d] = { cash, net: cents(cash - sum(on.filter((x)=> x.kind === "card"), (x)=> x.amount)), stock: cents(-sum(on.filter((x)=> x.kind === "invest"), (x)=> x.amount)) }; }
+    for(let d = first < today ? first : today; d <= today; d = addDays(d, 1)){ const on = lines.filter((x)=> x.day <= d), owed = fresh.filter((s)=> s.day <= d), cash = cents(sum(on, (x)=> x.amount) - missing(first, d) - sum(owed, (s)=> s.out)); at[d] = { cash, net: cents(cash - sum(on.filter((x)=> x.kind === "card"), (x)=> x.amount) + sum(owed, (s)=> s.paid - s.share)), stock: cents(-sum(on.filter((x)=> x.kind === "invest"), (x)=> x.amount)) }; }
     const m0 = now + "-01", est = { from, days: daysBetween(from, today), spend: cents(missing(first, today)), lines: lines.sort((a, b)=> a.day < b.day ? -1 : 1), cash: at[today].cash, month: missing(first > m0 ? first : m0, yes), at };
     const buy = lines.filter((x)=> x.kind === "invest").map((x)=> ({ symbol: "est", market: "TW", side: "buy", shares: -x.amount, price: 1, total: -x.amount, traded_on: x.day, created_at: x.day, guess: true }));   // 估成已經投資的，照成本算進股票
-    return Object.assign({}, book, { asof: yes, est, trades: (book.trades || []).concat(buy), accounts: book.accounts.map((a)=> bills.has(a.id) ? Object.assign({}, a, { amount: num(a.amount) + bills.get(a.id) }) : a).concat({ id: "est", kind: "cash", name: "", currency: "TWD", amount: est.cash }) });
+    return Object.assign({}, book, { asof: yes > from ? yes : from, est, trades: (book.trades || []).concat(buy), accounts: book.accounts.map((a)=> bills.has(a.id) ? Object.assign({}, a, { amount: num(a.amount) + bills.get(a.id) }) : a).concat({ id: "est", kind: "cash", name: "", currency: "TWD", amount: est.cash }) });
   }
 
   // 從現在的實際金額往後推：每個月底的存款（淨額）、股票、總資產。
@@ -304,7 +327,7 @@
       const d = book.pay_day ? dayOf(m, book.pay_day) : null;
       if(k ? num(row.salary) && !done(book, m, PAY, "income") : payPending(book, today, row)) add({ kind: "pay", name: PAY, day: d && d < today ? today : d, amount: num(row.salary) });
       if(open && num(row.invest)) add({ kind: "invest", name: "投資", day: book.invest_day && dayOf(m, book.invest_day) >= today ? dayOf(m, book.invest_day) : null, amount: -Math.max(0, num(row.invest) - bought(book.trades || [], m)) });
-      (row.items || []).forEach((i)=>{ const at = itemDue(book, today, m, i); if(at !== false) add({ kind: "item", name: i.n, amount: num(i.a), day: at }); });
+      (row.items || []).forEach((i)=>{ const at = itemDue(book, today, m, i); if(at !== false) add({ kind: "item", name: i.n, amount: num(i.a), day: at, part: i.w || null }); });
     }
     fixedAt(book, m).forEach((f)=>{ const at = fixedDue(book, today, m, f); if(at !== false) add({ kind: "fixed", name: f.name, amount: -num(f.amount), day: at, fix: f }); });
     (book.installments || []).forEach((i)=>{
@@ -332,7 +355,7 @@
     let have = out[today] = totals(book).cash;
     for(let x = now; x <= m; x = addMonth(x, 1)){
       const row = monthRow(book, x), dim = daysIn(x), live = lead(book, row, x).spread / dim, on = {};
-      planned(book, today, x).concat(dues.filter((e)=> e.month === x)).forEach((e)=>{ const d = e.day || dayOf(x, 31); on[d] = (on[d] || 0) + e.amount; });
+      planned(book, today, x).concat(dues.filter((e)=> e.month === x)).forEach((e)=>{ const d = placed(e, today); on[d] = (on[d] || 0) + e.amount; });
       for(let i = x === now ? Number(today.slice(8)) : 1; i <= dim; i++){
         const d = x + "-" + pad2(i);
         have += on[d] || 0;
@@ -365,7 +388,11 @@
       if(num(row.salary) && !done(book, m, PAY, "income") && (d ? d <= today && (!last || d > last.day) : row.actual == null)) out.push({ kind: "income", name: PAY, month: m, day: d || today, amount: num(row.salary), on: !!d });
       // 有日期的：過了那天、上次對餘額以後的才問，而且先勾起來；另外算的固定支出也一樣
       const ask = (name, a, d)=>{ const at = d ? dayOf(m, d) : null; if(at ? at <= today && (!last || at > last.day) : row.actual == null) out.push({ kind: a < 0 ? "spend" : "income", name, month: m, day: at || (m === now ? today : dayOf(m, 31)), amount: Math.abs(a), on: !!at }); };
-      (row.items || []).filter((i)=> !done(book, m, i.n)).forEach((i)=> ask(i.n, num(i.a), i.d));
+      (row.items || []).filter((i)=> !done(book, m, i.n)).forEach((i)=>{
+        const p = PARTS[i.w]; if(!p) return ask(i.n, num(i.a), i.d);
+        // 只知道大概的：那段時間開始就問，過完了才先勾
+        const a = dayOf(m, p[0]), z = dayOf(m, p[1]); if(a <= today && (!last || z > last.day)) out.push({ kind: num(i.a) < 0 ? "spend" : "income", name: i.n, month: m, day: z < today ? z : today, amount: Math.abs(num(i.a)), on: z < today });
+      });
       fixedAt(book, m).filter((f)=> !f.in_living && !done(book, m, f.name)).forEach((f)=> ask(f.name, -num(f.amount), f.day));
     }
     return out;
@@ -375,7 +402,7 @@
   function keeps(book, today){
     const last = new Map(), out = [];
     (book.months || []).slice().sort((a, b)=> a.month < b.month ? -1 : 1).forEach((r)=> (r.items || []).filter((i)=> i.s && num(i.a) < 0).forEach((i)=>{
-      const m = ym(r.month), due = dayOf(m, i.d || 31), was = last.get(i.n), from = was && was > i.s ? was : i.s; last.set(i.n, due);
+      const m = ym(r.month), due = dayOf(m, i.d || 1), was = last.get(i.n), from = was && was > i.s ? was : i.s; last.set(i.n, due);
       if(due <= today || from >= due || itemDue(book, today, m, i) === false) return;
       const x = { name: i.n, amount: -num(i.a), due, from, days: daysBetween(from, due) };
       x.month = x.amount / (x.days / 30.44); x.saved = keptOf(x, today); out.push(x);
@@ -605,7 +632,7 @@
     const w0 = band.now ? [band.now.lo, band.now.hi] : [0, 0];
     let paid = 0, big = 0, was = { stock: t.stock, c: w0, t: w0 };
     path.forEach((p, i)=>{
-      const m = p.month, dim = daysIn(m), from = i ? 0 : Number(today.slice(8)), mine = planned(book, today, m).concat(dues.filter((e)=> e.month === m)).map((e)=> Object.assign({}, e, { day: e.day || dayOf(m, 31) }));
+      const m = p.month, dim = daysIn(m), from = i ? 0 : Number(today.slice(8)), mine = planned(book, today, m).concat(dues.filter((e)=> e.month === m)).map((e)=> Object.assign({}, e, { day: placed(e, today) }));
       const put = -sum(mine.filter((e)=> e.kind === "invest"), (e)=> e.amount), grow = p.stock - was.stock - put, b = band[i], c = [b.netLo - p.net, b.netHi - p.net], tt = [b.lo - p.total, b.hi - p.total];
       const each = num((p.row || {}).big) / dim; let bought_ = 0; events.push(...mine);
       for(let k = i ? 1 : from; k <= dim; k++){
@@ -634,6 +661,83 @@
     if(more.length) items.push({ kind: "item", name: "其他大筆", n: sum(more, (x)=> x.n), amount: cents(sum(more, (x)=> x.amount)) });
     return ORDER.flatMap((k)=> [...by.values()].filter((x)=> x.kind === k)).concat(items);
   }
+  /* ---------- 預測為什麼變了 ---------- */
+  // 今天的預測是怎麼來的：c 帳戶有多少、e 之後要進出的 [種類, 名稱, 日期, 金額]、s 每個月底累計花多少。存起來，之後才說得出哪裡變了
+  function recipe(look, days = 400){
+    const D = look.days.slice(0, days + 1), end = D[D.length - 1].day, ev = look.events.filter((e)=> e.day <= end), s = [];
+    D.forEach((x, i)=>{ if(i && (i === D.length - 1 || ym(D[i + 1].day) !== ym(x.day))) s.push([x.day, Math.round(D[0].cash + sum(ev.filter((e)=> e.day <= x.day), (e)=> e.amount) - x.cash)]); });
+    return { c: Math.round(D[0].cash), e: ev.map((e)=> [e.kind, e.name, e.day, Math.round(e.amount)]), s };
+  }
+  // day 那天的存款，跟 book.was 那天估的差在哪裡。回傳 { from 哪天估的, was, now, lines: [{ kind, name, day, amount }] }，lines 加起來剛好是 now − was；比不出來是 null。
+  // kind：moved 改到後面（part 月初月中月底、near 還是同一個月）、early 改早、gone 拿掉、new 新加的、change 金額變了、income 計畫外的收入、spent 這幾天花的跟估的差多少、rate 之後的花費估得不一樣
+  function moved(look, day, today){
+    const book = look.book, w = book.was, p = w && w.parts, z = look.days.find((x)=> x.day === day);
+    if(!z || !p || !Array.isArray(p.s) || !p.s.length || w.day >= today || day <= today || day > p.s[p.s.length - 1][0]) return null;
+    const t = Date.parse(w.at), last = lastCheck(book), after = (x)=> Date.parse(x.created_at) > t, label = (k, n)=> k === "pay" ? PAY : k === "invest" ? "投資" : n, old = p.e.map(([kind, name, d, amount])=> ({ kind, name: label(kind, name), day: d, amount })), next = look.events.map((e)=> ({ kind: e.kind, name: label(e.kind, e.name), day: e.day, amount: e.amount, part: e.part }));
+    const spentBy = (d)=>{ let a = [w.day, 0]; for(const b of p.s){ if(d <= b[0]) return a[1] + (b[1] - a[1]) * daysBetween(a[0], d) / Math.max(1, daysBetween(a[0], b[0])); a = b; } return a[1]; };
+    const named = (l)=> l.filter((x)=> x.kind !== "card"), oldIn = named(old).filter((x)=> x.day <= day), nextIn = named(next).filter((x)=> x.day <= day), names = new Set(named(old).concat(named(next)).map((x)=> x.name));
+    // 那天以後真的記下來的，和估成已經發生的
+    const seen = (book.moves || []).filter((m)=> after(m) && (m.kind === "spend" || m.kind === "income") && (m.plan || names.has(m.name))).map((m)=> ({ name: m.name, day: m.day, amount: num(m.twd) * (m.kind === "spend" ? -1 : 1) }))
+      .concat((book.trades || []).filter((x)=> !x.guess && after(x)).map((x)=> ({ name: "投資", day: x.traded_on, amount: num(x.total) * (x.side === "sell" ? 1 : -1) })), book.est ? named(book.est.lines).filter((x)=> x.day >= w.day).map((x)=> ({ name: label(x.kind, x.name), day: x.day, amount: x.amount })) : []);
+    // 對過餘額、但沒有另外記的：當作照原本的發生了
+    oldIn.filter((e)=> e.day < today && last && e.day <= last.day && Date.parse(last.at) > t).forEach((e)=>{
+      const has = (l)=> l.some((x)=> x.name === e.name && ym(x.day) === ym(e.day)), shifted = named(next).some((x)=> x.name === e.name && !old.some((o)=> o.name === x.name && ym(o.day) === ym(x.day)));
+      if(!has(seen) && !has(named(next)) && !shifted) seen.push({ name: e.name, day: e.day, amount: e.amount });
+    });
+    const was = p.c + sum(old.filter((x)=> x.day <= day), (x)=> x.amount) - spentBy(day), lines = [], total = (l, n)=> sum(l.filter((x)=> x.name === n), (x)=> x.amount);
+    names.forEach((n)=>{
+      const a = total(oldIn, n), b = total(nextIn, n) + total(seen, n), diff = cents(b - a); if(Math.abs(diff) < 1) return;
+      const later = named(next).find((x)=> x.name === n && x.day > day), before = named(old).find((x)=> x.name === n && x.day > day), first = nextIn.find((x)=> x.name === n);
+      lines.push(Object.assign({ name: n, amount: diff }, Math.abs(b) < 1 ? later && !(before && ym(before.day) === ym(later.day)) ? { kind: "moved", day: later.day, part: later.part || null, near: oldIn.some((x)=> x.name === n && ym(x.day) === ym(later.day)) } : { kind: "gone" } : Math.abs(a) < 1 ? before && first ? { kind: "early", day: first.day } : { kind: "new", day: first ? first.day : null } : { kind: "change", more: Math.abs(b) > Math.abs(a) }));
+    });
+    const extra = sum((book.moves || []).filter((m)=> after(m) && m.kind === "income" && !m.plan && !names.has(m.name)), (m)=> num(m.twd)); if(extra >= 1) lines.push({ kind: "income", amount: extra });
+    const rate_ = cents(spentBy(day) - spentBy(today) - (look.days[0].cash + sum(look.events.filter((e)=> e.day <= day), (e)=> e.amount) - z.cash)); if(Math.abs(rate_) >= 1) lines.push({ kind: "rate", amount: rate_ });
+    const rest = cents(z.cash - was - sum(lines, (x)=> x.amount)); if(Math.abs(rest) >= 1) lines.push({ kind: "spent", amount: rest });
+    return { from: w.day, was, now: z.cash, lines: lines.sort((a, b)=> Math.abs(b.amount) - Math.abs(a.amount)) };
+  }
+
+  /* ---------- 定期定額 ---------- */
+  // 券商遇到假日會順延到下一個上班日
+  const workday = (d)=>{ const k = new Date(d + "T12:00:00Z").getUTCDay(); return k === 6 ? addDays(d, 2) : k === 0 ? addDays(d, 1) : d; };
+  // 從以前的買進找出每個月固定買的日子：最近五次裡有四次都在那天（或順延幾天）買。回傳 [{ symbol, dom 幾號, budget 一次大概買多少, last 最近一次 }]
+  function regulars(book, today){
+    const out = [], by = new Map();
+    (book.trades || []).filter((t)=> t.side === "buy" && t.market === "TW" && !t.guess).forEach((t)=> by.set(t.symbol, (by.get(t.symbol) || []).concat(t)));
+    by.forEach((list, symbol)=>{
+      const used = new Set(), first = list.reduce((a, t)=> t.traded_on < a ? t.traded_on : a, today);
+      for(;;){
+        let best = null;
+        for(let dom = 1; dom <= 28; dom++){
+          const past = []; for(let k = 0; past.length < 5 && k < 7; k++){ const d = dayOf(addMonth(ym(today), -k), dom); if(d < first && addDays(d, 4) < first) break; if(addDays(d, 4) <= today) past.push(d); }
+          const hits = past.map((d)=> list.filter((t)=> !used.has(t) && t.traded_on >= d && t.traded_on <= addDays(d, 4)).sort((a, b)=> (b.traded_on === workday(d)) - (a.traded_on === workday(d)))[0] || null), n = hits.filter(Boolean).length, score = hits.reduce((s, t, i)=> s + (!t ? 0 : t.traded_on === workday(past[i]) ? 1 : .6), 0);
+          if(past.length < 3 || n < Math.max(3, past.length - 1) || (!hits[0] && !hits[1]) || score < past.length * .72) continue;
+          if(!best || score / past.length > best.score + 1e-9) best = { dom, score: score / past.length, hits: hits.filter(Boolean) };
+        }
+        if(!best) break;
+        best.hits.forEach((t)=> used.add(t));
+        // 設定的金額：每次都買到不超過它的整數股，所以在「那次的總額」和「再多一股」之間；取這個範圍裡最整的數字
+        let lo = 0, hi = Infinity; for(const t of best.hits){ const a = Math.max(lo, num(t.total) - 1), b = Math.min(hi, num(t.total) + num(t.price)); if(a >= b) break; lo = a; hi = b; }
+        const step = [10000, 5000, 1000, 500, 100, 10].find((s)=> Math.ceil(lo / s) * s < hi);
+        out.push({ symbol, dom: best.dom, budget: step ? Math.ceil(lo / step) * step : lo, last: best.hits.reduce((a, t)=> t.traded_on > a ? t.traded_on : a, "") });
+      }
+    });
+    return out.sort((a, b)=> a.dom - b.dom);
+  }
+  // 已經過了、還沒記的定期定額。股數照那天的收盤價算，沒有那天的就用最近的（rough）
+  function buysDue(book, today){
+    const out = [];
+    regulars(book, today).forEach((r)=>{
+      for(let m = addMonth(ym(today), -1); m <= ym(today); m = addMonth(m, 1)){
+        const d = dayOf(m, r.dom), day = workday(d), key = r.symbol + " " + d, now = (book.prices || {})[r.symbol], close = (book.closes || []).find((c)=> c.symbol === r.symbol && c.day === day);
+        if(d <= r.last || day > today || day < addDays(today, -20) || (day === today && !close) || (book.skips || []).includes(key)) continue;
+        if((book.trades || []).some((t)=> !t.guess && t.symbol === r.symbol && t.side === "buy" && t.traded_on >= d && t.traded_on <= addDays(d, 4))) continue;
+        const price = close ? num(close.price) : now ? num(now.price) : 0; if(!price) continue;
+        const shares = Math.max(1, Math.floor(r.budget / price)); out.push({ key, symbol: r.symbol, day, shares, price, total: tradeTotal("TW", "buy", shares, price), rough: !close });
+      }
+    });
+    return out.sort((a, b)=> a.day < b.day ? -1 : 1);
+  }
+
   // 換成現在的物價：每年漲 2%
   const deflate = (v, months)=> v / Math.pow(1.02, Math.max(0, months) / 12);
 
@@ -656,10 +760,10 @@
   }
   // 之後的大筆裡，還沒寫哪一天的
   const undated = (months, from)=> changes(months, from).flatMap((x)=> x.lines).filter((l)=> l.type === "event" && !l.day);
-  // list：[{ line: undated() 的一條, day }]，一次改完；同一個月有兩筆也只存一列
+  // list：[{ line: undated() 的一條, day 或 part }]，一次改完；同一個月有兩筆也只存一列
   function setDays(months, list){
     const out = new Map(); let now = months;
-    list.forEach(({ line, day })=>{ const old = { name: line.name, amount: line.amount, months: line.months, day: null, save: line.save }; setEvent(now, old, Object.assign({}, old, { day })).forEach((r)=> out.set(r.month, r)); now = months.map((r)=> out.get(r.month) || r); });
+    list.forEach(({ line, day, part })=>{ const old = { name: line.name, amount: line.amount, months: line.months, day: null, save: line.save }; setEvent(now, old, Object.assign({}, old, { day, part })).forEach((r)=> out.set(r.month, r)); now = months.map((r)=> out.get(r.month) || r); });
     return [...out.values()];
   }
 
@@ -680,11 +784,11 @@
       if(used.has(i + ":" + j)) return;
       const hit = [ym(r.month)];
       for(let k = i + 12; k < rows.length; k += 12){
-        const n = (rows[k].items || []).findIndex((x, q)=> !used.has(k + ":" + q) && x.n === e.n && num(x.a) === num(e.a) && (x.d || null) === (e.d || null));
+        const n = (rows[k].items || []).findIndex((x, q)=> !used.has(k + ":" + q) && x.n === e.n && num(x.a) === num(e.a) && (x.d || null) === (e.d || null) && (x.w || null) === (e.w || null));
         if(n < 0 || ym(rows[k].month) !== addMonth(ym(r.month), k - i)) break;
         used.add(k + ":" + n); hit.push(ym(rows[k].month));
       }
-      out[i].lines.push({ type: "event", name: e.n, amount: num(e.a), day: e.d || null, save: e.s || null, month: ym(r.month), months: hit });
+      out[i].lines.push({ type: "event", name: e.n, amount: num(e.a), day: e.d || null, part: e.w || null, save: e.s || null, month: ym(r.month), months: hit });
     }));
     return out.filter((x)=> x.lines.length);
   }
@@ -701,11 +805,11 @@
     if(!all){ n = rows.findIndex((r)=> num(r[key]) !== was); if(n < 0) n = rows.length; }
     return rows.slice(0, n).filter((r)=> num(r[key]) !== value).map((r)=> monthOut(r, { [key]: value }));
   }
-  // 一次或每年的大筆：old、next 都是 { name, amount, months, day 哪一天, save 從哪天開始留 }，可以是 null（新增、刪除）
+  // 一次或每年的大筆：old、next 都是 { name, amount, months, day 哪一天, part 月初 1 月中 2 月底 3, save 從哪天開始留 }，可以是 null（新增、刪除）
   function setEvent(months, old, next){
     const out = new Map(), row = (m)=>{ if(!out.has(m)){ const r = months.find((x)=> ym(x.month) === m); if(!r) return null; out.set(m, { r, items: (r.items || []).slice() }); } return out.get(m); };
     if(old) old.months.forEach((m)=>{ const x = row(m); if(!x) return; const i = x.items.findIndex((e)=> e.n === old.name && num(e.a) === num(old.amount) && (old.day === undefined || (e.d || null) === (old.day || null))); if(i >= 0) x.items.splice(i, 1); });
-    if(next) next.months.forEach((m)=>{ const x = row(m); if(x) x.items.push(Object.assign({ n: next.name, a: next.amount }, next.day ? { d: next.day } : null, next.save ? { s: next.save } : null)); });
+    if(next) next.months.forEach((m)=>{ const x = row(m); if(x) x.items.push(Object.assign({ n: next.name, a: next.amount }, next.part ? { d: PARTS[next.part][0], w: next.part } : next.day ? { d: next.day } : null, next.save ? { s: next.save } : null)); });
     return [...out.values()].map((x)=> monthOut(x.r, { items: x.items }));
   }
   const yearly = (months, from)=> months.map((x)=> ym(x.month)).filter((m)=> m >= from && m.slice(5) === from.slice(5)).sort();
@@ -837,6 +941,6 @@
   const tidy = (s)=> (" " + s.replace(/[+=@:：]|-(?!\d)|(?<!\d)-/g, " ") + " ").replace(/\s(花了|付了|買了)/g, " ").replace(/(\s(用|從|到|在|付|花|刷|元|塊))+(?=\s)/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 
   const api = { ym, addMonth, monthsBetween, rate, held, cardUsed, cashValue, instPay, instAt, instLeft, instEnd, instsAt, sharesOn, splitValue, splitTotal, reach, holdings, totals, flow, extras, forecast, stockPath, bought, tradeTotal, marketOf, parseAmount, ticks,
-    daysIn, addDays, daysBetween, dayOf, lastCheck, since, gap, spentIn, share, budget, rest, carry, project, balances, calendar, fixedAt, fixedDue, lead, keeps, keptAt, buyer, HOLD, misses, spendPast, spendModel, foresee, cashSwing, stockSwing, tune, spread, outlook, between, deflate, asks, closing, blanks, fill, undated, setDays, changes, setFrom, setEvent, yearly, extend, evalAmount, cnNum, parseWords };
+    daysIn, addDays, daysBetween, dayOf, lastCheck, since, gap, spentIn, share, budget, rest, carry, project, balances, calendar, fixedAt, fixedDue, lead, keeps, keptAt, buyer, HOLD, misses, spendPast, spendModel, foresee, cashSwing, stockSwing, tune, spread, outlook, between, deflate, asks, closing, blanks, fill, undated, setDays, PARTS, itemDue, splitNew, recipe, moved, regulars, buysDue, changes, setFrom, setEvent, yearly, extend, evalAmount, cnNum, parseWords };
   if(typeof module !== "undefined" && module.exports) module.exports = api; else root.MoneyCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);

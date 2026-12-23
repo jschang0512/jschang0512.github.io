@@ -158,12 +158,12 @@ test("往後推：從現在的實際金額開始，這個月只算剩下的日�
   near(C.project({ ...b, moves: [{ kind: "income", plan: true, name: "薪水", day: "2030-03-02", twd: 500 }] }, "2030-03-02")[0].net, 1000 - 290 - 40);
   near(C.project({ ...b, months: [month("2030-03", 500, 310, 40, { actual: 9 }), b.months[1]] }, "2030-03-21")[0].net, 900);
 });
-test("每天的餘額：照日期加減，生活費平均扣，沒有日期的算月底，卡費到繳款日才扣", () => {
+test("每天的餘額：照日期加減，生活費平均扣，沒有日期的大筆先算月初，卡費到繳款日才扣", () => {
   const b = live({ accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 1000 }, { id: "c", kind: "card", name: "卡", currency: "TWD", amount: 100, card_limit: 1000, installment_left: 0, due_day: 2 }], pay_day: 31, invest_day: 3,
     months: [month("2030-03", 500, 310, 40, { actual: 1 }), month("2030-04", 500, 300, 40, { items: [{ n: "保險", a: -300 }] })], worth: [{ day: "2030-03-10", cash: 1, stock: 0, bank: 700 }, { day: "2030-03-12", cash: 1, stock: 0, bank: 800 }, { day: "2030-03-20", cash: 1, stock: 0, bank: 999 }] });
   const at = C.balances(b, "2030-03-20", "2030-04"), is = (d, v) => near(at[d], v);
   assert.equal(at["2030-03-09"], undefined); is("2030-03-11", 700); is("2030-03-19", 800); is("2030-03-20", 1000); is("2030-03-21", 990); is("2030-03-30", 900); is("2030-03-31", 890 + 500);
-  is("2030-04-01", 1380); is("2030-04-02", 1370 - 900); is("2030-04-03", 460 - 40); is("2030-04-29", 420 - 260); is("2030-04-30", 150 + 500 - 300);
+  is("2030-04-01", 1380 - 300); is("2030-04-02", 1370 - 900 - 300); is("2030-04-03", 460 - 40 - 300); is("2030-04-29", 420 - 260 - 300); is("2030-04-30", 150 + 500 - 300);
   const old = C.balances(b, "2030-03-20", "2030-03"); near(old["2030-03-11"], 700); near(old["2030-03-19"], 800); near(old["2030-03-20"], 1000); assert.equal(old["2030-03-05"], undefined); assert.deepEqual(C.balances(b, "2030-03-20", "2030-02"), {});
 });
 test("每天的餘額：月底跟「未來」對得上；刷卡的分期和過了發薪日還沒記的薪水都算進去", () => {
@@ -421,4 +421,111 @@ test("一句話：對餘額", () => {
   assert.deepEqual(L("東方 35200 現金 800"), [["b1", 35200], ["w", 800]]); assert.deepEqual(L("銀行 1.2萬"), [["b1", 12000]]); assert.deepEqual(L("現金剩 800"), [["w", 800]]); assert.deepEqual(L("東方信用卡 5,000"), [["k", 5000]]);
   for (const t of ["120 現金", "午餐 120 現金", "現金 120 午餐", "昨天 現金 300"]) assert.equal(L(t), "spend", t);
   assert.equal(L("領 3000"), "move"); assert.equal(say_("現金 800", { flat: true }).kind, "spend");
+});
+
+/* ---------- 月初、月中、月底 ---------- */
+const plain = (items, more = {}) => stale({ months: ["2029-12", "2030-01", "2030-02", "2030-03", "2030-04"].map((m) => month(m, 0, 0, 0, { items: items[m] || [] })), accounts: [{ id: "a", kind: "cash", currency: "TWD", amount: 50000 }], ...more });
+const firstDrop = (b, today, end = "2030-04-30") => { const d = C.outlook(b, today, end).days, i = d.findIndex((x, k) => k && x.cash < d[k - 1].cash - .5); return i < 0 ? null : d[i].day; };
+test("大概的日子：月初、月中、月底各算在第一天，沒選的先當月初", () => {
+  const on = (i) => firstDrop(plain({ "2030-03": [{ n: "保險", a: -500, ...i }] }), "2029-12-20");
+  assert.deepEqual([on({ d: 1, w: 1 }), on({ d: 11, w: 2 }), on({ d: 21, w: 3 }), on({}), on({ d: 17 })], ["2030-03-01", "2030-03-11", "2030-03-21", "2030-03-01", "2030-03-17"]);
+  assert.equal(firstDrop(plain({ "2029-12": [{ n: "保險", a: -500 }] }), "2029-12-20"), "2029-12-21", "這個月沒選的，明天就先扣");
+  const inc = C.outlook(plain({ "2030-03": [{ n: "獎金", a: 500 }] }), "2029-12-20", "2030-04-30").days; assert.equal(inc.find((x) => x.cash > 50000).day, "2030-03-31", "會進來的還是算月底");
+});
+test("大概的日子：那段時間裡算今天，過完才當作付了；問的時候過完才先勾", () => {
+  const b = plain({ "2030-01": [{ n: "保險", a: -500, d: 11, w: 2 }] }), on = (day) => ({ due: C.itemDue(b, day, "2030-01", { n: "保險", a: -500, d: 11, w: 2 }), est: (C.carry(b, day, null).est || { lines: [] }).lines.filter((x) => x.kind === "item").map((x) => x.day), ask: C.asks(b, day).filter((x) => x.name === "保險").map((x) => [x.day, x.on]) });
+  assert.deepEqual(on("2030-01-05"), { due: "2030-01-11", est: [], ask: [] });
+  assert.deepEqual(on("2030-01-15"), { due: "2030-01-15", est: [], ask: [["2030-01-15", false]] });
+  assert.deepEqual(on("2030-01-25"), { due: "2030-01-25", est: ["2030-01-20"], ask: [["2030-01-20", true]] });
+  assert.equal(C.itemDue({ ...b, checks: [{ ...b.checks[0], at: "2030-01-22T04:00:00Z", day: "2030-01-22" }] }, "2030-01-25", "2030-01", { n: "保險", a: -500, d: 11, w: 2 }), false, "過完以後對過餘額，就算付了");
+});
+test("大概的日子：改計畫、補日子都留著 w；換成確定的一天就拿掉", () => {
+  const ms = Array.from({ length: 14 }, (_, k) => month(C.addMonth("2030-03", k), 1, 1, 0, { items: k % 12 ? [] : [{ n: "保險", a: -500 }] })), item = (l, m) => l.find((r) => r.month === m + "-01").items[0];
+  const out = C.setDays(ms, [{ line: C.undated(ms, "2030-01")[0], part: 2 }]); assert.deepEqual([item(out, "2030-03"), item(out, "2031-03")], [{ n: "保險", a: -500, d: 11, w: 2 }, { n: "保險", a: -500, d: 11, w: 2 }]);
+  const next = ms.map((r) => out.find((x) => x.month === r.month) || r), line = C.changes(next, "2030-01").flatMap((x) => x.lines).find((x) => x.name === "保險"); assert.equal(line.part, 2); assert.equal(line.months.length, 2);
+  const exact = C.setEvent(next, line, { ...line, day: 17, part: null }); assert.deepEqual(item(exact, "2030-03"), { n: "保險", a: -500, d: 17 }); assert.equal(C.undated(next, "2030-01").length, 0);
+});
+
+/* ---------- 分帳：我先付的、還款 ---------- */
+const split = (more) => ({ group_id: "g", day: "2029-12-22", currency: "TWD", name: "晚餐", at: "2029-12-22T12:00:00Z", back: false, amount: 250, paid: 1000, ...more });
+test("分帳：我先付的從帳戶扣掉，別人欠我的不算少；自己的份抵平常的花費", () => {
+  const none = C.carry(stale(), "2029-12-25", null), b = C.carry(stale({ split_spent: [split()] }), "2029-12-25", null);
+  near(C.totals(b).cash, C.totals(none).cash - 1000 + 250, "付了 1000，其中 250 本來就算在平常的花費裡");
+  near(b.est.at["2029-12-25"].net, none.est.at["2029-12-25"].net + 750 - 1000 + 250); near(C.spentIn(stale({ split_spent: [split()] }), "2029-12-21", "2029-12-25").split, 250);
+  const mine = C.carry(stale({ split_spent: [split({ paid: 0 })] }), "2029-12-25", null); near(C.totals(mine).cash, C.totals(none).cash + 250, "別人先付的，帳戶還沒少");
+});
+test("分帳：對餘額當天、那之後記的才算；以前的、關掉的群組不算；當天就會更新", () => {
+  const now = "2029-12-20", late = split({ day: now, at: "2029-12-20T10:00:00Z" }), early = split({ day: now, at: "2029-12-20T01:00:00Z" });
+  near(C.totals(C.carry(stale({ split_spent: [late] }), now, null)).cash, 50000 - 1000); const b = stale({ split_spent: [early] }); assert.equal(C.carry(b, now, null), b);
+  const off = stale({ split_spent: [split()], split_off: ["g"] }); near(C.totals(C.carry(off, "2029-12-25", null)).cash, C.totals(C.carry(stale(), "2029-12-25", null)).cash);
+  assert.equal(C.carry(stale({ split_spent: [late] }), now, null).est.days, 0);
+});
+test("分帳：自己也記過同一筆就不會扣兩次；還款照進出加減", () => {
+  const mv = (twd, more) => ({ id: "m", kind: "spend", name: "晚餐", twd, amount: twd, day: "2029-12-22", from_id: "a", created_at: "2029-12-22T13:00:00Z", plan: false, ...more }), cash = (x) => C.totals(C.carry(stale(x), "2029-12-25", null)).cash;
+  // 記帳時帳戶已經扣掉 1000，所以估的那邊不用再扣
+  near(cash({ split_spent: [split()], moves: [mv(1000)] }), cash({}) + 250); near(C.spentIn(stale({ split_spent: [split()], moves: [mv(1000)] }), "2029-12-21", "2029-12-25").total, 250);
+  near(cash({ split_spent: [split()], moves: [mv(250)] }), cash({}) - 750 + 250, "只記了自己的份"); near(cash({ split_spent: [split()], moves: [mv(400)] }), cash({}) - 1000 + 250 + 400, "金額不一樣，是另一筆");
+  const both = stale({ split_spent: [split()], moves: [mv(1000)] }); near(C.since(both), -250, "對餘額的時候，兩邊都記的只差自己的份"); near(C.since(stale({ split_spent: [split()] })), 0);
+  near(C.since(stale({ split_spent: [split({ back: true, amount: 0, paid: -600, name: "還款" })], moves: [{ ...mv(600), kind: "income", from_id: null, to_id: "a" }] })), 0, "收到的還款也記過");
+  near(cash({ split_spent: [split({ back: true, amount: 0, paid: 600, name: "還款" })] }), cash({}) - 600); near(cash({ split_spent: [split({ back: true, amount: 0, paid: -600, name: "還款" })] }), cash({}) + 600);
+});
+
+/* ---------- 定期定額 ---------- */
+// 每個月 6 號和 16 號，遇到週末順延；每次都買到不超過 budget 的整數股
+const monday = (d) => { const k = new Date(d + "T12:00:00Z").getUTCDay(); return k === 6 ? C.addDays(d, 2) : k === 0 ? C.addDays(d, 1) : d; };
+const sip = (from, n, doms = [6, 16], budget = 5000, price = (i) => 90 + i * 1.7) => { const out = []; let i = 0; for (let k = 0; k < n; k++) for (const x of doms) { const p = Math.round(price(i++) * 100) / 100, s = Math.floor(budget / p), d = monday(C.dayOf(C.addMonth(from, k), x)); out.push(buy(d, "0050", s, p, C.tradeTotal("TW", "buy", s, p))); } return out; };
+test("定期定額：找得出每個月固定的日子和一次買多少；亂買的、賣掉的不算", () => {
+  const t = [...sip("2030-01", 6), buy("2030-02-09", "0050", 30, 95, 2851), buy("2030-05-22", "0050", 11, 101, 1112), buy("2030-05-07", "2330", 1, 600, 601)];
+  const r = C.regulars({ trades: t }, "2030-07-03"); assert.deepEqual(r.map((x) => [x.symbol, x.dom, x.budget]), [["0050", 6, 5000], ["0050", 16, 5000]]);
+  assert.equal(C.regulars({ trades: t.filter((x) => x.symbol === "2330") }, "2030-07-03").length, 0); assert.equal(C.regulars({ trades: [] }, "2030-07-03").length, 0);
+  assert.deepEqual(C.regulars({ trades: sip("2030-01", 3) }, "2030-07-03"), [], "停了兩個月以上就不再猜");
+  const miss = sip("2030-01", 6).filter((_, i) => i !== 6); assert.equal(C.regulars({ trades: miss }, "2030-07-03").length, 2, "漏一次還是認得出來");
+});
+test("定期定額：到了那天才列出來，股數照那天的收盤價；記了、跳過了就不再問", () => {
+  const b = { trades: sip("2030-01", 6), prices: { "0050": { price: 120, price_date: "2030-07-18" } }, closes: [{ symbol: "0050", day: "2030-07-08", price: 100 }], skips: [] };
+  assert.equal(new Date("2030-07-06T12:00:00Z").getUTCDay(), 6); assert.deepEqual(C.buysDue(b, "2030-07-07"), []);
+  const [x] = C.buysDue(b, "2030-07-08"); assert.deepEqual([x.key, x.day, x.shares, x.price, x.rough], ["0050 2030-07-06", "2030-07-08", 50, 100, false]); near(x.total, C.tradeTotal("TW", "buy", 50, 100));
+  assert.deepEqual(C.buysDue({ ...b, closes: [] }, "2030-07-08"), [], "當天還沒有收盤價就先不列"); assert.deepEqual(C.buysDue({ ...b, closes: [] }, "2030-07-09").map((y) => [y.shares, y.rough]), [[41, true]]);
+  assert.deepEqual(C.buysDue(b, "2030-07-18").map((y) => y.day), ["2030-07-08", "2030-07-16"]); assert.deepEqual(C.buysDue({ ...b, skips: ["0050 2030-07-06"] }, "2030-07-18").map((y) => y.day), ["2030-07-16"]);
+  assert.deepEqual(C.buysDue({ ...b, trades: [...b.trades, buy("2030-07-09", "0050", 49, 101, 4950)] }, "2030-07-18").map((y) => y.day), ["2030-07-16"]); assert.deepEqual(C.buysDue(b, "2030-08-06"), [], "太久以前的不問");
+});
+test("定期定額：還沒記的先從帳戶估掉，算進股票；記下來以後數字接得上", () => {
+  const b = stale({ trades: sip("2029-07", 6), prices: { "0050": { price: 100, price_date: "2030-01-08" } }, closes: [{ symbol: "0050", day: "2030-01-07", price: 100 }], months: stale().months.map((r) => ({ ...r, invest: 10000 })) });
+  const c = C.carry(b, "2030-01-10", null), x = c.est.lines.filter((l) => l.kind === "invest" && l.day > "2030-01"); assert.deepEqual(x.map((l) => [l.day, Math.round(l.amount)]), [["2030-01-07", -Math.round(C.tradeTotal("TW", "buy", 50, 100))]]);
+  const real = { ...b, trades: [...b.trades, { ...buy("2030-01-07", "0050", 50, 100, C.tradeTotal("TW", "buy", 50, 100)), created_at: "2030-01-10T04:00:00Z" }], accounts: b.accounts.map((a) => a.id === "a" ? { ...a, amount: a.amount - C.tradeTotal("TW", "buy", 50, 100) } : a) };
+  near(C.totals(C.carry(real, "2030-01-10", null)).cash, C.totals(c).cash); near(cashOn(C.carry(real, "2030-01-10", null), "2030-01-10", "2030-03-31"), cashOn(c, "2030-01-10", "2030-03-31"));
+});
+
+/* ---------- 為什麼變了 ---------- */
+const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 2, `${msg || ""} ${a} != ${b}`);   // 存起來的數字四捨五入過
+const ahead = (book, day) => ({ book, ...C.outlook(book, day) });
+const at0 = "2029-12-20", snap = (b, day = at0) => ({ day, at: day + "T05:00:00Z", parts: JSON.parse(JSON.stringify(C.recipe(ahead(C.carry(b, day, null), day)))) });
+const why = (b, was, today, day) => { const w = C.moved(ahead(C.carry({ ...b, was }, today, null), today), day, today); if (w) close(w.lines.reduce((s, x) => s + x.amount, 0), w.now - w.was, day); return w; };
+const planned = () => stale({ months: stale().months.map((r) => ({ ...r, invest: 1000, items: r.month === "2030-02-01" ? [{ n: "保險", a: -6000, d: 9 }] : r.month === "2030-03-01" ? [{ n: "旅行", a: -9000 }] : [] })), fixed: [{ id: "f", name: "電話", amount: 500, day: 12, start_month: "2029-01-01", end_month: null, account_id: null, in_living: true }] });
+test("為什麼變了：什麼都沒改、也沒記的時候，沒有差別", () => {
+  const b = planned(), was = snap(b);
+  for (const t of ["2029-12-21", "2029-12-27", "2030-01-02", "2030-01-04"]) for (const d of ["2030-01-31", "2030-02-20", "2030-04-30"]) assert.deepEqual(why(b, was, t, d).lines, [], t + " " + d);
+  assert.equal(why(b, null, "2029-12-27", "2030-01-31"), null); assert.equal(why(b, was, "2029-12-27", "2029-12-27"), null); assert.equal(why(b, was, "2029-12-27", "2031-12-31"), null);
+});
+test("為什麼變了：改到別的月、拿掉、新加的、改金額，都說得出名字", () => {
+  const b = planned(), was = snap(b), edit = (fn) => ({ ...b, months: b.months.map((r) => ({ ...r, items: fn(r.month.slice(0, 7), r.items) })) }), said = (x, d = "2030-03-01") => why(x, was, "2029-12-27", d).lines.map((l) => [l.kind, l.name, Math.round(l.amount), l.day]);
+  const later = edit((m, i) => m === "2030-02" ? [] : m === "2030-04" ? [{ n: "保險", a: -6000, d: 9 }] : i); assert.deepEqual(said(later), [["moved", "保險", 6000, "2030-04-09"]]); assert.deepEqual(said(later, "2030-04-30"), []);
+  assert.deepEqual(said(edit((m, i) => m === "2030-02" ? [] : i)), [["gone", "保險", 6000, undefined]]); assert.deepEqual(said(edit((m, i) => m === "2030-01" ? [{ n: "冷氣", a: -20000, d: 8 }] : i)), [["new", "冷氣", -20000, "2030-01-08"]]);
+  assert.deepEqual(said(edit((m, i) => m === "2030-02" ? [{ n: "保險", a: -7000, d: 9 }] : i)), [["change", "保險", -1000, undefined]]); assert.deepEqual(said(edit((m, i) => m === "2030-03" ? [{ n: "旅行", a: -9000, d: 21, w: 3 }] : i)), [["moved", "旅行", 9000, "2030-03-21"]]);
+  assert.deepEqual(said(edit((m, i) => m === "2030-01" ? [{ n: "旅行", a: -9000, d: 3 }] : m === "2030-03" ? [] : i), "2030-02-20"), [["early", "旅行", -9000, "2030-01-03"]]);
+});
+test("為什麼變了：多花的、薪水變多、之後的花費、對完餘額", () => {
+  const b = planned(), was = snap(b), T = "2029-12-27", d = "2030-02-28", at1 = "2029-12-26T04:00:00Z";
+  const spent = (n) => why({ ...b, accounts: b.accounts.map((a) => a.id === "a" ? { ...a, amount: a.amount - n } : a), moves: [{ id: "x", kind: "spend", name: "聚餐", twd: n, amount: n, day: "2029-12-25", from_id: "a", created_at: at1, plan: false }] }, was, T, d).lines;
+  assert.deepEqual(spent(2800).map((x) => x.kind), ["spent"]); close(spent(2800)[0].amount, -2800 + 7 * (9300 - 500) / 31, "估的七天花費裡已經有一部分"); close(spent(4000)[0].amount, -4000, "很大一筆的不算在平常裡"); assert.deepEqual(spent(1500), [], "花得沒有比估的多");
+  const gift = { ...b, accounts: b.accounts.map((a) => a.id === "a" ? { ...a, amount: a.amount + 800 } : a), moves: [{ id: "y", kind: "income", name: "紅包", twd: 800, amount: 800, day: "2029-12-25", to_id: "a", created_at: at1, plan: false }] }; assert.deepEqual(why(gift, was, T, d).lines, [{ kind: "income", amount: 800 }]);
+  const raise = { ...b, months: b.months.map((r) => r.month >= "2030-01" ? { ...r, salary: 31000 } : r) }; assert.deepEqual(why(raise, was, T, d).lines.map((x) => [x.kind, x.name, x.amount, x.more]), [["change", "薪水", 2000, true]]);
+  const thrift = { ...b, months: b.months.map((r) => r.month === "2030-01-01" ? { ...r, living: 6200 } : r) }, th = why(thrift, was, T, d).lines; assert.deepEqual(th.map((x) => x.kind), ["rate"]); close(th[0].amount, 3100);
+  // 對完餘額：少了 5000，沒有別的名字，就是花得比估的多
+  const check = { ...b, accounts: b.accounts.map((a) => a.id === "a" ? { ...a, amount: 43000 } : a), checks: [...b.checks, { id: "k2", at: "2029-12-26T04:00:00Z", day: "2029-12-26", from_day: at0, net: 41000, gap: -7000, as_kind: "spend" }] }, c = why(check, was, T, d).lines; assert.deepEqual(c.map((x) => x.kind), ["spent"]); close(c[0].amount, -7000 + 6 * (9300 - 500) / 31);
+});
+test("為什麼變了：發薪日和付保險那天過了、對過餘額，不會說它們不見了", () => {
+  const b = planned(), was = snap(b, "2030-01-04"), T = "2030-02-12", d = "2030-04-30";
+  const c = { ...b, accounts: b.accounts.map((a) => a.id === "a" ? { ...a, amount: 90000 } : { ...a, amount: 10000 }), checks: [...b.checks, { id: "k2", at: "2030-02-11T04:00:00Z", day: "2030-02-11", from_day: at0, net: 1, gap: 0, as_kind: "skip" }], months: b.months.map((r) => r.month === "2030-01-01" ? { ...r, actual: 80000, planned: 79000 } : r) };
+  const w = why(c, was, T, d); assert.ok(!w.lines.some((x) => ["薪水", "保險"].includes(x.name)), JSON.stringify(w.lines));
 });
