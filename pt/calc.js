@@ -114,6 +114,9 @@
     return { min: len >= 9 ? 60 : 30, known: len === 8 || len === 9 };
   }
   const span = (list)=> list.reduce((n, [a, b])=> n + b - a, 0);
+  // 8 小時內最小單位是 0.5 小時，滿 8 小時以後才照分鐘算。對不上只用紅色提醒，時數照實際的，不幫人改（使用者指定）
+  // 這一格倍率是不是 8 小時內的：工作日 1 倍、國定假日 2 倍、休息日 1.34 和 1.67
+  const TIMES = { n: "1", g: "1.34", h: "1.67", i: "2.67", j: "2" }, inEight = (kind, c)=> c === "n" || c === "j" || (kind === "T" && c !== "i");
   // 倍率照「加班費計算標準」：工作日第 9、10 小時 1.34，第 11、12 小時 1.67；
   // 休息日不到 4／8／12 小時算 4／8／12，前 2 小時 1.34、第 3 到 8 小時 1.67、第 9 小時起 2.67；國定假日 2 倍，不到 8 小時算 8。
   function split(kind, h){
@@ -222,8 +225,10 @@
       const restOf = (list)=> list.reduce((n, x, i)=>{ if(x[1] - x[0] <= 300) return n; const q = plan.findIndex(([a, b])=> x[0] >= a && x[1] <= b); return n + (q >= 0 ? rests[q].min : breakOf(x, off).min); }, 0);
       const planRest = typeof e.rest === "number" ? e.rest : restOf(plan), actRest = typeof e.rest === "number" ? e.rest : restOf(act);
       if(typeof e.rest !== "number" && plan.some((x, i)=> !rests[i].known)) say.push({ level: "warn", text: "時刻表沒有這麼長的班，先扣 " + planRest + " 分鐘休息，請確認。" });
-      const planH = round2(Math.max(0, span(plan) - planRest) / 60), actH = round2(Math.max(0, span(act) - actRest) / 60);
-      const rule = split(kind === "O" ? "W" : kind, actH), k = e.k ? Object.assign({ n: 0, g: 0, h: 0, i: 0, j: 0 }, e.k) : rule;
+      const planH = round2(Math.max(0, span(plan) - planRest) / 60), mins = Math.max(0, span(act) - actRest), actH = round2(mins / 60);
+      const type = kind === "O" ? "W" : kind, rule = split(type, actH), k = e.k ? Object.assign({ n: 0, g: 0, h: 0, i: 0, j: 0 }, e.k) : rule;
+      const odd = e.k ? Object.keys(k).filter((c)=> inEight(type, c) && k[c] * 2 % 1).map((c)=> "×" + TIMES[c] + " 是 " + k[c] + " 小時").join("、") : type !== "H" && mins < 480 && mins % 30 ? "現在是 " + (mins < 60 ? "" : Math.floor(mins / 60) + " 小時 ") + mins % 60 + " 分" : "";
+      if(odd) say.push({ level: "bad", red: true, text: "8 小時內最小單位是 0.5 小時，" + odd + "，請確認。" });
       const all = (o)=> round2(o.n + o.g + o.h + o.i + o.j);
       if(e.k && all(k) !== all(rule)) say.push({ level: "warn", text: "各倍率加起來是 " + all(k) + " 小時，照規則是 " + all(rule) + " 小時，請確認。", fix: { text: "照規則算", set: { k: null } } });
       days.push({ d, iso, w, kind, fest, plan, act, rest: act.length ? actRest : planRest, planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], same: Object.keys(e).join() === "act" && rangeText(act) === rangeText(plan), own: !!e.k, known: !!p, notes: say });

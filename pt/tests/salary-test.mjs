@@ -16,6 +16,14 @@ test('人資紀錄：貼過來沒有 tab 也讀得到', () => { const p = C.pars
 test('分得出貼的是哪一種', () => { eq(C.guessType(ROSTER), 'roster'); eq(C.guessType(HR), 'hr'); eq(C.guessType('沒有日期'), ''); });
 test('休息：平日 9 小時休 60、8 小時休 30；假日 8-8 休 60、9 小時休 30；5 小時以下不休', () => { const m = (s, off) => C.breakOf(T(s)[0], off).min; eq([m('0800-1700'), m('0900-1700'), m('1800-2200'), m('0830-1300')], [60, 30, 0, 0]); eq([m('0800-2000', 1), m('0900-1800', 1), m('0800-1600', 1), m('0800-1300', 1)], [60, 30, 30, 0]); eq(C.breakOf(T('0900-1600')[0]).known, false); });
 test('倍率：超過 8 小時 1.34，超過 10 小時 1.67', () => { eq(C.split('W', 8.5), { n: 8, g: 0.5, h: 0, i: 0, j: 0 }); eq(C.split('W', 11), { n: 8, g: 2, h: 1, i: 0, j: 0 }); });
+test('8 小時內最小單位 0.5：只用紅色提醒，時數照實際的不改；8 小時以上照分鐘', () => {
+  const act = (s, more) => day(make({ edits: { '2027-03-02': Object.assign({ act: T(s) }, more) } }), 2), k = (x) => [x.k.n, x.k.g, x.k.h, x.k.i, x.k.j], red = (x) => x.notes.filter((n) => n.red).map((n) => n.level + n.text);
+  let x = act('1500-1615/1830-2230'); eq([x.actH, k(x), red(x)], [5.25, [5.25, 0, 0, 0, 0], ['bad8 小時內最小單位是 0.5 小時，現在是 5 小時 15 分，請確認。']]); assert.equal(x.notes.find((n) => n.red).fix, undefined); eq(red(act('1800-1820')), ['bad8 小時內最小單位是 0.5 小時，現在是 20 分，請確認。']);
+  for (const s of ['1800-2200', '1830-2200', '1815-2215']) eq(red(act(s)), []);
+  x = act('0800-1720', { plan: T('0800-1700') }); eq([k(x), red(x)], [[8, 0.33, 0, 0, 0], []]); x = act('0830-1300/1830-2215', { plan: T('0830-1300/1830-2230') }); eq([k(x), red(x)], [[8, 0.25, 0, 0, 0], []]);   // 兩段合起來算
+  x = act('0900-1312', { kind: 'T' }); eq([k(x), red(x).length], [[0, 2, 6, 0, 0], 1]); x = act('0900-1312', { kind: 'H' }); eq([k(x), red(x)], [[0, 0, 0, 0, 8], []]);
+  const own = (kind, o) => red(act('1800-2200', { kind, k: o })); eq(own('W', { n: 3.8 }), ['bad8 小時內最小單位是 0.5 小時，×1 是 3.8 小時，請確認。']); eq([own('W', { n: 8, g: 0.33 }), own('H', { j: 8, g: 0.2 }), own('T', { i: 0.7 })], [[], [], []]); eq([own('H', { j: 7.2 }).length, own('T', { g: 1.2 }).length], [1, 1]);
+});
 test('倍率：休息日湊成 4／8／12，國定假日至少 8', () => { eq(C.split('T', 3.5), { n: 0, g: 2, h: 2, i: 0, j: 0 }); eq(C.split('T', 12), { n: 0, g: 2, h: 6, i: 4, j: 0 }); eq(C.split('H', 4), { n: 0, g: 0, h: 0, i: 0, j: 8 }); });
 test('打卡對得上就照班表，早到晚走不多算', () => { const b = make(); eq([day(b, 2).actH, day(b, 2).state], [4, 'ok']); eq([day(b, 9).actH, day(b, 9).rest], [7.5, 30]); eq(day(b, 6).kind + day(b, 7).kind, 'TO'); });
 test('打卡對不上：時段照班表不動，只說要確認；確認過就不再提醒', () => {

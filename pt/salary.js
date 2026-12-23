@@ -142,7 +142,7 @@
     S.sure = false; S.done = ""; refresh();
   }
   const lines = (list)=> list.map((r)=> h("span", { class: "rg", text: C.rangeText([r]) }));
-  const dayOf = (iso)=> S.book.days.find((x)=> x.iso === iso), isBad = (x)=> x.notes.some((n)=> n.level === "bad"), markOf = (x)=> x.kind !== "W" ? h("b", { class: "mk", text: x.kind }) : null;
+  const dayOf = (iso)=> S.book.days.find((x)=> x.iso === iso), isBad = (x)=> x.notes.some((n)=> n.level === "bad"), isRed = (x)=> x.notes.some((n)=> n.red), markOf = (x)=> x.kind !== "W" ? h("b", { class: "mk", text: x.kind }) : null;
 
   // 表格的一列；月曆點開某一天時，下面也用這個
   function rowOf(x){
@@ -155,7 +155,7 @@
       h("span", { class: "ac" }, lines(x.act), punch ? h("small", { class: "pn" }, punch) : null),
       h("span", { class: "hr" }, x.actH ? h("b", { text: fmt(x.actH) }) : null, more, x.rest && x.act.length ? h("small", { text: "休 " + x.rest + " 分" }) : null, x.edited ? h("small", { class: "ed", text: x.same ? "確認過" : "改過" }) : null)];
   }
-  const noteOf = (x, n, ...lead)=> h("p", { class: "nt " + n.level }, lead, h("span", { text: n.text }), n.fix ? h("button", { type: "button", class: "link", text: n.fix.text, onclick: ()=> setDay(x.iso, n.fix.set) }) : null);
+  const noteOf = (x, n, ...lead)=> h("p", { class: "nt " + n.level + (n.red ? " red" : "") }, lead, h("span", { text: n.text }), n.fix ? h("button", { type: "button", class: "link", text: n.fix.text, onclick: ()=> setDay(x.iso, n.fix.set) }) : null);
   // 月曆的一格：位置大、時段小（使用者指定），加上時數；其他點開看
   function cellOf(x){
     const list = x.act.length ? x.act : x.plan, off = !list.length && x.kind !== "W" ? x.fest || NAME[x.kind] : "";
@@ -166,8 +166,8 @@
   }
   function paint(li, x){
     const cal = S.view === "cal";
-    // cell：沒班的日子，表格的那一列比較矮、比較淡；is-bad：要確認的，月曆用琥珀色
-    li.className = "day k-" + x.kind + (x.plan.length || x.act.length || x.notes.length ? "" : " cell") + (isBad(x) ? " is-bad" : "") + (S.open === x.iso ? " is-open" : "");
+    // cell：沒班的日子，表格的那一列比較矮、比較淡；is-bad：要確認的，月曆用琥珀色；is-red：時數單位不對的，紅色
+    li.className = "day k-" + x.kind + (x.plan.length || x.act.length || x.notes.length ? "" : " cell") + (isBad(x) ? " is-bad" : "") + (isRed(x) ? " is-red" : "") + (S.open === x.iso ? " is-open" : "");
     li.querySelector(".day-b").replaceChildren(...(cal ? cellOf(x) : rowOf(x)));
     li.querySelector(".day-n").replaceChildren(...(cal ? [] : x.notes.map((n)=> noteOf(x, n))));
   }
@@ -185,12 +185,14 @@
     S.marks = [];
     const now = ()=> S.book.days.find((d)=> d.iso === x.iso);
     const field = (id, label, key)=>{
-      const inp = h("input", { id: id + x.d, type: "text", value: C.rangeText(now()[key]), placeholder: "1800-2200", autocomplete: "off", inputmode: "text", oninput: ()=>{
-        const list = C.parseRanges(inp.value), ok = !inp.value.trim() || list.length;
-        inp.setAttribute("aria-invalid", String(!ok)); err.textContent = ok ? "" : "時段寫成 1800-2200，兩段中間用 / 隔開。";
+      // 格子裡右邊的淡色提示：填了一段還看得到，寫第二段或字變長就讓開
+      const tip = h("span", { class: "tip", id: id + "t" + x.d, text: "兩個時段用 / 間隔" }), room = ()=>{ tip.style.visibility = /[\/／]/.test(inp.value) || inp.value.length > 11 ? "hidden" : ""; };
+      const inp = h("input", { id: id + x.d, type: "text", value: C.rangeText(now()[key]), placeholder: "1800-2200", autocomplete: "off", inputmode: "text", "aria-describedby": id + "t" + x.d, oninput: ()=>{
+        room(); const list = C.parseRanges(inp.value), ok = !inp.value.trim() || list.length;
+        inp.setAttribute("aria-invalid", String(!ok)); err.textContent = ok ? "" : "時段寫成 1800-2200，兩個時段用 / 間隔。";
         if(ok) setDay(x.iso, { [key]: list });
       } });
-      return h("div", { class: "f" }, h("label", { for: id + x.d, text: label }), inp);
+      room(); return h("div", { class: "f" }, h("label", { for: id + x.d, text: label }), h("div", { class: "with-tip" }, inp, tip));
     };
     const jobField = ()=>{ const inp = h("input", { id: "jb" + x.d, type: "text", value: now().job, placeholder: S.me.job, autocomplete: "off", oninput: ()=> setDay(x.iso, { job: inp.value }) }); return h("div", { class: "f wide" }, h("label", { for: "jb" + x.d, text: "這天的工作內容（跟平常一樣就留白）" }), inp); };
     const seg = (label, opts, cur, pick)=>{
@@ -266,16 +268,16 @@
   }
 
   /* ---------- 最下面：金額和下載 ---------- */
-  const badDays = ()=> S.book.days.filter(isBad);
+  const badDays = ()=> S.book.days.filter(isBad), left = ()=> S.book.days.reduce((n, x)=> n + x.notes.filter((k)=> k.level === "bad").length, 0);   // left：還有幾件紅色、黃色的沒處理
   function drawBar(){
-    const old = $("bar").querySelector(".tot b"), before = old ? old.textContent : "";
-    paintBar(); const now = $("bar").querySelector(".tot b"); if(before && now && now.textContent !== before) A.play(now, "bump");   // 金額變了，跳一下
+    const old = $("bar").querySelector(".tot b"), before = old ? old.textContent : "", num = ()=> $("bar").querySelector(".num"), n = num() ? num().textContent : "";
+    paintBar(); if(n && num() && num().textContent !== n) A.play(num(), "bump"); const now = $("bar").querySelector(".tot b"); if(before && now && now.textContent !== before) A.play(now, "bump");   // 金額變了，跳一下
   }
   function paintBar(){
     const bar = $("bar"), b = S.book, f = S.form && S.form.info;
     bar.hidden = !b; document.body.classList.toggle("has-bar", !!b);
     if(!b) return;
-    const s = b.sum, hours = C.round2(s.n + s.g + s.h + s.i + s.j), bad = badDays().length, p = f ? C.pay(s, f) : null;
+    const s = b.sum, hours = C.round2(s.n + s.g + s.h + s.i + s.j), bad = left(), p = f ? C.pay(s, f) : null;
     const extra = RATE.filter(([c])=> s[c] > 0).map(([c, r])=> fmt(s[c]) + " 小時 ×" + r).join("、");
     // 下載後提醒打開再確認一次，留著等人按「知道了」，不會自己消失（使用者指定要提醒）
     const done = S.done ? h("div", { class: "done", role: "alert" }, h("p", null, h("b", { text: "已下載 " + S.done + "的薪資單" }), h("span", { text: "請打開 Excel 再確認一次姓名、時數和總金額。" })), S.openFile ? h("button", { type: "button", text: "打開", onclick: ()=> S.openFile().catch(()=> say("手機裡沒有能開 Excel 的 App。檔案在「下載」資料夾。", true)) }) : null, h("button", { type: "button", text: "知道了", onclick: ()=>{ S.done = ""; drawBar(); $("bar").querySelector(".btn").focus({ preventScroll: true }); } })) : "";
@@ -283,7 +285,7 @@
       h("div", { class: "sum" },
         h("p", { class: "tot" }, h("span", { text: p ? "最後總金額" : "總時數" }), h("b", { text: p ? fmt(p.total) + " 元" : fmt(hours) + " 小時" }), p && S.extra.totalNote ? h("small", { text: "（" + S.extra.totalNote + "）" }) : null),
         h("p", { class: "det", text: p ? "計薪 " + fmt(hours) + " 小時" + (extra ? "（含 " + extra + "）" : "") + "，" + fmt(p.work) + " + 獎勵金 " + fmt(f.bonus1 + f.bonus2) : "空白薪資單還沒讀到，先只算時數" })),
-      h("button", { type: "button", class: "btn" + (S.sure ? " sure" : ""), text: S.sure ? "還有 " + bad + " 天要確認，照樣下載" : "下載 Excel", onclick: download })));
+      h("button", { type: "button", class: "btn" + (S.sure ? " sure" : ""), "aria-label": S.sure || !bad ? null : "下載 Excel，還有 " + bad + " 件要確認", onclick: download }, S.sure ? "還有 " + bad + " 件要確認，照樣下載" : "下載 Excel", !S.sure && bad ? h("span", { class: "num", "aria-hidden": "true", text: String(bad) }) : null)));
   }
   async function download(){
     settle(); if(S.done){ S.done = ""; drawBar(); }

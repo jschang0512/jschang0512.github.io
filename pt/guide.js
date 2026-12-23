@@ -98,16 +98,26 @@
     if(who){ await t.leave(); val.textContent = who; val.className = "g-ok"; t.move(me, [{}, { transform: "scale(1.03)" }, {}], 420); await t.move(val, [{ opacity: 0, transform: "translateY(8px)", offset: 0 }], 320); await t.wait(500); }
   };
   const ROSTER = ["12/01（二）　夜診/假日　發1　18:00–22:00", "12/09（三）　夜診/假日　發1　18:00–22:00", "12/12（六）　夜診/假日　發1　09:00–21:00"], PUNCH = ["12345　小張　115/12/01(二)　…　1745,2204", "12345　小張　115/12/09(三)　…　1812,2203", "12345　小張　115/12/12(六)　…　0852,2104"];
-  function day(d, w, plan, punch, hours, more){
-    const hr = h("div", "g-hr", h("b", "", hours), (more || []).map((s, i, l)=> h("small", i < l.length - 1 ? "g-ot" : "", s))), row = h("div", "", h("div", "", h("b", "", d), " " + w), h("div", "", h("b", "", plan), h("small", "", "發1")), h("div", "", h("b", "", plan), h("small", "", "打卡 ", punch.map((s, i)=> h("span", "", s + (i ? "" : "、"))))), hr);
-    return { row, hr, el: h("div", "g-day", row) };
+  function day(d, w, plan, punch, hours, more, real){
+    const hr = h("div", "g-hr", h("b", "", hours), (more || []).map((s, i, l)=> h("small", i < l.length - 1 ? "g-ot" : "", s))), act = h("b", "", real || plan), row = h("div", "", h("div", "", h("b", "", d), " " + w), h("div", "", h("b", "", plan), h("small", "", "發1")), h("div", "", act, h("small", "", "打卡 ", punch.map((s, i)=> h("span", "", s + (i ? "" : "、"))))), hr);
+    return { row, hr, act, el: h("div", "g-day", row) };
   }
   const LONG = ["2×1.34", "1×1.67", "休 60 分"];
+  // 最下面的金額和下載；num：右上角還有幾件沒確認
+  const bottom = (get, num)=>{ if(num) get.append(num); return h("div", "g-bar", h("div", "", h("small", "", "最後總金額"), h("b", "", "12,345 元")), get); };
+  const gone = async (t, note, num)=>{ t.move(num, [{ opacity: 0, transform: "scale(.4)", offset: 1 }], 260); await t.move(note, [{ opacity: 0, transform: "translateY(-6px)", offset: 1 }], 220); hide(note, num); };
   async function check(t){
-    const list = [day("1", "二", "1800-2200", ["17:45", "22:04"], "4"), day("9", "三", "1800-2200", ["18:12", "22:03"], "4"), day("12", "六", "0900-2100", ["08:52", "21:04"], "11", LONG)], fine = h("u", "", "沒問題"), note = h("div", "g-note", h("span", "", "18:12 才上班打卡，晚了 12 分鐘，請確認。"), fine);
-    list[1].el.append(note); const els = list.map((x)=> x.el); t.put(h("div", "g-list", els)); clear(...els); await t.wait(300);
+    const list = [day("1", "二", "1800-2200", ["17:45", "22:04"], "4"), day("9", "三", "1800-2200", ["18:12", "22:03"], "4")], fine = h("u", "", "沒問題"), note = h("div", "g-note", h("span", "", "18:12 才上班打卡，晚了 12 分鐘，請確認。"), fine), num = h("i", "g-num", "1"), bar = bottom(h("span", "g-b", "下載 Excel"), num);
+    list[1].el.append(note); const els = list.map((x)=> x.el); t.put(h("div", "g-list", els), bar); clear(...els, num); await t.wait(300);
     for(const e of els){ await t.show(e, 12); await t.wait(80); }
-    t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1400); await t.tap(fine); await t.move(note, [{ opacity: 0, transform: "translateY(-6px)", offset: 1 }], 220); hide(note);
+    num.style.visibility = ""; t.move(num, [{ transform: "scale(.3)", offset: 0 }], 300); t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1300); await t.move(num, [{}, { transform: "scale(1.45)" }, {}], 520); await t.wait(900); await t.tap(fine); await gone(t, note, num);
+  }
+  // 紅色：時數不是 0.5 的倍數，只提醒，要自己改
+  async function red(t){
+    const x = day("9", "三", "1800-2200", ["18:12", "22:03"], "3.8", [], "1812-2200"), note = h("div", "g-note is-red", h("span", "", "8 小時內最小單位是 0.5 小時，現在是 3 小時 48 分，請確認。")), f = field("實際上班時段", "1812-2200"), num = h("i", "g-num", "1");
+    x.el.append(note, h("div", "g-two", field("預排班表", "1800-2200").el, f.el)); t.put(h("div", "g-card", x.el), bottom(h("span", "g-b", "下載 Excel"), num)); await t.wait(500);
+    t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1600); await t.tap(f.v, .7); await t.type(f.v, "1830-2200", 130);
+    x.act.textContent = "1830-2200"; x.hr.replaceWith(x.hr = day("", "", "", ["", ""], "3.5").hr); t.move(x.hr, [{ opacity: .2, transform: "translateY(6px)", offset: 0 }], 320); await gone(t, note, num);
   }
   async function change(t){
     const x = day("12", "六", "0900-2100", ["08:52", "21:04"], "11", LONG), a = field("預排班表", "0900-2100"), b = field("實際上班時段", "0900-2100"), opts = ["沒有", "30 分", "1 小時", "1.5 小時"].map((s)=> h("span", "", s)), form = h("div", "g-two", a.el, b.el, h("div", "wide", h("span", "g-lb", "扣掉的休息"), h("div", "g-seg", opts)));
@@ -117,7 +127,7 @@
   }
   async function excel(t){
     const get = h("span", "g-b", "下載 Excel"), ok = h("span", "g-b", "知道了"), ticks = [], rows = [["姓名", "小張"], ["時數", "19.5 小時"], ["總金額", "12,345 元"]].map(([a, b])=>{ const k = svg("M5 13l4.500 4.500L19 7"); k.style.visibility = "hidden"; ticks.push(k); return h("div", "", h("span", "", a), h("span", "", b), k); });
-    const file = h("div", "g-xls", rows), done = h("div", "g-done", h("div", "", h("b", "", "已下載 115 年 12 月的薪資單"), "請打開 Excel 再確認一次姓名、時數和總金額。"), ok), bar = h("div", "g-bar", h("div", "", h("small", "", "最後總金額"), h("b", "", "12,345 元")), get);
+    const file = h("div", "g-xls", rows), done = h("div", "g-done", h("div", "", h("b", "", "已下載 115 年 12 月的薪資單"), "請打開 Excel 再確認一次姓名、時數和總金額。"), ok), bar = bottom(get);
     clear(file, done); t.put(file, done, bar); await t.wait(500); await t.tap(get); await t.show(done, 20); await t.wait(1500); await t.show(file, 14);
     for(let i = 0; i < ticks.length; i++){ await t.point(rows[i], .75, .5, 420); ticks[i].style.visibility = ""; await t.move(ticks[i], [{ opacity: 0, transform: "scale(.4)", offset: 0 }], 220); await t.wait(200); }
     await t.tap(ok);
@@ -157,8 +167,9 @@
       { title: "貼上班表", text: "回到這一頁，貼到「班表」這一格。", play: paste("班表", "從班表複製這個月的班，整段貼上", "12/01（二）　夜診/假日　發1　18:00–22:00", ROSTER, "讀到 12 月 3 個班") },
       { title: "複製打卡紀錄", text: "在人資系統點「B9.考勤彙總表」，從左上角的「部門」選到最右下角，再複製。", play: copyPunch },
       { title: "貼上打卡紀錄", text: "貼到這一格，姓名和員編會自動填好。", play: paste("人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", PUNCH, "讀到 12 月 3 天", "小張　12345") },
-      { title: "看黃色的地方", text: "每一天會自動填好。黃色的請你確認，沒錯就按「沒問題」。", play: check },
+      { title: "看黃色的地方", text: "黃色的請你確認，沒錯就按「沒問題」。下載按鈕右上角的數字，是還沒確認的件數。", play: check },
       { title: "要改就點那一天", text: "時段、休息和倍率都能改，時數和金額會重算。", play: change },
+      { title: "紅色是時數單位不對", text: "8 小時內以 0.5 小時為單位。時數不會自動改，請自己改時段。", play: red },
       { title: "下載 Excel", text: "下載後打開檔案，再確認一次姓名、時數和總金額。", play: excel }] ],
     schedule: ["預排班表教學", [
       { title: "選月份、填姓名", text: "按左右箭頭換月份，姓名會寫在圖片上。", play: month },

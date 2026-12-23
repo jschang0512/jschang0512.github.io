@@ -122,7 +122,7 @@ button{ cursor: pointer; }
 .head-t h2{ margin-right: auto; font-size: 24px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .nt{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: 42px; padding: 4px 14px; border-radius: var(--r2); font-size: var(--f2); background: var(--field); }
 .nt span{ flex: 1 1 200px; padding: 4px 0; text-wrap: pretty; }
-.nt.bad{ background: var(--amb); color: var(--amb-ink); }
+.nt.bad{ background: var(--amb); color: var(--amb-ink); } .nt.red{ background: var(--o-bg); color: var(--o); font-weight: 600; }
 .nt .link{ min-height: 36px; padding: 0; color: inherit; font-weight: 700; text-decoration-color: currentColor; }
 .head .nt{ min-height: 0; padding: 0; background: none; color: var(--soft); } .head .nt span{ padding: 0; }
 .day-b small{ display: block; font-size: var(--f1); line-height: 1.45; color: var(--soft); }
@@ -164,7 +164,7 @@ button.day-b:hover{ background: var(--field); }
 .cal .ac{ grid-area: a; } .cal .rg{ font-size: var(--f1); font-weight: 400; line-height: 1.35; white-space: normal; } .cal .rg span{ display: inline-block; }
 .cal .cell .pl small{ color: var(--soft); }
 .cal .day:not(.cell){ background: var(--go); color: var(--go-ink); } .cal .day:not(.cell) .day-b:hover{ background: var(--go-2); }
-.cal .day.is-bad{ background: var(--amb); color: var(--amb-ink); } .cal .day.is-bad .day-b:hover{ background: none; box-shadow: inset 0 0 0 2px var(--amb-ink); }
+.cal .day.is-bad{ background: var(--amb); color: var(--amb-ink); } .cal .day.is-red{ background: var(--o-bg); color: var(--o); } .cal .day.is-bad .day-b:hover{ background: none; box-shadow: inset 0 0 0 2px var(--amb-ink); }
 .cal .day.is-open{ outline: 3px solid var(--ink); outline-offset: 1px; }
 .panel{ margin: 12px 14px 0; border-radius: var(--r2); background: var(--row); scroll-margin: 16px 0 124px; }
 .todo{ display: grid; gap: 6px; padding: 12px 14px 0; } .todo:empty{ display: none; }
@@ -176,6 +176,7 @@ button.day-b:hover{ background: var(--field); }
 .f.wide, .err, .e-act{ grid-column: 1 / -1; }
 .f input{ width: 100%; min-height: 44px; padding: 8px 14px; background: var(--row); border: 1px solid var(--edge); border-radius: var(--r2); font-variant-numeric: tabular-nums; }
 .day-e .f input{ background: var(--paper); }
+.with-tip{ position: relative; } .tip{ position: absolute; inset: 0 14px 0 auto; display: grid; align-items: center; color: var(--soft); font-size: var(--f1); white-space: nowrap; pointer-events: none; }
 .f input[aria-invalid="true"]{ border-color: var(--o); }
 .rates-h{ display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
 .rates-h .link{ margin: -12px -8px -8px 0; }
@@ -198,7 +199,8 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
 .tot small{ margin-left: -10px; white-space: nowrap; }
 .tot b{ font-size: var(--f6); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .det{ font-variant-numeric: tabular-nums; text-wrap: pretty; }
-.bar .btn{ min-height: 52px; padding-inline: 30px; background: var(--act); color: var(--act-ink); }
+.bar .btn{ position: relative; min-height: 52px; padding-inline: 30px; background: var(--act); color: var(--act-ink); }
+.num{ position: absolute; top: -8px; right: -4px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: #c9252d; color: #fff; font-size: var(--f1); line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--slab); }
 .bar .btn:hover{ background: var(--act-2); }
 .bar .btn.sure{ background: var(--sure); color: var(--sure-ink); }
 .bar :focus-visible{ outline-color: var(--slab-ink); }
@@ -233,6 +235,7 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
   .sum, .tot{ display: contents; }
   .tot span{ grid-area: 1 / 1; font-size: var(--f1); } .tot b{ grid-area: 2 / 1; } .tot small{ grid-area: 3 / 1 / auto / -1; margin-left: -7px; font-size: var(--f1); } .det{ grid-area: 4 / 1 / auto / -1; font-size: var(--f1); }
   .bar .btn{ grid-area: 1 / 2 / 3; min-height: 48px; padding-inline: 20px; }
+  .num{ top: -7px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; }
   .bar .btn.sure{ grid-area: 5 / 1 / auto / -1; margin-top: 6px; }
   body.has-bar{ padding-bottom: 150px; } body:has(.btn.sure){ padding-bottom: 206px; } body.has-bar:has(.done){ padding-bottom: 260px; } .done{ padding-left: 16px; } .done:has(button + button){ flex-wrap: wrap; padding: 14px; } .done:has(button + button) p{ flex: 1 1 100%; padding: 0 4px; } .done button + button, .done button:has(+ button){ flex: 1; } body.has-bar:has(.done button + button){ padding-bottom: 310px; } .say{ bottom: 154px; } .panel{ scroll-margin-bottom: 160px; }
 }
