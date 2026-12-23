@@ -8,6 +8,8 @@
   const kindsOn = (ym, d)=>{ const w = dow(ym, d); return w === 0 ? [] : w === 6 ? ["s"] : ["d", "n"]; };
   const code = (d, k)=> p2(d) + k;
   const clean = (ym, list)=> [...new Set(Array.isArray(list) ? list : [])].filter((c)=> /^\d\d[dns]$/.test(c) && +c.slice(0, 2) >= 1 && +c.slice(0, 2) <= daysIn(ym) && kindsOn(ym, +c.slice(0, 2)).includes(c[2])).sort();
+  // 一整排：這個月某個星期幾的同一種班；from 以前的不算（過去的日子不能選）
+  const column = (ym, w, k, from)=> Array.from({ length: daysIn(ym) }, (_, i)=> i + 1).filter((d)=> dow(ym, d) === w && kindsOn(ym, d).includes(k) && ym + "-" + p2(d) >= (from || "")).map((d)=> code(d, k));
   // 備註：每種班一句，沒寫就是「全排」（選的日子都可以排）
   const ALL = "全排", cleanNotes = (o)=> Object.fromEntries(["n", "d", "s"].map((k)=> [k, String(o && typeof o[k] === "string" ? o[k] : "").replace(/\s+/g, " ").trim().slice(0, 80) || ALL]));
   // 圖片上要寫哪幾種的備註：有選那種班，或自己改過備註
@@ -36,5 +38,5 @@
     made.set(y, out); return out;
   }
   const holiday = (ym, d)=> year(+ym.slice(0, 4)).get(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1, d) / 864e5) || null;
-  return { LAST, holiday, NAME, dow, daysIn, addMonths, kindsOn, code, clean, words, ALL, cleanNotes, notesFor };
+  return { LAST, holiday, NAME, dow, daysIn, addMonths, kindsOn, code, column, clean, words, ALL, cleanNotes, notesFor };
 });

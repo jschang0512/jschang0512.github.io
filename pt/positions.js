@@ -2,6 +2,7 @@
    網址 # 後面記著選了什麼（例如 #週六/P1、#週六/12:00），可以直接傳給別人。 */
 (function(){
   "use strict";
+  const { from, to, hours, at, off, doList, plan } = window.PtPlace;
   let D = null;
   const $ = (id)=> document.getElementById(id);
   const S = { day: "", name: "", slot: "" };   // slot 有值就是「看時段」
@@ -14,8 +15,6 @@
   const p2 = (n)=> String(n).padStart(2, "0"), clock = ()=>{ const d = new Date(); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
   const todayKey = ()=> ["週日", "平日", "平日", "平日", "平日", "平日", "週六"][new Date().getDay()];
   const day = ()=> D.days.find((d)=> d.key === S.day), pos = ()=> day().list.find((p)=> p.name === S.name) || day().list[0];
-  const from = (p)=> p.blocks[0][0], to = (p)=> p.blocks[p.blocks.length - 1][1], hours = (p)=> p.shift || from(p) + "–" + to(p);
-  const at = (p, t)=> p.blocks.find((b)=> b[0] <= t && t < b[1]), off = (b)=> b[2].length === 1 && b[2][0] === "休息";
   function slots(){
     const list = day().list, end = list.map(to).sort().pop(), out = [];
     for(let t = list.map(from).sort()[0]; t < end;){ out.push(t); const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + 30; t = p2(Math.floor(m / 60)) + ":" + p2(m % 60); }
@@ -23,10 +22,6 @@
   }
   const nowSlot = ()=>{ const t = clock(), list = slots(); return list.filter((s)=> s <= t).pop() || list[0]; };
 
-  function doList(items){
-    const numbered = items.some((x)=> /^\d\. /.test(x));
-    return h("ul", { class: "do" }, items.map((x)=>{ const m = /^(\d\.) (.*)$/.exec(x); return m ? h("li", null, h("i", { text: m[1] }), h("span", { text: m[2] })) : h("li", { class: numbered && /^(若|請)/.test(x) ? "sub" : null }, h("span", { text: x })); }));
-  }
   function go(next, look){ Object.assign(S, next); draw(); window.PtApp.play($("out").querySelector(".plan"), "swap"); if(look && innerWidth <= 860) $("out").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   const pick = (cls, list, label)=> h("div", { class: cls, role: "group", "aria-label": label }, list.map(([text, on, fn, small])=> h("button", { type: "button", "aria-pressed": String(on), onclick: fn }, text, small ? h("small", { text: small }) : null)));
 
@@ -48,8 +43,7 @@
         h("ol", { class: "plan" }, work.map(([x, b])=> h("li", null, name(x), doList(b[2]))), rest.map(([x])=> h("li", { class: "off" }, name(x), h("span", { text: "休息" })))));
     } else {
       $("out").replaceChildren(...[h("div", { class: "head" }, h("div", { class: "head-t" }, h("h2", { text: p.name }), h("span", { text: d.key + "，" + hours(p) })), note),
-        h("ol", { class: "plan" }, p.blocks.map((b)=>{ const now = here && b[0] <= t && t < b[1]; return h("li", { class: [off(b) ? "off" : "", now ? "is-now" : ""].join(" ").trim() || null }, h("span", { class: "when" }, b[0] + "–" + b[1], now ? h("b", { text: "現在" }) : null), doList(b[2])); })),
-        p.more ? h("div", { class: "more" }, h("h3", { text: p.more.title }), doList(p.more.items)) : null].filter(Boolean));
+        ...plan(p, here ? t : "")].filter(Boolean));
     }
     document.title = (byTime ? S.slot : p.name) + "，時刻表";
     history.replaceState(null, "", "#" + encodeURIComponent(d.key) + "/" + encodeURIComponent(byTime ? S.slot : p.name));

@@ -21,6 +21,9 @@
 .pick{ width: 100%; min-height: 36px; padding: 4px 0; border: 1.500px solid var(--k-line); border-radius: 10px; background: var(--paper); font-size: var(--f2); white-space: nowrap; }
 .pick:hover{ background: var(--field); }
 .pick[aria-pressed="true"]{ border-color: var(--k); background: var(--k); color: var(--k-ink); font-weight: 700; }
+/* 整排：自己一塊底色，按鈕不要框，跟下面的日期分開（使用者指定） */
+.cols-all{ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0 14px 10px; padding: 8px 0; border-radius: var(--r2); background: var(--field); } .cols-all > *{ min-width: 0; padding: 0 8px; } .cols-all > div{ display: grid; align-content: start; gap: 5px; } .cols-all > span{ align-self: center; padding: 0; font-size: var(--f2); font-weight: 600; text-align: center; white-space: nowrap; }
+.pick.all:not([aria-pressed="true"]){ border-color: transparent; } .pick.all:not([aria-pressed="true"]):hover{ background: var(--row); } .pick.all:disabled{ visibility: hidden; }
 .pick:disabled{ border-color: transparent; background: none; color: var(--soft); cursor: default; }
 .pick[aria-pressed="true"]:disabled{ background: var(--field); font-weight: 700; }
 .notes{ padding: 18px 22px 4px; } .notes h3{ margin: 0; font-size: var(--f3); font-weight: 700; } .notes p{ margin: 2px 0 10px; font-size: var(--f2); color: var(--soft); text-wrap: pretty; }
@@ -29,6 +32,7 @@
   .mon{ gap: 0; } .mon h2{ min-width: 6.6em; font-size: 20px; } .step{ width: 40px; } .wish .head{ padding-inline: 12px; } .wish .head-t{ flex-wrap: nowrap; } .wish .head-t .btn{ padding-inline: 14px; }
   .notes{ padding: 16px 12px 0; } .notes .f{ grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
   .who .f{ flex: 1 1 100%; min-width: 0; } .who input{ flex: 1; width: auto; min-width: 0; }
+  .cols-all{ gap: 4px; margin: 0 8px 8px; padding: 6px 0; border-radius: 11px; } .cols-all > *{ padding: 0 3px; }
   .grid{ gap: 4px; padding: 0 8px; } .grid > li{ min-height: 100px; padding: 5px 3px; border-radius: 11px; } .pick{ font-size: var(--f1); border-radius: 8px; } .pick.ks{ font-size: 12px; letter-spacing: -.03em; } .day-h small{ font-size: 11px; }
 }
-@media (max-width: 370px){ .mon h2{ min-width: 5.6em; font-size: 17px; } .step{ width: 34px; } .wish .head-t{ gap: 4px; } .wish .head-t .btn{ padding-inline: 11px; font-size: var(--f2); } .grid{ gap: 3px; padding: 0 6px; } .grid > li{ padding: 5px 1px; } .pick{ font-size: 11px; } .pick.ks{ font-size: 10.500px; } }
+@media (max-width: 370px){ .mon h2{ min-width: 5.6em; font-size: 17px; } .step{ width: 34px; } .wish .head-t{ gap: 4px; } .wish .head-t .btn{ padding-inline: 11px; font-size: var(--f2); } .cols-all{ gap: 3px; margin-inline: 6px; } .cols-all > *{ padding: 0 1px; } .grid{ gap: 3px; padding: 0 6px; } .grid > li{ padding: 5px 1px; } .pick{ font-size: 11px; } .pick.ks{ font-size: 10.500px; } }

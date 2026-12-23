@@ -14,23 +14,4 @@
 .head-t h2{ font-size: var(--f6); }
 .head p{ max-width: 60ch; font-size: var(--f2); color: var(--soft); }
 .head h2 + span{ color: var(--soft); font-variant-numeric: tabular-nums; }
-.plan{ list-style: none; margin: 0; padding: 0 14px; display: grid; gap: 5px; }
-.plan > li{ display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 0 16px; padding: 12px 16px; border-radius: var(--r2); background: var(--row); }
-.plan .when{ font-variant-numeric: tabular-nums; color: var(--soft); white-space: nowrap; }
-.plan .when b{ display: table; margin-top: 3px; padding: 0 9px; border-radius: var(--pill); background: var(--go); color: var(--go-ink); font-size: var(--f1); font-weight: 700; line-height: 21px; }
 .plan .link{ min-height: 24px; padding: 0; color: var(--ink); font-size: var(--f3); font-weight: 600; text-align: left; white-space: normal; justify-self: start; align-self: start; }
-.plan .off{ background: none; color: var(--soft); }
-.plan .is-now{ background: var(--tint); }
-.plan .is-now .when, .plan .is-now .do{ color: var(--ink); font-weight: 600; }
-.do{ list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
-.do li{ display: flex; gap: 6px; }
-.do li > i{ flex: none; min-width: 16px; font-style: normal; color: var(--soft); }
-.do li.sub{ padding-left: 22px; }
-.more{ padding: 18px 30px 8px; }
-.more h3{ margin: 0 0 8px; font-size: var(--f3); font-weight: 700; }
-@media (max-width: 560px){
-  .plan{ padding-inline: 8px; }
-  .plan > li{ grid-template-columns: 100px minmax(0, 1fr); gap: 0 10px; padding: 11px 12px; }
-  .plan .when{ font-size: 15px; }
-  .more{ padding-inline: 20px; }
-}

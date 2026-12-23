@@ -103,6 +103,7 @@ button{ cursor: pointer; }
 .src .hint.is-bad{ color: var(--o); }
 .src textarea{ display: block; width: 100%; margin-top: 8px; padding: 10px 14px; min-height: 96px; resize: vertical; background: var(--row); border: 1px solid var(--edge); border-radius: var(--r2); font-size: var(--f3); line-height: 1.6; white-space: pre; tab-size: 2; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .src textarea:placeholder-shown{ white-space: pre-wrap; }
+.box{ position: relative; } .box .btn{ position: absolute; right: 14px; bottom: 12px; background: var(--field); color: var(--ink); } .box .btn:hover{ background: var(--rule); } .box .btn[hidden]{ display: none; }
 @media (pointer: fine){ .src textarea{ font-size: var(--f2); } }
 .src textarea::placeholder, .f input::placeholder{ color: var(--soft); opacity: 1; }
 .src-h{ display: flex; align-items: center; gap: 10px; min-height: 36px; }
@@ -141,8 +142,10 @@ button{ cursor: pointer; }
 .days{ list-style: none; display: grid; gap: 5px; padding: 0 14px; }
 .day{ min-width: 0; background: var(--row); border-radius: var(--r2); }
 .day-b{ width: 100%; padding: 9px 16px; min-height: 44px; border: 0; border-radius: var(--r2); background: none; text-align: left; align-items: baseline; font-variant-numeric: tabular-nums; }
-button.day-b:hover{ background: var(--field); }
-.day-b:focus-visible{ outline-offset: -2px; }
+.days .day-b{ position: relative; } .days .day-b:hover{ background: var(--field); }
+.hit{ position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: none; } .hit:focus-visible{ outline-offset: -2px; }   /* 整列都能點；裡面的位置（.spot）浮在上面，自己是一個按鈕 */
+.day-b .in{ display: contents; }
+.spot{ position: relative; z-index: 1; padding: 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; } .spot::after{ content: ""; position: absolute; inset: -9px -12px -9px -8px; } .spot:hover{ color: var(--ink); text-decoration-color: currentColor; }
 .dt{ display: flex; gap: 6px; align-items: baseline; }
 .dt b{ min-width: 23px; text-align: right; font-size: var(--f4); }
 .pl .mk + .rg, .pl .mk + small{ display: inline; }
@@ -169,6 +172,22 @@ button.day-b:hover{ background: var(--field); }
 .panel{ margin: 12px 14px 0; border-radius: var(--r2); background: var(--row); scroll-margin: 16px 0 124px; }
 .todo{ display: grid; gap: 6px; padding: 12px 14px 0; } .todo:empty{ display: none; }
 .todo .nt{ flex-wrap: nowrap; justify-content: flex-start; } .todo .nt span{ flex-basis: 0; } .todo .nt > .link:first-child{ min-width: 38px; text-align: left; }
+
+/* 時刻表的一個位置（place.js）：時刻表頁，和薪資申請單點位置打開的視窗 */
+.plan{ list-style: none; margin: 0; padding: 0 14px; display: grid; gap: 5px; }
+.plan > li{ display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 0 16px; padding: 12px 16px; border-radius: var(--r2); background: var(--row); }
+.plan .when{ font-variant-numeric: tabular-nums; color: var(--soft); white-space: nowrap; }
+.plan .when b{ display: table; margin-top: 3px; padding: 0 9px; border-radius: var(--pill); background: var(--go); color: var(--go-ink); font-size: var(--f1); font-weight: 700; line-height: 21px; }
+.plan .off{ background: none; color: var(--soft); }
+.plan .is-now{ background: var(--tint); }
+.plan .is-now .when, .plan .is-now .do{ color: var(--ink); font-weight: 600; }
+.do{ list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.do li{ display: flex; gap: 6px; }
+.do li > i{ flex: none; min-width: 16px; font-style: normal; color: var(--soft); }
+.do li.sub{ padding-left: 22px; }
+.more{ padding: 18px 30px 8px; }
+.more h3{ margin: 0 0 8px; font-size: var(--f3); font-weight: 700; }
+.spot-w .plan{ padding: 0; } .spot-w .more{ padding: 18px 16px 0; } .shot.spot-w > p{ margin: 2px 4px 12px; } .spot-w .shot-b{ position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 12px 14px 14px; background: var(--paper); }
 
 /* 改某一天 */
 .day-e{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 4px 16px 20px; }
@@ -228,6 +247,7 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
   .cal .dt b{ font-size: 15px; } .cal .rg{ font-size: 12px; line-height: 1.25; } .cal .hr{ text-align: left; } .cal .hr b{ font-size: 12px; } .cal .hr small{ font-size: 11px; }
   .cal .pl{ display: contents; } .cal .pos{ grid-area: p; font-size: var(--f3); line-height: 1.25; } .cal .pl small{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .cal .mk{ grid-area: m; justify-self: end; min-width: 17px; border-radius: 5px; font-size: 11px; line-height: 17px; }
   .panel, .todo{ margin-inline: 8px; } .todo{ padding-inline: 0; }
+  .plan{ padding-inline: 8px; } .plan > li{ grid-template-columns: 100px minmax(0, 1fr); gap: 0 10px; padding: 11px 12px; } .plan .when{ font-size: 15px; } .more{ padding-inline: 20px; }
   .day-e{ grid-template-columns: minmax(0, 1fr); }
   .seg button{ padding-inline: 10px; }
   .bar{ inset: auto 0 calc(8px + var(--bot)); padding: 0 8px; }
@@ -265,7 +285,7 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
   :is(.btn, .link, .seg button, .top nav a, .top-l button, .top-r button, .home a, .names button, .pick, .step, .day-b){ transition: background-color 140ms, color 140ms, border-color 140ms, transform 180ms var(--out); }
   :is(.btn, .seg button, .top nav a, .top-l button, .top-r button, .names button, .step):active{ transform: scale(.95); } .home a:active{ transform: scale(.985); }
   .turn svg{ animation: turn 420ms var(--out); }
-  .tap{ animation: tap 260ms var(--out); } .bump{ display: inline-block; animation: bump 320ms var(--out); }
+  .tap{ animation: tap 260ms var(--out); } .bump{ display: inline-block; animation: bump 320ms var(--out); } .look{ animation: look 520ms 260ms var(--out); }
   .swap{ animation: rise 240ms var(--out); } .from-r{ --x: 28px; animation: slide 260ms var(--out); } .from-l{ --x: -28px; animation: slide 260ms var(--out); }
   .day-e{ animation: rise 220ms var(--out); } .bar:not([hidden]){ animation: up 360ms var(--out); } .done{ animation: up 320ms var(--out); }
   .gate-pw input[aria-invalid="true"], .me input[aria-invalid="true"], .who input[aria-invalid="true"]{ animation: shake 340ms; }
@@ -278,6 +298,7 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
 @keyframes fade{ from{ opacity: 0; } }
 @keyframes tap{ 0%{ transform: scale(.86); } 60%{ transform: scale(1.06); } }
 @keyframes bump{ 0%{ transform: translateY(6px); opacity: .3; } }
+@keyframes look{ 45%{ transform: scale(1.03); } }
 @keyframes turn{ from{ transform: rotate(-90deg) scale(.6); opacity: 0; } }
 @keyframes shake{ 20%{ transform: translateX(-6px); } 45%{ transform: translateX(5px); } 70%{ transform: translateX(-3px); } }
 @keyframes sheet{ from{ opacity: 0; transform: translateY(26px) scale(.97); } }

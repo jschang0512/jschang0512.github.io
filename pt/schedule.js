@@ -12,7 +12,7 @@
   }
   const p2 = (n)=> String(n).padStart(2, "0"), now = new Date(), THIS = now.getFullYear() + "-" + p2(now.getMonth() + 1), TODAY = THIS + "-" + p2(now.getDate());
   const title = (ym)=> (+ym.slice(0, 4) - 1911) + " 年 " + +ym.slice(5) + " 月";
-  const S = { ym: W.addMonths(THIS, 1), name: "", all: {}, picks: new Set(), notes: W.cleanNotes(), btns: new Map(), warned: false };   // all：{ "2027-01": { picks: ["04d", …], notes: { n, d, s } } }
+  const S = { ym: W.addMonths(THIS, 1), name: "", all: {}, picks: new Set(), notes: W.cleanNotes(), btns: new Map(), cols: [], undo: null, warned: false };   // all：{ "2027-01": { picks: ["04d", …], notes: { n, d, s } } }
   let sayT = 0;
   function say(text, bad){ const el = $("say"); el.textContent = text; el.classList.toggle("is-bad", !!bad); el.classList.add("is-on"); clearTimeout(sayT); sayT = setTimeout(()=> el.classList.remove("is-on"), 4500); }
 
@@ -32,7 +32,7 @@
   function build(){
     box.title = h("h2", { "aria-live": "polite" }); box.prev = btn("‹", ()=> go(-1), "step", "上個月"); box.next = btn("›", ()=> go(1), "step", "下個月");
     box.name = h("input", { id: "me-name", type: "text", autocomplete: "off", value: S.name, oninput: ()=>{ S.name = box.name.value.trim(); box.name.removeAttribute("aria-invalid"); keep(INFO, Object.assign(read(INFO), { name: S.name })); } });
-    box.sum = h("p", { class: "sum-w", role: "status" }); box.wipe = btn("清掉", ()=>{ S.picks.clear(); S.notes = W.cleanNotes(); keepPicks(); draw(); say(title(S.ym) + "選的班和備註都清掉了。"); }, "link"); box.body = h("div");
+    box.sum = h("p", { class: "sum-w", role: "status" }); box.wipe = btn("清掉", wipe, "link"); box.body = h("div");
     box.notes = ["n", "d", "s"].map((k)=>{ const inp = h("input", { id: "nt-" + k, type: "text", autocomplete: "off", maxlength: "80", placeholder: W.ALL, oninput: ()=>{ S.notes = W.cleanNotes(Object.assign({}, S.notes, { [k]: inp.value })); keepPicks(); sync(); }, onblur: ()=>{ inp.value = S.notes[k]; } }); return [k, inp]; });
     $("out").replaceChildren(
       h("div", { class: "head" }, h("div", { class: "head-t" }, h("div", { class: "mon" }, box.prev, box.title, box.next), btn("匯出圖片", save, "btn")),
@@ -41,10 +41,19 @@
         h("div", { class: "notes-f" }, box.notes.map(([k, inp])=> h("div", { class: "f k" + k }, h("label", { for: "nt-" + k, text: W.NAME[k] }), inp)))));
   }
   function go(n){ S.ym = W.addMonths(S.ym, n); draw(); A.play(box.body, n > 0 ? "from-r" : "from-l"); A.play(box.title, "swap"); }
+  // 清掉以後同一個按鈕變成「復原」，選了別的或寫了備註才消失
+  function wipe(){
+    const u = S.undo; S.undo = u ? null : { ym: S.ym, picks: [...S.picks], notes: S.notes };
+    S.picks = new Set(u ? u.picks : []); S.notes = u ? u.notes : W.cleanNotes(); keepPicks(); draw(); say(title(S.ym) + (u ? "選的班和備註都回來了。" : "選的班和備註都清掉了。"));
+  }
+  // 一整排都選了就全部取消，不然就補滿
+  function tapAll(list){ const all = list.every((c)=> S.picks.has(c)), hit = list.filter((c)=> S.picks.has(c) === all); for(const c of hit) if(all) S.picks.delete(c); else S.picks.add(c); keepPicks(); sync(); for(const c of hit) A.play(S.btns.get(c), "tap"); }
   function tap(c){ if(!S.picks.delete(c)) S.picks.add(c); keepPicks(); sync(); A.play(S.btns.get(c), "tap"); }
   function sync(){
     for(const [c, b] of S.btns) b.setAttribute("aria-pressed", String(S.picks.has(c)));
-    box.sum.textContent = W.words([...S.picks]) || "這個月還沒選"; box.wipe.hidden = !used();
+    for(const [list, b] of S.cols) b.setAttribute("aria-pressed", String(list.length > 0 && list.every((c)=> S.picks.has(c))));
+    if(used() || (S.undo && S.undo.ym !== S.ym)) S.undo = null; box.wipe.textContent = S.undo ? "復原" : "清掉";
+    box.sum.textContent = W.words([...S.picks]) || "這個月還沒選"; box.wipe.hidden = !used() && !S.undo;
   }
   function draw(){
     S.all = read(KEEP); const got = S.all[S.ym] || {}; S.picks = new Set(W.clean(S.ym, got.picks)); S.notes = W.cleanNotes(got.notes); S.btns.clear();
@@ -56,7 +65,10 @@
         kinds.map((k)=>{ const c = W.code(d, k), b = h("button", { type: "button", class: "pick k" + k, text: W.NAME[k], disabled: past, "aria-label": +S.ym.slice(5) + " 月 " + d + " 日（" + C.WEEK[W.dow(S.ym, d)] + "）" + (f ? f.name + " " : "") + W.NAME[k], onclick: ()=> tap(c) }); S.btns.set(c, b); return b; }));
     }));
     ul.firstChild.style.gridColumnStart = W.dow(S.ym, 1) + 1;
-    box.body.replaceChildren(h("div", { class: "cap week", "aria-hidden": "true" }, [...C.WEEK].map((text)=> h("span", { text }))), ul); sync();
+    // 最上面一列：一次選一整排。週日沒有班，那一格放說明
+    S.cols = []; const first = Array.from({ length: 7 }, (_, i)=> i + 1), cols = h("div", { class: "cols-all", role: "group", "aria-label": "一次選一整排" }, h("span", { text: "整排" }), [1, 2, 3, 4, 5, 6].map((w)=> h("div", null, W.kindsOn(S.ym, first.find((d)=> W.dow(S.ym, d) === w)).map((k)=>{
+      const list = W.column(S.ym, w, k, TODAY), b = h("button", { type: "button", class: "pick all k" + k, text: W.NAME[k], disabled: !list.length, "aria-label": "每個週" + C.WEEK[w] + "的" + W.NAME[k], onclick: ()=> tapAll(list) }); S.cols.push([list, b]); return b; }))));
+    box.body.replaceChildren(h("div", { class: "cap week", "aria-hidden": "true" }, [...C.WEEK].map((text)=> h("span", { text }))), cols, ul); sync();
   }
 
   /* ---------- 匯出圖片：固定用淺色，傳出去誰看都一樣 ---------- */

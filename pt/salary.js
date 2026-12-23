@@ -1,12 +1,12 @@
 /* salary.js — /pt/salary.html 的畫面。讀和算在 calc.js，讀寫 Excel 在 xlsx.js。
-   貼上的內容不存，關掉就沒了；每個人自己填的基本資料只記在自己的瀏覽器（localStorage "salary-info"），可以按「清掉」。
+   貼上的內容只有勾了「記住這台裝置」才留在自己的裝置（"pt-work"），不上傳；每個人自己填的基本資料記在自己的瀏覽器（"salary-info"），都可以按「清掉」。
    右邊每次打開都先看到表格，可以切換成月曆（使用者指定）。
    這個檔案是公開的：姓名、員編、時薪都不能寫進來。空白薪資單在加密的 vault.json 裡，輸入密碼才解得開（lock.js）；單位、職稱、時薪、獎勵金照表單上的，頁面不提供修改（使用者指定）。 */
 (function(){
   "use strict";
-  const A = window.PtApp, C = window.SalaryCalc, X = window.SalaryXlsx, KEY = "salary-info";
+  const A = window.PtApp, C = window.SalaryCalc, X = window.SalaryXlsx, T = window.PtPlace, KEY = "salary-info";
   const $ = (id)=> document.getElementById(id);
-  const S = { form: null, extra: {}, me: null, roster: [], hr: [], ym: "", edits: {}, open: "", view: "list", book: null, sure: false, done: "", lis: new Map(), marks: [] };
+  const S = { form: null, extra: {}, times: null, me: null, roster: [], hr: [], ym: "", edits: {}, open: "", view: "list", book: null, sure: false, done: "", wasBad: false, lis: new Map(), marks: [] };
 
   /* ---------- 小工具 ---------- */
   function h(tag, props, ...kids){
@@ -31,7 +31,14 @@
   // 姓名、員編先收成一行，貼上打卡紀錄就自動帶入；要下載時還缺的話才打開來填（使用者指定）。打開過就不再收起來
   const WHO = {};
   function openWho(){ WHO.row.hidden = true; for(const el of WHO.fields) el.hidden = false; }
-  function showWho(){ const t = [S.me.name, S.me.no].map((x)=> x.trim()).filter(Boolean).join("　"); WHO.val.textContent = t || "貼上打卡紀錄會自動填"; WHO.val.classList.toggle("is-set", !!t); WHO.edit.textContent = t ? "修改" : "自己填"; }
+  // 三個「清掉」都一樣：清掉以後同一個按鈕變成「復原」，填了新的才消失
+  const hasMe = ()=> ME.some(([k])=> S.me[k] !== fresh()[k]);
+  function wipeMe(){
+    const u = WHO.undo; WHO.undo = u ? null : { me: S.me, who: S.who }; S.me = u ? u.me : fresh(); S.who = u ? u.who : "";
+    if(u) keepMe(); else try{ localStorage.removeItem(KEY); }catch(e){}
+    for(const k in WHO.inps){ WHO.inps[k].value = S.me[k]; WHO.inps[k].removeAttribute("aria-invalid"); } showWho(); say(u ? "基本資料回來了。" : "已經從這個瀏覽器清掉。");
+  }
+  function showWho(){ if(hasMe()) WHO.undo = null; WHO.wipe.textContent = WHO.undo ? "復原" : "清掉"; WHO.wipe.hidden = !WHO.undo && !hasMe(); const t = [S.me.name, S.me.no].map((x)=> x.trim()).filter(Boolean).join("　"); WHO.val.textContent = t || "貼上打卡紀錄會自動填"; WHO.val.classList.toggle("is-set", !!t); WHO.edit.textContent = t ? "修改" : "自己填"; }
   function fillWho(text){
     const w = C.whoIn(text), id = w ? w.no + " " + w.name : ""; if(!id || id === S.who){ if(!text.trim()) S.who = ""; return; }   // 同一段只帶入一次，之後手動改的不會被蓋掉
     S.who = id; if(S.me.name.trim() === w.name && S.me.no.trim() === w.no) return;
@@ -47,9 +54,9 @@
       const inp = inps[k] = h("input", { id: "me-" + k, type: "text", value: S.me[k], autocomplete: "off", "aria-required": "true", oninput: ()=>{ S.me[k] = inp.value; inp.removeAttribute("aria-invalid"); showWho(); if(!keepMe() && !warned){ warned = true; say("這個瀏覽器不讓網頁記東西，下次要再填一次。"); } } });
       return h("div", { class: k === "job" ? "f wide" : "f", hidden: k !== "job" }, h("label", { for: "me-" + k, text: label + "（必填）" }), inp);
     });
-    WHO.inps = inps; WHO.fields = fields.slice(0, 2); WHO.val = h("span"); WHO.edit = link("", ()=>{ openWho(); inps.name.focus(); }); WHO.row = h("div", { class: "me-who" }, h("b", { text: "姓名、員編" }), WHO.val, WHO.edit); showWho();
+    WHO.wipe = link("清掉", wipeMe); WHO.inps = inps; WHO.fields = fields.slice(0, 2); WHO.val = h("span"); WHO.edit = link("", ()=>{ openWho(); inps.name.focus(); }); WHO.row = h("div", { class: "me-who" }, h("b", { text: "姓名、員編" }), WHO.val, WHO.edit); showWho();
     return h("div", { class: "src" },
-      h("div", { class: "src-h" }, h("h2", { text: "基本資料" }), link("清掉", ()=>{ try{ localStorage.removeItem(KEY); }catch(e){} S.me = fresh(); for(const k in inps){ inps[k].value = S.me[k]; inps[k].removeAttribute("aria-invalid"); } S.who = ""; showWho(); say("已經從這個瀏覽器清掉。"); if(WHO.row.hidden) inps.name.focus(); })),
+      h("div", { class: "src-h" }, h("h2", { text: "基本資料" }), WHO.wipe),
       h("div", { class: "me" }, WHO.row, fields,
         f ? h("p", { class: "fixed" }, h("span", { text: f.unit + "（" + f.code + "），" + f.title }), h("span", { text: "時薪 " + fmt(f.wage) + "，獎勵金 " + fmt(f.bonus1) + " + " + fmt(f.bonus2) })) : null));
   }
@@ -90,7 +97,7 @@
   // 照格子裡現在的文字重算；whole：整段換掉的（貼上、清掉），不是打字改一點；back：剛從裝置讀回來的
   function read(kind, whole, back){
     clearTimeout(wait[kind]); wait[kind] = 0; if(!back) BOX[kind].old = false; if(whole && kind === "roster") S.year = 0;
-    const { box, note, wipe } = BOX[kind], text = box.value, was = shiftsOf();
+    const { box, note } = BOX[kind], text = box.value, was = shiftsOf();
     S[kind] = parse(kind, text); S.sure = false; S.done = ""; if(kind === "hr") fillWho(text);
     if(kind === "roster"){
       // 班變了的那幾天，之前手動改的不算數；其他天的留著
@@ -101,14 +108,28 @@
     const list = C.months(S.roster, S.hr), got = S[kind].length > 0;
     if(!list.includes(S.ym) || (whole && got && kind === "roster")) S.ym = got ? S[kind][0].iso.slice(0, 7) : list[list.length - 1] || "";
     note.textContent = got ? "讀到 " + count(kind) : text.trim() ? "讀不到日期，請確認貼的是" + PASTE[kind].title + "。" : PASTE[kind].hint;
-    note.classList.toggle("is-ok", got); note.classList.toggle("is-bad", !got && !!text.trim()); wipe.hidden = !text; BOX[kind].len = text.length;
+    note.classList.toggle("is-ok", got); note.classList.toggle("is-bad", !got && !!text.trim()); if(text) BOX[kind].undo = null; showWipe(kind); BOX[kind].len = text.length;
     drawMonth(); if(whole) dropOld(kind);
   }
   function put(kind, text){ const { box } = BOX[kind]; box.value = text; box.scrollTop = box.scrollLeft = 0; read(kind, true); }
+  function showWipe(kind){ const b = BOX[kind], text = !!b.box.value; b.wipe.textContent = b.undo ? "復原" : "清掉"; b.wipe.hidden = !text && !b.undo; b.paste.hidden = text || !A.canPaste; }
+  function wipeBox(kind){
+    const b = BOX[kind], u = b.undo;
+    if(!u){ const was = { text: b.box.value, edits: Object.assign({}, S.edits), who: S.who, ym: S.ym, year: S.year, old: b.old }; put(kind, ""); b.undo = was; showWipe(kind); return; }
+    const now = S.edits; b.box.value = u.text; b.box.scrollTop = b.box.scrollLeft = 0; if(kind === "hr") S.who = u.who; else S.year = u.year;
+    read(kind, false); b.old = u.old; if(kind === "roster") S.edits = Object.assign({}, u.edits, now); if(C.months(S.roster, S.hr).includes(u.ym)) S.ym = u.ym; drawMonth();   // 清掉班表時，手動改的也一起清了，所以一起還原
+  }
+  // 按一下就貼上：讀剪貼簿，自己認是哪一種。不是這兩種就不放進來（剪貼簿裡可能是別的東西）
+  async function pasteIn(kind){
+    let text = ""; try{ text = await navigator.clipboard.readText(); }catch(e){ say("讀不到剪貼簿，請直接在格子裡貼上。", true); BOX[kind].box.focus(); return; }
+    const to = C.guessType(text); if(!to){ say("剪貼簿裡不是班表或打卡紀錄，請先去複製。", true); return; }
+    put(to, text); if(to !== kind) say(movedTo(to)); BOX[to].note.focus();
+  }
+  const movedTo = (to)=> "這段是" + PASTE[to].title + "，已經放到對的地方。";
   const settle = ()=>{ for(const k in wait) if(wait[k]) read(k, false); };   // 剛打完還沒重算的先算
   function pasteBox(kind){
     const url = (S.extra.links || {})[kind];   // 標題旁的按鈕：打開可以複製的地方，網址在加密的 extra.json
-    const p = PASTE[kind], moved = (to)=> say("這段是" + PASTE[to].title + "，已經放到對的地方。");
+    const p = PASTE[kind], moved = (to)=> say(movedTo(to));
     const box = h("textarea", { id: "box-" + kind, rows: "4", placeholder: p.ex, "aria-labelledby": "title-" + kind, "aria-describedby": "note-" + kind, autocomplete: "off", spellcheck: "false",
       // 整段貼上就換掉原本的，不會跟舊的疊在一起；只貼一小段就照平常插進去
       onpaste: (e)=>{
@@ -122,9 +143,9 @@
         if(big){ read(kind, true); return; }
         clearTimeout(wait[kind]); wait[kind] = setTimeout(()=> read(kind, false), 400);
       } });
-    const note = h("p", { class: "hint", id: "note-" + kind, "aria-live": "polite", text: p.hint }), wipe = link("清掉", ()=>{ put(kind, ""); box.focus(); });
-    wipe.hidden = true; BOX[kind] = { box, note, wipe, len: 0, old: false };
-    return h("div", { class: "src" }, h("div", { class: "src-h" }, h("h2", { id: "title-" + kind, text: p.title }), url ? h("a", { class: "btn line mini", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": "開啟網頁：" + p.title, text: "開啟網頁" }) : null, wipe), note, box);
+    const note = h("p", { class: "hint", id: "note-" + kind, tabindex: "-1", "aria-live": "polite", text: p.hint }), wipe = link("清掉", ()=> wipeBox(kind)), paste = h("button", { type: "button", class: "btn mini", text: "貼上", "aria-label": "貼上" + p.title, onclick: ()=> pasteIn(kind) });
+    BOX[kind] = { box, note, wipe, paste, len: 0, old: false, undo: null }; showWipe(kind);
+    return h("div", { class: "src" }, h("div", { class: "src-h" }, h("h2", { id: "title-" + kind, text: p.title }), url ? h("a", { class: "btn line mini", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": "開啟網頁：" + p.title, text: "開啟網頁" }) : null, wipe), note, h("div", { class: "box" }, box, paste));
   }
   function drawInputs(){
     $("ins").replaceChildren(meBox(), pasteBox("roster"), pasteBox("hr"));
@@ -144,6 +165,15 @@
   const lines = (list)=> list.map((r)=> h("span", { class: "rg", text: C.rangeText([r]) }));
   const dayOf = (iso)=> S.book.days.find((x)=> x.iso === iso), isBad = (x)=> x.notes.some((n)=> n.level === "bad"), isRed = (x)=> x.notes.some((n)=> n.red), markOf = (x)=> x.kind !== "W" ? h("b", { class: "mk", text: x.kind }) : null;
 
+  // 班表上的位置：時刻表有同一個位置、時間也對得上，就能點開看那天要做什麼
+  function spots(x){
+    return x.place.split("、").flatMap((name, i)=>{ const got = T.find(S.times, x, name); return [i ? "、" : "", got ? h("button", { type: "button", class: "spot", text: name, "aria-label": name + "，看時刻表", onclick: ()=> openSpot(x, got) }) : name]; });
+  }
+  function openSpot(x, { p, day }){
+    const d = new Date(), d2 = (n)=> String(n).padStart(2, "0"), w = A.sheet(p.name + "的時刻表", h("h2", { text: p.name }), h("p", { text: day + "，" + T.hours(p) + "，" + S.times.month.replace(/\s/g, "") + "版" }), ...T.plan(p, x.iso === today() ? d2(d.getHours()) + ":" + d2(d.getMinutes()) : ""),
+      h("div", { class: "shot-b" }, h("button", { type: "button", class: "btn line", text: "關閉", onclick: ()=> w.leave() }))); w.classList.add("spot-w");
+  }
+
   // 表格的一列；月曆點開某一天時，下面也用這個
   function rowOf(x){
     const k = x.k, off = x.kind !== "W", more = RATE.filter(([c])=> k[c] > 0).map(([c, r])=> h("small", { class: "ot" }, fmt(k[c]), h("i", { text: " 小時 " }), "×" + r));
@@ -151,11 +181,20 @@
     const punch = x.punches.length ? ["打卡 ", ...x.punches.map((t, i)=> h("span", { text: C.clock(t) + (i < x.punches.length - 1 ? "、" : "") }))] : est ? (S.book.hasHR ? "還沒打卡，先照班表" : "照班表") : "";
     return [
       h("span", { class: "dt" }, h("b", { text: String(x.d) }), h("small", { text: C.WEEK[x.w] })),
-      h("span", { class: "pl" }, markOf(x), x.plan.length ? lines(x.plan) : off ? h("small", { class: x.fest ? "fest" : null, text: x.fest || NAME[x.kind] }) : null, x.plan.length && x.place ? h("small", { text: x.place }) : null, x.job ? h("small", { text: x.job }) : null),
+      h("span", { class: "pl" }, markOf(x), x.plan.length ? lines(x.plan) : off ? h("small", { class: x.fest ? "fest" : null, text: x.fest || NAME[x.kind] }) : null, x.plan.length && x.place ? h("small", null, spots(x)) : null, x.job ? h("small", { text: x.job }) : null),
       h("span", { class: "ac" }, lines(x.act), punch ? h("small", { class: "pn" }, punch) : null),
       h("span", { class: "hr" }, x.actH ? h("b", { text: fmt(x.actH) }) : null, more, x.rest && x.act.length ? h("small", { text: "休 " + x.rest + " 分" }) : null, x.edited ? h("small", { class: "ed", text: x.same ? "確認過" : "改過" }) : null)];
   }
-  const noteOf = (x, n, ...lead)=> h("p", { class: "nt " + n.level + (n.red ? " red" : "") }, lead, h("span", { text: n.text }), n.fix ? h("button", { type: "button", class: "link", text: n.fix.text, onclick: ()=> setDay(x.iso, n.fix.set) }) : null);
+  const noteOf = (x, n, ...lead)=> h("p", { class: "nt " + n.level + (n.red ? " red" : "") }, lead, h("span", { text: n.text }), n.fix ? h("button", { type: "button", class: "link", text: n.fix.text, onclick: ()=>{ setDay(x.iso, n.fix.set); if(n.level === "bad") goNext(x.iso); } }) : null);
+  // 處理完一件，帶到下一件要確認的；後面沒有了，就回頭找前面的
+  function goNext(iso){
+    const list = badDays(), to = list.find((d)=> d.iso >= iso) || list[0]; if(S.open && (!to || S.open !== to.iso)) toggle(S.open);
+    if(!to){ say("都確認好了。"); $("bar").querySelector(".btn").focus({ preventScroll: true }); return; }
+    const at = S.view !== "cal" ? S.lis.get(to.iso) : S.open ? panel : [...todo.children].find((p)=> p.dataset.d === to.iso && p.classList.contains("bad")), note = at.querySelector(".nt.bad") || at, go = note.querySelector(".link:last-child") || at.querySelector(".hit");
+    if(go) go.focus({ preventScroll: true }); look(at); A.play(note, "look");
+  }
+  // 已經整個看得到就不捲
+  function look(el){ const r = el.getBoundingClientRect(); if(r.top < 8 || r.bottom > $("bar").getBoundingClientRect().top - 8) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   // 月曆的一格：位置大、時段小（使用者指定），加上時數；其他點開看
   function cellOf(x){
     const list = x.act.length ? x.act : x.plan, off = !list.length && x.kind !== "W" ? x.fest || NAME[x.kind] : "";
@@ -168,7 +207,7 @@
     const cal = S.view === "cal";
     // cell：沒班的日子，表格的那一列比較矮、比較淡；is-bad：要確認的，月曆用琥珀色；is-red：時數單位不對的，紅色
     li.className = "day k-" + x.kind + (x.plan.length || x.act.length || x.notes.length ? "" : " cell") + (isBad(x) ? " is-bad" : "") + (isRed(x) ? " is-red" : "") + (S.open === x.iso ? " is-open" : "");
-    li.querySelector(".day-b").replaceChildren(...(cal ? cellOf(x) : rowOf(x)));
+    li.querySelector(".in").replaceChildren(...(cal ? cellOf(x) : rowOf(x)));
     li.querySelector(".day-n").replaceChildren(...(cal ? [] : x.notes.map((n)=> noteOf(x, n))));
   }
   // 月曆下面：點開的那一天，和其他天的提醒
@@ -178,7 +217,7 @@
     const x = S.open ? dayOf(S.open) : null;
     panel.hidden = !x;
     if(x){ panel.className = "panel k-" + x.kind; panel.querySelector(".day-b").replaceChildren(...rowOf(x)); panel.querySelector(".day-n").replaceChildren(...x.notes.map((n)=> noteOf(x, n))); }
-    todo.replaceChildren(...S.book.days.filter((d)=> d !== x).flatMap((d)=> d.notes.map((n)=> noteOf(d, n, h("button", { type: "button", class: "link", text: d.d + " 日", onclick: ()=> toggle(d.iso) })))));
+    todo.replaceChildren(...S.book.days.filter((d)=> d !== x).flatMap((d)=> d.notes.map((n)=>{ const p = noteOf(d, n, h("button", { type: "button", class: "link", text: d.d + " 日", onclick: ()=> toggle(d.iso) })); p.dataset.d = d.iso; return p; })));
   }
   function editor(x){
     const err = h("p", { class: "err", role: "alert" });
@@ -223,15 +262,15 @@
       planField(), actField(), jobField(),
       seg("扣掉的休息時間", [[0, "沒有"], [30, "30 分"], [60, "1 小時"], [90, "1.5 小時"]], ()=> now().rest, (v)=> setDay(x.iso, { rest: v })), rates(), err,
       h("div", { class: "e-act" }, h("button", { type: "button", class: "btn line", text: "還原這天", onclick: ()=>{ delete S.edits[x.iso]; S.sure = false; S.done = ""; toggle(x.iso, true); refresh(); } }),
-        h("button", { type: "button", class: "btn line", text: "收起來", onclick: ()=> toggle(x.iso, true) })));
+        h("button", { type: "button", class: "btn line", text: "收起來", onclick: ()=>{ const was = S.wasBad; toggle(x.iso, true); if(was && !isBad(dayOf(x.iso))) goNext(x.iso); } })));
   }
   function toggle(iso, focus){
     settle();   // 剛改完貼上的字就來點某一天：先重算，不然等一下重算會把這天關掉
     const was = S.open, old = was && S.lis.get(was), cal = S.view === "cal";
-    if(old){ $("out").querySelector(".day-e").remove(); old.classList.remove("is-open"); old.querySelector(".day-b").setAttribute("aria-expanded", "false"); if(focus) old.querySelector(".day-b").focus(); }
+    if(old){ $("out").querySelector(".day-e").remove(); old.classList.remove("is-open"); old.querySelector(".hit").setAttribute("aria-expanded", "false"); if(focus) old.querySelector(".hit").focus(); }
     S.open = was === iso ? "" : iso;
     if(S.open){
-      const li = S.lis.get(iso), form = editor(dayOf(iso)); li.classList.add("is-open"); li.querySelector(".day-b").setAttribute("aria-expanded", "true");
+      const li = S.lis.get(iso), form = editor(dayOf(iso)); li.classList.add("is-open"); li.querySelector(".hit").setAttribute("aria-expanded", "true"); S.wasBad = isBad(dayOf(iso));
       if(cal) panel.replaceChildren(h("div", { class: "day-b" }), h("div", { class: "day-n" }), form); else li.append(form);
     }
     if(cal){ drawUnder(); if(S.open) panel.scrollIntoView({ block: "nearest" }); }
@@ -258,7 +297,7 @@
     calc();
     const cal = S.view === "cal", ul = h("ol", { class: "days " + S.view });
     for(const x of S.book.days){
-      const li = h("li", null, h("button", { type: "button", class: "day-b", "aria-expanded": "false", onclick: ()=> toggle(x.iso) }), h("div", { class: "day-n" }));
+      const li = h("li", null, h("div", { class: "day-b" }, h("button", { type: "button", class: "hit", "aria-expanded": "false", "aria-labelledby": "in" + x.d, onclick: ()=> toggle(x.iso) }), h("div", { class: "in", id: "in" + x.d })), h("div", { class: "day-n" }));
       S.lis.set(x.iso, li); paint(li, x); ul.append(li);
     }
     if(cal) ul.firstChild.style.gridColumnStart = S.book.days[0].w + 1;
@@ -293,7 +332,7 @@
     settle(); if(S.done){ S.done = ""; drawBar(); }
     const b = S.book, me = info(), miss = ME.filter(([k])=> !me[k]);
     if(miss.length){ askMe(miss); return; }
-    if(badDays().length && !S.sure){ S.sure = true; drawBar(); $("bar").querySelector(".btn").focus(); const li = S.lis.get(badDays()[0].iso); li.scrollIntoView({ block: "center" }); return; }
+    if(badDays().length && !S.sure){ S.sure = true; drawBar(); $("bar").querySelector(".btn").focus(); const li = S.lis.get(badDays()[0].iso); li.scrollIntoView({ block: "center" }); A.play(li.querySelector(".nt.bad"), "look"); return; }
     S.sure = false;
     try{
       const u8 = await X.fill(S.form, { rows: b.days.map((x)=> C.cells(x, me.job)), sum: b.sum, pay: C.pay(b.sum, S.form.info), info: me, y: b.y, m: b.m });
@@ -306,7 +345,7 @@
 
   /* ---------- 開始 ---------- */
   window.SalaryLock.unlock().then(async (files)=>{
-    S.form = await X.readForm(files["form.xlsx"]);
+    S.form = await X.readForm(files["form.xlsx"]); if(files["positions.json"]) S.times = JSON.parse(new TextDecoder().decode(files["positions.json"]));
     if(files["extra.json"]) S.extra = JSON.parse(new TextDecoder().decode(files["extra.json"]));   // 總金額後面的小字（不算進金額）、班表和人資系統的網址
     S.me = fresh();
     try{ const k = JSON.parse(localStorage.getItem(KEY) || "null"); if(k) for(const [f] of ME) if(typeof k[f] === "string") S.me[f] = k[f]; }catch(e){}

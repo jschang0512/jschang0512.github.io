@@ -23,7 +23,7 @@
 /* 複製、貼上 */
 .g-wrap{ position: relative; }
 .g-box{ height: 88px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--row); overflow: clip; } .g-box div{ white-space: nowrap; } .g-box.is-empty{ color: var(--soft); }
-.g-pop{ position: absolute; z-index: 3; padding: 5px 14px; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: var(--f1); font-weight: 600; } .g-wrap .g-pop{ left: 18px; top: -18px; }
+.g-pop{ position: absolute; z-index: 3; padding: 5px 14px; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: var(--f1); font-weight: 600; } .g-wrap .g-pop{ left: 18px; top: -18px; } .g-glue{ position: absolute; right: 8px; bottom: 8px; }
 
 /* 去複製的兩個網站（班表、人資系統）：照真的樣子，顏色固定，不跟深淺色換 */
 .g-site{ position: absolute; inset: 8px; z-index: 2; display: flex; flex-direction: column; border-radius: 12px; overflow: clip; background: #f5f6f8; color: #1b2130; box-shadow: var(--lift); font-size: 11px; white-space: nowrap; } .g-site .g-pop{ right: 34px; bottom: 26px; background: #1b2130; color: #fff; }
@@ -56,6 +56,7 @@
 .g-who{ display: flex; align-items: center; gap: 10px; margin-top: 10px; } .g-who .g-in{ width: 130px; }
 .g-grid{ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 8px; } .g-grid > span{ color: var(--soft); font-size: 12px; text-align: center; }
 .g-cell{ min-height: 76px; display: grid; align-content: start; gap: 3px; padding: 3px; border-radius: 8px; background: var(--row); } .g-cell b{ padding-left: 2px; font-weight: 600; } .g-cell.no{ background: none; color: var(--soft); }
+.g-band{ margin-top: 4px; padding: 4px 0; border-radius: 9px; background: var(--field); } .g-band > span{ align-self: center; color: var(--ink); font-weight: 600; } .g-all{ display: grid; align-content: start; gap: 3px; padding: 0 3px; } .g-all .g-pick:not(.on){ border-color: transparent; } .g-low{ margin-top: 5px; } .g-low .g-cell{ min-height: 72px; }
 .g-pick{ display: grid; place-items: center; height: 23px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--paper); font-size: 11px; letter-spacing: -.03em; white-space: nowrap; } .g-pick.ks{ font-size: 10px; letter-spacing: -.06em; } .g-pick.on{ border-color: var(--k); background: var(--k); color: var(--k-ink); font-weight: 700; }
 .kd{ --k: #f3b340; --k-ink: #33240a; --k-line: #b9801a; } .kn{ --k: #1f5fc4; --k-ink: #fff; --k-line: #4a7fd6; } .ks{ --k: #0f7464; --k-ink: #fff; --k-line: #2f9282; }
 .g-nt{ display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 8px; } .g-nt > b{ padding: 6px 0; border-radius: 8px; background: var(--k); color: var(--k-ink); text-align: center; }
@@ -70,6 +71,6 @@
 @media (max-width: 370px){
   .g-say{ min-height: 100px; } .stage{ padding: 8px; font-size: 12px; } .g-card{ padding: 9px; } .g-site{ font-size: 10px; } .g-nav b{ font-size: 13px; } .g-tabs{ gap: 3px; padding-inline: 8px; } .g-tabs span{ padding-inline: 4px; } .g-view:not(.g-hrs) table{ font-size: 9px; } .g-site td, .g-site th{ padding-inline: 2px; }
   .g-day > div:first-child{ grid-template-columns: 30px 60px minmax(0, 1fr) 52px; gap: 0 4px; padding: 6px 7px; } .g-day b{ font-size: 11.500px; } .g-day small{ font-size: 11px; } .g-day .g-two{ padding-inline: 7px; } .g-seg span{ padding: 4px 6px; }
-  .g-cell{ padding: 3px 1px; } .g-pick.ks{ font-size: 9px; } .g-done b{ font-size: 12px; } .g-who .g-in{ width: 120px; }
+  .g-cell{ padding: 3px 1px; } .g-all{ padding: 0 1px; } .g-pick.ks{ font-size: 9px; } .g-done b{ font-size: 12px; } .g-who .g-in{ width: 120px; }
 }
-@media (max-height: 560px) and (min-width: 640px){ .guide{ width: min(780px, calc(100vw - 24px)); } .guide[open]{ grid-template: "t t" auto "s c" 1fr "s b" auto / minmax(0, 1.200fr) minmax(0, 1fr); gap: 10px 16px; } .g-top{ grid-area: t; } .stage{ grid-area: s; height: min(300px, calc(100dvh - 110px)); } .g-say{ grid-area: c; } .guide .shot-b{ grid-area: b; } }
+@media (max-height: 560px) and (min-width: 640px){ .g-low .g-cell{ min-height: 0; } .g-low{ margin-top: 3px; } :is(.g-low, .g-band) .g-pick{ height: 20px; } .guide{ width: min(780px, calc(100vw - 24px)); } .guide[open]{ grid-template: "t t" auto "s c" 1fr "s b" auto / minmax(0, 1.200fr) minmax(0, 1fr); gap: 10px 16px; } .g-top{ grid-area: t; } .stage{ grid-area: s; height: min(300px, calc(100dvh - 110px)); } .g-say{ grid-area: c; } .guide .shot-b{ grid-area: b; } }

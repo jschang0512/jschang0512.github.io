@@ -12,6 +12,7 @@
   const b64 = (blob)=> new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=> ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = no; r.readAsDataURL(blob); });
   const pack = async (f)=> ({ name: f.name, mime: f.type, data: await b64(f) });
   const canShare = (f)=> native || !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] }));
+  const canPaste = !native && !inApp && !!(navigator.clipboard && navigator.clipboard.readText);   // 「貼上」按鈕：App 和別的 App 內建的瀏覽器不讓網頁讀剪貼簿，就不顯示
   // 回傳 false：自己取消的
   async function share(f){
     if(native){ await call("share", await pack(f)); return true; }
@@ -48,5 +49,5 @@
   // 沒網路也能開（sw.js）。在自己電腦上開發時不裝，不然改了檔案看不到；要測試就先設 localStorage "pt-sw"
   let offline = false; try{ offline = "serviceWorker" in navigator && (location.protocol === "https:" || !!localStorage.getItem("pt-sw")); }catch(e){}
   if(offline) addEventListener("load", ()=> navigator.serviceWorker.register("sw.js").catch(()=>{}));
-  window.PtApp = { offline, native, ios, android, installed, inApp, canShare, share, save, sheet, back, play, guide };
+  window.PtApp = { offline, native, ios, android, installed, inApp, canPaste, canShare, share, save, sheet, back, play, guide };
 })();

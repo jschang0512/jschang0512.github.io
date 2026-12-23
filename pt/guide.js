@@ -91,9 +91,9 @@
   // 貼回來。who：打卡紀錄會順便把姓名、員編帶到上面
   const paste = (name, hint, ex, lines, got, who)=> async (t)=>{
     const val = h("span", "g-soft", "貼上打卡紀錄會自動填"), me = who ? h("div", "g-who1", "姓名、員編", val) : null;
-    const note = h("div", "g-soft", hint), box = h("div", "g-box is-empty", ex), glue = h("span", "g-pop", "貼上");
-    hide(glue); t.put(...(me ? [me] : []), h("div", "g-card", h("div", "g-h", h("b", "", name), h("span", "g-b line", "開啟網頁")), note, h("div", "g-wrap", box, glue))); await t.wait(500);
-    await t.tap(box, .3, .4); await t.show(glue); await t.tap(glue); glue.hidden = true;
+    const note = h("div", "g-soft", hint), box = h("div", "g-box is-empty", ex), glue = h("span", A.canPaste ? "g-b line g-glue" : "g-pop", "貼上");
+    if(!A.canPaste) hide(glue); t.put(...(me ? [me] : []), h("div", "g-card", h("div", "g-h", h("b", "", name), h("span", "g-b line", "開啟網頁")), note, h("div", "g-wrap", box, glue))); await t.wait(500);
+    if(!A.canPaste){ await t.tap(box, .3, .4); await t.show(glue); } await t.tap(glue); glue.hidden = true;
     box.classList.remove("is-empty"); box.replaceChildren(...lines.map((s)=> h("div", "", s))); note.textContent = got; note.className = "g-ok"; t.move(note, [{ opacity: 0, offset: 0 }], 300); await t.move(box, [{ opacity: .2, offset: 0 }], 300);
     if(who){ await t.leave(); val.textContent = who; val.className = "g-ok"; t.move(me, [{}, { transform: "scale(1.03)" }, {}], 420); await t.move(val, [{ opacity: 0, transform: "translateY(8px)", offset: 0 }], 320); await t.wait(500); }
   };
@@ -107,10 +107,13 @@
   const bottom = (get, num)=>{ if(num) get.append(num); return h("div", "g-bar", h("div", "", h("small", "", "最後總金額"), h("b", "", "12,345 元")), get); };
   const gone = async (t, note, num)=>{ t.move(num, [{ opacity: 0, transform: "scale(.4)", offset: 1 }], 260); await t.move(note, [{ opacity: 0, transform: "translateY(-6px)", offset: 1 }], 220); hide(note, num); };
   async function check(t){
-    const list = [day("1", "二", "1800-2200", ["17:45", "22:04"], "4"), day("9", "三", "1800-2200", ["18:12", "22:03"], "4")], fine = h("u", "", "沒問題"), note = h("div", "g-note", h("span", "", "18:12 才上班打卡，晚了 12 分鐘，請確認。"), fine), num = h("i", "g-num", "1"), bar = bottom(h("span", "g-b", "下載 Excel"), num);
-    list[1].el.append(note); const els = list.map((x)=> x.el); t.put(h("div", "g-list", els), bar); clear(...els, num); await t.wait(300);
+    const list = [day("1", "二", "1800-2200", null, "4"), day("9", "三", "1800-2200", null, "4")], num = h("i", "g-num", "2"), bar = bottom(h("span", "g-b", "下載 Excel"), num);
+    const notes = ["21:50 就下班打卡，早了 10 分鐘，請確認。", "18:12 才上班打卡，晚了 12 分鐘，請確認。"].map((s, i)=>{ const ok = h("u", "", "沒問題"), el = h("div", "g-note", h("span", "", s), ok); list[i].el.append(el); return { el, ok }; }), look = (e)=> t.move(e, [{}, { transform: "scale(1.03)" }, {}], 500);
+    const els = list.map((x)=> x.el); t.put(h("div", "g-list", els), bar); clear(...els, num); await t.wait(300);
     for(const e of els){ await t.show(e, 12); await t.wait(80); }
-    num.style.visibility = ""; t.move(num, [{ transform: "scale(.3)", offset: 0 }], 300); t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1300); await t.move(num, [{}, { transform: "scale(1.45)" }, {}], 520); await t.wait(900); await t.tap(fine); await gone(t, note, num);
+    num.style.visibility = ""; t.move(num, [{ transform: "scale(.3)", offset: 0 }], 300); await t.wait(900); await t.move(num, [{}, { transform: "scale(1.45)" }, {}], 520); await t.wait(700);
+    await t.tap(notes[0].ok); await t.move(notes[0].el, [{ opacity: 0, transform: "translateY(-6px)", offset: 1 }], 220); hide(notes[0].el); num.textContent = "1"; t.move(num, [{ transform: "translateY(6px)", opacity: .3, offset: 0 }], 300);
+    await look(notes[1].el); await t.wait(600); await t.tap(notes[1].ok); await gone(t, notes[1].el, num);
   }
   // 紅色：時數不是 0.5 的倍數，只提醒，要自己改。例子和「溫馨提醒」是使用者指定的
   async function red(t){
@@ -149,6 +152,13 @@
     for(const c of ["9d", "10n", "13s", "16n"]) await hit(c);
     await t.wait(600); await hit("10n");
   }
+  async function column(t){
+    const by = {}, had = ["9d", "13s", "16n"], sum = h("div", "g-ok", "白班 1、夜診 1、週六班 1"), all = {};
+    const top = h("div", "g-grid g-band", h("span", "", "整排"), [1, 2, 3, 4, 5, 6].map((w)=> h("div", "g-all", (w === 6 ? "s" : "dn").split("").map((k)=> all[w + k] = h("span", "g-pick k" + k, KIND[k])))));
+    const cells = Array.from({ length: 14 }, (_, i)=> h("div", i % 7 ? "g-cell" : "g-cell no", h("b", "", String(i + 7)), (i % 7 === 0 ? "" : i % 7 === 6 ? "s" : "dn").split("").map((k)=> by[i + 7 + k] = h("span", "g-pick k" + k, KIND[k]))));
+    had.forEach((c)=> on(by[c])); t.put(h("div", "g-card", sum, h("div", "g-grid", WEEK), top, h("div", "g-grid g-low", cells))); await t.wait(700);
+    await t.tap(all["3n"]); on(all["3n"]); sum.textContent = "白班 1、夜診 6、週六班 1"; for(const c of ["10n", "17n"]){ on(by[c]); t.move(by[c], [{ transform: "scale(.86)", offset: 0 }], 200); } await t.leave(); await t.wait(700);
+  }
   async function notes(t){
     const rows = ["n", "d", "s"].map((k)=>{ const v = h("span", "g-in", "全排"); return { v, el: h("div", "g-nt k" + k, h("b", "", KIND[k]), v) }; });
     t.put(h("div", "g-card", h("div", "g-h", h("b", "", "備註")), rows.map((r)=> r.el))); await t.wait(900); await t.tap(rows[0].v, .8); await t.type(rows[0].v, "排 4 個班就好", 150);
@@ -156,25 +166,26 @@
   // 存圖片的按鈕每種裝置不一樣（schedule.js 的 show）：說明和畫面都跟著換
   const home = A.ios && A.installed, touch = A.native || matchMedia("(pointer: coarse)").matches, SAVE = A.inApp ? null : home ? "儲存或分享" : A.native ? "存到相簿" : "下載圖片";
   async function picture(t){
-    const out = h("span", "g-b", "匯出圖片"), marks = { 0: "no", 9: "kd", 13: "ks", 16: "kn" }, pic = h("div", "g-pic", h("div", "g-h", h("b", "", "116 年 3 月"), h("b", "", "小張")), h("div", "g-grid", Array.from({ length: 32 }, (_, i)=> h("i", marks[i] || ""))), h("div", "g-memo", h("b", "kn", "夜診"), "排 4 個班就好"));   // 3 月 1 日是星期一，第一格空著；選的班跟上面幾步一樣
+    const out = h("span", "g-b", "匯出圖片"), marks = { 0: "no", 3: "kn", 9: "kd", 10: "kn", 13: "ks", 16: "kn", 17: "kn", 24: "kn", 31: "kn" }, pic = h("div", "g-pic", h("div", "g-h", h("b", "", "116 年 3 月"), h("b", "", "小張")), h("div", "g-grid", Array.from({ length: 32 }, (_, i)=> h("i", marks[i] || ""))), h("div", "g-memo", h("b", "kn", "夜診"), "排 4 個班就好"));   // 3 月 1 日是星期一，第一格空著；選的班跟上面幾步一樣
     const main = touch && SAVE ? h("span", "g-b", SAVE) : null, sheet = h("div", "g-sheet", pic, touch ? h("div", "g-acts", main, !home && !A.inApp ? h("span", "g-b line", "分享") : null, h("span", "g-b line", "關閉")) : null), got = h("div", "g-ok", A.native ? "已存到相簿。" : home ? "已存進照片。" : touch ? "已開始下載。" : "已下載 116 年 3 月的圖片。");
-    hide(sheet, got); sheet.append(got); t.put(h("div", "g-card", h("div", "g-h", h("b", "", "116 年 3 月"), out), h("div", "g-soft", "白班 1、夜診 1、週六班 1")), sheet); await t.wait(500);
+    hide(sheet, got); sheet.append(got); t.put(h("div", "g-card", h("div", "g-h", h("b", "", "116 年 3 月"), out), h("div", "g-soft", "白班 1、夜診 6、週六班 1")), sheet); await t.wait(500);
     await t.tap(out); await t.show(sheet, 40); await t.wait(700); if(main) await t.tap(main); else if(touch){ await t.point(pic, .5, .6); await t.wait(900); } if(!A.inApp) await t.show(got);
   }
 
   const DEMO = {
     salary: ["薪資申請單教學", [
       { title: "複製班表", text: "按「開啟網頁」，點「我的班」，從左上角的「日期」選到右下角，再複製。", play: copyRoster },
-      { title: "貼上班表", text: "回到這一頁，貼到「班表」這一格。", play: paste("班表", "從班表複製這個月的班，整段貼上", "12/01（二）　夜診/假日　發1　18:00–22:00", ROSTER, "讀到 12 月 3 個班") },
+      { title: "貼上班表", text: A.canPaste ? "回到這一頁，按格子裡的「貼上」。瀏覽器有問的話，選允許。" : "回到這一頁，貼到「班表」這一格。", play: paste("班表", "從班表複製這個月的班，整段貼上", "12/01（二）　夜診/假日　發1　18:00–22:00", ROSTER, "讀到 12 月 3 個班") },
       { title: "複製打卡紀錄", text: "在人資系統點「B9.考勤彙總表」，從左上角的「部門」選到最右下角，再複製。", play: copyPunch },
-      { title: "貼上打卡紀錄", text: "貼到這一格，姓名和員編會自動填好。", play: paste("人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", PUNCH, "讀到 12 月 3 天", "小張　12345") },
-      { title: "看黃色的地方", text: "黃色的請你確認，沒錯就按「沒問題」。下載按鈕右上角的數字，是還沒確認的件數。", play: check },
+      { title: "貼上打卡紀錄", text: A.canPaste ? "一樣按「貼上」，姓名和員編會自動填好。" : "貼到這一格，姓名和員編會自動填好。", play: paste("人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", PUNCH, "讀到 12 月 3 天", "小張　12345") },
+      { title: "看黃色的地方", text: "黃色的請你確認，沒錯就按「沒問題」，會帶你到下一件。下載按鈕上的數字，是還沒確認的件數。", play: check },
       { title: "要改就點那一天", text: "時段、休息和倍率都能改。改預排班表，實際上班時段會跟著改。", play: change },
       { title: "紅色是時數單位不對", text: "8 小時內以 0.5 小時為單位，請自己改成 1600。溫馨提醒：盡量上滿半小時。", play: red },
       { title: "下載 Excel", text: "下載後打開檔案，再確認一次姓名、時數和總金額。", play: excel }] ],
     schedule: ["預排班表教學", [
       { title: "選月份、填姓名", text: "按左右箭頭換月份，姓名會寫在圖片上。", play: month },
       { title: "點有空的班", text: "點一下選起來，再點一次取消。", play: pick },
+      { title: "一次選一整排", text: "按最上面「整排」的「夜診」，這個月同一個星期幾的夜診都會選起來，再按一次取消。", play: column },
       { title: "寫備註", text: "選的日子都可以排，就留「全排」；只是列出有空的時間，就寫下想怎麼排。", play: notes },
       { title: "匯出圖片", text: !touch ? "按「匯出圖片」，就會下載一張月曆圖片。" : A.inApp ? "按「匯出圖片」，再長按圖片儲存。" : "按「匯出圖片」，再按「" + SAVE + "」" + (home ? "，選「儲存影像」就會存進照片。" : "或「分享」。"), play: picture }] ]
   };
