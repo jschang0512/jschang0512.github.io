@@ -100,8 +100,8 @@
   // 裝成 App 的：Android 直接存進相簿；iPhone 從主畫面打開的，用分享選單存
   function show(m, src, f){
     const home = A.ios && A.installed && A.canShare(f);
-    const hint = h("p", { role: "status", text: A.inApp ? "這個 App 裡不能下載，請長按圖片儲存。不行的話，改用手機的瀏覽器打開這一頁再選一次。" : A.native ? "存好後，會在相簿的「藥師工具」裡。" : home ? "按「儲存或分享」，選「儲存影像」就會存進照片。" : "也可以長按圖片，直接存進相簿。" });
-    const down = async ()=>{ try{ if(!await A.save(f)) return; hint.textContent = A.native ? "已存到相簿的「藥師工具」。" : "已開始下載。找不到的話，長按圖片儲存。"; }catch(e){ hint.textContent = "沒有存成功，改按「分享」試試。"; } };
+    const hint = h("p", { role: "status", text: A.inApp ? "這個 App 裡不能下載，請長按圖片儲存。不行的話，改用手機的瀏覽器打開這一頁再選一次。" : A.native ? "按「存到相簿」，圖片會存進手機的相簿。" : home ? "按「儲存或分享」，選「儲存影像」就會存進照片。" : "也可以長按圖片，直接存進相簿。" });
+    const down = async ()=>{ try{ const got = await A.save(f); if(!got) return; hint.textContent = A.native ? "已存到相簿的「" + got.folder + "」。" : "已開始下載。找不到的話，長按圖片儲存。"; }catch(e){ hint.textContent = "沒有存成功，改按「分享」試試。"; } };
     const share = async ()=>{ try{ await A.share(f); }catch(e){ hint.textContent = "這裡不能分享，請" + (A.inApp ? "" : "按「下載圖片」或") + "長按圖片儲存。"; } };
     const dlg = A.sheet(m + "的圖片", h("img", { src, alt: m + " " + S.name + "選的班" }), hint,
       h("div", { class: "shot-b" }, A.inApp || home ? null : btn(A.native ? "存到相簿" : "下載圖片", down, "btn"), A.canShare(f) ? btn(home ? "儲存或分享" : "分享", share, home ? "btn" : "btn line") : null, btn("關閉", ()=> dlg.leave(), "btn line")));

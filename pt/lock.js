@@ -5,7 +5,7 @@
    登入頁叫 login()，其他頁叫 unlock()：沒登入就回登入頁，登入後再回到原本那一頁。 */
 (function(root, make){ const api = make(); if(typeof module === "object" && module.exports) module.exports = api; else root.SalaryLock = api; })(this, function(){
   "use strict";
-  const DB = "https://ofevarwtqzvzrvhbanmf.supabase.co/rest/v1/rpc/salary_unlock", DB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX", KEEP = "salary-key", PAGES = ["home", "salary", "positions", "schedule"];
+  const DB = "https://ofevarwtqzvzrvhbanmf.supabase.co/rest/v1/rpc/salary_unlock", DB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX", KEEP = "salary-key", WORK = "pt-work", PAGES = ["home", "salary", "positions", "schedule"];
   const b64 = (u8)=>{ let s = ""; for(let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
   const un64 = (s)=> Uint8Array.from(atob(s), (c)=> c.charCodeAt(0));
   const aes = (key, use)=> crypto.subtle.importKey("raw", un64(key), "AES-GCM", false, [use]), aad = (id)=> new TextEncoder().encode("salary-vault-2 " + id);
@@ -29,13 +29,15 @@
   const store = (name, fn)=>{ try{ return fn(window[name]); }catch(e){ return null; } };
   const both = (fn)=> ["sessionStorage", "localStorage"].map((n)=> store(n, fn));
   const forget = ()=> both((s)=> s.removeItem(KEEP));
-  function lock(){ forget(); location.replace("./"); }
+  const kept = ()=> !!store("localStorage", (s)=> s.getItem(KEEP));   // 有沒有勾「記住這台裝置」
+  function lock(){ forget(); store("localStorage", (s)=> s.removeItem(WORK)); location.replace("./"); }   // 薪資單做到一半的也清掉
+  const has = ()=> both((s)=> s.getItem(KEEP)).some(Boolean);
   async function saved(vault){
     for(const v of both((s)=> s.getItem(KEEP))){
       const [id, key] = String(v || "").split(" ");
       if(key && id === vault.id) try{ return await open(vault, key); }catch(e){}
     }
-    forget(); return null;
+    return null;
   }
   function el(tag, props, ...kids){ const e = document.createElement(tag); for(const k in props){ if(k === "text") e.textContent = props[k]; else if(k.startsWith("on")) e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]); } e.append(...kids); return e; }
   const heading = ()=> el("h1", null, el("img", { class: "logo", src: document.querySelector("link[rel=icon]").href.replace("icon.svg", matchMedia("(prefers-reduced-motion: reduce)").matches ? "icon.svg" : "logo.svg"), width: "72", height: "72", alt: "" }), el("span", { text: "北醫兼職藥師" }), " ", el("span", { text: "輔助工具" }));   // 固定，不跟著頁面換（使用者指定）
@@ -62,26 +64,28 @@
       pw.focus();
     });
   }
-  const stop = (gate, text)=> new Promise(()=> gate.replaceChildren(heading(), el("p", { role: "alert", text }), el("button", { type: "button", class: "btn", text: "再試一次", onclick: ()=> location.reload() })));
-  // 讀不到就停在說明，不會往下走
-  async function getVault(gate){
-    try{ const r = await fetch("vault.json", { cache: "no-cache" }); if(r.status === 404) return stop(gate, "內容還沒放上來。"); if(!r.ok) throw 0; return await r.json(); }
+  const stop = (gate, text)=> new Promise(()=>{ const app = document.getElementById("app"); if(app) app.hidden = true; gate.replaceChildren(heading(), el("p", { role: "alert", text }), el("button", { type: "button", class: "btn", text: "再試一次", onclick: ()=> location.reload() })); });
+  // 讀不到就停在說明，不會往下走。cache："default" 用瀏覽器剛存好的（最多 10 分鐘前），"no-cache" 一定問過網站
+  async function getVault(gate, cache){
+    try{ const r = await fetch("vault.json", { cache }); if(r.status === 404) return stop(gate, "內容還沒放上來。"); if(!r.ok) throw 0; return await r.json(); }
     catch(e){ return stop(gate, "內容讀不到，檢查網路後再試一次。"); }
   }
   // 登入頁：登入過就直接進去。?to= 只認自己的頁面
   async function login(){
-    const gate = document.getElementById("gate"), vault = await getVault(gate), to = new URLSearchParams(location.search).get("to");
-    if(!await saved(vault)) await ask(gate, vault);
+    const gate = document.getElementById("gate"), vault = await getVault(gate, "no-cache"), to = new URLSearchParams(location.search).get("to");
+    if(!await saved(vault)){ forget(); await ask(gate, vault); }
     location.replace((PAGES.includes(to) ? to : "home") + ".html" + location.hash);
   }
-  // 其他頁：登入過才會繼續，給 { 檔名: Uint8Array }
-  async function unlock(){
-    const page = location.pathname.split("/").pop().replace(/\.html$/, ""), out = ()=>{ location.replace("./" + (page === "home" || !PAGES.includes(page) ? "" : "?to=" + page) + location.hash); return new Promise(()=>{}); };
+  // 其他頁：登入過才會繼續，給 { 檔名: Uint8Array }。light：首頁用的，不等內容，有登入過就先開，換過金鑰才請人重新登入
+  async function unlock(light){
+    const page = location.pathname.split("/").pop().replace(/\.html$/, ""), out = ()=>{ forget(); location.replace("./" + (page === "home" || !PAGES.includes(page) ? "" : "?to=" + page) + location.hash); return new Promise(()=>{}); };
     document.getElementById("lock").addEventListener("click", lock);
-    addEventListener("pageshow", (e)=>{ if(e.persisted && !both((s)=> s.getItem(KEEP)).some(Boolean)) location.reload(); });   // 登出後按上一頁，不要再看到內容
-    if(!both((s)=> s.getItem(KEEP)).some(Boolean)) return out();
-    const gate = document.getElementById("gate"), files = await saved(await getVault(gate)); if(!files) return out();
-    gate.remove(); document.getElementById("app").hidden = false; return files;
+    addEventListener("pageshow", (e)=>{ if(e.persisted && !has()) location.reload(); });   // 登出後按上一頁，不要再看到內容
+    if(!has()) return out();
+    const gate = document.getElementById("gate"); document.getElementById("app").hidden = false;
+    if(light){ gate.remove(); fetch("vault.json", { cache: "no-cache" }).then((r)=> r.ok ? r.json() : null).then((v)=>{ if(v && !both((s)=> s.getItem(KEEP)).some((k)=> String(k || "").split(" ")[0] === v.id)) out(); }).catch(()=>{}); return {}; }
+    const files = await saved(await getVault(gate, "default")) || await saved(await getVault(gate, "no-cache")); if(!files) return out();
+    gate.remove(); return files;
   }
-  return { seal, open, login, unlock, b64, un64 };
+  return { seal, open, login, unlock, kept, b64, un64 };
 });

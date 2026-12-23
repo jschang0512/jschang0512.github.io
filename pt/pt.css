@@ -40,9 +40,9 @@ button{ cursor: pointer; }
 /* 標題在正中間，左邊去另一頁，右邊換深淺色和登出 */
 .top{ display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 80px; }
 .top h1{ font-size: var(--f6); font-weight: 700; line-height: 1.3; white-space: nowrap; }
-.top-r{ display: flex; justify-content: flex-end; gap: 6px; }
-.top nav a, .top-r button{ display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--pill); background: var(--paper); color: var(--ink); font-size: var(--f2); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.top nav a:hover, .top-r button:hover{ background: var(--field); }
+.top-l, .top-r{ display: flex; gap: 6px; } .top-r{ justify-content: flex-end; }
+.top nav a, .top-l button, .top-r button{ display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--pill); background: var(--paper); color: var(--ink); font-size: var(--f2); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.top nav a:hover, .top-l button:hover, .top-r button:hover{ background: var(--field); }
 .top-r .icon{ width: 40px; padding: 0; }
 .icon svg{ width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 :root[data-theme="dark"] .moon, :root:not([data-theme="dark"]) .sun{ display: none; }
@@ -108,12 +108,14 @@ button{ cursor: pointer; }
 .src-h{ display: flex; align-items: center; gap: 10px; min-height: 36px; }
 .src-h .link{ margin: -4px -8px -4px auto; }
 .me{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.me [hidden]{ display: none; }
+.me-who{ grid-column: 1 / -1; display: flex; align-items: center; gap: 0 12px; min-height: 44px; padding: 0 14px; border-radius: var(--r2); background: var(--row); font-size: var(--f2); } .me-who[hidden]{ display: none; } .me-who b{ font-weight: 400; color: var(--soft); white-space: nowrap; } .me-who span{ flex: 1; min-width: 0; color: var(--soft); overflow-wrap: anywhere; } .me-who .is-set{ color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; } .me-who .link{ margin-right: -8px; }
 .me .fixed{ grid-column: 1 / -1; font-size: var(--f2); color: var(--soft); font-variant-numeric: tabular-nums; }
 .me .fixed span{ display: block; }
 
 /* 右邊的卡片 */
 .out{ position: relative; background: var(--paper); border-radius: var(--r3); overflow: clip; }
-.out:has(.days){ padding-bottom: 14px; }
+.out:has(.days){ padding-bottom: 14px; } .out:empty{ visibility: hidden; }   /* 內容還在解開 */
 .empty{ padding: 72px 24px; color: var(--soft); text-align: center; }
 .head{ padding: 18px 22px 12px; display: grid; gap: 8px; }
 .head-t{ display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
@@ -211,7 +213,7 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
 @media (max-width: 560px){
   :root{ --f6: 26px; }
   .wrap{ padding: 0 12px 28px; }
-  .top{ min-height: 62px; } .top h1{ font-size: var(--f5); } .top nav a, .top-r button{ padding: 0 12px; } .top-r{ gap: 4px; }
+  .top{ min-height: 62px; } .top h1{ font-size: var(--f5); } .top nav a, .top-l button, .top-r button{ padding: 0 12px; } .top-l, .top-r{ gap: 4px; }
   .head{ padding: 16px 16px 10px; }
   .cap, .day-b{ grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.200fr) minmax(0, .800fr); gap: 0 8px; }
   .cap{ padding-inline: 18px; } .days{ padding-inline: 8px; } .day-b, .day-e{ padding-inline: 10px; } .day-n{ padding-inline: 8px; }
@@ -236,7 +238,7 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
 }
 @media (max-width: 370px){
   :root{ --f5: 18px; }
-  .top{ gap: 0 4px; } .top nav a, .top-r button{ padding: 0 9px; } .top-r .icon{ width: 36px; padding: 0; }
+  .top{ gap: 0 4px; } .top nav a, .top-l button, .top-r button{ padding: 0 9px; } .top-r .icon{ width: 36px; padding: 0; }
   .cap, .day-b{ grid-template-columns: 40px 72px minmax(0, 1fr) 48px; gap: 0 5px; }
   .rg{ font-size: var(--f2); } .cal .rg{ font-size: 11px; } .cal .pos{ font-size: var(--f2); } .cal .day-b{ grid-template: "d" auto "m" auto "p" auto "a" 1fr "h" auto / minmax(0, 1fr); padding-inline: 4px 2px; } .cal .mk{ justify-self: start; }
   .rates{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -255,13 +257,10 @@ body.has-bar:has(.done){ padding-bottom: 200px; }
 .shot h2{ margin: 6px 4px 0; font-size: var(--f4); font-weight: 700; }
 .steps{ margin: 14px 4px 0; padding-left: 1.4em; display: grid; gap: 8px; } .steps li::marker{ color: var(--soft); font-variant-numeric: tabular-nums; }
 
-/* 動畫：短，只動位置、大小和透明度。手機設定「減少動態效果」就全部不動 */
+/* 動畫：短，只動位置、大小和透明度，而且只在按了東西之後才動。打開頁面、換頁不跑動畫（使用者覺得會變慢）。手機設定「減少動態效果」就全部不動 */
 @media (prefers-reduced-motion: no-preference){
-  :is(.btn, .link, .seg button, .top nav a, .top-r button, .home a, .names button, .pick, .step, .day-b){ transition: background-color 140ms, color 140ms, border-color 140ms, transform 180ms var(--out); }
-  :is(.btn, .seg button, .top nav a, .top-r button, .names button, .step):active{ transform: scale(.95); } .home a:active{ transform: scale(.985); }
-  .top > *, .lead, .cols, .wish, .home li, .get, .gate form{ animation: rise 380ms var(--out) backwards; }
-  .lead{ animation-delay: 30ms; } .cols, .wish{ animation-delay: 60ms; }
-  .home li:nth-child(1){ animation-delay: 70ms; } .home li:nth-child(2){ animation-delay: 130ms; } .home li:nth-child(3){ animation-delay: 190ms; } .get{ animation-delay: 260ms; }
+  :is(.btn, .link, .seg button, .top nav a, .top-l button, .top-r button, .home a, .names button, .pick, .step, .day-b){ transition: background-color 140ms, color 140ms, border-color 140ms, transform 180ms var(--out); }
+  :is(.btn, .seg button, .top nav a, .top-l button, .top-r button, .names button, .step):active{ transform: scale(.95); } .home a:active{ transform: scale(.985); }
   .turn svg{ animation: turn 420ms var(--out); }
   .tap{ animation: tap 260ms var(--out); } .bump{ display: inline-block; animation: bump 320ms var(--out); }
   .swap{ animation: rise 240ms var(--out); } .from-r{ --x: 28px; animation: slide 260ms var(--out); } .from-l{ --x: -28px; animation: slide 260ms var(--out); }

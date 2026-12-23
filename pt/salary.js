@@ -27,19 +27,30 @@
   const info = ()=> Object.fromEntries(ME.map(([k])=> [k, S.me[k].trim()]));
   function keepMe(){ try{ localStorage.setItem(KEY, JSON.stringify(S.me)); return true; }catch(e){ return false; } }
 
-  /* ---------- 左邊：基本資料和兩段貼上。填好、貼好都不收起來，隨時能改（使用者指定） ---------- */
+  /* ---------- 左邊：基本資料和兩段貼上。工作內容和貼上的都不收起來，隨時能改（使用者指定） ---------- */
+  // 姓名、員編先收成一行，貼上打卡紀錄就自動帶入；要下載時還缺的話才打開來填（使用者指定）。打開過就不再收起來
+  const WHO = {};
+  function openWho(){ WHO.row.hidden = true; for(const el of WHO.fields) el.hidden = false; }
+  function showWho(){ const t = [S.me.name, S.me.no].map((x)=> x.trim()).filter(Boolean).join("　"); WHO.val.textContent = t || "貼上打卡紀錄會自動填"; WHO.val.classList.toggle("is-set", !!t); WHO.edit.textContent = t ? "修改" : "自己填"; }
+  function fillWho(text){
+    const w = C.whoIn(text), id = w ? w.no + " " + w.name : ""; if(!id || id === S.who){ if(!text.trim()) S.who = ""; return; }   // 同一段只帶入一次，之後手動改的不會被蓋掉
+    S.who = id; if(S.me.name.trim() === w.name && S.me.no.trim() === w.no) return;
+    const old = S.me.name.trim() || S.me.no.trim(); Object.assign(S.me, w); keepMe(); for(const k of ["name", "no"]){ WHO.inps[k].value = S.me[k]; WHO.inps[k].removeAttribute("aria-invalid"); }
+    showWho(); A.play(WHO.val, "swap"); if(old) say("姓名、員編已換成打卡紀錄上的。");
+  }
   const link = (text, onclick)=> h("button", { type: "button", class: "link", text, onclick });
-  function askMe(miss){ for(const [k] of miss) $("me-" + k).setAttribute("aria-invalid", "true"); $("me-" + miss[0][0]).focus(); say("還沒填" + miss.map(([, t])=> t).join("、") + "。", true); }
+  function askMe(miss){ if(miss.some(([k])=> k !== "job")) openWho(); for(const [k] of miss) $("me-" + k).setAttribute("aria-invalid", "true"); $("me-" + miss[0][0]).focus(); say("還沒填" + miss.map(([, t])=> t).join("、") + "。", true); }
   function meBox(){
     const f = S.form && S.form.info, inps = {};
     let warned = false;
     const fields = ME.map(([k, label])=>{
-      const inp = inps[k] = h("input", { id: "me-" + k, type: "text", value: S.me[k], autocomplete: "off", "aria-required": "true", oninput: ()=>{ S.me[k] = inp.value; inp.removeAttribute("aria-invalid"); if(!keepMe() && !warned){ warned = true; say("這個瀏覽器不讓網頁記東西，下次要再填一次。"); } } });
-      return h("div", { class: k === "job" ? "f wide" : "f" }, h("label", { for: "me-" + k, text: label + "（必填）" }), inp);
+      const inp = inps[k] = h("input", { id: "me-" + k, type: "text", value: S.me[k], autocomplete: "off", "aria-required": "true", oninput: ()=>{ S.me[k] = inp.value; inp.removeAttribute("aria-invalid"); showWho(); if(!keepMe() && !warned){ warned = true; say("這個瀏覽器不讓網頁記東西，下次要再填一次。"); } } });
+      return h("div", { class: k === "job" ? "f wide" : "f", hidden: k !== "job" }, h("label", { for: "me-" + k, text: label + "（必填）" }), inp);
     });
+    WHO.inps = inps; WHO.fields = fields.slice(0, 2); WHO.val = h("span"); WHO.edit = link("", ()=>{ openWho(); inps.name.focus(); }); WHO.row = h("div", { class: "me-who" }, h("b", { text: "姓名、員編" }), WHO.val, WHO.edit); showWho();
     return h("div", { class: "src" },
-      h("div", { class: "src-h" }, h("h2", { text: "基本資料" }), link("清掉", ()=>{ try{ localStorage.removeItem(KEY); }catch(e){} S.me = fresh(); for(const k in inps){ inps[k].value = S.me[k]; inps[k].removeAttribute("aria-invalid"); } say("已經從這個瀏覽器清掉。"); inps.name.focus(); })),
-      h("div", { class: "me" }, fields,
+      h("div", { class: "src-h" }, h("h2", { text: "基本資料" }), link("清掉", ()=>{ try{ localStorage.removeItem(KEY); }catch(e){} S.me = fresh(); for(const k in inps){ inps[k].value = S.me[k]; inps[k].removeAttribute("aria-invalid"); } S.who = ""; showWho(); say("已經從這個瀏覽器清掉。"); if(WHO.row.hidden) inps.name.focus(); })),
+      h("div", { class: "me" }, WHO.row, fields,
         f ? h("p", { class: "fixed" }, h("span", { text: f.unit + "（" + f.code + "），" + f.title }), h("span", { text: "時薪 " + fmt(f.wage) + "，獎勵金 " + fmt(f.bonus1) + " + " + fmt(f.bonus2) })) : null));
   }
 
@@ -48,14 +59,39 @@
     hr: { title: "人資系統打卡紀錄", hint: "在人資系統的考勤彙總表全選複製，整段貼上", ex: "115/12/01(二)　…　1745,2204" }
   };
   const count = (kind)=>{ const list = S[kind], by = {}; for(const x of list) by[x.iso.slice(0, 7)] = (by[x.iso.slice(0, 7)] || 0) + (kind === "hr" ? 1 : x.ranges.length ? 1 : 0); return Object.keys(by).sort().map((ym)=> monthName(ym) + " " + by[ym] + (kind === "hr" ? " 天" : " 個班")).join("、"); };
-  const parse = (kind, text)=> kind === "hr" ? C.parseHR(text) : C.parseRoster(text, S.hr.length ? +S.hr[0].iso.slice(0, 4) : new Date().getFullYear());
+  const parse = (kind, text)=> kind === "hr" ? C.parseHR(text) : C.parseRoster(text, S.hr.length ? +S.hr[0].iso.slice(0, 4) : S.year || new Date().getFullYear());
   const shiftsOf = ()=> new Map(S.roster.map((x)=> [x.iso, C.rangeText(x.ranges)]));
   const BOX = {}, wait = {};
-  // 照格子裡現在的文字重算；whole：整段換掉的（貼上、清掉），不是打字改一點
-  function read(kind, whole){
-    clearTimeout(wait[kind]); wait[kind] = 0;
+  /* 做到一半的留在自己的裝置：手機切去別的 App 再回來，頁面常常整個重開。
+     只有勾了「記住這台裝置」才留（共用的電腦不留）；登出、清掉、或過了下個月就沒了。year：班表常常沒寫年份，隔年打開才不會算錯。 */
+  const WORK = "pt-work", thisMonth = ()=> today().slice(0, 7), before = (ym)=>{ const [y, m] = ym.split("-").map(Number); return m === 1 ? (y - 1) + "-12" : y + "-" + String(m - 1).padStart(2, "0"); };
+  let ready = false;
+  function keepWork(){
+    if(!ready || !window.SalaryLock.kept()) return;
+    const roster = BOX.roster.box.value, hr = BOX.hr.box.value;
+    try{ if(roster.trim() || hr.trim()) localStorage.setItem(WORK, JSON.stringify({ roster, hr, edits: S.edits, ym: S.ym, view: S.view, year: S.roster.length ? +S.roster[0].iso.slice(0, 4) : 0 })); else localStorage.removeItem(WORK); }catch(e){}
+  }
+  function openWork(){
+    let w = null; try{ w = JSON.parse(localStorage.getItem(WORK) || "null"); }catch(e){}
+    const drop = ()=>{ try{ localStorage.removeItem(WORK); }catch(e){} };
+    if(!w || typeof w.roster !== "string" || typeof w.hr !== "string" || !window.SalaryLock.kept()) return drop();
+    S.year = +w.year || 0; S.hr = parse("hr", w.hr); S.roster = parse("roster", w.roster);
+    const list = C.months(S.roster, S.hr); if(!list.length || list[list.length - 1] < before(thisMonth())){ S.hr = []; S.roster = []; S.year = 0; return drop(); }
+    const who = C.whoIn(w.hr); S.who = who ? who.no + " " + who.name : "";   // 帶入過的姓名、員編，之後自己改的不要再蓋掉
+    S.edits = w.edits && typeof w.edits === "object" ? w.edits : {}; S.ym = list.includes(w.ym) ? w.ym : list[list.length - 1]; S.view = w.view === "cal" ? "cal" : "list";
+    for(const k of ["hr", "roster"]){ BOX[k].box.value = w[k]; BOX[k].old = !!w[k].trim(); read(k, false, true); }
+  }
+  // 貼了新的月份：上次留下來的另一段如果是別的月份，就不要混在一起
+  function dropOld(kind){
+    const other = kind === "hr" ? "roster" : "hr", b = BOX[other], ms = (k)=> C.months(S[k], []);
+    if(!b.old || !S[kind].length || !S[other].length || ms(kind).some((ym)=> ms(other).includes(ym))) return;
+    S.edits = {}; b.box.value = ""; b.old = false; read(other, true); say("上次的" + PASTE[other].title + "不是這個月的，已經清掉。");
+  }
+  // 照格子裡現在的文字重算；whole：整段換掉的（貼上、清掉），不是打字改一點；back：剛從裝置讀回來的
+  function read(kind, whole, back){
+    clearTimeout(wait[kind]); wait[kind] = 0; if(!back) BOX[kind].old = false; if(whole && kind === "roster") S.year = 0;
     const { box, note, wipe } = BOX[kind], text = box.value, was = shiftsOf();
-    S[kind] = parse(kind, text); S.sure = false; S.done = "";
+    S[kind] = parse(kind, text); S.sure = false; S.done = ""; if(kind === "hr") fillWho(text);
     if(kind === "roster"){
       // 班變了的那幾天，之前手動改的不算數；其他天的留著
       const now = shiftsOf(), gone = Object.keys(S.edits).filter((iso)=> !text.trim() || was.get(iso) !== now.get(iso));
@@ -66,7 +102,7 @@
     if(!list.includes(S.ym) || (whole && got && kind === "roster")) S.ym = got ? S[kind][0].iso.slice(0, 7) : list[list.length - 1] || "";
     note.textContent = got ? "讀到 " + count(kind) : text.trim() ? "讀不到日期，請確認貼的是" + PASTE[kind].title + "。" : PASTE[kind].hint;
     note.classList.toggle("is-ok", got); note.classList.toggle("is-bad", !got && !!text.trim()); wipe.hidden = !text; BOX[kind].len = text.length;
-    drawMonth();
+    drawMonth(); if(whole) dropOld(kind);
   }
   function put(kind, text){ const { box } = BOX[kind]; box.value = text; box.scrollTop = box.scrollLeft = 0; read(kind, true); }
   const settle = ()=>{ for(const k in wait) if(wait[k]) read(k, false); };   // 剛打完還沒重算的先算
@@ -87,7 +123,7 @@
         clearTimeout(wait[kind]); wait[kind] = setTimeout(()=> read(kind, false), 400);
       } });
     const note = h("p", { class: "hint", id: "note-" + kind, "aria-live": "polite", text: p.hint }), wipe = link("清掉", ()=>{ put(kind, ""); box.focus(); });
-    wipe.hidden = true; BOX[kind] = { box, note, wipe, len: 0 };
+    wipe.hidden = true; BOX[kind] = { box, note, wipe, len: 0, old: false };
     return h("div", { class: "src" }, h("div", { class: "src-h" }, h("h2", { id: "title-" + kind, text: p.title }), url ? h("a", { class: "btn line mini", href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": "開啟網頁：" + p.title, text: "開啟網頁" }) : null, wipe), note, box);
   }
   function drawInputs(){
@@ -199,7 +235,7 @@
   function setView(v){ const keep = S.open; S.view = v; drawMonth(); if(keep) toggle(keep); headBox.querySelector('.view [aria-pressed="true"]').focus(); }
   function calc(){ S.book = C.build({ ym: S.ym, roster: S.roster, hr: S.hr, today: today(), edits: S.edits }); }
   // 只換每一列的內容，不重建：正在打字的格子和正要按的按鈕都不會被換掉
-  function refresh(){ calc(); for(const x of S.book.days) paint(S.lis.get(x.iso), x); if(S.open) S.marks.forEach((m)=> m()); drawUnder(); drawHead(); drawBar(); }
+  function refresh(){ calc(); for(const x of S.book.days) paint(S.lis.get(x.iso), x); if(S.open) S.marks.forEach((m)=> m()); drawUnder(); drawHead(); drawBar(); keepWork(); }
   const headBox = h("div", { class: "head" });
   function drawHead(){
     const b = S.book, list = C.months(S.roster, S.hr), top = [...b.notes];
@@ -213,7 +249,7 @@
   }
   let seen = "";   // 換月份、換看法才跑動畫，打字重算不跑
   function drawMonth(){
-    S.open = ""; S.lis.clear();
+    S.open = ""; S.lis.clear(); keepWork();
     if(!S.ym){ S.book = null; $("out").replaceChildren(h("p", { class: "empty", text: "貼上班表以後，這裡會列出每一天要填的時段和時數。" })); drawBar(); return; }
     calc();
     const cal = S.view === "cal", ul = h("ol", { class: "days " + S.view });
@@ -270,6 +306,7 @@
     if(files["extra.json"]) S.extra = JSON.parse(new TextDecoder().decode(files["extra.json"]));   // 總金額後面的小字（不算進金額）、班表和人資系統的網址
     S.me = fresh();
     try{ const k = JSON.parse(localStorage.getItem(KEY) || "null"); if(k) for(const [f] of ME) if(typeof k[f] === "string") S.me[f] = k[f]; }catch(e){}
-    drawInputs(); drawMonth();
+    drawInputs(); try{ openWork(); }catch(e){ S.hr = []; S.roster = []; S.edits = {}; S.ym = ""; for(const k in BOX) BOX[k].box.value = ""; try{ localStorage.removeItem(WORK); }catch(x){} }
+    ready = true; drawMonth();
   });
 })();

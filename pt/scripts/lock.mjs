@@ -11,4 +11,7 @@ const k = JSON.parse(readFileSync(at('private/key.json'), 'utf8')), files = Obje
 if (!k.id || L.un64(k.key).length !== 32) quit('private/key.json 的金鑰不對。');
 const vault = await L.seal(files, k.id, k.key), back = await L.open(vault, k.key);
 for (const f of FILES) if (Buffer.compare(Buffer.from(files[f]), Buffer.from(back[f]))) quit('加密後解不回原本的 ' + f + '，沒有寫檔。');
-writeFileSync(at('vault.json'), JSON.stringify(vault) + '\n'); console.log('好了，pt/vault.json 已更新，密碼不變。');
+// 首頁「時刻表」下面的版本跟著換。先確認找得到，才寫檔
+const month = JSON.parse(new TextDecoder().decode(files['positions.json'])).month, home = readFileSync(at('home.html'), 'utf8'), VER = /(<small id="ver">)[^<]*(<\/small>)/;
+if (!month || !VER.test(home)) quit('時刻表沒有寫月份，或首頁找不到放版本的地方，沒有寫檔。');
+const ver = month.replace(/\s/g, '') + '版'; writeFileSync(at('vault.json'), JSON.stringify(vault) + '\n'); writeFileSync(at('home.html'), home.replace(VER, '$1' + ver + '$2')); console.log('好了，pt/vault.json 已更新（時刻表 ' + ver + '），密碼不變。');

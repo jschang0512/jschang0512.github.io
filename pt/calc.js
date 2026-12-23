@@ -94,6 +94,15 @@
     return [...days.values()].sort((a, b)=> a.iso < b.iso ? -1 : 1);
   }
   // 貼上來的是哪一種
+  // 考勤彙總表每一列的日期前面是「部門、員工編號、姓名」。只有一個人才算數，好幾個人的表不猜。給 { no, name } 或 null
+  function whoIn(text){
+    const s = clean(text), found = new Map(); let from = 0;
+    for(const m of s.matchAll(/(?<!\d)\d{2,4}\/\d{1,2}\/\d{1,2}\s*\(\s*[日一二三四五六]\s*\)/g)){
+      const w = /(?:^|\s)([A-Za-z]{0,2}\d{4,10})\s+([^\s\d][^\d\t\n]{0,39}?)\s*$/.exec(s.slice(from, m.index)); from = m.index + m[0].length;
+      if(w) found.set(w[1] + " " + w[2], { no: w[1], name: w[2] });
+    }
+    return found.size === 1 ? [...found.values()][0] : null;
+  }
   const guessType = (text)=> parseHR(text).length ? "hr" : parseRoster(text).length ? "roster" : "";
 
   /* ---------- 休息和時數 ---------- */
@@ -247,5 +256,5 @@
     };
   }
 
-  return { WEEK, clean, hm, clock, rangeText, parseRanges, parsePunches, parseRoster, parseHR, guessType, breakOf, split, match, guessPlan, holiday, months, build, pay, cells, daysIn, round2 };
+  return { WEEK, clean, hm, clock, rangeText, parseRanges, parsePunches, parseRoster, parseHR, whoIn, guessType, breakOf, split, match, guessPlan, holiday, months, build, pay, cells, daysIn, round2 };
 });

@@ -1,0 +1,66 @@
+/* guide.css — 「教學」的視窗，按了才載入。裡面是照真的畫面畫的小樣（字小一號），顏色用 pt.css 的變數，深淺色跟著換。 */
+.guide{ width: min(480px, calc(100vw - 24px)); }
+.guide[open]{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.g-top{ display: flex; align-items: center; gap: 12px; }
+.g-bars{ flex: 1; display: flex; gap: 4px; } .g-bars i{ flex: 1; height: 4px; border-radius: 2px; background: var(--rule); } .g-bars .on{ background: var(--go); }
+.g-x{ width: 40px; height: 40px; margin: -4px -4px -4px 0; padding: 0; border: 0; border-radius: var(--pill); background: none; } .g-x:hover{ background: var(--field); }
+.g-x svg{ display: block; width: 20px; height: 20px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.g-say{ min-height: 76px; padding: 0 4px; } .shot .g-say h2, .shot .g-say p{ margin: 0; } .shot .g-say p{ margin-top: 2px; font-size: var(--f3); }
+.guide .shot-b .btn{ flex: 1 1 0; } .guide .shot-b [hidden]{ display: none; }
+
+.stage{ position: relative; height: 300px; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; overflow: clip; border-radius: var(--r2); background: var(--bg); font-size: var(--f1); line-height: 1.45; user-select: none; -webkit-user-select: none; }
+.stage [hidden]{ display: none; }
+.g-card{ padding: 12px; border-radius: 16px; background: var(--paper); }
+.g-h{ display: flex; align-items: center; gap: 8px; min-height: 28px; } .g-h b{ font-size: 15px; }
+.g-b{ display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 12px; border-radius: var(--pill); background: var(--go); color: var(--go-ink); font-weight: 700; white-space: nowrap; }
+.g-b.line{ background: var(--field); color: var(--ink); font-weight: 600; }
+.g-soft{ color: var(--soft); } .g-ok{ color: var(--ink); font-weight: 600; }
+.g-two{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; } .g-two .wide{ grid-column: 1 / -1; }
+.g-lb{ display: block; margin-bottom: 3px; color: var(--soft); }
+.g-in{ display: block; height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--row); font-size: var(--f2); line-height: 32px; white-space: nowrap; overflow: clip; }
+.is-typing{ border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); } .is-typing::after{ content: ""; display: inline-block; width: 1.500px; height: 16px; margin-left: 1px; background: var(--focus); vertical-align: -3px; }
+
+/* 複製、貼上 */
+.g-wrap{ position: relative; }
+.g-box{ height: 88px; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--row); overflow: clip; } .g-box div{ white-space: nowrap; } .g-box.is-empty{ color: var(--soft); }
+.g-page{ position: absolute; inset: 44px 14px auto 34px; min-height: 196px; z-index: 2; padding: 12px; border-radius: 16px; background: var(--paper); box-shadow: var(--lift); } .g-page > b{ font-size: 15px; }
+.g-rows{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 8px; } .g-rows div{ padding: 3px 6px; white-space: nowrap; overflow: clip; border-radius: 3px; } .g-rows .is-sel{ background: var(--tint); }
+.g-pop{ position: absolute; z-index: 3; padding: 5px 14px; border-radius: 9px; background: var(--ink); color: var(--paper); font-weight: 600; } .g-page .g-pop{ right: 28px; bottom: 34px; } .g-wrap .g-pop{ left: 18px; top: -18px; }
+
+.g-who1{ display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; border-radius: 12px; background: var(--paper); color: var(--soft); white-space: nowrap; }
+
+/* 每一天 */
+.g-day{ border-radius: 11px; background: var(--row); } .g-day > div:first-child{ display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.100fr) 58px; gap: 0 6px; align-items: baseline; padding: 7px 10px; font-variant-numeric: tabular-nums; }
+.g-day b{ font-size: 13.500px; white-space: nowrap; } .g-day small{ display: block; font-size: 12px; line-height: 1.35; color: var(--soft); } .g-day small span{ display: inline-block; } .g-day > div:first-child > div:first-child{ white-space: nowrap; } .g-hr{ text-align: right; } .g-day .g-ot{ color: var(--t); font-weight: 600; }
+.g-note{ display: flex; align-items: center; gap: 8px; margin: 0 6px 6px; padding: 6px 9px; border-radius: 9px; background: var(--amb); color: var(--amb-ink); } .g-note span:first-child{ flex: 1; } .g-note u{ font-weight: 700; white-space: nowrap; text-underline-offset: 3px; }
+.g-list{ display: grid; gap: 5px; } .g-day .g-two{ margin: 0; padding: 2px 10px 12px; } .g-day .g-in{ background: var(--paper); }
+.g-seg{ display: flex; width: fit-content; gap: 2px; padding: 3px; border-radius: 17px; background: var(--field); } .g-seg span{ padding: 4px 8px; border-radius: var(--pill); white-space: nowrap; } .g-seg .on{ background: var(--go); color: var(--go-ink); font-weight: 700; }
+
+/* 下載 */
+.g-bar{ display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 18px; background: var(--slab); color: var(--slab-ink); box-shadow: var(--lift); } .g-bar small{ display: block; font-size: 12px; color: var(--slab-soft); } .g-bar b{ font-size: 20px; line-height: 1.25; } .g-bar .g-b{ min-height: 38px; background: var(--act); color: var(--act-ink); }
+.g-done{ display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 16px; background: var(--amb); color: var(--amb-ink); } .g-done div{ flex: 1; } .g-done b{ display: block; } .g-done .g-b{ background: var(--amb-ink); color: var(--amb); }
+.g-xls{ display: grid; border: 1px solid var(--edge); border-radius: 8px; background: var(--paper); overflow: clip; } .g-xls div{ display: grid; grid-template-columns: 72px minmax(0, 1fr) 22px; align-items: center; min-height: 32px; } .g-xls div + div{ border-top: 1px solid var(--rule); } .g-xls span{ padding: 0 10px; } .g-xls span:first-child{ color: var(--soft); }
+.g-xls svg, .g-pic svg{ width: 16px; height: 16px; fill: none; stroke: var(--go); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } :root[data-theme="dark"] .g-xls svg{ stroke: var(--t); }
+
+/* 月曆 */
+.g-step{ display: inline-grid; place-items: center; width: 34px; height: 34px; padding-bottom: 3px; border-radius: var(--pill); background: var(--field); font-size: 20px; line-height: 1; } .g-mon{ min-width: 6.600em; font-size: 17px; font-weight: 700; text-align: center; white-space: nowrap; }
+.g-h .g-b{ margin-left: auto; } .g-h .g-mon + .g-step{ margin-right: 4px; }
+.g-who{ display: flex; align-items: center; gap: 10px; margin-top: 10px; } .g-who .g-in{ width: 130px; }
+.g-grid{ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 8px; } .g-grid > span{ color: var(--soft); font-size: 12px; text-align: center; }
+.g-cell{ min-height: 76px; display: grid; align-content: start; gap: 3px; padding: 3px; border-radius: 8px; background: var(--row); } .g-cell b{ padding-left: 2px; font-weight: 600; } .g-cell.no{ background: none; color: var(--soft); }
+.g-pick{ display: grid; place-items: center; height: 23px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--paper); font-size: 11px; letter-spacing: -.03em; white-space: nowrap; } .g-pick.ks{ font-size: 10px; letter-spacing: -.06em; } .g-pick.on{ border-color: var(--k); background: var(--k); color: var(--k-ink); font-weight: 700; }
+.kd{ --k: #f3b340; --k-ink: #33240a; --k-line: #b9801a; } .kn{ --k: #1f5fc4; --k-ink: #fff; --k-line: #4a7fd6; } .ks{ --k: #0f7464; --k-ink: #fff; --k-line: #2f9282; }
+.g-nt{ display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 8px; } .g-nt > b{ padding: 6px 0; border-radius: 8px; background: var(--k); color: var(--k-ink); text-align: center; }
+.g-sheet{ position: absolute; inset: 14px 14px auto; z-index: 2; display: grid; gap: 10px; padding: 10px; border-radius: 16px; background: var(--paper); box-shadow: var(--lift); } .g-acts{ display: flex; gap: 6px; } .g-acts .g-b{ flex: 1; min-height: 34px; }
+.g-pic{ padding: 10px; border: 1px solid #d5d9e0; border-radius: 6px; background: #fff; color: #1b2130; } .g-pic .g-h{ justify-content: space-between; min-height: 0; } .g-pic .g-grid{ margin-top: 6px; } .g-pic .no{ visibility: hidden; } .g-memo{ display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 12px; } .g-memo b{ padding: 1px 7px; border-radius: 4px; background: var(--k); color: var(--k-ink); }
+.g-pic i{ display: grid; align-content: end; height: 17px; padding: 2px; border-radius: 4px; background: #f2f4f7; } .g-pic i.kd::after, .g-pic i.kn::after, .g-pic i.ks::after{ content: ""; height: 100%; min-height: 13px; border-radius: 3px; background: var(--k); }
+
+/* 手指：圓點走到哪、點哪裡 */
+.g-finger{ position: absolute; left: -15px; top: -15px; z-index: 5; width: 30px; height: 30px; pointer-events: none; } .g-finger i{ position: absolute; inset: 0; border-radius: 50%; } .g-finger i:first-child{ border: 3px solid var(--focus); opacity: 0; } .g-finger i:last-child{ border: 2px solid #fff; background: oklch(40% .120 257 / .45); box-shadow: 0 2px 8px oklch(15% .020 260 / .4); }
+
+@media (max-width: 370px){
+  .g-say{ min-height: 100px; } .stage{ padding: 8px; font-size: 12px; } .g-card, .g-page{ padding: 9px; }
+  .g-day > div:first-child{ grid-template-columns: 30px 60px minmax(0, 1fr) 52px; gap: 0 4px; padding: 6px 7px; } .g-day b{ font-size: 11.500px; } .g-day small{ font-size: 11px; } .g-day .g-two{ padding-inline: 7px; } .g-seg span{ padding: 4px 6px; }
+  .g-cell{ padding: 3px 1px; } .g-pick.ks{ font-size: 9px; } .g-done b{ font-size: 12px; } .g-who .g-in{ width: 120px; }
+}
+@media (max-height: 560px) and (min-width: 640px){ .guide{ width: min(780px, calc(100vw - 24px)); } .guide[open]{ grid-template: "t t" auto "s c" 1fr "s b" auto / minmax(0, 1.200fr) minmax(0, 1fr); gap: 10px 16px; } .g-top{ grid-area: t; } .stage{ grid-area: s; height: min(300px, calc(100dvh - 110px)); } .g-say{ grid-area: c; } .guide .shot-b{ grid-area: b; } }

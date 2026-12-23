@@ -30,6 +30,11 @@ test('打卡對不上：時段照班表不動，只說要確認；確認過就�
 test('還沒到的班先照班表', () => eq([day(make({ today: '2027-03-15' }), 16).actH, day(make({ today: '2027-03-15' }), 16).state, day(make({ today: '2027-03-15' }), 16).notes.length], [3.5, 'plan', 0]));
 test('有打卡沒有班：不自動算，給一個可以加上的時段', () => { const x = day(make(), 17); eq(x.actH, 0); eq(C.rangeText(x.notes[0].fix.set.plan), '1830-2230'); });
 test('兩段班：四次打卡各自對上；中間沒打卡也算一直在', () => { const plan = T('0830-1300/1830-2230'); eq(C.match(plan, [476, 781, 1102, 1350]).map((x) => [x.in, x.out]), [[476, 781], [1102, 1350]]); eq(C.match(T('0900-1300/1400-1800'), [519, 1081]).every((x) => x.in !== null && x.out !== null), true); });
+test('打卡紀錄：帶出姓名和員編；沒有、或有兩個人以上就不猜', () => {
+  eq(C.whoIn(HR), { no: '000000', name: '小張' }); eq(C.whoIn(HR.replace(/\t/g, '  ')), { no: '000000', name: '小張' }); eq(C.whoIn(HR.replace(/\t/g, '\n')), { no: '000000', name: '小張' });
+  eq(C.whoIn('0000\n某部門\tA01234\t小張 阿明\t116/03/02(二)\t8-5'), { no: 'A01234', name: '小張 阿明' }); eq(C.whoIn('小張 116/03/02(二)  8-5 H正常班8-5  1745  2204  1745,2204\n116/03/06(六)  T 休息日'), null);
+  eq(C.whoIn(HR + '\n0000\n某部門\t000001\t阿明\t116/03/18(四)\t8-5'), null); eq(C.whoIn(ROSTER), null); eq(C.whoIn(''), null);
+});
 test('沒有人資紀錄：先照班表，星期日填 O', () => { const b = make({ hr: [] }); eq(b.hasHR, false); eq(b.sum.n, 23); eq(day(b, 7).kind, 'O'); });
 test('固定的國定假日，遇到星期日補星期一', () => { eq(C.holiday(2026, 12, 25), '行憲紀念日'); eq(C.holiday(2027, 2, 28), ''); eq(C.holiday(2027, 3, 1), '和平紀念日補假'); });
 test('金額跟表單公式一樣，各欄自己四捨五入', () => eq(C.pay({ n: 55.5, g: 0.5, h: 0, i: 0, j: 0 }, { wage: 200, bonus1: 10, bonus2: 5 }), { n: 11100, g: 134, h: 0, i: 0, j: 0, work: 11234, total: 11249 }));
