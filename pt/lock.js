@@ -1,11 +1,11 @@
 /* lock.js — /pt/ 的登入。網站是公開的，所以空白薪資單和時刻表不直接放上來，只放加密後的 vault.json；
    沒有金鑰就解不開，不是只把畫面遮住。金鑰和密碼（雜湊過的）在 Splitbill 資料庫的 app_config，外面讀不到：
-   資料庫的 salary_unlock 核對密碼，對了才給金鑰，猜錯 10 次要等 10 分鐘。密碼不要寫進任何檔案。
+   登入時送到伺服器的 pt-login（scripts/edge-pt-login.ts）：先過 Cloudflare 的機器人檢查，再核對密碼，對了才給金鑰，猜錯 10 次要等 10 分鐘。密碼不要寫進任何檔案。
    登入後記的是金鑰：預設關掉分頁就沒了，勾「記住這台裝置」才留著。加密用 pt/scripts/lock.mjs。
    登入頁叫 login()，其他頁叫 unlock()：沒登入就回登入頁，登入後再回到原本那一頁。 */
 (function(root, make){ const api = make(); if(typeof module === "object" && module.exports) module.exports = api; else root.SalaryLock = api; })(this, function(){
   "use strict";
-  const DB = "https://ofevarwtqzvzrvhbanmf.supabase.co/rest/v1/rpc/salary_unlock", DB_KEY = "sb_publishable_pWT6foelsonrb1sLMXhnCw_oA3ytvaX", KEEP = "salary-key", WORK = "pt-work", PAGES = ["home", "salary", "positions", "schedule"];
+  const LOGIN = "https://ofevarwtqzvzrvhbanmf.supabase.co/functions/v1/pt-login", KEEP = "salary-key", WORK = "pt-work", PAGES = ["home", "salary", "positions", "schedule"];
   const b64 = (u8)=>{ let s = ""; for(let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
   const un64 = (s)=> Uint8Array.from(atob(s), (c)=> c.charCodeAt(0));
   const aes = (key, use)=> crypto.subtle.importKey("raw", un64(key), "AES-GCM", false, [use]), aad = (id)=> new TextEncoder().encode("salary-vault-2 " + id);
@@ -18,10 +18,10 @@
     const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: un64(vault.iv), additionalData: aad(vault.id) }, await aes(key, "decrypt"), un64(vault.data));
     return Object.fromEntries(Object.entries(JSON.parse(new TextDecoder().decode(plain))).map(([k, v])=> [k, un64(v)]));
   }
-  // { ok, id, key } 或 { ok: false, wait }
-  async function check(pw){
-    const r = await fetch(DB, { method: "POST", headers: { apikey: DB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_password: pw }) });
-    if(!r.ok) throw new Error("db " + r.status);
+  // { ok, id, key } 或 { ok: false, wait }、{ ok: false, human: false }
+  async function check(password, token){
+    const r = await fetch(LOGIN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password, token }) });
+    if(!r.ok) throw new Error("login " + r.status);
     return r.json();
   }
 
@@ -48,20 +48,24 @@
       const eye = el("button", { type: "button", class: "link", text: "顯示", "aria-pressed": "false", onclick: ()=>{ const on = pw.type === "password"; pw.type = on ? "text" : "password"; eye.textContent = on ? "隱藏" : "顯示"; eye.setAttribute("aria-pressed", String(on)); pw.focus(); } });
       const keep = el("input", { type: "checkbox", id: "gate-keep" }), btn = el("button", { type: "submit", class: "btn", text: "登入" });
       keep.checked = !!(window.PtApp && window.PtApp.installed);   // 裝在自己手機上的，先幫忙勾好；不勾的話每次打開都要登入
-      const bad = (text)=>{ err.textContent = text; pw.setAttribute("aria-invalid", "true"); btn.disabled = false; btn.textContent = "登入"; pw.focus(); pw.select(); };
+      const stay = (text)=>{ err.textContent = text; btn.disabled = false; btn.textContent = "登入"; }, bad = (text)=>{ stay(text); pw.setAttribute("aria-invalid", "true"); pw.focus(); pw.select(); };   // stay：密碼沒有錯，不要標紅
+      const human = el("div", { class: "gate-human" });
       gate.replaceChildren(heading(), el("form", { onsubmit: async (e)=>{
         e.preventDefault(); if(btn.disabled) return;
         if(!pw.value.trim()){ bad("還沒輸入密碼。"); return; }
         btn.disabled = true; btn.textContent = "登入中…";
-        let got;
-        try{ got = await check(pw.value); }catch(x){ bad("連不上，檢查網路後再試一次。"); return; }
+        let got, token;
+        try{ token = await window.PtHuman.take(); }catch(x){ stay(x.message === "act" ? "請先完成下面的確認，再按登入。" : x.message === "load" ? "機器人檢查載不出來，檢查網路或關掉擋廣告的工具，再試一次。" : "機器人檢查沒過，再試一次。"); if(x.message === "fail") window.PtHuman.again(); return; }
+        try{ got = await check(pw.value, token); }catch(x){ window.PtHuman.again(); stay("連不上，檢查網路後再試一次。"); return; }
+        if(!got.ok) window.PtHuman.again();   // 票用過了，換一張
+        if(got.human === false){ stay("機器人檢查沒過，再試一次。"); return; }
         if(!got.ok){ bad(got.wait ? "試太多次了，10 分鐘後再試。" : "密碼不對，再試一次。"); return; }
         try{ await open(vault, got.key); }catch(x){ bad("內容剛更新過，重新整理再試一次。"); return; }
         forget(); store(keep.checked ? "localStorage" : "sessionStorage", (s)=> s.setItem(KEEP, vault.id + " " + got.key));
         resolve();
       } }, el("label", { for: "gate-pw", text: "密碼" }), el("div", { class: "gate-pw" }, pw, eye), err,
-        el("label", { class: "gate-keep" }, keep, el("span", { text: "記住這台裝置" }), el("small", { text: "自己的手機或電腦才勾" })), btn));
-      pw.focus();
+        el("label", { class: "gate-keep" }, keep, el("span", { text: "記住這台裝置" }), el("small", { text: "自己的手機或電腦才勾" })), human, btn));
+      window.PtHuman.mount(human); pw.focus();
     });
   }
   const stop = (gate, text)=> new Promise(()=>{ const app = document.getElementById("app"); if(app) app.hidden = true; gate.replaceChildren(heading(), el("p", { role: "alert", text }), el("button", { type: "button", class: "btn", text: "再試一次", onclick: ()=> location.reload() })); });

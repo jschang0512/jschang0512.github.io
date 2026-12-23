@@ -92,6 +92,10 @@ button{ cursor: pointer; }
 .gate-keep input:checked{ background: var(--go); border-color: var(--go); }
 .gate-keep input:checked::after{ content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px; border: solid var(--go-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
+.gate-human{ height: 65px; margin-bottom: 14px; line-height: 0; }   /* Cloudflare 的小工具固定 65px 高，先留好位置，載入時畫面不會跳 */
+@media (max-width: 339px){ .gate{ padding-inline: 10px; } }   /* 小工具最窄 300px */
+@media (max-height: 480px){ .gate{ gap: 10px; padding-block: 12px; } .gate .logo{ width: 44px; height: 44px; } }   /* 手機橫放 */
+
 .cols{ display: grid; grid-template-columns: minmax(0, 344px) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 10px; }
 
 /* 基本資料和兩段貼上：三張卡片 */
