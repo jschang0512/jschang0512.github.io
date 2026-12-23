@@ -54,14 +54,45 @@
 
   /* ---------- 薪資申請單 ---------- */
   const field = (label, val, wide)=>{ const v = h("span", "g-in", val || ""); return { v, el: h("div", wide ? "wide" : "", h("span", "g-lb", label), v) }; };
-  // 打開網頁、選起來、複製、貼回來。who：打卡紀錄會順便把姓名、員編帶到上面
+  // 去複製：按「開啟網頁」，另一個網站滑進來。兩個網站照真的樣子畫，只有名字、員編和班是假的
+  async function visit(t, name, hint, ex, site){
+    const web = h("span", "g-b line", "開啟網頁"); hide(site); t.put(h("div", "g-card", h("div", "g-h", h("b", "", name), web), h("div", "g-soft", hint), h("div", "g-box is-empty", ex)), site); await t.wait(500);
+    await t.tap(web); site.hidden = false; await t.move(site, [{ transform: "translateX(105%)", offset: 0 }], 340); await t.wait(600);
+  }
+  function sheet(cls, heads, rows){
+    const tr = (tag, r)=> h("tr", "", r.map((c)=> h(tag, "", c))), body = rows.map((r)=> tr("td", r)), head = tr("th", heads), sel = h("i", "g-sel"), wrap = h("div", "g-tw", h("table", "", head, body), sel), copy = h("span", "g-pop", "複製"); hide(sel, copy);
+    return { sel, wrap, copy, row: head, first: head.firstChild, last: body[body.length - 1].lastChild, view: h("div", "g-view " + cls, wrap) };
+  }
+  // 從左上角按住，拖到右下角，再複製。表格比畫面大就邊拖邊捲
+  async function drag(t, s){
+    const scale = (px)=> "scaleY(" + px / s.wrap.offsetHeight + ")", dx = Math.max(0, s.wrap.offsetWidth - s.view.clientWidth), dy = Math.max(0, s.wrap.offsetHeight - s.view.clientHeight), top = s.row.offsetHeight;
+    await t.tap(s.first, .3); await t.wait(350); s.sel.hidden = false;
+    if(dx + dy && !calm.matches){
+      const mid = scale(s.view.clientHeight), far = "translate(" + (-dx - 14) + "px, " + (-dy - 14) + "px)";   // 多捲一點，看得出表格到底了
+      s.sel.style.transform = mid; t.move(s.sel, [{ transform: scale(top), offset: 0 }], 1000); await t.point(s.view, .9, .88, 1000);
+      s.sel.style.transform = ""; s.wrap.style.transform = far; t.move(s.sel, [{ transform: mid, offset: 0 }], 2000, "ease-in-out"); await t.move(s.wrap, [{ transform: "translate(0, 0)", offset: 0 }], 2000, "ease-in-out"); await t.point(s.last, .6, .5, 300);
+    }else{ t.move(s.sel, [{ transform: scale(top), offset: 0 }], 1300); await t.point(s.last, .6, .6, 1300); }
+    await t.wait(300); await t.show(s.copy); await t.tap(s.copy); s.copy.textContent = "已複製"; await t.leave();
+  }
+  async function copyRoster(t){
+    const tab = (s)=> h("span", "", s), mine = tab("我的班"), old = tab("依位置"), all = tab("全部"), wait = h("div", "g-ph", h("i"), h("i"), h("i")), swap = ()=> h("span", "g-swap", "換班");
+    const s = sheet("", ["日期", "班表", "位置", "上班時間", "檢核", ""], [["12/01（二）", "夜診/假日", "發1", "18:00–22:00", "✓", swap()], ["12/09（三）", "夜診/假日", "發1", "18:00–22:00", "✓", swap()], ["12/12（六）", "夜診/假日", "發1", "09:00–21:00", "✓", swap()]]), name = h("b", "g-mine", "小張 的班（2026-12，共 3 個）");
+    const site = h("div", "g-site", h("div", "g-nav", h("b", "", "班表公告與換班"), h("span", "", "◀\uFE0E"), h("span", "g-ym", "2026-12"), h("span", "", "▶\uFE0E")), h("div", "g-tabs", old, tab("依藥師"), mine, tab("門診專案"), tab("換班紀錄"), h("i"), all, tab("門診"), tab("住院"), tab("夜診/假日")), wait, name, s.view, s.copy);
+    on(old); on(all); hide(name, s.view); await visit(t, "班表", "從班表複製這個月的班，整段貼上", "12/01（二）　夜診/假日　發1　18:00–22:00", site);
+    await t.tap(mine); on(old, false); on(mine); hide(wait); name.hidden = false; await t.show(s.view); await t.wait(700); await drag(t, s);
+  }
+  async function copyPunch(t){
+    const item = (s)=> h("div", "", s), b9 = item("B9.考勤彙總表."), menu = h("div", "g-menu", item("B8.線上簽到簽退."), b9, item("B10.1.提前／延遲刷卡異常…")), hit = { 1: "1745,2204", 9: "1812,2203", 12: "0852,2104" };
+    const rows = Array.from({ length: 31 }, (_, i)=>{ const d = i + 1, w = (d + 1) % 7, k = w === 6 ? "g-sat" : w ? "" : "g-sun", p = hit[d] || ""; return ["藥劑部", "12345", "小張", h("span", "", "115/12/" + String(d).padStart(2, "0") + "(", h("span", k, "日一二三四五六"[w]), ")"), w === 6 ? "T 休息日" : w ? "8-5 H正常班8-5" : "O 例假日", p.slice(0, 4), "", w % 6 ? "(單位主管、兼職人員)" : "", "", "", p, ""]; });
+    const s = sheet("g-hrs", ["部門", "員工編號", "姓名", "日期", "班別", "刷卡", "出卡", "異常", "請假(借休)", "加班(積休)", "刷卡資料", "補刷卡"], rows), site = h("div", "g-site g-hrsite", menu, s.view, s.copy);
+    hide(s.view); await visit(t, "人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", site);
+    await t.tap(b9, .3); on(b9); await t.wait(250); hide(menu); await t.show(s.view); await t.wait(900); await drag(t, s);
+  }
+  // 貼回來。who：打卡紀錄會順便把姓名、員編帶到上面
   const paste = (name, hint, ex, lines, got, who)=> async (t)=>{
     const val = h("span", "g-soft", "貼上打卡紀錄會自動填"), me = who ? h("div", "g-who1", "姓名、員編", val) : null;
-    const web = h("span", "g-b line", "開啟網頁"), note = h("div", "g-soft", hint), box = h("div", "g-box is-empty", ex), glue = h("span", "g-pop", "貼上"), rows = lines.map((s)=> h("div", "", s)), copy = h("span", "g-pop", "複製"), page = h("div", "g-page", h("b", "", name), h("div", "g-rows", rows), copy);
-    hide(page, copy, glue); t.put(...(me ? [me] : []), h("div", "g-card", h("div", "g-h", h("b", "", name), web), note, h("div", "g-wrap", box, glue)), page); await t.wait(500);
-    await t.tap(web); page.hidden = false; await t.move(page, [{ transform: "translateX(105%)", offset: 0 }], 340); await t.wait(300);
-    await t.point(rows[0], .04); for(const r of rows){ await t.point(r, .85, .6, 230); r.classList.add("is-sel"); }
-    await t.show(copy); await t.tap(copy); await t.wait(150); await t.move(page, [{ transform: "translateX(105%)", offset: 1 }], 280); page.hidden = true;
+    const note = h("div", "g-soft", hint), box = h("div", "g-box is-empty", ex), glue = h("span", "g-pop", "貼上");
+    hide(glue); t.put(...(me ? [me] : []), h("div", "g-card", h("div", "g-h", h("b", "", name), h("span", "g-b line", "開啟網頁")), note, h("div", "g-wrap", box, glue))); await t.wait(500);
     await t.tap(box, .3, .4); await t.show(glue); await t.tap(glue); glue.hidden = true;
     box.classList.remove("is-empty"); box.replaceChildren(...lines.map((s)=> h("div", "", s))); note.textContent = got; note.className = "g-ok"; t.move(note, [{ opacity: 0, offset: 0 }], 300); await t.move(box, [{ opacity: .2, offset: 0 }], 300);
     if(who){ await t.leave(); val.textContent = who; val.className = "g-ok"; t.move(me, [{}, { transform: "scale(1.03)" }, {}], 420); await t.move(val, [{ opacity: 0, transform: "translateY(8px)", offset: 0 }], 320); await t.wait(500); }
@@ -122,8 +153,10 @@
 
   const DEMO = {
     salary: ["薪資申請單教學", [
-      { title: "貼上班表", text: "按「開啟網頁」打開班表，把這個月的班選起來複製，貼回這一格。", play: paste("班表", "從班表複製這個月的班，整段貼上", "12/01（二）　夜診/假日　發1　18:00–22:00", ROSTER, "讀到 12 月 3 個班") },
-      { title: "貼上打卡紀錄", text: "在人資系統的考勤彙總表全選複製，貼到這一格。姓名和員編會自動填好。", play: paste("人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", PUNCH, "讀到 12 月 3 天", "小張　12345") },
+      { title: "複製班表", text: "按「開啟網頁」，點「我的班」，從左上角的「日期」選到右下角，再複製。", play: copyRoster },
+      { title: "貼上班表", text: "回到這一頁，貼到「班表」這一格。", play: paste("班表", "從班表複製這個月的班，整段貼上", "12/01（二）　夜診/假日　發1　18:00–22:00", ROSTER, "讀到 12 月 3 個班") },
+      { title: "複製打卡紀錄", text: "在人資系統點「B9.考勤彙總表」，從左上角的「部門」選到最右下角，再複製。", play: copyPunch },
+      { title: "貼上打卡紀錄", text: "貼到這一格，姓名和員編會自動填好。", play: paste("人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", PUNCH, "讀到 12 月 3 天", "小張　12345") },
       { title: "看黃色的地方", text: "每一天會自動填好。黃色的請你確認，沒錯就按「沒問題」。", play: check },
       { title: "要改就點那一天", text: "時段、休息和倍率都能改，時數和金額會重算。", play: change },
       { title: "下載 Excel", text: "下載後打開檔案，再確認一次姓名、時數和總金額。", play: excel }] ],
