@@ -18,7 +18,7 @@
 .g-two{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; } .g-two .wide{ grid-column: 1 / -1; }
 .g-lb{ display: block; margin-bottom: 3px; color: var(--soft); }
 .g-in{ display: block; height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--row); font-size: var(--f2); line-height: 32px; white-space: nowrap; overflow: clip; }
-.is-typing{ border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); } .is-typing::after{ content: ""; display: inline-block; width: 1.500px; height: 16px; margin-left: 1px; background: var(--focus); vertical-align: -3px; }
+.g-ro{ display: block; height: 34px; font-size: var(--f2); line-height: 34px; white-space: nowrap; } .g-mark{ border-radius: 3px; background: var(--tint); font-weight: 700; } .g-in.on{ border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); } .is-typing{ border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); } .is-typing::after{ content: ""; display: inline-block; width: 1.500px; height: 16px; margin-left: 1px; background: var(--focus); vertical-align: -3px; }
 
 /* 複製、貼上 */
 .g-wrap{ position: relative; }
@@ -39,7 +39,7 @@
 
 /* 每一天 */
 .g-day{ border-radius: 11px; background: var(--row); } .g-day > div:first-child{ display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.100fr) 58px; gap: 0 6px; align-items: baseline; padding: 7px 10px; font-variant-numeric: tabular-nums; }
-.g-day b{ font-size: 13.500px; white-space: nowrap; } .g-day small{ display: block; font-size: 12px; line-height: 1.35; color: var(--soft); } .g-day small span{ display: inline-block; } .g-day > div:first-child > div:first-child{ white-space: nowrap; } .g-hr{ text-align: right; } .g-day .g-ot{ color: var(--t); font-weight: 600; }
+.g-day b{ font-size: 13.500px; white-space: pre; } .g-day small{ display: block; font-size: 12px; line-height: 1.35; color: var(--soft); } .g-day small span{ display: inline-block; } .g-day > div:first-child > div:first-child{ white-space: nowrap; } .g-hr{ text-align: right; } .g-day .g-ot{ color: var(--t); font-weight: 600; }
 .g-note{ display: flex; align-items: center; gap: 8px; margin: 0 6px 6px; padding: 6px 9px; border-radius: 9px; background: var(--amb); color: var(--amb-ink); } .g-note span:first-child{ flex: 1; } .g-note.is-red{ background: var(--o-bg); color: var(--o); font-weight: 600; } .g-note u{ font-weight: 700; white-space: nowrap; text-underline-offset: 3px; }
 .g-list{ display: grid; gap: 5px; } .g-day .g-two{ margin: 0; padding: 2px 10px 12px; } .g-day .g-in{ background: var(--paper); }
 .g-seg{ display: flex; width: fit-content; gap: 2px; padding: 3px; border-radius: 17px; background: var(--field); } .g-seg span{ padding: 4px 8px; border-radius: var(--pill); white-space: nowrap; } .g-seg .on{ background: var(--go); color: var(--go-ink); font-weight: 700; }

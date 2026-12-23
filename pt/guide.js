@@ -98,9 +98,9 @@
     if(who){ await t.leave(); val.textContent = who; val.className = "g-ok"; t.move(me, [{}, { transform: "scale(1.03)" }, {}], 420); await t.move(val, [{ opacity: 0, transform: "translateY(8px)", offset: 0 }], 320); await t.wait(500); }
   };
   const ROSTER = ["12/01（二）　夜診/假日　發1　18:00–22:00", "12/09（三）　夜診/假日　發1　18:00–22:00", "12/12（六）　夜診/假日　發1　09:00–21:00"], PUNCH = ["12345　小張　115/12/01(二)　…　1745,2204", "12345　小張　115/12/09(三)　…　1812,2203", "12345　小張　115/12/12(六)　…　0852,2104"];
-  function day(d, w, plan, punch, hours, more, real){
-    const hr = h("div", "g-hr", h("b", "", hours), (more || []).map((s, i, l)=> h("small", i < l.length - 1 ? "g-ot" : "", s))), act = h("b", "", real || plan), row = h("div", "", h("div", "", h("b", "", d), " " + w), h("div", "", h("b", "", plan), h("small", "", "發1")), h("div", "", act, h("small", "", "打卡 ", punch.map((s, i)=> h("span", "", s + (i ? "" : "、"))))), hr);
-    return { row, hr, act, el: h("div", "g-day", row) };
+  function day(d, w, plan, punch, hours, more){
+    const hr = h("div", "g-hr", h("b", "", hours), (more || []).map((s, i, l)=> h("small", i < l.length - 1 ? "g-ot" : "", s))), pl = h("b", "", plan), act = h("b", "", plan), row = h("div", "", h("div", "", h("b", "", d), " " + w), h("div", "", pl, h("small", "", "發1")), h("div", "", act, punch && h("small", "", "打卡 ", punch.map((s, i)=> h("span", "", s + (i < punch.length - 1 ? "、" : ""))))), hr);
+    return { row, hr, pl, act, el: h("div", "g-day", row) };
   }
   const LONG = ["2×1.34", "1×1.67", "休 60 分"];
   // 最下面的金額和下載；num：右上角還有幾件沒確認
@@ -112,16 +112,17 @@
     for(const e of els){ await t.show(e, 12); await t.wait(80); }
     num.style.visibility = ""; t.move(num, [{ transform: "scale(.3)", offset: 0 }], 300); t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1300); await t.move(num, [{}, { transform: "scale(1.45)" }, {}], 520); await t.wait(900); await t.tap(fine); await gone(t, note, num);
   }
-  // 紅色：時數不是 0.5 的倍數，只提醒，要自己改
+  // 紅色：時數不是 0.5 的倍數，只提醒，要自己改。例子和「溫馨提醒」是使用者指定的
   async function red(t){
-    const x = day("9", "三", "1800-2200", ["18:12", "22:03"], "3.8", [], "1812-2200"), note = h("div", "g-note is-red", h("span", "", "8 小時內最小單位是 0.5 小時，現在是 3 小時 48 分，請確認。")), f = field("實際上班時段", "1812-2200"), num = h("i", "g-num", "1");
-    x.el.append(note, h("div", "g-two", field("預排班表", "1800-2200").el, f.el)); t.put(h("div", "g-card", x.el), bottom(h("span", "g-b", "下載 Excel"), num)); await t.wait(500);
-    t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1600); await t.tap(f.v, .7); await t.type(f.v, "1830-2200", 130);
-    x.act.textContent = "1830-2200"; x.hr.replaceWith(x.hr = day("", "", "", ["", ""], "3.5").hr); t.move(x.hr, [{ opacity: .2, transform: "translateY(6px)", offset: 0 }], 320); await gone(t, note, num);
+    const x = day("16", "三", "1400-1615\n1830-2200", null, "5.75"), note = h("div", "g-note is-red", h("span", "", "8 小時內最小單位是 0.5 小時，現在是 5 小時 45 分，請確認。")), num = h("i", "g-num", "1");
+    const min = h("span", "", "15"), v = h("span", "g-in", "1400-16", min, "/1830-2200"); x.el.append(note, h("div", "g-two", h("div", "wide", h("span", "g-lb", "預排班表"), v))); t.put(x.el, bottom(h("span", "g-b", "下載 Excel"), num)); await t.wait(500);
+    t.move(note, [{}, { transform: "scale(1.03)" }, {}], 500); await t.wait(1800); await t.tap(min, .5, .9); on(v); min.className = "g-mark"; await t.wait(500); await t.leave(); await t.wait(200);
+    min.textContent = "0"; await t.wait(260); min.textContent = "00"; await t.wait(600); min.className = ""; on(v, false);
+    for(const e of [x.pl, x.act]){ e.textContent = "1400-1600\n1830-2200"; t.move(e, [{ opacity: .2, offset: 0 }], 320); } x.hr.replaceWith(x.hr = day("", "", "", ["", ""], "5.5").hr); t.move(x.hr, [{ opacity: .2, transform: "translateY(6px)", offset: 0 }], 320); await gone(t, note, num);
   }
   async function change(t){
-    const x = day("12", "六", "0900-2100", ["08:52", "21:04"], "11", LONG), a = field("預排班表", "0900-2100"), b = field("實際上班時段", "0900-2100"), opts = ["沒有", "30 分", "1 小時", "1.5 小時"].map((s)=> h("span", "", s)), form = h("div", "g-two", a.el, b.el, h("div", "wide", h("span", "g-lb", "扣掉的休息"), h("div", "g-seg", opts)));
-    on(opts[2]); hide(form); x.el.append(form); t.put(h("div", "g-card", x.el)); await t.wait(600);
+    const x = day("12", "六", "0900-2100", ["08:52", "21:04"], "11", LONG), a = field("預排班表", "0900-2100"), b = field("實際上班時段", "0900-2100"), opts = ["沒有", "30 分", "1 小時", "1.5 小時"].map((s)=> h("span", "", s)), form = h("div", "g-two", a.el, b.el, h("div", "wide", h("span", "g-lb", "扣掉的休息時間"), h("div", "g-seg", opts)));
+    b.v.className = "g-ro"; on(opts[2]); hide(form); x.el.append(form); t.put(h("div", "g-card", x.el)); await t.wait(600);
     await t.tap(x.row, .45); await t.show(form); await t.wait(700); await t.tap(opts[1]); on(opts[2], false); on(opts[1]);
     x.hr.replaceWith(x.hr = day("", "", "", ["", ""], "11.5", ["2×1.34", "1.5×1.67", "休 30 分"]).hr); await t.move(x.hr, [{ opacity: .2, transform: "translateY(6px)", offset: 0 }], 320);
   }
@@ -168,8 +169,8 @@
       { title: "複製打卡紀錄", text: "在人資系統點「B9.考勤彙總表」，從左上角的「部門」選到最右下角，再複製。", play: copyPunch },
       { title: "貼上打卡紀錄", text: "貼到這一格，姓名和員編會自動填好。", play: paste("人資系統打卡紀錄", "在考勤彙總表全選複製，整段貼上", "115/12/01(二)　…　1745,2204", PUNCH, "讀到 12 月 3 天", "小張　12345") },
       { title: "看黃色的地方", text: "黃色的請你確認，沒錯就按「沒問題」。下載按鈕右上角的數字，是還沒確認的件數。", play: check },
-      { title: "要改就點那一天", text: "時段、休息和倍率都能改，時數和金額會重算。", play: change },
-      { title: "紅色是時數單位不對", text: "8 小時內以 0.5 小時為單位。時數不會自動改，請自己改時段。", play: red },
+      { title: "要改就點那一天", text: "時段、休息和倍率都能改。改預排班表，實際上班時段會跟著改。", play: change },
+      { title: "紅色是時數單位不對", text: "8 小時內以 0.5 小時為單位，請自己改成 1600。溫馨提醒：盡量上滿半小時。", play: red },
       { title: "下載 Excel", text: "下載後打開檔案，再確認一次姓名、時數和總金額。", play: excel }] ],
     schedule: ["預排班表教學", [
       { title: "選月份、填姓名", text: "按左右箭頭換月份，姓名會寫在圖片上。", play: month },

@@ -176,7 +176,7 @@ button.day-b:hover{ background: var(--field); }
 .f.wide, .err, .e-act{ grid-column: 1 / -1; }
 .f input{ width: 100%; min-height: 44px; padding: 8px 14px; background: var(--row); border: 1px solid var(--edge); border-radius: var(--r2); font-variant-numeric: tabular-nums; }
 .day-e .f input{ background: var(--paper); }
-.with-tip{ position: relative; } .tip{ position: absolute; inset: 0 14px 0 auto; display: grid; align-items: center; color: var(--soft); font-size: var(--f1); white-space: nowrap; pointer-events: none; }
+.ro{ display: flex; align-items: center; min-height: 44px; font-variant-numeric: tabular-nums; } .with-tip{ position: relative; } .tip{ position: absolute; inset: 0 14px 0 auto; display: grid; align-items: center; color: var(--soft); font-size: var(--f1); white-space: nowrap; pointer-events: none; }
 .f input[aria-invalid="true"]{ border-color: var(--o); }
 .rates-h{ display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
 .rates-h .link{ margin: -12px -8px -8px 0; }

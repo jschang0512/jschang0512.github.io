@@ -17,12 +17,20 @@ test('分得出貼的是哪一種', () => { eq(C.guessType(ROSTER), 'roster'); e
 test('休息：平日 9 小時休 60、8 小時休 30；假日 8-8 休 60、9 小時休 30；5 小時以下不休', () => { const m = (s, off) => C.breakOf(T(s)[0], off).min; eq([m('0800-1700'), m('0900-1700'), m('1800-2200'), m('0830-1300')], [60, 30, 0, 0]); eq([m('0800-2000', 1), m('0900-1800', 1), m('0800-1600', 1), m('0800-1300', 1)], [60, 30, 30, 0]); eq(C.breakOf(T('0900-1600')[0]).known, false); });
 test('倍率：超過 8 小時 1.34，超過 10 小時 1.67', () => { eq(C.split('W', 8.5), { n: 8, g: 0.5, h: 0, i: 0, j: 0 }); eq(C.split('W', 11), { n: 8, g: 2, h: 1, i: 0, j: 0 }); });
 test('8 小時內最小單位 0.5：只用紅色提醒，時數照實際的不改；8 小時以上照分鐘', () => {
-  const act = (s, more) => day(make({ edits: { '2027-03-02': Object.assign({ act: T(s) }, more) } }), 2), k = (x) => [x.k.n, x.k.g, x.k.h, x.k.i, x.k.j], red = (x) => x.notes.filter((n) => n.red).map((n) => n.level + n.text);
+  const act = (s, more) => day(make({ edits: { '2027-03-02': Object.assign({ plan: T(s) }, more) } }), 2), k = (x) => [x.k.n, x.k.g, x.k.h, x.k.i, x.k.j], red = (x) => x.notes.filter((n) => n.red).map((n) => n.level + n.text);
   let x = act('1500-1615/1830-2230'); eq([x.actH, k(x), red(x)], [5.25, [5.25, 0, 0, 0, 0], ['bad8 小時內最小單位是 0.5 小時，現在是 5 小時 15 分，請確認。']]); assert.equal(x.notes.find((n) => n.red).fix, undefined); eq(red(act('1800-1820')), ['bad8 小時內最小單位是 0.5 小時，現在是 20 分，請確認。']);
   for (const s of ['1800-2200', '1830-2200', '1815-2215']) eq(red(act(s)), []);
-  x = act('0800-1720', { plan: T('0800-1700') }); eq([k(x), red(x)], [[8, 0.33, 0, 0, 0], []]); x = act('0830-1300/1830-2215', { plan: T('0830-1300/1830-2230') }); eq([k(x), red(x)], [[8, 0.25, 0, 0, 0], []]);   // 兩段合起來算
+  x = act('0800-1720'); eq([k(x), red(x)], [[8, 0.33, 0, 0, 0], []]); x = act('0830-1300/1830-2215'); eq([k(x), red(x)], [[8, 0.25, 0, 0, 0], []]);   // 兩段合起來算
   x = act('0900-1312', { kind: 'T' }); eq([k(x), red(x).length], [[0, 2, 6, 0, 0], 1]); x = act('0900-1312', { kind: 'H' }); eq([k(x), red(x)], [[0, 0, 0, 0, 8], []]);
   const own = (kind, o) => red(act('1800-2200', { kind, k: o })); eq(own('W', { n: 3.8 }), ['bad8 小時內最小單位是 0.5 小時，×1 是 3.8 小時，請確認。']); eq([own('W', { n: 8, g: 0.33 }), own('H', { j: 8, g: 0.2 }), own('T', { i: 0.7 })], [[], [], []]); eq([own('H', { j: 7.2 }).length, own('T', { g: 1.2 }).length], [1, 1]);
+});
+test('實際上班時段一定跟預排一樣；改短沿用原本的休息', () => {
+  const t = (d, e) => day(make({ edits: { ['2027-03-' + d]: e } }), +d), two = (x) => [C.rangeText(x.plan), C.rangeText(x.act), x.planH === x.actH, x.rest];
+  for (const e of [{}, { plan: T('0930-1800') }, { act: T('0900-1800') }, { act: T('0930-1800') }, { plan: T('0900-1200'), act: T('0900-1800') }, { plan: [] }]) { const x = t('11', e); eq([C.rangeText(x.act), x.actH], [C.rangeText(x.plan), x.planH]); }
+  eq(two(t('11', {})), ['0900-1800', '0900-1800', true, 60]); eq(two(t('11', { plan: T('0930-1800') })), ['0930-1800', '0930-1800', true, 60]); eq(two(t('11', { plan: T('0900-1200') })), ['0900-1200', '0900-1200', true, 0]);
+  const long = t('11', { plan: T('0900-1820') }); eq([long.rest, long.actH, long.k.g, long.notes.filter((n) => /時刻表/.test(n.text)).length], [60, 8.33, 0.33, 0]);
+  eq([t('11', { act: T('0900-1800') }).same, t('11', { act: T('0930-1800') }).same, t('11', { plan: T('0900-1800') }).same], [true, false, false]);
+  eq(t('11', { plan: T('0900-1800') }).notes.map((n) => n.level), ['bad']); eq(t('11', { plan: T('0930-1800') }).notes.length, 0);   // 改了還是對不上打卡就繼續提醒，對上就不提醒
 });
 test('倍率：休息日湊成 4／8／12，國定假日至少 8', () => { eq(C.split('T', 3.5), { n: 0, g: 2, h: 2, i: 0, j: 0 }); eq(C.split('T', 12), { n: 0, g: 2, h: 6, i: 4, j: 0 }); eq(C.split('H', 4), { n: 0, g: 0, h: 0, i: 0, j: 8 }); });
 test('打卡對得上就照班表，早到晚走不多算', () => { const b = make(); eq([day(b, 2).actH, day(b, 2).state], [4, 'ok']); eq([day(b, 9).actH, day(b, 9).rest], [7.5, 30]); eq(day(b, 6).kind + day(b, 7).kind, 'TO'); });
@@ -32,7 +40,7 @@ test('打卡對不上：時段照班表不動，只說要確認；確認過就�
   eq([C.rangeText(day(b, 16).act), day(b, 16).actH, day(b, 16).notes[0].text], ['1830-2200', 3.5, '這天沒有打卡，請確認。']);   // 整天沒打卡
   for (const [data, text] of [['1745,2110', '21:10 就下班打卡，早了 50 分鐘，請確認。'], ['1745', '少了下班的打卡，請確認。']]) { const x = day(make({ hr: hrOf(2, '二', data) }), 2); eq([C.rangeText(x.act), x.actH, x.notes[0].level, x.notes[0].text], ['1800-2200', 4, 'bad', text]); }
   const c = day(make({ edits: { '2027-03-11': day(b, 11).notes[0].fix.set } }), 11); eq([c.actH, c.notes.length, c.same], [8, 0, true]);
-  const off = day(make({ edits: { '2027-03-16': { act: [] } } }), 16); eq([off.actH, off.notes.length, off.same], [0, 0, false]);   // 沒上班：實際時段清空
+  const off = day(make({ edits: { '2027-03-16': { plan: [] } } }), 16); eq([off.actH, off.notes.length, off.same], [0, 0, false]);   // 沒上班：預排清空
   for (const x of b.days) for (const n of x.notes) if (n.level === 'bad') assert.match(n.text, /請確認。$/), assert.doesNotMatch(n.text, /先/);
 });
 test('還沒到的班先照班表', () => eq([day(make({ today: '2027-03-15' }), 16).actH, day(make({ today: '2027-03-15' }), 16).state, day(make({ today: '2027-03-15' }), 16).notes.length], [3.5, 'plan', 0]));

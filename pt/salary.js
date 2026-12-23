@@ -137,7 +137,7 @@
     const e = Object.assign({}, S.edits[iso], set);
     // 種類、時段或休息改了，自己填的倍率時數就不準了：照規則重算
     if(e.k && !set.k && ["kind", "plan", "act", "rest"].some((x)=> x in set)){ e.k = null; say("時段改了，倍率時數已照規則重算。"); }
-    if(!e.k) delete e.k;
+    if(!e.k) delete e.k; if(!e.act) delete e.act;
     if(Object.keys(e).length) S.edits[iso] = e; else delete S.edits[iso];
     S.sure = false; S.done = ""; refresh();
   }
@@ -184,16 +184,18 @@
     const err = h("p", { class: "err", role: "alert" });
     S.marks = [];
     const now = ()=> S.book.days.find((d)=> d.iso === x.iso);
-    const field = (id, label, key)=>{
+    const planField = ()=>{
       // 格子裡右邊的淡色提示：填了一段還看得到，寫第二段或字變長就讓開
-      const tip = h("span", { class: "tip", id: id + "t" + x.d, text: "兩個時段用 / 間隔" }), room = ()=>{ tip.style.visibility = /[\/／]/.test(inp.value) || inp.value.length > 11 ? "hidden" : ""; };
-      const inp = h("input", { id: id + x.d, type: "text", value: C.rangeText(now()[key]), placeholder: "1800-2200", autocomplete: "off", inputmode: "text", "aria-describedby": id + "t" + x.d, oninput: ()=>{
+      const tip = h("span", { class: "tip", id: "plt" + x.d, text: "兩個時段用 / 間隔" }), room = ()=>{ tip.style.visibility = /[\/／]/.test(inp.value) || inp.value.length > 11 ? "hidden" : ""; };
+      const inp = h("input", { id: "pl" + x.d, type: "text", value: C.rangeText(now().plan), placeholder: "1800-2200", autocomplete: "off", inputmode: "text", "aria-describedby": "plt" + x.d, oninput: ()=>{
         room(); const list = C.parseRanges(inp.value), ok = !inp.value.trim() || list.length;
         inp.setAttribute("aria-invalid", String(!ok)); err.textContent = ok ? "" : "時段寫成 1800-2200，兩個時段用 / 間隔。";
-        if(ok) setDay(x.iso, { [key]: list });
+        if(ok) setDay(x.iso, { plan: list, act: null });   // 時段換了，之前按的「沒問題」就不算
       } });
-      room(); return h("div", { class: "f" }, h("label", { for: id + x.d, text: label }), h("div", { class: "with-tip" }, inp, tip));
+      room(); return h("div", { class: "f" }, h("label", { for: "pl" + x.d, text: "預排班表" }), h("div", { class: "with-tip" }, inp, tip));
     };
+    // 實際上班時段：跟著預排，只能看
+    const actField = ()=>{ const out = h("output", { class: "ro", id: "ac" + x.d, for: "pl" + x.d }), show = ()=>{ out.textContent = C.rangeText(now().act) || "—"; }; show(); S.marks.push(show); return h("div", { class: "f" }, h("span", { class: "lb", text: "實際上班時段" }), out); };
     const jobField = ()=>{ const inp = h("input", { id: "jb" + x.d, type: "text", value: now().job, placeholder: S.me.job, autocomplete: "off", oninput: ()=> setDay(x.iso, { job: inp.value }) }); return h("div", { class: "f wide" }, h("label", { for: "jb" + x.d, text: "這天的工作內容（跟平常一樣就留白）" }), inp); };
     const seg = (label, opts, cur, pick)=>{
       const bs = opts.map(([v, t])=> h("button", { type: "button", text: t, onclick: ()=>{ pick(v); mark(); } }));
@@ -218,8 +220,8 @@
     };
     return h("div", { class: "day-e" },
       seg("這天是", KIND, ()=> now().kind, (v)=> setDay(x.iso, { kind: v })),
-      field("pl", "預排班表", "plan"), field("ac", "實際上班時段", "act"), jobField(),
-      seg("扣掉的休息", [[0, "沒有"], [30, "30 分"], [60, "1 小時"], [90, "1.5 小時"]], ()=> now().rest, (v)=> setDay(x.iso, { rest: v })), rates(), err,
+      planField(), actField(), jobField(),
+      seg("扣掉的休息時間", [[0, "沒有"], [30, "30 分"], [60, "1 小時"], [90, "1.5 小時"]], ()=> now().rest, (v)=> setDay(x.iso, { rest: v })), rates(), err,
       h("div", { class: "e-act" }, h("button", { type: "button", class: "btn line", text: "還原這天", onclick: ()=>{ delete S.edits[x.iso]; S.sure = false; S.done = ""; toggle(x.iso, true); refresh(); } }),
         h("button", { type: "button", class: "btn line", text: "收起來", onclick: ()=> toggle(x.iso, true) })));
   }

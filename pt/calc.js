@@ -177,12 +177,13 @@
       const iso = isoOf(y, m, d), w = dow(y, m, d), r = R.get(iso), p = P.get(iso), e = edits[iso] || {}, say = [], fest = holiday(y, m, d), punches = p ? p.punches : [];
       // 預排
       let plan = r ? r.ranges : [], guessed = false;
-      if(!e.plan && !plan.length && punches.length){
+      if(!e.plan && !e.act && !plan.length && punches.length){
         const g = guessPlan(punches);
         if(!hasRoster && g.length){ plan = g; guessed = true; say.push({ level: "warn", text: "沒有班表，先照打卡推成 " + rangeText(g) + "。" }); }
-        else if(!e.act) say.push({ level: "bad", text: "有打卡 " + punches.map(clock).join("、") + "，但班表沒有這天的班，請確認。", fix: g.length ? { text: "加上 " + rangeText(g), set: { plan: g, act: g } } : null });
+        else say.push({ level: "bad", text: "有打卡 " + punches.map(clock).join("、") + "，但班表沒有這天的班，請確認。", fix: g.length ? { text: "加上 " + rangeText(g), set: { plan: g, act: g } } : null });
       }
-      if(e.plan) plan = e.plan;
+      // 實際上班時段一定跟預排一樣，只有預排能改（使用者指定）。edits 的 act 只用來記「沒問題，確認過了」
+      const base = plan; if(e.plan) plan = e.plan; else if(e.act) plan = e.act;
       // 種類
       let kind = "W";
       if(e.kind) kind = e.kind;
@@ -198,7 +199,7 @@
       // 實際。打卡跟班表對不上時不替人決定：時段照班表不動，不扣、不補、不歸零，只說要確認（使用者指定）
       let act = [], state = "none";
       const sure = { text: "沒問題", set: { act: plan } };
-      if(e.act){ act = e.act; state = "edit"; }
+      if(e.act){ act = plan; state = "edit"; }
       else if(plan.length && guessed){ act = plan; state = "guess"; }
       else if(plan.length && !hasHR){ act = plan; state = "plan"; }
       else if(plan.length && !punches.length && iso >= today){ act = plan; state = "plan"; }
@@ -220,18 +221,21 @@
           } else act.push(x.plan);
         }
       }
-      // 休息：實際時段沿用那一段班原本的休息；縮短到 5 小時以下就不扣
-      const rests = plan.map((x)=> breakOf(x, off));
-      const restOf = (list)=> list.reduce((n, x, i)=>{ if(x[1] - x[0] <= 300) return n; const q = plan.findIndex(([a, b])=> x[0] >= a && x[1] <= b); return n + (q >= 0 ? rests[q].min : breakOf(x, off).min); }, 0);
-      const planRest = typeof e.rest === "number" ? e.rest : restOf(plan), actRest = typeof e.rest === "number" ? e.rest : restOf(act);
-      if(typeof e.rest !== "number" && plan.some((x, i)=> !rests[i].known)) say.push({ level: "warn", text: "時刻表沒有這麼長的班，先扣 " + planRest + " 分鐘休息，請確認。" });
-      const planH = round2(Math.max(0, span(plan) - planRest) / 60), mins = Math.max(0, span(act) - actRest), actH = round2(mins / 60);
+      // 休息：改短了沿用班表那一段原本的休息，縮到 5 小時以下就不扣；改長了照新的長度，但不會比原本少
+      const restOf = (x)=>{
+        const own = breakOf(x, off), was = base.find(([a, b])=> x[0] < b && a < x[1]); if(!was || x[1] - x[0] <= 300) return own;
+        const old = breakOf(was, off); if(x[0] >= was[0] && x[1] <= was[1]) return old;
+        const min = Math.max(old.min, own.min); return { min, known: old.known && min === old.min };
+      };
+      const rests = plan.map(restOf), rest = typeof e.rest === "number" ? e.rest : rests.reduce((n, x)=> n + x.min, 0);
+      if(typeof e.rest !== "number" && rests.some((x)=> !x.known)) say.push({ level: "warn", text: "時刻表沒有這麼長的班，先扣 " + rest + " 分鐘休息，請確認。" });
+      const mins = Math.max(0, span(plan) - rest), planH = round2(mins / 60), actH = planH;
       const type = kind === "O" ? "W" : kind, rule = split(type, actH), k = e.k ? Object.assign({ n: 0, g: 0, h: 0, i: 0, j: 0 }, e.k) : rule;
       const odd = e.k ? Object.keys(k).filter((c)=> inEight(type, c) && k[c] * 2 % 1).map((c)=> "×" + TIMES[c] + " 是 " + k[c] + " 小時").join("、") : type !== "H" && mins < 480 && mins % 30 ? "現在是 " + (mins < 60 ? "" : Math.floor(mins / 60) + " 小時 ") + mins % 60 + " 分" : "";
       if(odd) say.push({ level: "bad", red: true, text: "8 小時內最小單位是 0.5 小時，" + odd + "，請確認。" });
       const all = (o)=> round2(o.n + o.g + o.h + o.i + o.j);
       if(e.k && all(k) !== all(rule)) say.push({ level: "warn", text: "各倍率加起來是 " + all(k) + " 小時，照規則是 " + all(rule) + " 小時，請確認。", fix: { text: "照規則算", set: { k: null } } });
-      days.push({ d, iso, w, kind, fest, plan, act, rest: act.length ? actRest : planRest, planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], same: Object.keys(e).join() === "act" && rangeText(act) === rangeText(plan), own: !!e.k, known: !!p, notes: say });
+      days.push({ d, iso, w, kind, fest, plan, act, rest, planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], same: Object.keys(e).join() === "act" && rangeText(plan) === rangeText(base), own: !!e.k, known: !!p, notes: say });
     }
     // 表單規定每七天要有 T 和 O：完整的一週（日到六）少了就提醒
     if(hasHR) for(let i = 0; i + 6 < days.length; i++) if(days[i].w === 0){
