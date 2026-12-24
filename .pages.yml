@@ -399,7 +399,7 @@ content:
             list: true
           - name: areas
             label: "研究地圖：相關治療領域（選填）"
-            description: "填「治療領域標籤」的名稱或開頭，例如 腫瘤學"
+            description: "填「治療領域標籤」的名稱或開頭，例如 乳癌"
             type: string
             list: true
       - name: awards
@@ -468,7 +468,7 @@ content:
             list: true
           - name: areas
             label: "研究地圖：相關治療領域（選填）"
-            description: "填「治療領域標籤」的名稱或開頭，例如 腫瘤學"
+            description: "填「治療領域標籤」的名稱或開頭，例如 乳癌"
             type: string
             list: true
       - name: sections
