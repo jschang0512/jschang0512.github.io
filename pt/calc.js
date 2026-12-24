@@ -167,6 +167,11 @@
   }
 
   /* ---------- 整個月 ---------- */
+  // 一串日期：連續三天以上寫成一段，「12/3、12/24–12/31」
+  function daysText(m, list){
+    const out = []; for(const d of list){ const r = out[out.length - 1]; if(r && d === r[1] + 1) r[1] = d; else out.push([d, d]); }
+    return out.flatMap(([a, b])=> b - a >= 2 ? [m + "/" + a + "–" + m + "/" + b] : a === b ? [m + "/" + a] : [m + "/" + a, m + "/" + b]).join("、");
+  }
   // months：貼上來的資料裡有哪些月份
   function months(roster, hr){
     const set = new Set([...roster, ...hr].map((x)=> x.iso.slice(0, 7)));
@@ -250,7 +255,7 @@
       if(lack.length && wk.every((x)=> x.known)) notes.push({ level: "warn", text: m + "/" + wk[0].d + "–" + m + "/" + wk[6].d + " 這週沒有 " + lack.join("、") + "。" });
     }
     const gone = hasHR ? days.filter((x)=> !x.known) : [];
-    if(gone.length) notes.push({ level: "warn", text: "人資紀錄少了 " + gone.map((x)=> m + "/" + x.d).join("、") + "，這幾天的 T、O、H 可能沒填到。" });
+    if(gone.length) notes.push({ level: "warn", text: "人資紀錄少了 " + daysText(m, gone.map((x)=> x.d)) + "，這幾天的 T、O、H 可能沒填到。" });
     const sum = days.reduce((s, x)=>{ s.plan += x.planH; for(const c in x.k) s[c] += x.k[c]; return s; }, { plan: 0, n: 0, g: 0, h: 0, i: 0, j: 0 });
     for(const c in sum) sum[c] = round2(sum[c]);
     return { y, m, days, sum, notes, hasRoster, hasHR };
@@ -260,21 +265,18 @@
   // 一段班是哪一種：白班、夜診、週六班跟預排班表同一套，星期日和國定假日算假日班。下午 5 點以後開始的是夜診
   const sortOf = (x, a)=> x.kind === "H" || x.w === 0 ? "off" : x.w === 6 ? "sat" : a >= 1020 ? "night" : "day";
   /* 只整理 build 算好的結果，不另外判斷。時數是上班時數（扣掉休息），不是計薪時數。
-     回傳 { days, ahead, hours, paid, rest, streak, sorts:[{ key, times, hours }], weeks:[{ from, to, days, hours, by:{ day, night, sat, off } }], places:[[位置, 天數]] } */
+     回傳 { days, ahead, hours, paid, rest, streak, sorts:[{ key, times, hours }] } */
   function stats(book, today){
-    const s = { days: 0, ahead: 0, hours: book.sum.plan, paid: round2(book.sum.n + book.sum.g + book.sum.h + book.sum.i + book.sum.j), rest: 0, streak: 0, weeks: [] };
-    const sorts = new Map(["day", "night", "sat", "off"].map((key)=> [key, { key, times: 0, hours: 0 }])), places = new Map(); let run = 0;
+    const s = { days: 0, ahead: 0, hours: book.sum.plan, paid: round2(book.sum.n + book.sum.g + book.sum.h + book.sum.i + book.sum.j), rest: 0, streak: 0 };
+    const sorts = new Map(["day", "night", "sat", "off"].map((key)=> [key, { key, times: 0, hours: 0 }])); let run = 0;
     for(const x of book.days){
-      if(!s.weeks.length || x.w === 0) s.weeks.push({ from: x.d, to: x.d, days: 0, hours: 0, by: { day: 0, night: 0, sat: 0, off: 0 } });
-      const wk = s.weeks[s.weeks.length - 1]; wk.to = x.d;
       if(!x.plan.length){ run = 0; continue; }
-      s.days++; s.streak = Math.max(s.streak, ++run); s.rest += x.cuts.reduce((n, c)=> n + c, 0); wk.days++; wk.hours = round2(wk.hours + x.planH);
+      s.days++; s.streak = Math.max(s.streak, ++run); s.rest += x.cuts.reduce((n, c)=> n + c, 0);
       if(x.iso > today || (x.iso === today && x.state === "plan")) s.ahead++;
       let left = x.planH;   // 最後一段拿剩下的，各種加起來才會剛好等於總時數
-      x.plan.forEach(([a, b], i)=>{ const o = sorts.get(sortOf(x, a)), n = i === x.plan.length - 1 ? left : round2((b - a - x.cuts[i]) / 60); left = round2(left - n); o.times++; o.hours = round2(o.hours + n); wk.by[o.key] = round2(wk.by[o.key] + n); });
-      for(const name of new Set(x.place.split("、").filter(Boolean))) places.set(name, (places.get(name) || 0) + 1);
+      x.plan.forEach(([a, b], i)=>{ const o = sorts.get(sortOf(x, a)), n = i === x.plan.length - 1 ? left : round2((b - a - x.cuts[i]) / 60); left = round2(left - n); o.times++; o.hours = round2(o.hours + n); });
     }
-    s.sorts = [...sorts.values()].filter((o)=> o.times); s.places = [...places].sort((a, b)=> b[1] - a[1]);
+    s.sorts = [...sorts.values()].filter((o)=> o.times);
     return s;
   }
 
@@ -294,5 +296,5 @@
     };
   }
 
-  return { WEEK, clean, hm, clock, rangeText, parseRanges, parsePunches, parseRoster, parseHR, whoIn, guessType, breakOf, split, match, guessPlan, holiday, months, build, stats, pay, cells, daysIn, round2 };
+  return { WEEK, clean, hm, clock, rangeText, parseRanges, parsePunches, parseRoster, parseHR, whoIn, guessType, breakOf, split, match, guessPlan, holiday, daysText, months, build, stats, pay, cells, daysIn, round2 };
 });

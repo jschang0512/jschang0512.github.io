@@ -42,8 +42,8 @@
   let busy = false;
   addEventListener("click", async (e)=>{
     const b = e.target.closest && e.target.closest("[data-guide]"); if(!b || busy) return;
-    busy = true;   // 不用 disabled：關掉教學後，焦點要能回到這個按鈕
-    try{ if(!window.PtGuide) await Promise.all([load("link", { rel: "stylesheet", href: guide[0] }), load("script", { src: guide[1] })]); window.PtGuide(b.dataset.guide); b.textContent = "教學"; }catch(x){ b.textContent = "再試一次"; }
+    busy = true; if(!b.dataset.was) b.dataset.was = b.textContent;   // 不用 disabled：關掉教學後，焦點要能回到這個按鈕
+    try{ if(!window.PtGuide) await Promise.all([load("link", { rel: "stylesheet", href: guide[0] }), load("script", { src: guide[1] })]); window.PtGuide(b.dataset.guide); b.textContent = b.dataset.was; }catch(x){ b.textContent = "再試一次"; }
     busy = false;
   });
   // 沒網路也能開（sw.js）。在自己電腦上開發時不裝，不然改了檔案看不到；要測試就先設 localStorage "pt-sw"

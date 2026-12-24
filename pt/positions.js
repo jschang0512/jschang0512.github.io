@@ -1,5 +1,5 @@
 /* positions.js — /pt/positions.html：每個位置每個時段做什麼。內容在加密的 vault.json（原檔 private/positions.json），這裡只負責顯示。
-   網址 # 後面記著選了什麼（例如 #週六/P1、#週六/12:00），可以直接傳給別人。 */
+   網址 # 後面記著選了什麼（例如 #週六/窗一、#週六/12:00），可以直接傳給別人。 */
 (function(){
   "use strict";
   const { from, to, hours, at, off, doList, plan } = window.PtPlace;

@@ -104,7 +104,7 @@
   }
   const LONG = ["2×1.34", "1×1.67", "休 60 分"];
   // 最下面的金額和下載；num：右上角還有幾件沒確認
-  const bottom = (get, num)=>{ if(num) get.append(num); return h("div", "g-bar", h("div", "", h("small", "", "最後總金額"), h("b", "", "12,345 元")), get); };
+  const bottom = (get, num)=>{ if(num) get.append(num); return h("div", "g-bar", h("div", "", h("small", "", "總薪資"), h("b", "", "12,345 元")), get); };
   const gone = async (t, note, num)=>{ t.move(num, [{ opacity: 0, transform: "scale(.4)", offset: 1 }], 260); await t.move(note, [{ opacity: 0, transform: "translateY(-6px)", offset: 1 }], 220); hide(note, num); };
   async function check(t){
     const list = [day("1", "二", "1800-2200", null, "4"), day("9", "三", "1800-2200", null, "4")], num = h("i", "g-num", "2"), bar = bottom(h("span", "g-b", "下載 Excel"), num);
