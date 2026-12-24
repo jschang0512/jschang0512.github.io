@@ -114,6 +114,13 @@
     return { min: len >= 9 ? 60 : 30, known: len === 8 || len === 9 };
   }
   const span = (list)=> list.reduce((n, [a, b])=> n + b - a, 0);
+  // 每一段班各扣了幾分鐘休息。自己改過總數的，從最長的那一段開始扣
+  function cutsOf(plan, mins, rest){
+    if(mins.reduce((n, x)=> n + x, 0) === rest) return mins;
+    const out = plan.map(()=> 0), len = (i)=> plan[i][1] - plan[i][0]; let left = rest;
+    for(const i of plan.map((_, i)=> i).sort((a, b)=> len(b) - len(a))){ out[i] = Math.min(left, len(i)); left -= out[i]; }
+    return out;
+  }
   // 8 小時內最小單位是 0.5 小時，滿 8 小時以後才照分鐘算。對不上只用紅色提醒，時數照實際的，不幫人改（使用者指定）
   // 這一格倍率是不是 8 小時內的：工作日 1 倍、國定假日 2 倍、休息日 1.34 和 1.67
   const TIMES = { n: "1", g: "1.34", h: "1.67", i: "2.67", j: "2" }, inEight = (kind, c)=> c === "n" || c === "j" || (kind === "T" && c !== "i");
@@ -235,7 +242,7 @@
       if(odd) say.push({ level: "bad", red: true, text: "8 小時內最小單位是 0.5 小時，" + odd + "，請確認。" });
       const all = (o)=> round2(o.n + o.g + o.h + o.i + o.j);
       if(e.k && all(k) !== all(rule)) say.push({ level: "warn", text: "各倍率加起來是 " + all(k) + " 小時，照規則是 " + all(rule) + " 小時，請確認。", fix: { text: "照規則算", set: { k: null } } });
-      days.push({ d, iso, w, kind, fest, plan, act, rest, planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], same: Object.keys(e).join() === "act" && rangeText(plan) === rangeText(base), own: !!e.k, known: !!p, notes: say });
+      days.push({ d, iso, w, kind, fest, plan, act, rest, cuts: cutsOf(plan, rests.map((x)=> x.min), rest), planH, actH, k, punches, place: r ? r.place : "", job: (e.job || "").trim(), shift: p ? p.shift : "", state, edited: !!edits[iso], same: Object.keys(e).join() === "act" && rangeText(plan) === rangeText(base), own: !!e.k, known: !!p, notes: say });
     }
     // 表單規定每七天要有 T 和 O：完整的一週（日到六）少了就提醒
     if(hasHR) for(let i = 0; i + 6 < days.length; i++) if(days[i].w === 0){
@@ -247,6 +254,28 @@
     const sum = days.reduce((s, x)=>{ s.plan += x.planH; for(const c in x.k) s[c] += x.k[c]; return s; }, { plan: 0, n: 0, g: 0, h: 0, i: 0, j: 0 });
     for(const c in sum) sum[c] = round2(sum[c]);
     return { y, m, days, sum, notes, hasRoster, hasHR };
+  }
+
+  /* ---------- 統計 ---------- */
+  // 一段班是哪一種：白班、夜診、週六班跟預排班表同一套，星期日和國定假日算假日班。下午 5 點以後開始的是夜診
+  const sortOf = (x, a)=> x.kind === "H" || x.w === 0 ? "off" : x.w === 6 ? "sat" : a >= 1020 ? "night" : "day";
+  /* 只整理 build 算好的結果，不另外判斷。時數是上班時數（扣掉休息），不是計薪時數。
+     回傳 { days, ahead, hours, paid, rest, streak, sorts:[{ key, times, hours }], weeks:[{ from, to, days, hours, by:{ day, night, sat, off } }], places:[[位置, 天數]] } */
+  function stats(book, today){
+    const s = { days: 0, ahead: 0, hours: book.sum.plan, paid: round2(book.sum.n + book.sum.g + book.sum.h + book.sum.i + book.sum.j), rest: 0, streak: 0, weeks: [] };
+    const sorts = new Map(["day", "night", "sat", "off"].map((key)=> [key, { key, times: 0, hours: 0 }])), places = new Map(); let run = 0;
+    for(const x of book.days){
+      if(!s.weeks.length || x.w === 0) s.weeks.push({ from: x.d, to: x.d, days: 0, hours: 0, by: { day: 0, night: 0, sat: 0, off: 0 } });
+      const wk = s.weeks[s.weeks.length - 1]; wk.to = x.d;
+      if(!x.plan.length){ run = 0; continue; }
+      s.days++; s.streak = Math.max(s.streak, ++run); s.rest += x.cuts.reduce((n, c)=> n + c, 0); wk.days++; wk.hours = round2(wk.hours + x.planH);
+      if(x.iso > today || (x.iso === today && x.state === "plan")) s.ahead++;
+      let left = x.planH;   // 最後一段拿剩下的，各種加起來才會剛好等於總時數
+      x.plan.forEach(([a, b], i)=>{ const o = sorts.get(sortOf(x, a)), n = i === x.plan.length - 1 ? left : round2((b - a - x.cuts[i]) / 60); left = round2(left - n); o.times++; o.hours = round2(o.hours + n); wk.by[o.key] = round2(wk.by[o.key] + n); });
+      for(const name of new Set(x.place.split("、").filter(Boolean))) places.set(name, (places.get(name) || 0) + 1);
+    }
+    s.sorts = [...sorts.values()].filter((o)=> o.times); s.places = [...places].sort((a, b)=> b[1] - a[1]);
+    return s;
   }
 
   // 跟表單的公式一樣，每一欄各自四捨五入。form = { wage, bonus1, bonus2 }
@@ -265,5 +294,5 @@
     };
   }
 
-  return { WEEK, clean, hm, clock, rangeText, parseRanges, parsePunches, parseRoster, parseHR, whoIn, guessType, breakOf, split, match, guessPlan, holiday, months, build, pay, cells, daysIn, round2 };
+  return { WEEK, clean, hm, clock, rangeText, parseRanges, parsePunches, parseRoster, parseHR, whoIn, guessType, breakOf, split, match, guessPlan, holiday, months, build, stats, pay, cells, daysIn, round2 };
 });

@@ -278,7 +278,7 @@
   function setView(v){ const keep = S.open; S.view = v; drawMonth(); if(keep) toggle(keep); headBox.querySelector('.view [aria-pressed="true"]').focus(); }
   function calc(){ S.book = C.build({ ym: S.ym, roster: S.roster, hr: S.hr, today: today(), edits: S.edits }); }
   // 只換每一列的內容，不重建：正在打字的格子和正要按的按鈕都不會被換掉
-  function refresh(){ calc(); for(const x of S.book.days) paint(S.lis.get(x.iso), x); if(S.open) S.marks.forEach((m)=> m()); drawUnder(); drawHead(); drawBar(); keepWork(); }
+  function refresh(){ calc(); for(const x of S.book.days) paint(S.lis.get(x.iso), x); if(S.open) S.marks.forEach((m)=> m()); drawUnder(); drawHead(); drawStat(); drawBar(); keepWork(); }
   const headBox = h("div", { class: "head" });
   function drawHead(){
     const b = S.book, list = C.months(S.roster, S.hr), top = [...b.notes];
@@ -293,7 +293,7 @@
   let seen = "";   // 換月份、換看法才跑動畫，打字重算不跑
   function drawMonth(){
     S.open = ""; S.lis.clear(); keepWork();
-    if(!S.ym){ S.book = null; $("out").replaceChildren(h("p", { class: "empty", text: "貼上班表以後，這裡會列出每一天要填的時段和時數。" })); drawBar(); return; }
+    if(!S.ym){ S.book = null; $("out").replaceChildren(h("p", { class: "empty", text: "貼上班表以後，這裡會列出每一天要填的時段和時數。" })); drawStat(); drawBar(); return; }
     calc();
     const cal = S.view === "cal", ul = h("ol", { class: "days " + S.view });
     for(const x of S.book.days){
@@ -305,8 +305,42 @@
     $("out").replaceChildren(headBox, h("div", { class: cal ? "cap week" : "cap", "aria-hidden": "true" }, (cal ? [...C.WEEK] : ["日期", "預排班表", "實際上班", "時數"]).map((text)=> h("span", { text }))), ul, ...(cal ? [panel, todo] : []));
     panel.replaceChildren(); drawUnder();
     if(seen !== S.ym + S.view){ seen = S.ym + S.view; A.play(ul, "swap"); }
-    drawBar();
+    drawStat(); drawBar();
   }
+
+  /* ---------- 每一天的下面：這個月的統計 ---------- */
+  const SORT = { day: ["kd", "白班"], night: ["kn", "夜診"], sat: ["ks", "週六班"], off: ["kh", "假日班"] };
+  const num = (value, unit)=> [h("b", { text: fmt(value) }), " " + unit];
+  // 一排一條：名稱、長條、數字。長條照班別的顏色分段（parts：[班別, 時數]），數字都寫出來
+  function bars(rows){
+    const max = Math.max(...rows.map((r)=> r.hours));
+    return h("ul", { class: "bars" }, rows.map((r)=>{
+      const bar = h("span", { class: "tr", "aria-hidden": "true" }, r.parts.filter(([, n])=> n > 0).map(([key, n])=>{ const i = h("i", { class: SORT[key][0] }); i.style.flexGrow = n; return i; })); bar.style.width = (max ? r.hours / max * 100 : 0) + "%";
+      return h("li", null, h("span", { text: r.name }), bar, h("span", null, num(r.hours, "小時")), h("small", { text: r.note }));
+    }));
+  }
+  function drawStat(){
+    const el = $("stat"), b = S.book, s = b && C.stats(b, today()), f = S.form && S.form.info, p = f && b ? C.pay(b.sum, f) : null; S.stat = !!s && s.days > 0;
+    el.hidden = !S.stat; if(!S.stat){ el.replaceChildren(); return; }
+    const fact = (name, value, unit, note)=> h("div", null, h("dt", { text: name }), h("dd", null, num(value, unit), note ? h("small", { text: note }) : null));
+    const part = (title, body)=> h("div", null, h("h3", { text: title }), body), row = (a, t, m, cls)=> h("tr", { class: cls || null }, h("th", { scope: "row", text: a }), h("td", { text: t }), h("td", { text: m }));
+    el.replaceChildren(h("h2", { id: "stat-h", tabindex: "-1", text: b.m + " 月統計" }),
+      h("dl", { class: "facts" },
+        fact("上班天數", s.days, "天", s.ahead ? "其中 " + s.ahead + " 天還沒上" : ""),
+        fact("上班時數", s.hours, "小時", s.paid !== s.hours ? "計薪 " + fmt(s.paid) + " 小時" : ""),
+        fact("平均一天", Math.round(s.hours / s.days * 10) / 10, "小時"),
+        fact("最多連續上班", s.streak, "天"),
+        fact("扣掉的休息時間", C.round2(s.rest / 60), "小時"),
+        p && s.hours ? fact("平均每小時", Math.round(p.total / s.hours), "元", "含獎勵金") : null),
+      h("div", { class: "parts" },
+        h("div", null,
+          p ? part("金額", h("table", null, h("tbody", null, RATES.filter(([c])=> b.sum[c] > 0).map(([c, r])=> row("×" + r, fmt(b.sum[c]) + " 小時", fmt(p[c]))), row("獎勵金", fmt(f.bonus1) + " + " + fmt(f.bonus2), fmt(f.bonus1 + f.bonus2)), row("最後總金額", "", fmt(p.total) + " 元", "all")))) : null,
+          s.places.length ? part("位置", h("ul", { class: "spots" }, s.places.map(([name, n])=> h("li", null, h("b", { text: name }), " ", h("span", { text: n + " 天" }))))) : null),
+        h("div", null,   // 班別就放在每週的上面，當作每週那幾條的圖例
+          part("班別", bars(s.sorts.map((o)=> ({ name: SORT[o.key][1], hours: o.hours, parts: [[o.key, 1]], note: o.times + " 次" })))),
+          part("每週", bars(s.weeks.map((w)=> ({ name: (w.from === w.to ? w.from : w.from + "–" + w.to) + " 日", hours: w.hours, parts: Object.entries(w.by), note: w.days ? w.days + " 天" : "" })))))));
+  }
+  function toStat(){ $("stat").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); $("stat-h").focus({ preventScroll: true }); }
 
   /* ---------- 最下面：金額和下載 ---------- */
   const badDays = ()=> S.book.days.filter(isBad), left = ()=> S.book.days.reduce((n, x)=> n + x.notes.filter((k)=> k.level === "bad").length, 0);   // left：還有幾件紅色、黃色的沒處理
@@ -325,7 +359,7 @@
     bar.replaceChildren(done, h("div", { class: "bar-in" },
       h("div", { class: "sum" },
         h("p", { class: "tot" }, h("span", { text: p ? "最後總金額" : "總時數" }), h("b", { text: p ? fmt(p.total) + " 元" : fmt(hours) + " 小時" }), p && S.extra.totalNote ? h("small", { text: "（" + S.extra.totalNote + "）" }) : null),
-        h("p", { class: "det", text: p ? "計薪 " + fmt(hours) + " 小時" + (extra ? "（含 " + extra + "）" : "") + "，" + fmt(p.work) + " + 獎勵金 " + fmt(f.bonus1 + f.bonus2) : "空白薪資單還沒讀到，先只算時數" })),
+        h("p", { class: "det", text: p ? "計薪 " + fmt(hours) + " 小時" + (extra ? "（含 " + extra + "）" : "") + "，" + fmt(p.work) + " + 獎勵金 " + fmt(f.bonus1 + f.bonus2) : "空白薪資單還沒讀到，先只算時數" }, S.stat ? h("button", { type: "button", class: "to", text: "看統計", onclick: toStat }) : null)),
       h("button", { type: "button", class: "btn" + (S.sure ? " sure" : ""), "aria-label": S.sure || !bad ? null : "下載 Excel，還有 " + bad + " 件要確認", onclick: download }, S.sure ? "還有 " + bad + " 件要確認，照樣下載" : "下載 Excel", !S.sure && bad ? h("span", { class: "num", "aria-hidden": "true", text: String(bad) }) : null)));
   }
   async function download(){

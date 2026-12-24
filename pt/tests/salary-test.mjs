@@ -55,6 +55,18 @@ test('沒有人資紀錄：先照班表，星期日填 O', () => { const b = mak
 test('固定的國定假日，遇到星期日補星期一', () => { eq(C.holiday(2026, 12, 25), '行憲紀念日'); eq(C.holiday(2027, 2, 28), ''); eq(C.holiday(2027, 3, 1), '和平紀念日補假'); });
 test('金額跟表單公式一樣，各欄自己四捨五入', () => eq(C.pay({ n: 55.5, g: 0.5, h: 0, i: 0, j: 0 }, { wage: 200, bonus1: 10, bonus2: 5 }), { n: 11100, g: 134, h: 0, i: 0, j: 0, work: 11234, total: 11249 }));
 
+test('統計：天數、時數、班別、每週、位置，加起來都等於總時數', () => {
+  const add = (o) => C.round2(o.reduce((n, x) => n + x.hours, 0)), whole = (b, today = '2027-04-01') => { const s = C.stats(b, today); eq([add(s.sorts), add(s.weeks), s.sorts.reduce((n, x) => n + x.times, 0), s.weeks.reduce((n, w) => n + w.days, 0)], [b.sum.plan, b.sum.plan, b.days.reduce((n, x) => n + x.plan.length, 0), s.days]); for (const w of s.weeks) eq(C.round2(Object.values(w.by).reduce((n, x) => n + x, 0)), w.hours); for (const o of s.sorts) eq(C.round2(s.weeks.reduce((n, w) => n + w.by[o.key], 0)), o.hours); return s; };
+  let b = make(), s = whole(b); eq([s.days, s.ahead, s.hours, s.paid, s.rest, s.streak], [4, 0, 23, 23, 90, 1]); eq(s.sorts, [{ key: 'day', times: 2, hours: 15.5 }, { key: 'night', times: 2, hours: 7.5 }]);
+  eq(s.weeks.map((w) => [w.from, w.to, w.days, w.hours]), [[1, 6, 1, 4], [7, 13, 2, 15.5], [14, 20, 1, 3.5], [21, 27, 0, 0], [28, 31, 0, 0]]); eq(s.places.reduce((n, x) => n + x[1], 0), 4);
+  const e = (o) => Object.fromEntries(Object.entries(o).map(([d, x]) => ['2027-03-' + d, x]));
+  s = whole(make({ edits: e({ '06': { plan: T('0900-1300'), kind: 'T' }, '07': { plan: T('0900-1200'), kind: 'W' }, '08': { plan: T('0830-1300/1830-2230') }, 10: { plan: T('1800-2200'), kind: 'H' } }) }));   // 6 日週六休息日、7 日週日、10 日國定假日
+  eq([s.streak, s.sorts.map((x) => [x.key, x.times, x.hours])], [6, [['day', 3, 20], ['night', 3, 11.5], ['sat', 1, 4], ['off', 2, 7]]]); eq(s.paid - s.hours, 4);   // 國定假日不到 8 小時算 8；一天兩段 8.5 小時
+  for (const rest of [0, 30, 90]) { b = make({ edits: e({ '09': { plan: T('0820-1300/1815-2230'), rest } }) }); s = whole(b); eq(day(b, 9).cuts, [Math.min(rest, 280), 0]); eq(s.rest, 60 + rest); }   // 自己改的休息從最長那段扣
+  b = make({ edits: e({ '01': { plan: T('0800-1720') }, '02': { plan: T('0800-1720') }, '03': { plan: T('0800-1720') } }) }); whole(b);   // 8.33 × 3，不會變成 25
+  eq([C.stats(b, '2027-03-09').ahead, C.stats(b, '2027-03-31').ahead], [2, 0]); s = C.stats(make({ hr: [], today: '2027-03-09' }), '2027-03-09'); eq(s.ahead, 3); s = C.stats(make({ roster: [], hr: [] }), '2027-03-09'); eq([s.days, s.hours, s.sorts, s.places], [0, 0, [], []]);
+});
+
 // 一份很小的假表單
 const enc = new TextEncoder(), dec = new TextDecoder(), cell = (r, v, s = 1) => typeof v === 'number' ? `<c r="${r}" s="${s}"><v>${v}</v></c>` : `<c r="${r}" s="${s}" t="inlineStr"><is><t>${v}</t></is></c>`, sumOf = (c) => `<c r="${c}47" s="1"><f>SUM(${c}16:${c}46)</f><v>9</v></c>`;
 function blank(){
