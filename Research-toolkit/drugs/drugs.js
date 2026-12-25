@@ -8,6 +8,7 @@ let S = RT.merge(DEF, RT.load(KEY, {}));
 // scopes before the four-way split: 'all' (with delisted) and 'lic' (everything) both become 'every'
 if (S.scope === 'all' || (S.scope === 'lic' && !S.scope4)) S.scope = 'every';
 S.scope4 = true;
+['aq', 'amonth', 'aatc', 'agrade', 'week'].forEach((k) => delete S[k]);
 // earlier versions kept a few filters at the top level
 ['cls', 'form'].forEach((k) => { if (S[k]) { S.adv[k] = S[k]; } delete S[k]; });
 if (S.ctrl === true) S.adv.ctrl = 'any'; if (S.single === true) S.adv.single = '單方'; delete S.ctrl; delete S.single;
@@ -47,33 +48,78 @@ function photoOf(r) {
   const looks = looksOf(licOf(r)); if (!looks.length) return '';
   const i = extraD.lookCols.indexOf('photo'); const l = looks.find((x) => x[i]); return l ? pic(l[i]) : '';
 }
-let hay = null, zF = null, eF = null, iF = null, rank = null, indHits = new Set();
-function haystack() {
-  if (hay) return hay;
-  const rows = nhiD.rows, n = rows.length;
-  hay = new Array(n); zF = new Array(n); eF = new Array(n); iF = new Array(n);
-  for (let i = 0; i < n; i++) {
-    const r = rows[i], f = licOf(r);
-    hay[i] = TW.fold([r[N.code], r[N.en], r[N.zh], r[N.ingredient], r[N.atc], r[N.vendor], r[N.maker], r[N.group], f ? f[F.licence] : '', f ? f[F.ingredients] : ''].join(' \u0001 '));
+/* ---------- the search indexes ----------
+   One folded line of text per row, its place in name order, the indications, the words of the lists. Built a few milliseconds at a time
+   after each data file arrives (warm), so typing is never held up. A builder picks up where it left off; a search uses what is there,
+   and is drawn again once the rest is ready. */
+let hay = [], hayLic = [], zF = [], eF = [], iF = [], rank = null, indHits = new Set();
+let paidN = 0;            // the rows of the first file, all reimbursed, come first in the list
+function foldRow(i) {
+  const r = nhiD.rows[i], f = hayLic[i] ? null : licOf(r);
+  if (i >= hay.length) {
     zF[i] = TW.fold(r[N.zh]); eF[i] = TW.fold(r[N.en]); iF[i] = TW.fold(r[N.ingredient]);
+    hay[i] = [TW.fold(r[N.code]), eF[i], zF[i], iF[i], TW.fold([r[N.atc], r[N.vendor], r[N.maker], r[N.group], r[N.form]].join(' \u0001 '))].join(' \u0001 ');
   }
-  // each row's place in Chinese name order, worked out once: sorting results is then a comparison of numbers
-  if (!rank || rank.length !== n) {
-    // quotes and unreadable first characters in the source do not count
-    const col = new Intl.Collator('zh-Hant'), nm = rows.map((r) => String(r[N.zh] || '').replace(/^[^\p{L}\p{N}]+/u, '')), order = rows.map((_, i) => i).sort((a, b) => col.compare(nm[a], nm[b]));
-    rank = new Int32Array(n); order.forEach((ix, k) => (rank[ix] = k));
-  }
-  return hay;
+  if (f) { hay[i] += ' \u0001 ' + TW.fold(f[F.licence] + ' \u0001 ' + f[F.ingredients]); hayLic[i] = true; }
 }
+function* gHay() {
+  const rows = nhiD.rows, n = rows.length;
+  for (let i = 0; i < n; i++) { if (i >= hay.length || !hayLic[i]) foldRow(i); if (i % 100 === 99) yield; }
+  if (rank && rank.length >= n) return;
+  // each row's place in Chinese name order, worked out once: sorting results is then a comparison of numbers. Sorted in short runs, then merged.
+  // Quotes and unreadable first characters in the source do not count
+  const col = new Intl.Collator('zh-Hant'), nm = new Array(n), cmp = (a, b) => col.compare(nm[a], nm[b]);
+  for (let i = 0; i < n; i++) { nm[i] = String(rows[i][N.zh] || '').replace(/^[^\p{L}\p{N}]+/u, ''); if (i % 400 === 399) yield; }
+  let runs = [];
+  for (let a = 0; a < n; a += 250) { runs.push(Array.from({ length: Math.min(250, n - a) }, (_, k) => a + k).sort(cmp)); yield; }
+  while (runs.length > 1) {
+    const next = [];
+    for (let k = 0; k < runs.length; k += 2) {
+      const x = runs[k], y = runs[k + 1]; if (!y) { next.push(x); break; }
+      const out = new Array(x.length + y.length); let a = 0, b = 0, o = 0;
+      while (a < x.length && b < y.length) { out[o++] = cmp(x[a], y[b]) <= 0 ? x[a++] : y[b++]; if (o % 400 === 0) yield; }
+      while (a < x.length) out[o++] = x[a++]; while (b < y.length) out[o++] = y[b++];
+      next.push(out);
+    }
+    runs = next;
+  }
+  const at = new Int32Array(n); (runs[0] || []).forEach((ix, k) => (at[ix] = k)); rank = at;
+}
+const rankOf = (i) => (rank && i < rank.length ? rank[i] : 1e6 + i);
+const drain = (g) => { while (!g.next().done); };
+// the reimbursed rows are needed at once; the others may still be on their way
+function haystack() { if (!rank || hay.length < Math.min(paidN, nhiD.rows.length)) drain(gHay()); return hay; }
 // indication text (TFDA), folded, per NHI row and per licence-only row; null until the text has arrived
-let indH = null, licInd = null;
+let indH = [], indHas = [], licInd = [];
 const indText = (f) => { const t = f ? TW.licText(f) : null; return t ? t.indication || '' : ''; };
-function indHay() {
-  if (!moreReady()) return null;
-  if (!indH || indH.length !== nhiD.rows.length) indH = nhiD.rows.map((r) => TW.fold(indText(licOf(r))));
-  return indH;
+function* gInd() {
+  if (!moreReady()) return;
+  for (let i = 0; i < nhiD.rows.length; i++) {
+    if (!indHas[i]) { const f = licOf(nhiD.rows[i]), t = f ? TW.licText(f) : null; indH[i] = t ? TW.fold(t.indication || '') : ''; indHas[i] = !!t; }
+    if (i % 200 === 199) yield;
+  }
 }
+const indHay = () => (moreReady() && indH.length ? indH : null);
 const moreReady = () => !!(moreP.paid && moreP.paid.done) || !!(moreP.all && moreP.all.done);
+// everything is here, and the indexes cover it; settled = the indication texts as well (or they cannot be had)
+let ixKey = '', warmP = null, moreFail = false;
+const here = () => !!(nhiD && nhiD.complete && fdaD && fdaD.complete);
+const dataKey = () => [nhiD.rows.length, fdaD ? fdaD.rows.length : 0, fdaAtcD ? 1 : 0, moreP.paid && moreP.paid.done ? 1 : 0, moreP.all && moreP.all.done ? 1 : 0].join('|');
+const allReady = () => here() && ixKey === dataKey();
+const settled = () => allReady() && (moreFail || !!(moreP.all && moreP.all.done));
+// a message, unlike a timer, is not slowed down in a tab at the back
+const nap = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+function warm() {
+  if (!warmP) warmP = (async () => {
+    while (nhiD && ixKey !== dataKey()) {
+      const k = dataKey(); let t = performance.now();
+      try { for (const g of [gHay, gInd, gLic, gVoc]) for (const it = g(); !it.next().done;) if (performance.now() - t > 7) { await nap(); t = performance.now(); } }
+      catch (e) { console.error(e); }
+      ixKey = k;
+    }
+  })().finally(() => { warmP = null; });
+  return warmP;
+}
 // a short piece of the indication around the first word that matched only there
 function indSnippet(text, toks) {
   const s = String(text || ''), f = TW.fold(s);
@@ -82,18 +128,28 @@ function indSnippet(text, toks) {
   return (a > 0 ? '…' : '') + hl(s.slice(a, b).replace(/\s+/g, ' ')) + (b < s.length ? '…' : '');
 }
 const isRaw = (f) => /原料|空膠囊/.test(f[F.category] || '');
-let licOnly = null, licHay = null;
-function licOnlyRows() {
-  if (licOnly || !fdaD || !fdaD.complete) return licOnly || [];
-  const used = new Set(nhiD.rows.map((r) => r[N.licId]).filter(Boolean));
-  licOnly = fdaD.rows.filter((f) => !f[F.status] && !(f[F.licId] && used.has(f[F.licId])));
-  licHay = licOnly.map((f) => TW.fold([f[F.licence], f[F.zh], f[F.en], f[F.ingredients], f[F.applicant], f[F.maker], licAtc(f)].join(' \u0001 ')));
-  return licOnly;
+// licences no NHI code points to: valid ones only, with their folded text and indications
+let licOnly = null, licHay = [], licKey = '';
+function* gLic() {
+  if (!here()) return;
+  const key = [nhiD.rows.length, fdaD.rows.length, fdaAtcD ? 1 : 0].join('|');
+  if (licKey !== key) {
+    const used = new Set(nhiD.rows.map((r) => r[N.licId]).filter(Boolean)), L = [], H = []; yield;
+    for (let i = 0; i < fdaD.rows.length; i++) {
+      const f = fdaD.rows[i];
+      if (!f[F.status] && !(f[F.licId] && used.has(f[F.licId]))) { L.push(f); H.push(TW.fold([f[F.licence], f[F.zh], f[F.en], f[F.ingredients], f[F.applicant], f[F.maker], licAtc(f), f[F.form]].join(' \u0001 '))); }
+      if (i % 100 === 99) yield;
+    }
+    licOnly = L; licHay = H; licInd = []; licKey = key;
+  }
+  if (moreP.all && moreP.all.done) for (let i = licInd.length; i < licOnly.length; i++) { licInd[i] = TW.fold(indText(licOnly[i])); if (i % 200 === 199) yield; }
 }
+function licOnlyRows() { if (!licOnly && here()) drain(gLic()); return licOnly || []; }
 const ATC_RE = /^[a-z]\d{2}([a-z]([a-z](\d{1,2})?)?)?$/;
 function tokens() { return TW.fold(Qfix || Q).split(/\s+/).filter(Boolean); }
 /* ---------- everyday words: a class name or a Chinese ingredient name is looked up as its ATC codes or ingredient ----------
-   [words, label zh, label en, ATC prefixes, ingredients]; an ingredient starting with * matches inside a word (*vastatin).
+   [words, label zh, label en, ATC prefixes, ingredients, ATC prefixes added when a dosage form is named]; an ingredient starting with *
+   matches inside a word (*vastatin).
    The words themselves still count when they are Chinese and part of a product's name. */
 const TERMS = [
   ['安眠藥 助眠藥 安眠鎮靜藥 hypnotic hypnotics', '安眠鎮靜藥', 'hypnotics and sedatives', 'N05C'],
@@ -127,8 +183,8 @@ const TERMS = [
   ['止瀉藥', '止瀉藥', 'antidiarrhoeals', 'A07B A07D A07X'],
   ['瀉藥 便秘藥 軟便劑 軟便藥 laxative laxatives', '便祕用藥', 'laxatives', 'A06'],
   ['止吐藥 antiemetic antiemetics', '止吐藥', 'antiemetics', 'A04 A03FA'],
-  ['止痛藥 analgesic analgesics', '止痛藥', 'pain relievers', 'N02A N02B M01A'],
-  ['nsaid nsaids 消炎止痛藥 非類固醇消炎藥', '非類固醇消炎止痛藥（NSAID）', 'NSAIDs', 'M01AA M01AB M01AC M01AE M01AG M01AH M01AX01 M01AX17'],
+  ['止痛藥 analgesic analgesics', '止痛藥', 'pain relievers', 'N02A N02B M01A', '', 'M02A'],
+  ['nsaid nsaids 消炎止痛藥 非類固醇消炎藥', '非類固醇消炎止痛藥（NSAID）', 'NSAIDs', 'M01AA M01AB M01AC M01AE M01AG M01AH M01AX01 M01AX17', '', 'M02AA S01BC'],
   ['cox2|cox2 inhibitor|cox2 inhibitors cox2抑制劑', 'COX-2 抑制劑', 'COX-2 inhibitors', 'M01AH'],
   ['opioid opioids 鴉片類 鴉片類藥物 鴉片類止痛藥', '鴉片類止痛藥', 'opioids', 'N02A'],
   ['退燒藥 antipyretic antipyretics', '退燒藥', 'antipyretics', 'N02BA N02BB N02BE M01AE01'],
@@ -139,12 +195,12 @@ const TERMS = [
   ['感冒藥', '感冒咳嗽藥', 'cough and cold drugs', 'R05'],
   ['止咳藥 咳嗽藥 鎮咳藥', '止咳藥', 'cough suppressants', 'R05D R05F'],
   ['化痰藥 祛痰藥', '化痰藥', 'expectorants and mucolytics', 'R05C'],
-  ['抗組織胺 抗組織胺藥 過敏藥 抗過敏藥 antihistamine antihistamines', '抗組織胺（過敏藥）', 'antihistamines', 'R06'],
+  ['抗組織胺 抗組織胺藥 過敏藥 抗過敏藥 antihistamine antihistamines', '抗組織胺（過敏藥）', 'antihistamines', 'R06', '', 'R01AC S01GX D04AA'],
   ['氣喘藥', '氣喘與慢性肺病用藥', 'asthma and COPD drugs', 'R03'],
   ['類固醇 steroid steroids corticosteroid corticosteroids', '類固醇', 'corticosteroids', 'H02 D07 R01AD R03BA S01BA A07EA'],
-  ['抗生素 antibiotic antibiotics', '全身性抗生素', 'systemic antibiotics', 'J01'],
-  ['抗黴菌藥 antifungal antifungals', '抗黴菌藥', 'antifungals', 'J02 D01'],
-  ['抗病毒藥 antiviral antivirals', '抗病毒藥', 'antivirals', 'J05'],
+  ['抗生素 antibiotic antibiotics', '全身性抗生素', 'systemic antibiotics', 'J01', '', 'S01AA S01AE S01CA S02AA S03AA D06A D06BA D06C D07C G01AA'],
+  ['抗黴菌藥 antifungal antifungals', '抗黴菌藥', 'antifungals', 'J02 D01', '', 'G01AF'],
+  ['抗病毒藥 antiviral antivirals', '抗病毒藥', 'antivirals', 'J05', '', 'S01AD D06BB'],
   ['流感藥', '流感抗病毒藥', 'influenza antivirals', 'J05AH J05AX25 J05AX27'],
   ['抗凝血劑 抗凝血藥 anticoagulant anticoagulants', '抗凝血劑', 'anticoagulants', 'B01AA B01AB B01AE B01AF B01AX05'],
   ['noac noacs doac doacs', 'NOAC（直接口服抗凝血劑）', 'DOACs', 'B01AF', 'dabigatran'],
@@ -179,9 +235,36 @@ const TERMS = [
   ['carbapenem carbapenems', 'carbapenem 類抗生素', 'carbapenems', 'J01DH'],
   ['mra mras', '礦物皮質素受體拮抗劑（MRA）', 'mineralocorticoid receptor antagonists', 'C03DA'],
   ['arni', 'ARNI 心衰竭用藥', 'ARNI', '', 'sacubitril'],
-].map(([w, zh, en, atc, ing]) => ({ w, zh, en, atc: atc ? atc.split(' ') : [], ing: ing || '' }));
+].map(([w, zh, en, atc, ing, wide]) => { const c = { w, zh, en, atc: atc ? atc.split(' ') : [], ing: ing || '' }; if (wide) c.wide = { ...c, zh: zh.replace('全身性', ''), en: en.replace('systemic ', ''), atc: [...c.atc, ...wide.split(' ')] }; return c; });
+/* Dosage forms as people say them: [words, label zh, label en, matches this form, but not this one]. A form counts when the form on
+   record is of that kind, or the product's name holds the word. */
+const FORMS = [
+  ['針劑 針 打針 注射 注射針 注射劑 注射液 注射液劑 針筒 點滴 injection injections injectable', '注射劑', 'injections', /注射|輸注|點滴/, /口服/],
+  ['錠劑 錠 藥錠 藥片 藥丸 片劑 tablet tablets', '錠劑', 'tablets', /錠|丸/, /陰道|外用|眼/],
+  ['膠囊 膠囊劑 capsule capsules', '膠囊', 'capsules', /膠囊/, /空膠囊|吸入|陰道/],
+  ['口服 口服藥 內服 內服藥 oral', '口服藥', 'drugs taken by mouth', /錠|丸|膠囊|內服|口服|口溶|口含|糖漿|酏|懸液|顆粒|散劑|咀嚼/, /陰道|外用|注射|吸入|眼|耳|鼻|空膠囊|滅菌|無菌/],
+  ['糖漿 糖漿劑 口服液 口服液劑 內服液 內服液劑 水劑 液體 syrup syrups', '糖漿與口服液', 'syrups and oral liquids', /糖漿|內服液|口服液|口服懸|內服乳|酏|^懸液|懸液用|懸浮液用|溶液用|口服溶/, /注射/],
+  ['藥水', '液體藥', 'liquids', /糖漿|液|酏|滴|漱口|洗劑/, /注射|輸注|透析|吸入|膠囊|原料|氣體/],
+  ['藥膏 擦的藥 擦劑 乳膏 乳膏劑 軟膏 軟膏劑 cream creams ointment ointments', '藥膏', 'creams and ointments', /膏|凝膠|乳膠|霜/, /眼|陰道|口|鼻|內服|牙|注射|藥膠布|原料/],
+  ['外用 外用藥 topical', '外用藥', 'topical drugs', /膏|凝膠|乳膠|霜|外用|洗劑|洗髮|貼|藥膠布|藥布|擦/, /眼|陰道|口|內服|鼻|注射|牙|原料/],
+  ['眼藥水 眼藥 眼滴劑 點眼 點眼劑 點眼液 點眼液劑 眼用 eyedrop eyedrops', '眼用藥', 'eye drops and ointments', /眼/],
+  ['眼藥膏 眼膏', '眼藥膏', 'eye ointments', /眼.*(膏|凝膠)/],
+  ['耳藥水 耳滴劑 點耳 點耳液', '耳用藥', 'ear drops', /耳/],
+  ['鼻噴劑 噴鼻劑 鼻用 鼻噴 nasal', '鼻用藥', 'nasal drugs', /鼻/],
+  ['吸入劑 吸入 吸劑 吸入器 inhaler inhalers inhaled', '吸入劑', 'inhalers', /吸入|氣化噴霧/, /鼻|外用/],
+  ['噴劑 噴霧劑 噴霧 spray sprays', '噴劑', 'sprays', /噴/],
+  ['貼片 貼片劑 貼布 貼劑 藥布 酸痛貼布 patch patches', '貼片', 'patches', /貼|藥膠布|藥布/],
+  ['栓劑 塞劑 肛門塞劑 suppository suppositories', '栓劑', 'suppositories', /栓/],
+  ['陰道塞劑 陰道用 陰道錠', '陰道用藥', 'vaginal drugs', /陰道/],
+  ['藥粉 粉劑 散劑 顆粒 顆粒劑 granules powder', '粉與顆粒', 'powders and granules', /散劑|粉劑|顆粒/, /注射|吸入|透析|原料|膠囊|錠|外用/],
+  ['漱口水 漱口劑 mouthwash', '漱口水', 'mouthwashes', /漱口/],
+  ['長效 長效型 長效劑型 緩釋', '長效劑型', 'extended-release forms', /持續|長效|緩釋/],
+].map(([w, zh, en, re, no]) => ({ w: w.split(' '), zh, en, hit: (v) => re.test(v) && !(no && no.test(v)) }));
+const FORM_IX = new Map(FORMS.flatMap((x) => x.w.map((w) => [w, x])));
+// who it is for: rarely on record, so the first word to go when nothing has all of them
+const AUD = new Set('兒童 小孩 小朋友 幼兒 嬰兒 嬰幼兒 寶寶 大人 成人 老人 長者 男性 女性 children child kids adult adults'.split(' '));
 // Chinese ingredient names, the forms used here and in China, to the names written in the lists
-const ING_ZH = '阿斯匹靈=aspirin,acetylsalicylic 阿司匹林=aspirin,acetylsalicylic 阿斯匹林=aspirin,acetylsalicylic 乙醯胺酚=acetaminophen,paracetamol 撲熱息痛=acetaminophen,paracetamol 布洛芬=ibuprofen 萘普生=naproxen 雙氯芬酸=diclofenac 塞來昔布=celecoxib 曲馬多=tramadol 二甲雙胍=metformin 格列美脲=glimepiride 格列齊特=gliclazide 西格列汀=sitagliptin 西他列汀=sitagliptin 利格列汀=linagliptin 恩格列淨=empagliflozin 達格列淨=dapagliflozin 司美格魯肽=semaglutide 利拉魯肽=liraglutide 替爾泊肽=tirzepatide 阿托伐他汀=atorvastatin 瑞舒伐他汀=rosuvastatin 辛伐他汀=simvastatin 普伐他汀=pravastatin 匹伐他汀=pitavastatin 氨氯地平=amlodipine 硝苯地平=nifedipine 氯沙坦=losartan 纈沙坦=valsartan 奧美沙坦=olmesartan 替米沙坦=telmisartan 美托洛爾=metoprolol 比索洛爾=bisoprolol 阿替洛爾=atenolol 氫氯噻嗪=hydrochlorothiazide 呋塞米=furosemide 螺內酯=spironolactone 地高辛=digoxin 氯吡格雷=clopidogrel 替格瑞洛=ticagrelor 華法林=warfarin 利伐沙班=rivaroxaban 阿哌沙班=apixaban 達比加群=dabigatran 奧美拉唑=omeprazole 埃索美拉唑=esomeprazole 蘭索拉唑=lansoprazole 泮托拉唑=pantoprazole 雷貝拉唑=rabeprazole 法莫替丁=famotidine 多潘立酮=domperidone 阿莫西林=amoxicillin 頭孢氨苄=cephalexin,cefalexin 阿奇黴素=azithromycin 克拉黴素=clarithromycin 左氧氟沙星=levofloxacin 環丙沙星=ciprofloxacin 奧司他韋=oseltamivir 阿昔洛韋=acyclovir,aciclovir 西替利嗪=cetirizine 氯雷他定=loratadine 孟魯司特=montelukast 唑吡坦=zolpidem 佐匹克隆=zopiclone 阿普唑侖=alprazolam 地西泮=diazepam 勞拉西泮=lorazepam 氯硝西泮=clonazepam 舍曲林=sertraline 氟西汀=fluoxetine 帕羅西汀=paroxetine 艾司西酞普蘭=escitalopram 文拉法辛=venlafaxine 度洛西汀=duloxetine 喹硫平=quetiapine 奧氮平=olanzapine 利培酮=risperidone 加巴噴丁=gabapentin 普瑞巴林=pregabalin 別嘌醇=allopurinol 非布司他=febuxostat 秋水仙素=colchicine 秋水仙鹼=colchicine 潑尼松龍=prednisolone 地塞米松=dexamethasone 左甲狀腺素=levothyroxine 甲氨蝶呤=methotrexate 羥氯喹=hydroxychloroquine 嗎啡=morphine';
+const ING_ZH = '阿斯匹靈=aspirin,acetylsalicylic 阿司匹林=aspirin,acetylsalicylic 阿斯匹林=aspirin,acetylsalicylic 乙醯胺酚=acetaminophen,paracetamol 撲熱息痛=acetaminophen,paracetamol 布洛芬=ibuprofen 萘普生=naproxen 雙氯芬酸=diclofenac 塞來昔布=celecoxib 曲馬多=tramadol 二甲雙胍=metformin 格列美脲=glimepiride 格列齊特=gliclazide 西格列汀=sitagliptin 西他列汀=sitagliptin 利格列汀=linagliptin 恩格列淨=empagliflozin 達格列淨=dapagliflozin 司美格魯肽=semaglutide 利拉魯肽=liraglutide 替爾泊肽=tirzepatide 阿托伐他汀=atorvastatin 瑞舒伐他汀=rosuvastatin 辛伐他汀=simvastatin 普伐他汀=pravastatin 匹伐他汀=pitavastatin 氨氯地平=amlodipine 硝苯地平=nifedipine 氯沙坦=losartan 纈沙坦=valsartan 奧美沙坦=olmesartan 替米沙坦=telmisartan 美托洛爾=metoprolol 比索洛爾=bisoprolol 阿替洛爾=atenolol 氫氯噻嗪=hydrochlorothiazide 呋塞米=furosemide 螺內酯=spironolactone 地高辛=digoxin 氯吡格雷=clopidogrel 替格瑞洛=ticagrelor 華法林=warfarin 利伐沙班=rivaroxaban 阿哌沙班=apixaban 達比加群=dabigatran 奧美拉唑=omeprazole 埃索美拉唑=esomeprazole 蘭索拉唑=lansoprazole 泮托拉唑=pantoprazole 雷貝拉唑=rabeprazole 法莫替丁=famotidine 多潘立酮=domperidone 阿莫西林=amoxicillin 安莫西林=amoxicillin 頭孢氨苄=cephalexin,cefalexin 阿奇黴素=azithromycin 克拉黴素=clarithromycin 左氧氟沙星=levofloxacin 環丙沙星=ciprofloxacin 奧司他韋=oseltamivir 阿昔洛韋=acyclovir,aciclovir 西替利嗪=cetirizine 氯雷他定=loratadine 孟魯司特=montelukast 唑吡坦=zolpidem 佐匹克隆=zopiclone 阿普唑侖=alprazolam 地西泮=diazepam 勞拉西泮=lorazepam 氯硝西泮=clonazepam 舍曲林=sertraline 氟西汀=fluoxetine 帕羅西汀=paroxetine 艾司西酞普蘭=escitalopram 文拉法辛=venlafaxine 度洛西汀=duloxetine 喹硫平=quetiapine 奧氮平=olanzapine 利培酮=risperidone 加巴噴丁=gabapentin 普瑞巴林=pregabalin 別嘌醇=allopurinol 非布司他=febuxostat 秋水仙素=colchicine 秋水仙鹼=colchicine 潑尼松龍=prednisolone 地塞米松=dexamethasone 左甲狀腺素=levothyroxine 甲氨蝶呤=methotrexate 羥氯喹=hydroxychloroquine 嗎啡=morphine';
 const termKey = (s) => TW.fold(s).replace(/[-‐–]/g, '').trim();
 const TERM_IX = new Map();
 TERMS.forEach((c) => {
@@ -200,19 +283,46 @@ const ASCII = /^[\x20-\x7e]+$/;
 let literalQ = null;      // the query its reader asked to take word for word
 let indQ = null;          // the query whose indication-only matches are unfolded
 // words that add nothing after a class name: PD-1 抑制劑, statin drugs
-const TERM_TAIL = /^(抑制劑|促效劑|阻斷劑|拮抗劑|標靶藥?|類|類?藥物?|用藥|針劑?|inhibitors?|agonists?|antagonists?|blockers?|drugs?)$/;
+const TERM_TAIL = /^(抑制劑|促效劑|阻斷劑|拮抗劑|標靶藥?|類|類?藥物?|用藥|inhibitors?|agonists?|antagonists?|blockers?|drugs?)$/;
 // the words of the query, those with a meaning of their own gathered (longest first) into { t, c }
+/* A strength is written in many ways (20MG, 20 mg, 20毫克, 20公絲): 20mg finds them all, and 5mg does not find 15mg or 2.5mg. */
+const ST_UNIT = [['mg', '毫克', '公絲'], ['mcg', 'ug', 'μg', '微克', '公忽'], ['g', 'gm', '公克'], ['ml', '毫升', '公撮']], stRe = new Map();
+function strength(t) {
+  if (!/^\d/.test(t)) return null;
+  if (!stRe.has(t)) { const m = t.match(/^(\d+(?:\.\d+)?)([a-zμ]+|[\u4e00-\u9fff]+)$/), u = m && ST_UNIT.find((x) => x.includes(m[2])); stRe.set(t, u ? new RegExp('(^|[^\\d.])' + m[1].replace('.', '\\.') + '(\\.0+)?\\s*(' + u.join('|') + ')(?![a-z])') : null); }
+  return stRe.get(t);
+}
+const hasWord = (h, t) => { const re = strength(t); return re ? re.test(h) : h.includes(t); };
 function plan(toks) {
+  toks = toks.reduce((a, t) => { const p = a[a.length - 1]; if (p && /^\d+(\.\d+)?$/.test(p) && ST_UNIT.some((u) => u.includes(t))) a[a.length - 1] = p + t; else a.push(t); return a; }, []);
   if (Q === literalQ) return toks.map((t) => ({ t }));
   const out = [];
   for (let i = 0; i < toks.length;) {
     let n = Math.min(3, toks.length - i), c = null;
     for (; n > 0; n--) { c = TERM_IX.get(termKey(toks.slice(i, i + n).join(' '))); if (c) break; }
-    out.push(c ? { t: toks.slice(i, i + n).join(' '), c } : { t: toks[i] });
+    out.push(c ? { t: toks.slice(i, i + n).join(' '), c } : FORM_IX.has(toks[i]) ? { t: toks[i], fm: FORM_IX.get(toks[i]) } : { t: toks[i] });
     i += c ? n : 1;
     while (c && i < toks.length && TERM_TAIL.test(toks[i])) i++;
   }
+  // 抗生素 alone is the systemic ones; 抗生素 眼藥水 takes in the ones for the eye
+  if (out.some((p) => p.fm)) out.forEach((p) => { if (p.c && p.c.wide) p.c = p.c.wide; });
   return out;
+}
+const WORDS = new Set([...TERM_IX.keys(), ...FORM_IX.keys(), ...AUD].filter((w) => /^[\u4e00-\u9fff]{2,}$/.test(w))), WORD_MAX = Math.max(...[...WORDS].map((w) => w.length));
+// words typed without a space between them (糖尿病針劑, 兒童退燒糖漿, 普拿疼500mg) set apart; null when there is nothing to part
+function unglue(q) {
+  const was = TW.fold(q).split(/\s+/).filter(Boolean);
+  const out = was.flatMap((w) => w.replace(/([\u4e00-\u9fff])(?=[a-z0-9])/g, '$1 ').replace(/([a-z0-9])(?=[\u4e00-\u9fff])/g, '$1 ').split(' ')).flatMap((t) => {
+    if (t.length < 4 || !/^[\u4e00-\u9fff]+$/.test(t)) return [t];
+    const parts = []; let buf = '';
+    const keep = () => { const b = buf.replace(/[的用]$/, ''); if (b) parts.push(b); buf = ''; };
+    for (let i = 0; i < t.length;) {
+      let w = ''; for (let n = Math.min(WORD_MAX, t.length - i); n > 1 && !w; n--) if (WORDS.has(t.substr(i, n))) w = t.substr(i, n);
+      if (w) { keep(); parts.push(w); i += w.length; } else buf += t[i++];
+    }
+    keep(); return parts;
+  });
+  return out.length > was.length ? out.join(' ') : null;
 }
 /* ---------- questions the leaflet answers ----------
    "warfarin 交互作用", "止痛藥 孕婦", "可以磨粉": the lists hold none of this, the leaflet does. The drug is looked up without
@@ -242,8 +352,10 @@ function askOf(q) {
 }
 const termHit = (c, atc, ing) => c.atc.some((a) => atc.startsWith(a)) || ingRe(c).test(ing);
 function termNote() {
-  const toks = tokens(), terms = toks.length ? plan(toks).filter((p) => p.c) : [];
+  const toks = tokens(), all = toks.length ? plan(toks) : [], terms = all.filter((p) => p.c), forms = all.filter((p) => p.fm && all.length > 1);
+  const formSay = forms.map((p) => ' <span>' + T(`「<b>${esc(p.t)}</b>」依劑型（${esc(p.fm.zh)}）查詢。`, `“<b>${esc(p.t)}</b>” matched by dosage form (${esc(p.fm.en)}).`) + '</span>').join('');
   if (!terms.length) {
+    if (forms.length) return `<div class="fix-note">${formSay}</div>`;
     if (Q !== literalQ || !Q) return '';
     literalQ = null; const back = plan(toks).filter((p) => p.c); literalQ = Q;
     return back.length ? `<div class="fix-note"><span>${T(`只找名稱或適應症裡寫著「<b>${esc(Q)}</b>」的。`, `Only entries that spell out “<b>${esc(Q)}</b>”.`)}</span><button type="button" data-literal="">${T(`改找${esc(back[0].c.zh)}`, `Search ${esc(back[0].c.en)}`)}</button></div>` : '';
@@ -252,16 +364,19 @@ function termNote() {
   return `<div class="fix-note">${terms.map((p) => { const how = p.c.one ? '' : p.c.atc.length ? `ATC ${p.c.atc.slice(0, 5).join('、')}${p.c.atc.length > 5 ? '…' : ''}` : T('依成分', 'by ingredient'); return '<span>' + T(`「<b>${esc(said(p))}</b>」以<b>${p.c.one ? '成分 ' : ''}${esc(p.c.zh)}</b>查詢${how ? `（${esc(how)}）` : ''}。`, `“<b>${esc(said(p))}</b>” searched as <b>${esc(p.c.en)}</b>${how ? ` (${esc(how)})` : ''}. `) + '</span>'; }).join('')}<button type="button" data-literal="1">${T('只找這幾個字', 'Only these words')}</button></div>`;
 }
 /* ---------- typo-tolerant search: a misspelt English word is matched to the nearest word in the lists ---------- */
-let vocab = null;
-function vocabulary() {
-  if (vocab && vocab.n === nhiD.rows.length && vocab.f === (fdaD ? fdaD.rows.length : 0)) return vocab;
-  const m = new Map();
+let vocab = null;            // { key, words: English words with their counts, zh: the Chinese starts of the names with theirs }
+function* gVoc() {
+  const key = nhiD.rows.length + '|' + (fdaD ? fdaD.rows.length : 0); if (vocab && vocab.key === key) return;
+  const m = new Map(), z = new Map();
   const add = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).forEach((w) => { if (w.length >= 4 && /[a-z]/.test(w)) m.set(w, (m.get(w) || 0) + 1); });
-  nhiD.rows.forEach((r) => { add(r[N.en]); add(r[N.ingredient]); });
-  if (fdaD) fdaD.rows.forEach((f) => { add(f[F.en]); add(f[F.ingredients]); });
-  vocab = { n: nhiD.rows.length, f: fdaD ? fdaD.rows.length : 0, words: [...m.entries()] };
-  return vocab;
+  const addZ = (s, n) => { const h = String(s || '').replace(/^\s*["“”〝〞「」'‘’][^"“”〝〞「」'‘’]{1,16}["“”〝〞「」'‘’]+\s*/, '').match(/^[\u4e00-\u9fff]{2,}/); if (h) z.set(h[0], (z.get(h[0]) || 0) + n); };
+  for (let i = 0; i < nhiD.rows.length; i++) { const r = nhiD.rows[i]; add(r[N.en]); add(r[N.ingredient]); addZ(r[N.zh], r[N.price] > 0 ? 3 : 1); if (i % 100 === 99) yield; }
+  if (fdaD) for (let i = 0; i < fdaD.rows.length; i++) { const f = fdaD.rows[i]; add(f[F.en]); add(f[F.ingredients]); addZ(f[F.zh], f[F.status] ? 0 : 1); if (i % 100 === 99) yield; }
+  TERM_IX.forEach((c, w) => { if (/^[\u4e00-\u9fff]{3,}$/.test(w)) z.set(w, (z.get(w) || 0) + 2); });
+  yield;
+  vocab = { key, words: [...m.entries()], zh: [...z.entries()] };
 }
+function vocabulary() { if (!vocab) drain(gVoc()); return vocab; }
 // edit distance, giving up once it is sure to exceed max
 function lev(a, b, max) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -278,20 +393,64 @@ function nearest(t) {
   for (const [w, n] of vocabulary().words) { if (Math.abs(w.length - t.length) > max) continue; const d = lev(t, w, max); if (d <= max) out.push({ w, d, n }); }
   return out.sort((a, b) => a.d - b.d || b.n - a.n).slice(0, 4);
 }
-// the query with each English word that appears nowhere replaced by its nearest neighbour; null when nothing changes
-function fuzzyFix(q) {
+/* A misspelt Chinese name: compared with the starts of the names in the lists. Chinese typed by sound goes wrong by sound, so a character
+   that begins with the same Bopomofo letter as the right one (史/使, 妥/托, 痛/疼) counts as a likely slip; any other difference is only suggested. */
+let bpmf = null;
+function sound(ch) {
+  if (!bpmf) { try { const c = new Intl.Collator('zh-Hant-u-co-zhuyin'); bpmf = c.resolvedOptions().collation === 'zhuyin' ? { c, m: new Map() } : {}; } catch (e) { bpmf = {}; } }
+  if (!bpmf.c) return '';
+  let v = bpmf.m.get(ch);
+  // the collation keeps a marker in front of the characters of each letter
+  if (v == null) { v = ''; for (const s of 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ') { if (bpmf.c.compare('\uFDD0' + s, ch) <= 0) v = s; else break; } bpmf.m.set(ch, v); }
+  return v;
+}
+function nearestZh(t) {
+  const L = t.length, max = L >= 5 ? 2 : 1, set = new Set(t), out = new Map();
+  for (const [h, n] of vocabulary().zh) {
+    for (const k of L > 3 ? [L, L - 1, L + 1] : L > 2 ? [L, L + 1] : [L]) {
+      if (h.length < k) continue;
+      let same = 0; for (let i = 0; i < k; i++) if (set.has(h[i])) same++;
+      if (same < Math.max(1, Math.min(L, k) - max)) continue;
+      const w = h.slice(0, k); if (k < L && t.startsWith(w)) continue;
+      const had = out.get(w); if (had) { had.n += n; continue; }
+      const d = lev(t, w, max); if (d > max || !d) continue;
+      let near = k === L ? L > 2 : L > 3, gap = 0;       // one character too many or too few in a name of three is a different name
+      if (k === L) for (let i = 0; i < L; i++) if (t[i] !== w[i] && (!sound(t[i]) || sound(t[i]) !== sound(w[i]))) { near = false; gap++; }
+      out.set(w, { w, d, near, gap, n });
+    }
+  }
+  const l = [...out.values()].sort((a, b) => a.d - b.d || a.gap - b.gap || (b.w.length === L) - (a.w.length === L) || b.n - a.n);
+  return l.filter((x) => x.d === l[0].d || x.near).slice(0, 5);
+}
+// the query with each word that appears nowhere replaced by its nearest neighbour; null when nothing changes. sure = safe to show at once
+function fuzzyFix(q, zh) {
   const H = haystack(), toks = TW.fold(q).split(/\s+/).filter(Boolean);
-  let changed = false, pairs = [], alts = [];
+  let changed = false, sure = true, pairs = [], alts = [];
   const fixed = toks.map((t) => {
-    if (!/^[a-z][a-z0-9-]{3,}$/.test(t) || H.some((h) => h.includes(t)) || (licHay && licHay.some((h) => h.includes(t)))) return t;
-    const c = nearest(t); if (!c.length) return t;
-    changed = true; pairs.push([t, c[0].w]);
+    const lat = /^[a-z][a-z0-9-]{3,}$/.test(t);
+    if (!lat && !(zh && /^[\u4e00-\u9fff]{2,12}$/.test(t) && !WORDS.has(t))) return t;
+    // one word that found nothing among everything is known to be nowhere; no need to look again
+    if (!(toks.length === 1 && allReady()) && (H.some((h) => h.includes(t)) || licHay.some((h) => h.includes(t)))) return t;
+    if (!lat && toks.length > 1 && indH.some((h) => h.includes(t))) return t;
+    const c = lat ? nearest(t) : nearestZh(t); if (!c.length) return t;
+    changed = true; pairs.push([t, c[0].w]); if (!lat && !c[0].near) sure = false;
     if (!alts.length) alts = c.slice(1).map((x) => toks.map((y) => (y === t ? x.w : y)).join(' '));
     return c[0].w;
   });
-  return changed ? { q: fixed.join(' '), pairs, alts } : null;
+  return changed ? { q: fixed.join(' '), pairs, alts, sure } : null;
 }
-
+// nothing has all the words: leave one out, the least telling first (who it is for, the strength, the form, then the last word)
+function dropWord(q, scopes) {
+  const ps = plan(TW.fold(q).split(/\s+/).filter(Boolean)); if (ps.length < 2 || ps.length > 5) return null;
+  const least = (p) => (AUD.has(p.t) ? 0 : /^\d/.test(p.t) ? 1 : p.fm ? 2 : p.c ? 5 : ASCII.test(p.t) ? 4 : 3);
+  const order = ps.map((p, i) => [least(p), -i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => -x[1]);
+  for (const i of order) {
+    const rest = ps.filter((_, j) => j !== i); if (rest.every((p) => p.fm || AUD.has(p.t) || /^\d/.test(p.t))) continue;
+    Qfix = rest.map((p) => p.t).join(' ');
+    for (const s of scopes) { const r = search(s); if (r.rows.length || r.lic.length) return { gone: ps[i].t, rest: Qfix, r, wide: s !== scopes[0] }; }
+  }
+  return null;
+}
 
 /* ---------- dosage-form pictograms (when there is no photo) ---------- */
 const ICON = {
@@ -357,18 +516,19 @@ function search(scope = S.scope) {
   const H = haystack();
   if (toks.length) loadMore();          // indication text, so the query also looks there
   const I = toks.length ? indHay() : null;
-  const out = [];
+  const out = [], mine = chips.some((c) => c.k === 'watch') ? new Set(S.watch || []) : null; if (mine) scope = 'every';
   indHits = new Set();
   // a product sold in both a foil pack (…G0) and a standard pack (…00) is listed once, in the pack chosen above the results
-  const pack = A().pkg ? 'both' : S.pack || 'foil';
+  const pack = A().pkg || mine ? 'both' : S.pack || 'foil';
   let packHidden = 0;
   // the other pack stands in for this one only when it is in the same list: a delisted foil pack must not hide a reimbursed standard one
   const twinListed = (r) => { if (scope === 'every') return true; const t = nhiD.byCode.get(r[N.code].slice(0, 8) + (pack === 'foil' ? 'G0' : '00')); return (t[N.price] > 0) === (scope === 'paid'); };
-  for (let i = 0; i < nhiD.rows.length; i++) {
+  for (let i = 0, n = toks.length ? Math.min(H.length, nhiD.rows.length) : nhiD.rows.length; i < n; i++) {
     const r = nhiD.rows[i];
     if (scope === 'lic') break;
     if (scope === 'paid' && !(r[N.price] > 0)) continue;
     if (scope === 'delisted' && r[N.price] > 0) continue;
+    if (mine && !mine.has(r[N.code])) continue;
     if (!passes(r)) continue;
     let ok = true;
     for (const c of chips) {
@@ -378,16 +538,18 @@ function search(scope = S.scope) {
     if (!ok) continue;
     const h = H[i];
     let score = 0, viaInd = false, latInd = false;
-    for (const { t, c } of terms) {
+    for (const { t, c, fm } of terms) {
+      if (fm) { if (fm.hit(r[N.form]) || zF[i].includes(t) || (t.length > 3 && eF[i].includes(t))) { score += 1; continue; } ok = false; break; }
       if (c) {
         if (termHit(c, r[N.atc], iF[i])) score += 1 + (c.ing && ingRe(c).exec(iF[i])?.index === 0 ? 20 : 0);
         else if (!ASCII.test(t) && zF[i].includes(t)) score += 1;
         else { ok = false; break; }
         continue;
       }
-      if (!h.includes(t)) {
+      if (!hasWord(h, t)) {
+        if (strength(t)) { ok = false; break; }
         // only in the indication: it counts, but below any match in the name, ingredient or codes
-        if (I && I[i].includes(t)) { viaInd = true; if (ASCII.test(t)) latInd = true; continue; }
+        if (I && I[i] && I[i].includes(t)) { viaInd = true; if (ASCII.test(t)) latInd = true; continue; }
         ok = false; break;
       }
       const code = r[N.code].toLowerCase(), atc = r[N.atc].toLowerCase();
@@ -401,10 +563,14 @@ function search(scope = S.scope) {
     if (!ok) continue;
     if (pack !== 'both' && (pack === 'foil' ? hasFoilTwin(r) : hasCanTwin(r)) && twinListed(r) && !toks.includes(r[N.code].toLowerCase())) { packHidden++; continue; }
     if (viaInd) indHits.add(r[N.code]);
-    out.push({ r, i, latInd, score: score + (r[N.price] > 0 ? 5 : 0) });
+    out.push({ r, i, latInd, viaInd, score: score + (r[N.price] > 0 ? 5 : 0) });
   }
+  // found by the indication: the kinds of drug most often used for it come first (糖尿病: A10 before a saline drip that mentions it)
+  const cls = new Map(), kin = (x) => x.r[N.atc].slice(0, 3); let most = 0;
+  out.forEach((x) => { if (x.viaInd && kin(x)) { const n = (cls.get(kin(x)) || 0) + 1; cls.set(kin(x), n); most = Math.max(most, n); } });
+  if (most) out.forEach((x) => { if (x.viaInd) x.score += 0.9 * (cls.get(kin(x)) || 0) / most; });
   const by = {
-    rel: (a, b) => b.score - a.score || (b.r[N.price] > 0) - (a.r[N.price] > 0) || rank[a.i] - rank[b.i],
+    rel: (a, b) => b.score - a.score || (b.r[N.price] > 0) - (a.r[N.price] > 0) || rankOf(a.i) - rankOf(b.i),
     pa: (a, b) => (a.r[N.price] || Infinity) - (b.r[N.price] || Infinity),
     pd: (a, b) => b.r[N.price] - a.r[N.price],
     code: (a, b) => (a.r[N.code] < b.r[N.code] ? -1 : 1),
@@ -417,17 +583,16 @@ function search(scope = S.scope) {
   const nhiOnly = A().cls || A().form || A().pmin || A().pmax || A().from || A().to || A().pkg || A().rules || A().single;
   const atcWant = [A().atc ? A().atc.trim().toUpperCase() : '', ...chips.filter((c) => c.k === 'atc').map((c) => c.v)].filter(Boolean);
   if ((scope === 'lic' || scope === 'every') && fdaD && (toks.length || needsLic() || A().photo || atcWant.length) && !chips.some((c) => c.k !== 'atc') && !nhiOnly) {
-    const L = licOnlyRows();
+    const L = licOnly || [];
     for (let i = 0; i < L.length; i++) {
       if (!licPasses(L[i])) continue;
       if (atcWant.length && !atcWant.every((a) => licAtc(L[i]).startsWith(a))) continue;
       if (!toks.length && !(A().photo && !looksOf(L[i]).length)) { lic.push(L[i]); continue; }
       if (A().photo && !looksOf(L[i]).length) continue;
-      const named = ({ t, c }) => (c ? termHit(c, licAtc(L[i]), TW.fold(L[i][F.ingredients])) || (!ASCII.test(t) && TW.fold(L[i][F.zh]).includes(t)) : licHay[i].includes(t));
+      const named = ({ t, c, fm }) => (fm ? fm.hit(L[i][F.form] || '') || TW.fold(L[i][F.zh]).includes(t) : c ? termHit(c, licAtc(L[i]), TW.fold(L[i][F.ingredients])) || (!ASCII.test(t) && TW.fold(L[i][F.zh]).includes(t)) : hasWord(licHay[i], t));
       if (terms.every(named)) { lic.push(L[i]); continue; }
-      if (moreReady() && toks.length) {
-        if (!licInd || licInd.length !== L.length) licInd = L.map((f) => TW.fold(indText(f)));
-        if (terms.every((p) => named(p) || (!p.c && licInd[i].includes(p.t)))) { lic.push(L[i]); indHits.add('L:' + L[i][F.licence]); if (terms.some((p) => !named(p) && ASCII.test(p.t))) licLat.add(L[i]); }
+      if (toks.length && licInd[i]) {
+        if (terms.every((p) => named(p) || (!p.c && !p.fm && licInd[i].includes(p.t)))) { lic.push(L[i]); indHits.add('L:' + L[i][F.licence]); if (terms.some((p) => !named(p) && ASCII.test(p.t))) licLat.add(L[i]); }
       }
     }
   }
@@ -641,6 +806,7 @@ const ICO = {
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h7M18 15v6M15 18h6"/></svg>',
   cmp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  watch: '<svg class="star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
   mcard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
 };
 const iconBtn = (act, ico, zh, en, cls = '') => `<button type="button" class="ib${cls}" data-act="${act}" aria-label="${T(zh, en)}" title="${T(zh, en)}">${ICO[ico]}</button>`;
@@ -700,13 +866,13 @@ function detailHTML(r) {
   const tabs = TABS.filter(([k]) => k !== 'rules' || r[N.ruleChapters]);
   return `<div class="detail" id="d-${esc(id)}" data-code="${esc(id)}">
     <div class="d-back"><button type="button" data-act="close">← ${T('返回', 'Back')}</button><span>${esc(nmR(r))}</span></div>
-    <div class="d-tools">${labBtn('copy', 'copy', '複製摘要', 'Copy summary', '複製摘要', 'Summary')}${labBtn('link', 'link', '複製連結', 'Copy link', '複製連結', 'Link')}${labBtn('codelist', 'list', '加入代碼清單', 'Add to code list', '代碼清單', 'Code list')}${labBtn('cmp', 'cmp', '加入比較（最多 4 個）', 'Add to compare (up to 4)', '比較', 'Compare', ` aria-pressed="${(S.cmp || []).includes(id)}"`)}${labBtn('mcard', 'mcard', '加入用藥卡（可存成圖片或 PDF）', 'Add to the medication card (save it as a picture or PDF)', '用藥卡', 'Med card', ` aria-pressed="${mcHas(id)}"`)}${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>
+    <div class="d-tools">${labBtn('watch', 'watch', '關注：有調價、缺藥、回收或給付規定修訂時，在首頁告訴你', 'Watch: price changes, shortages, recalls and revised rules show on the first page', '關注', 'Watch', ` aria-pressed="${watched(id)}"`)}${labBtn('copy', 'copy', '複製摘要', 'Copy summary', '複製摘要', 'Summary')}${labBtn('link', 'link', '複製連結', 'Copy link', '複製連結', 'Link')}${labBtn('codelist', 'list', '加入代碼清單', 'Add to code list', '代碼清單', 'Code list')}${labBtn('cmp', 'cmp', '加入比較（最多 4 個）', 'Add to compare (up to 4)', '比較', 'Compare', ` aria-pressed="${(S.cmp || []).includes(id)}"`)}${labBtn('mcard', 'mcard', '加入用藥卡（可存成圖片或 PDF）', 'Add to the medication card (save it as a picture or PDF)', '用藥卡', 'Med card', ` aria-pressed="${mcHas(id)}"`)}${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>
     <div class="d-head">
       <div class="d-pic${photo ? '' : ' noimg'}">${photo ? zoomBtn(photo, nmR(r), `<img src="${esc(photo)}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" decoding="async">`) : formIcon(r[N.form])}</div>
       <div class="d-title"><h2>${nmHTML(r[N.zh], r[N.en], esc)}</h2>${r[N.zh] ? `<div class="en">${esc(enTidy(r[N.en]))}</div>` : ''}<div class="tags"><span class="cd">${esc(id)}</span>${statusTags}</div></div>
     </div>
     ${kpiHTML(r)}
-    ${alertBanners(f)}${leafRow(f)}${safetyBanner(r[N.ingredient], r[N.atc])}
+    ${alertBanners(f)}${kinHTML(f, r)}${leafRow(f)}${safetyBanner(r[N.ingredient], r[N.atc])}
     <div class="tabs" role="tablist">${tabs.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${T(zh, en)}</button>`).join('')}<span class="tab-ink" aria-hidden="true"></span></div>
     <div class="tabp" role="tabpanel" data-panel="${tab}">${tabHTML(r, tab)}</div>
   </div>`;
@@ -909,7 +1075,7 @@ function licDetailHTML(f) {
       <div class="d-pic${photo ? '' : ' noimg'}">${photo ? zoomBtn(photo, name, `<img src="${esc(photo)}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" decoding="async">`) : formIcon(f[F.form])}</div>
       <div class="d-title"><h2>${nmHTML(f[F.zh], f[F.en], esc)}</h2>${f[F.zh] ? `<div class="en">${esc(enTidy(f[F.en]))}</div>` : ''}<div class="tags">${tags}</div></div>
     </div>
-    ${alertBanners(f)}${leafRow(f)}${safetyBanner(f[F.ingredients], licAtc(f))}
+    ${alertBanners(f)}${kinHTML(f)}${leafRow(f)}${safetyBanner(f[F.ingredients], licAtc(f))}
     <div class="tabs" role="tablist">${LIC_TABS.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${T(zh, en)}</button>`).join('')}<span class="tab-ink" aria-hidden="true"></span></div>
     <div class="tabp" role="tabpanel" data-panel="${tab}">${licTabHTML(f, tab)}</div>
   </div>`;
@@ -1111,7 +1277,7 @@ function advChips() {
 const GRP_KEYS = { pay: ['pmin', 'pmax', 'from', 'to', 'pkg', 'rules'], drug: ['atc', 'cls', 'form', 'single', 'photo'], lic: ['cat', 'ctrl', 'lic', 'country', 'who'], alert: ['short', 'recall'] };
 function renderChips() {
   const ac = advChips();
-  const base = chips.map((x, i) => `<span class="chip">${x.k === 'group' ? T('分組：', 'Group: ') + esc(grpTidy(x.v)) : 'ATC ' + esc(x.v)}<button type="button" data-chip="${i}" aria-label="${T('移除', 'Remove')}">×</button></span>`).join('');
+  const base = chips.map((x, i) => `<span class="chip">${x.k === 'group' ? T('分組：', 'Group: ') + esc(grpTidy(x.v)) : x.k === 'watch' ? T('關注的藥', 'Watched drugs') : 'ATC ' + esc(x.v)}<button type="button" data-chip="${i}" aria-label="${T('移除', 'Remove')}">×</button></span>`).join('');
   const adv = ac.map((x) => `<span class="chip f">${esc(x.label)}<button type="button" data-advk="${x.keys.join(',')}" aria-label="${esc(T('移除 ', 'Remove ') + x.label)}">×</button></span>`).join('');
   $('chips').innerHTML = base || adv ? `${adv ? `<span class="lab">${T('已套用：', 'Applied:')}</span>` : ''}${base}${adv}${ac.length + chips.length > 1 ? `<button type="button" class="clear-all" data-clearall>${T('全部清除', 'Clear all')}</button>` : ''}` : '';
   document.querySelectorAll('#adv fieldset[data-grp]').forEach((fs) => { const n = GRP_KEYS[fs.dataset.grp].filter((k) => { const v = A()[k]; return v !== '' && v !== false; }).length; const m = n + (fs.dataset.grp === 'pay' && S.pack && S.pack !== 'foil' ? 1 : 0); fs.querySelector('legend .badge').textContent = m || ''; });
@@ -1125,65 +1291,101 @@ const HOME_IC = {
 // before anything is typed: what they looked at last, the four other jobs, the drugs by class
 function homeHTML() {
   const rec = (S.recent || []).map((x) => nhiD.byCode.get(x)).filter(Boolean).slice(0, 6), rq = (S.recentQ || []).slice(0, 6);
-  const nShort = $('nAlerts').textContent;
   const task = (v, zh, en, szh, sen) => `<button type="button" class="task" data-home="${v}">${HOME_IC[v]}<b>${T(zh, en)}</b><span>${T(szh, sen)}</span></button>`;
   return `<div class="home">
     <div data-cnews hidden></div>
     <div class="tasks">${task('pill', '認一顆藥丸', 'Identify a pill', '依顏色、形狀、藥上的字', 'by colour, shape and imprint')}${task('batch', '一次查一串代號', 'Look up a list', '貼上清單，匯出一張表', 'paste a list, export one table')}${task('alerts', '缺藥與回收', 'Shortages and recalls', nShort ? `${nShort} 項缺藥中` : '食藥署公告', nShort ? `${nShort} in short supply` : 'TFDA notices')}${task('changes', '本週異動', "This week's changes", '價格、收載、給付規定', 'prices, listings, rules')}</div>
+    ${watchHTML()}
     ${rec.length || rq.length ? `<section class="recent"><div class="rh"><h2>${T('最近查過', 'Recently viewed')}</h2><button type="button" class="small" data-homeclr>${T('清除', 'Clear')}</button></div>
-      ${rec.length ? `<div class="rcs">${rec.map((r) => { const [n, m] = r[N.zh] ? zhParts(r[N.zh]) : [enTidy(r[N.en]), '']; return `<button type="button" class="rc" data-go="${esc(r[N.code])}">${thumbHTML(r)}<span class="rn"><b>${esc(n)}</b><small>${esc([m, r[N.form]].filter(Boolean).join(' · '))}</small></span><span class="rp">${r[N.price] > 0 ? '$' + fmtP(r[N.price]) : T('已取消給付', 'Delisted')}</span></button>`; }).join('')}</div>` : ''}
+      ${rec.length ? `<div class="rcs">${rec.map((r) => smallCard(r)).join('')}</div>` : ''}
       ${rq.length ? `<div class="rq">${T('搜尋過', 'Searched')}${rq.map((q) => `<button type="button" data-homeq="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}</section>` : ''}
     ${dashHTML()}
     <p class="home-stat">${T(`收錄 ${totalCodes().toLocaleString()} 個健保藥品代號（給付中 ${fmtCount()}）`, `${totalCodes().toLocaleString()} NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() ? T(`、${licTotal().toLocaleString()} 張許可證`, ` and ${licTotal().toLocaleString()} licences`) : ''}${metaD ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}${T('。', '.')}</p>
   </div>`;
 }
-/* ---------- what happened to the drugs on the medication card ----------
-   Price changes, delistings, shortages and recalls of the last weeks, for the drugs this reader keeps on the card. Worked out
-   here from the weekly files; the card itself goes nowhere. "Got it" puts the items away until something new happens. */
+/* ---------- the watch list ----------
+   Codes with a star, on this device only. Their news stands on the first page with that of the medication card. */
+const WATCH_MAX = 200;
+const watched = (c) => (S.watch || []).includes(c);
+function watchToggle(c) {
+  const on = !watched(c), a = (S.watch || []).filter((x) => x !== c);
+  if (on && a.length >= WATCH_MAX) { RT.toast(T(`最多關注 ${WATCH_MAX} 項`, `Up to ${WATCH_MAX} items`)); return; }
+  S.watch = on ? [c, ...a] : a; save();
+  document.querySelectorAll('#out .detail[data-code="' + c + '"] [data-act="watch"]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
+  RT.toast(on ? T(`已關注（共 ${S.watch.length} 項），有變動時會列在首頁`, `Watching (${S.watch.length}); changes show on the first page`) : T('已取消關注', 'No longer watched'));
+}
+const smallCard = (r, tag) => { const [n, m] = r[N.zh] ? zhParts(r[N.zh]) : [enTidy(r[N.en]), '']; return `<button type="button" class="rc" data-go="${esc(r[N.code])}">${thumbHTML(r)}<span class="rn"><b>${esc(n)}</b><small>${esc([m, r[N.form]].filter(Boolean).join(' · '))}</small>${tag || ''}</span><span class="rp">${r[N.price] > 0 ? '$' + fmtP(r[N.price]) : T('已取消給付', 'Delisted')}</span></button>`; };
+function watchHTML() {
+  const all = S.watch || []; if (!all.length) return '';
+  // one that has left the NHI list is in the second file
+  if (!nhiD.complete && all.some((c) => !nhiD.byCode.has(c))) loadAll();
+  const rs = all.map((c) => nhiD.byCode.get(c)).filter(Boolean);
+  // the ones in short supply first
+  const sh = (r) => isShort(licOf(r)), list = [...rs.filter(sh), ...rs.filter((r) => !sh(r))].slice(0, 6);
+  return rs.length ? `<section class="recent watch"><div class="rh"><h2>${T('關注的藥', 'Watched drugs')} <small>${rs.length}</small></h2><button type="button" class="small" data-watchall>${T('看清單', 'Open as a list')}</button></div>
+    <div class="rcs">${list.map((r) => smallCard(r, sh(r) ? `<span class="tags">${alertTags(licOf(r)).replace(/<span class="tag recall">.*?<\/span>/, '')}</span>` : '')).join('')}</div></section>` : '';
+}
+/* ---------- what happened to the drugs on the medication card and the watch list ----------
+   Price changes, delistings, shortages, recalls and (watched drugs) revised rules of the last weeks. Worked out here from the weekly
+   files; neither list goes anywhere. "Got it" puts the items away until something new happens. */
 const CN_DAYS = 45;
 let cnP = null;
 function loadCardNews() {
-  if (!cnP) cnP = Promise.all([changesD || TW.changes(), loadAlertIdx()]).then(([d]) => { changesD = d; drawCardNews(); }).catch(() => { cnP = null; });
+  if (!cnP) cnP = Promise.all([changesD || TW.changes(), loadAlertIdx()]).then(([d]) => { changesD = d; newsBadge(); drawCardNews(); }).catch(() => { cnP = null; });
 }
-function cardNews() {
-  const items = mc().items; if (!nhiD || !changesD || !items.length) return [];
+let cnAll = false;          // every item rather than the first six
+// the tab for the news: how many changes the latest week had, until that week has been looked at
+function newsBadge() {
+  const w = changesD && (changesD.weeks || [])[0], el = $('nAlerts'); if (!w) return;
+  const n = Object.values(w).reduce((a, x) => a + (Array.isArray(x) ? x.length : 0), 0);
+  el.textContent = n && S.newsSeen !== w.to && w.to >= new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10) ? n : '';
+}
+// whose news: the card alone (on the card's own page), or the card and the watch list
+const newsCodes = (cardOnly) => [...new Set([...mc().items.map((x) => x.c), ...(cardOnly ? [] : S.watch || [])])];
+function cardNews(cardOnly) {
+  const items = newsCodes(cardOnly).map((c) => ({ c, own: mcHas(c) })); if (!nhiD || !changesD || !items.length) return [];
   const since = new Date(Date.now() - CN_DAYS * 864e5).toISOString().slice(0, 10), weeks = (changesD.weeks || []).filter((w) => w.to >= since);   // newest first
   const out = [], has = (a, v) => (a || []).find((x) => (Array.isArray(x) ? x[0] : x) === v);
-  items.forEach(({ c }) => {
+  items.forEach(({ c, own }) => {
     const r = nhiD.byCode.get(c), f = r ? licOf(r) : null, l = f ? f[F.licence] : '';
     const add = (kind, date, tone, tag, text) => out.push({ id: kind + '|' + (l || c) + '|' + (kind === 'short' ? '' : date), c, name: r ? nmR(r) : c, date, tone, tag, text });
     // a recall and a shortage belong to the licence
     const rc = l ? lastRecall(f) : null;
     if (rc && rc[0] >= since) add('recall', rc[0], 'recall', T('回收', 'Recall'), T('部分批號回收，點開對照手上藥盒的批號', 'Some batches are recalled; open it to compare the batch number on your box'));
-    if (l && isShort(f)) { const w = weeks.find((x) => has(x.newShort, l)); add('short', w ? w.to : '', 'short', T('缺藥中', 'Shortage'), noAlt(f) ? T('食藥署評估沒有替代藥品，領藥前先問醫師或藥師', 'The TFDA sees no alternative; ask your doctor or pharmacist before you run out') : T('領藥前先問藥師有沒有貨或替代藥', 'Ask your pharmacist about stock or an alternative')); }
+    if (l && isShort(f)) { const w = weeks.find((x) => has(x.newShort, l)); add('short', w ? w.to : '', 'short', T('缺藥中', 'Shortage'), noAlt(f) ? (own ? T('食藥署評估沒有替代藥品，領藥前先問醫師或藥師', 'The TFDA sees no alternative; ask your doctor or pharmacist before you run out') : T('食藥署評估沒有替代藥品', 'The TFDA sees no alternative')) : !own ? T('點開看同分組還有哪些', 'Open it to see what else is in the group') : T('領藥前先問藥師有沒有貨或替代藥', 'Ask your pharmacist about stock or an alternative')); }
     else if (l) { const w = weeks.find((x) => has(x.resolved, l)); if (w) add('back', w.to, 'ok', T('恢復供應', 'Supplied'), T('食藥署公告缺藥已解除', 'The TFDA has ended the shortage notice')); }
     // the newest of: no longer paid for, paid for again
     const g = weeks.find((x) => has(x.delisted, c) || has(x.relisted, c));
-    if (g) { const d = has(g.delisted, c); if (d) add('delisted', g.to, 'off', T('取消給付', 'Delisted'), T(`健保不再給付（原 $${fmtP(d[1])}），下次回診可問醫師`, `The NHI no longer pays for it (was $${fmtP(d[1])}); ask your doctor next visit`)); else add('relisted', g.to, 'ok', T('恢復給付', 'Relisted'), T(`健保支付價 $${fmtP(has(g.relisted, c)[1])}`, `NHI price $${fmtP(has(g.relisted, c)[1])}`)); }
+    if (g) { const d = has(g.delisted, c); if (d) add('delisted', g.to, 'off', T('取消給付', 'Delisted'), T(`健保不再給付（原 $${fmtP(d[1])}）`, `The NHI no longer pays for it (was $${fmtP(d[1])})`) + (own ? T('，下次回診可問醫師', '; ask your doctor next visit') : '')); else add('relisted', g.to, 'ok', T('恢復給付', 'Relisted'), T(`健保支付價 $${fmtP(has(g.relisted, c)[1])}`, `NHI price $${fmtP(has(g.relisted, c)[1])}`)); }
     // the price now against the price before the first change of the period
     const mv = weeks.map((x) => [x.to, has(x.down, c) || has(x.up, c)]).filter((x) => x[1]);
     if (mv.length) { const n = mv[0][1][2], o = mv[mv.length - 1][1][1]; if (o > 0 && n > 0 && n !== o) add('price', mv[0][0], n < o ? 'down' : 'up', n < o ? T('調降', 'Price cut') : T('調升', 'Price rise'), T(`健保支付價 $${fmtP(o)} → $${fmtP(n)}`, `NHI price $${fmtP(o)} → $${fmtP(n)}`)); }
+    // for a watched drug: a chapter of the rules it falls under was revised
+    if (watched(c) && r && r[N.ruleFiles]) { const own1 = r[N.ruleFiles].split(','), w = weeks.find((x) => (x.rules || []).some((k) => own1.includes(k))); if (w) { const ch = w.rules.filter((k) => own1.includes(k)).map((k) => k.split('_')[0].replace(/\.$/, '')); add('rule', w.to, 'rule', T('規定修訂', 'Rules revised'), T(`給付規定 ${esc(ch.join('、'))} 修訂`, `NHI rule ${esc(ch.join(', '))} revised`)); } }
   });
   // items put away stay away while they last; once over they are forgotten, so the next one shows
-  if (S.mcSeen && alertIdx && fdaD && items.every((x) => nhiD.byCode.has(x.c))) { const keep = S.mcSeen.filter((id) => out.some((x) => x.id === id)); if (keep.length !== S.mcSeen.length) { S.mcSeen = keep; save(); } }
-  const rank1 = ['recall', 'short', 'delisted', 'price', 'back', 'relisted'], k = (x) => rank1.indexOf(x.id.split('|')[0]);
+  if (!cardOnly && S.mcSeen && alertIdx && fdaD && items.every((x) => nhiD.byCode.has(x.c))) { const keep = S.mcSeen.filter((id) => out.some((x) => x.id === id)); if (keep.length !== S.mcSeen.length) { S.mcSeen = keep; save(); } }
+  const rank1 = ['recall', 'short', 'delisted', 'price', 'rule', 'back', 'relisted'], k = (x) => rank1.indexOf(x.id.split('|')[0]);
   return out.filter((x) => !(S.mcSeen || []).includes(x.id)).sort((a, b) => k(a) - k(b) || (a.date < b.date ? 1 : -1));
 }
 function drawCardNews() {
   const boxes = document.querySelectorAll('[data-cnews]'); if (!boxes.length) return;
-  if (!mc().items.length) { boxes.forEach((b) => { b.hidden = true; b.innerHTML = ''; }); return; }
+  if (!newsCodes().length) { boxes.forEach((b) => { b.hidden = true; b.innerHTML = ''; }); return; }
   if (!changesD) { loadCardNews(); return; }
   // a drug that has just left the NHI list is in the second file; fetched only for its name
-  if (!nhiD.complete && mc().items.some((x) => !nhiD.byCode.has(x.c))) loadAll();
-  const a = cardNews(), n = new Set(a.map((x) => x.c)).size;
+  if (!nhiD.complete && newsCodes().some((c) => !nhiD.byCode.has(c))) loadAll();
   const day = (d) => (d ? `<time datetime="${esc(d)}">${+d.slice(5, 7)}/${+d.slice(8, 10)}</time>` : '');
-  const h = a.length ? `<section class="cnews" aria-label="${T('用藥卡的變動', 'Changes to the drugs on your card')}"><header><b>${T(`你的用藥卡有 ${n} 種藥有變動`, `News about ${n} drug${n > 1 ? 's' : ''} on your card`)}</b><button type="button" class="small" data-cnseen>${T('知道了', 'Got it')}</button></header>
-    <ul>${a.map((x) => `<li><button type="button" class="cn" data-go="${esc(x.c)}"><span class="tag ct ${x.tone}">${x.tag}</span><span class="cw"><b>${esc(x.name)}</b><span>${x.text}</span></span>${day(x.date)}</button></li>`).join('')}</ul></section>` : '';
-  boxes.forEach((b) => { b.innerHTML = h; b.hidden = !h; });
+  boxes.forEach((b) => {
+    const cardOnly = !!b.closest('#vCard'), a = cardNews(cardOnly), n = new Set(a.map((x) => x.c)).size, mine = a.every((x) => mcHas(x.c)), many = cnAll ? a.length : 6;
+    b.hidden = !a.length;
+    b.innerHTML = a.length ? `<section class="cnews" aria-label="${mine ? T('用藥卡的變動', 'Changes to the drugs on your card') : T('關注的藥的變動', 'Changes to the drugs you watch')}"><header><b>${mine ? T(`你的用藥卡有 ${n} 種藥有變動`, `News about ${n} drug${n > 1 ? 's' : ''} on your card`) : T(`你關注的藥有 ${n} 種有變動`, `News about ${n} drug${n > 1 ? 's' : ''} you watch`)}</b><button type="button" class="small" data-cnseen>${T('知道了', 'Got it')}</button></header>
+    <ul>${a.slice(0, many).map((x) => `<li><button type="button" class="cn" data-go="${esc(x.c)}"><span class="tag ct ${x.tone}">${x.tag}</span><span class="cw"><b>${esc(x.name)}</b><span>${x.text}</span></span>${day(x.date)}</button></li>`).join('')}</ul>${a.length > many ? `<button type="button" class="small cn-more" data-cnall>${T(`再看 ${a.length - many} 則`, `${a.length - many} more`)}</button>` : ''}</section>` : '';
+  });
 }
+document.addEventListener('click', (e) => { if (e.target.closest('[data-cnall]')) { cnAll = true; drawCardNews(); } });
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-cnseen]')) return;
-  S.mcSeen = [...new Set([...(S.mcSeen || []), ...cardNews().map((x) => x.id)])]; save(); drawCardNews();
+  S.mcSeen = [...new Set([...(S.mcSeen || []), ...cardNews(!!e.target.closest('#vCard')).map((x) => x.id)])]; save(); drawCardNews();
 });
 // what kind of thing was typed, when it is clearly one kind
 function qType() {
@@ -1231,15 +1433,16 @@ let autoQ = null;
 // the rest of the data is several megabytes, so it is fetched only after a pause in the typing; false once it is here or has failed
 let widenT = 0, widenFail = false;
 function widenSoon() {
-  if (widenFail || (nhiD.complete && fdaD && fdaD.complete)) return false;
+  if (widenFail || settled()) return false;
   clearTimeout(widenT);
   const q = Q;
   widenT = setTimeout(async () => {
     if (q !== Q) return;
     await Promise.all([loadAll(), loadFdaAll()]);
-    if (!(nhiD.complete && fdaD && fdaD.complete)) { widenFail = true; setTimeout(() => (widenFail = false), 15000); }
-    renderSoon();
-  }, 600);
+    if (!here()) { widenFail = true; setTimeout(() => (widenFail = false), 15000); }
+    else { await loadMore(); await warm(); }
+    if (q === Q) renderSoon();
+  }, here() ? 0 : 600);
   return true;
 }
 // what the search view looks like: the start page, one column of results, or the list beside the open drug
@@ -1274,30 +1477,54 @@ function render() {
     fixNote = `<div class="fix-note ask"><span>${T(`以下是「<b>${esc(ask.rest)}</b>」。<b>${esc(ask.zh)}</b>寫在仿單裡：點開藥品，按「看仿單」。`, `Showing “<b>${esc(ask.rest)}</b>”. The leaflet covers <b>${esc(ask.en)}</b>: open a drug and press “Leaflet”.`)}</span></div>` + termNote();
   }
   const QQ = ask ? ask.rest : Q;
-  const canWiden = S.scope === 'paid' && !!Q && !chips.length && !advCount();
-  if (canWiden && none() && nhiD.complete && fdaD && fdaD.complete) {
+  const canWiden = S.scope === 'paid' && !!Q && !chips.length && !advCount(), scopes = canWiden ? ['paid', 'every'] : [S.scope];
+  const keepQ = ask ? ask.rest : '';
+  // words run together
+  if (none() && QQ && QQ !== literalQ) {
+    const u = unglue(QQ);
+    if (u) { Qfix = u; const r = search(); if (r.rows.length || r.lic.length) { last = r; fixNote += termNote(); } else Qfix = keepQ; }
+  }
+  if (canWiden && none() && allReady()) {
     const all = search('every');
     if (all.rows.length || all.lic.length) {
       last = all;
       fixNote += `<div class="fix-note wide"><span>${T(`健保給付中沒有「<b>${esc(QQ)}</b>」，以下是已取消給付或沒有健保代號的藥。`, `Nothing reimbursed matches “<b>${esc(QQ)}</b>”; these are delisted or have no NHI code.`)}</span></div>`;
     }
   }
-  // nothing found: try the query with misspelt words corrected
+  // nothing found: try the query with misspelt words corrected. A Chinese name only once every list has been searched for it as typed
+  let near = [];
   if (!last.rows.length && !last.lic.length && Q && !chips.length) {
-    const fx = fuzzyFix(QQ);
-    if (fx) {
-      Qfix = fx.q; const alt = search();
+    const fin = settled(), fx = fuzzyFix(unglue(QQ) || QQ, fin);
+    if (fx && fx.sure) {
+      Qfix = fx.q; let alt = search();
+      if (fin && canWiden && !alt.rows.length && !alt.lic.length) alt = search('every');
       if (alt.rows.length || alt.lic.length) {
         last = alt;
-        fixNote = `<div class="fix-note"><span>${T(`找不到「<b>${esc(QQ)}</b>」，以下是「<b>${esc(fx.q)}</b>」的結果。`, `Nothing for “<b>${esc(QQ)}</b>”; showing “<b>${esc(fx.q)}</b>”.`)}</span>${fx.alts.length ? `<span>${T('或是：', 'Or:')}</span>${fx.alts.map((a) => `<button type="button" data-fixq="${esc(a)}">${esc(a)}</button>`).join('')}` : ''}${canWiden && !(nhiD.complete && fdaD && fdaD.complete) ? `<button type="button" data-scope="every">${T(`在全部藥品裡找「${esc(Q)}」`, `Look for “${esc(Q)}” among all drugs`)}</button>` : ''}</div>`;
-      } else Qfix = ask ? ask.rest : '';
+        fixNote = `<div class="fix-note"><span>${T(`找不到「<b>${esc(QQ)}</b>」，以下是「<b>${esc(fx.q)}</b>」的結果。`, `Nothing for “<b>${esc(QQ)}</b>”; showing “<b>${esc(fx.q)}</b>”.`)}</span>${fx.alts.length ? `<span>${T('或是：', 'Or:')}</span>${fx.alts.map((a) => `<button type="button" data-fixq="${esc(a)}">${esc(a)}</button>`).join('')}` : ''}${canWiden && !here() ? `<button type="button" data-scope="every">${T(`在全部藥品裡找「${esc(Q)}」`, `Look for “${esc(Q)}” among all drugs`)}</button>` : ''}</div>`;
+      } else Qfix = keepQ;
+    }
+    // no item has all the words: without one of them
+    if (none() && fin && Q !== literalQ) {
+      const base = (fx && fx.sure && fx.q) || unglue(QQ) || QQ, dw = dropWord(base, scopes);
+      if (dw) {
+        last = dw.r;
+        fixNote = `<div class="fix-note drop"><span>${T(`沒有藥同時符合「<b>${esc(dw.gone)}</b>」，以下是「<b>${esc(dw.rest)}</b>」的結果。`, `No drug also matches “<b>${esc(dw.gone)}</b>”; showing “<b>${esc(dw.rest)}</b>”.`)}${dw.wide ? T('健保沒有給付，都是已取消或沒有健保代號的。', ' None is reimbursed.') : ''}</span></div>` + termNote();
+      } else Qfix = keepQ;
+      if (!dw && fx && !fx.sure) near = [fx.q, ...fx.alts];
     }
   }
-  // a kind of drug the NHI pays for only a little (避孕藥): say that self-paid and OTC ones are kept elsewhere
+  // a kind of drug the NHI pays for only a little (避孕藥): the self-paid and OTC ones are listed after it. For a plain name, a button
   let selfPay = '';
-  if (canWiden && last.rows.length && last.rows.length <= 12 && last.rows[0][N.price] > 0 && !last.lic.length && plan(tokens()).some((p) => p.c && !p.c.one)) {
-    const n = fdaD && fdaD.complete && nhiD.complete ? search('every').lic.filter((f) => !isRaw(f)).length : null;
-    if (n !== 0) selfPay = `<p class="self-pay"><span>${T(`這裡只列健保有給付的。${n ? `自費藥、指示藥和成藥另外有 <b>${n}</b> 張許可證。` : '自費藥、指示藥和成藥不在這裡。'}`, `Only what the NHI pays for is listed here. ${n ? `Self-paid and OTC drugs have <b>${n}</b> more licences.` : 'Self-paid and OTC drugs are not.'}`)}</span><button type="button" class="small" data-scope="every">${T('也列出來', 'List them too')}</button></p>`;
+  if (canWiden && last.rows.length && last.rows.length <= 12 && last.rows[0][N.price] > 0 && !last.lic.length && !qType()) {
+    if (plan(tokens()).some((p) => p.c && !p.c.one)) {
+      if (allReady()) {
+        const n = last.rows.length, L = search('every').lic.filter((f) => !isRaw(f));
+        if (L.length) { last = { ...last, lic: L }; fixNote += `<div class="fix-note self"><span>${T(`健保只給付 <b>${n}</b> 項；另外 <b>${L.length}</b> 張自費藥、指示藥或成藥的許可證列在後面。`, `The NHI pays for only <b>${n}</b>; <b>${L.length}</b> licences of self-paid and OTC drugs are listed after ${n > 1 ? 'them' : 'it'}.`)}</span></div>`; }
+      } else if (widenSoon()) selfPay = `<p class="self-pay"><span class="loading sm">${T('正在找自費藥、指示藥和成藥…', 'Looking for self-paid and OTC drugs…')}</span></p>`;
+    } else {
+      const n = allReady() ? search('every').lic.filter((f) => !isRaw(f)).length : null;
+      if (n !== 0) selfPay = `<p class="self-pay"><span>${n ? T(`另有 <b>${n}</b> 張沒有健保代號的許可證（自費藥、指示藥或成藥）。`, `<b>${n}</b> more licences have no NHI code (self-paid or OTC).`) : T('這裡只列健保有給付的。', 'Only what the NHI pays for is listed here.')}</span><button type="button" class="small" data-scope="every">${n ? T('也列出來', 'List them too') : T('也找自費藥、指示藥和成藥', 'Look for self-paid and OTC drugs too')}</button></p>`;
+    }
   }
   scale = makeScale(last.about || last.rows);
   const total = last.rows.length;
@@ -1337,8 +1564,8 @@ function render() {
   const ms = Math.round(performance.now() - t0);
   $('status').innerHTML = statusHTML(total);
   if (!total && !last.lic.length) {
-    if (canWiden && widenSoon()) { $('out').innerHTML = fixNote + `<div class="loading">${T('給付中沒有，正在找全部藥品…', 'Nothing reimbursed; looking among all drugs…')}</div>`; return; }
-    $('out').innerHTML = fixNote + `<div class="empty-state">${T('找不到符合的藥品。', 'No matching drugs.')}${S.scope !== 'every' && !canWiden ? ` <button type="button" class="small" data-scope="every">${T('改搜全部', 'Search everything')}</button>` : ''}${advCount() ? ` <button type="button" class="small" data-clear="1">${T('清除進階篩選', 'Clear filters')}</button>` : ''}</div>`;
+    if ((canWiden || S.scope !== 'paid') && widenSoon()) { $('out').innerHTML = fixNote + `<div class="loading">${canWiden ? T('給付中沒有，正在找全部藥品…', 'Nothing reimbursed; looking among all drugs…') : T('正在找…', 'Looking…')}</div>`; return; }
+    $('out').innerHTML = fixNote + `<div class="empty-state">${near.length ? T(`找不到「${esc(QQ)}」。名稱相近的有：`, `Nothing for “${esc(QQ)}”. Similar names:`) + `<span class="near">${near.map((a) => `<button type="button" data-fixq="${esc(a)}">${esc(a)}</button>`).join('')}</span>` : T('找不到符合的藥品。', 'No matching drugs.')}${S.scope !== 'every' && !canWiden ? ` <button type="button" class="small" data-scope="every">${T('改搜全部', 'Search everything')}</button>` : ''}${advCount() ? ` <button type="button" class="small" data-clear="1">${T('清除進階篩選', 'Clear filters')}</button>` : ''}</div>`;
     return;
   }
   const ulCls = 'res' + (S.byGroup ? ' grouped' : '') + (S.rview === 'table' ? ' tbl' : S.rview === 'cards' ? ' cards' : '');
@@ -1367,14 +1594,16 @@ const totalCodes = () => (metaD && metaD.counts ? metaD.counts.nhiCodes : nhiD.r
 let allP = null;
 function loadAll() {
   if (nhiD && nhiD.complete) return Promise.resolve(nhiD);
-  if (!allP) allP = TW.nhiAll().then((d) => { nhiD = d; hay = null; licOnly = null; indH = null; licInd = null; renderSoon(); return d; }).catch((e) => { allP = null; RT.toast(String(e.message || e), 5000); });
+  if (!allP) allP = TW.nhiAll().then((d) => { nhiD = d; if (!Q) renderSoon(); warmThen(); return d; }).catch((e) => { allP = null; RT.toast(String(e.message || e), 5000); });
   return allP;
 }
 const moreP = {};
+// after new data: the indexes, then the results again (an open drug is left alone; it is redrawn on its own)
+const warmThen = () => warm().then(() => { if (Q && S.view === 'search' && !(phone() && (open.size || openLic.size))) renderSoon(); });
 function loadMore() {
   const all = !!(fdaD && fdaD.complete), k = all ? 'all' : 'paid';
   if (!moreP[k]) {
-    const p = TW.fdaMore(all).then(() => { p.done = true; indH = null; licInd = null; if (Q && S.view === 'search') renderSoon(); else refreshShown(); }).catch(() => { moreP[k] = null; });
+    const p = TW.fdaMore(all).then(() => { p.done = true; refreshShown(); warmThen(); }).catch(() => { moreP[k] = null; if (all) moreFail = true; });
     moreP[k] = p;
   }
   return moreP[k];
@@ -1524,9 +1753,9 @@ function toCodelist(items) {
 }
 const nhiItem = (r) => ({ sys: 'nhi', code: r[N.code], name: [r[N.zh], r[N.en]].filter(Boolean).join(' / '), atc: r[N.atc] });
 function leaveSheet() { if ((open.size || openLic.size) && phone()) { open.clear(); openLic.clear(); document.body.classList.remove('sheet-open'); if (sheetState) { sheetState = false; history.back(); } } }
-function setChip(k, v) { leaveSheet(); chips = chips.filter((c) => c.k !== k); chips.push({ k, v }); Q = ''; $('q').value = ''; shown = 50; open.clear(); sync(); render(); window.scrollTo({ top: 0 }); }
+function setChip(k, v) { if (k === 'watch') { loadAll(); loadFdaAll(); } leaveSheet(); chips = chips.filter((c) => c.k !== k); chips.push({ k, v }); Q = ''; $('q').value = ''; shown = 50; open.clear(); sync(); render(); window.scrollTo({ top: 0 }); }
 async function goCode(code) {
-  if (!nhiD.byCode.has(code)) await loadAll();
+  if (!nhiD.byCode.has(code)) { await loadAll(); await warm(); }
   if (!nhiD.byCode.has(code)) return;
   leaveSheet();
   chips = []; Q = code; $('q').value = code; shown = 50; open.clear();
@@ -1542,6 +1771,8 @@ $('out').addEventListener('click', async (e) => {
   if (e.target.closest('[data-clear]')) { clearAdv(); return; }
   if (e.target.id === 'btnMore') { shown += 100; render(); return; }
   const cg = e.target.closest('[data-chipgroup]'); if (cg) { setChip('group', cg.dataset.chipgroup); return; }
+  const ca = e.target.closest('[data-chipatc]'); if (ca) { setChip('atc', ca.dataset.chipatc); return; }
+  const st = e.target.closest('[data-watchall]'); if (st) { setChip('watch', '1'); return; }
   const io = e.target.closest('[data-ingov]'); if (io) { openIng(io.dataset.ingov); return; }
   const ac = e.target.closest('.ar .ab .c'); if (ac) { actRead(ac); return; }
   const sh = e.target.closest('[data-sorth]'); if (sh) { S.sort = sh.dataset.sorth === 'code' ? 'code' : S.sort === 'pa' ? 'pd' : 'pa'; S.byGroup = false; $('fSort').value = S.sort; save(); render(); return; }
@@ -1584,6 +1815,7 @@ $('out').addEventListener('click', async (e) => {
     else if (a === 'codelist') toCodelist([nhiItem(r)]);
     else if (a === 'cmp') toggleCmp(r[N.code]);
     else if (a === 'mcard') mcToggle(r[N.code]);
+    else if (a === 'watch') watchToggle(r[N.code]);
     else if (a === 'ing') openIng(r[N.ingredient]);
     else if (a === 'link') { const u = location.origin + location.pathname + '?code=' + encodeURIComponent(r[N.code]); try { await navigator.clipboard.writeText(u); RT.toast(T('已複製這個藥的連結', 'Link copied')); } catch (x) { RT.toast(u, 6000); } }
     return;
@@ -2075,12 +2307,12 @@ function renderSoon() { if (renderQ) return; renderQ = requestAnimationFrame(() 
 let warmQ = false;
 function warmIndexes() {
   if (warmQ || !nhiD) return; warmQ = true;
-  whenIdle(() => { warmQ = false; if (!nhiD) return; haystack(); indHay(); if (fdaD && fdaD.complete) licOnlyRows(); vocabulary(); });
+  whenIdle(() => { warmQ = false; if (nhiD) warm(); });
 }
 const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(() => fn(), { timeout: 1500 }) : setTimeout(fn, 200));
 function loadFda() {
   if (fdaP) return fdaP;
-  fdaP = TW.fda().then((d) => { fdaD = d; hay = null; indH = null; licOptions(d); renderSoon(); })
+  fdaP = TW.fda().then((d) => { fdaD = d; licOptions(d); renderSoon(); warmThen(); })
     .catch((e) => { fdaP = null; RT.toast(String(e.message || e), 5000); });
   return fdaP;
 }
@@ -2088,15 +2320,16 @@ function loadFda() {
 let fdaAllP = null;
 let fdaAtcD = null, fdaAtcP = null;
 function loadFdaAtc() {
-  if (!fdaAtcP) fdaAtcP = TW.fdaAtc().then((d) => { fdaAtcD = d.atc || {}; licOnly = null; if (fdaD && fdaD.complete && !open.size && !openLic.size) renderSoon(); }).catch(() => { fdaAtcP = null; });
+  if (!fdaAtcP) fdaAtcP = TW.fdaAtc().then((d) => { fdaAtcD = d.atc || {}; if (here()) warmThen(); }).catch(() => { fdaAtcP = null; });
   return fdaAtcP;
 }
 const licAtc = (f) => (fdaAtcD && f ? fdaAtcD[f[F.licence]] || '' : '');
 function loadFdaAll() {
   loadFdaAtc();
-  if (!fdaAllP) fdaAllP = TW.fdaAll().then((d) => {
-    fdaD = d; hay = null; licOnly = null; indH = null; licInd = null; licIndex = null; licOptions(d);
-    if (open.size) { loadMore(); refreshShown(); } else renderSoon();
+  if (!fdaAllP) fdaAllP = Promise.all([TW.fdaAll(), loadFdaAtc()]).then(([d]) => {
+    fdaD = d; licIndex = null; licOptions(d);
+    if (open.size) { loadMore(); refreshShown(); } else if (!Q) renderSoon();
+    warmThen();
   }).catch((e) => { fdaAllP = null; RT.toast(String(e.message || e), 5000); });
   return fdaAllP;
 }
@@ -2113,11 +2346,11 @@ function loadExtra() {
 }
 
 /* ---------- shortages and recalls ---------- */
-let alertsD = null, alertsP = null;
+let alertsD = null, alertsP = null, nShort = 0;
 function loadAlerts() {
   if (!alertsP) alertsP = TW.alerts().then((d) => {
     alertsD = d; if (open.size || openLic.size) refreshShown();
-    $('nAlerts').textContent = Object.keys(d.short).length || '';
+    nShort = Object.keys(d.short).length;
     if (S.view === 'alerts') renderAlerts();
     return d;
   }).catch(() => { alertsP = null; });
@@ -2128,7 +2361,7 @@ let alertIdx = null, aidxP = null;
 function loadAlertIdx() {
   if (!aidxP) aidxP = TW.alertIndex().then((d) => {
     alertIdx = d;
-    if (!alertsD) $('nAlerts').textContent = d.short.size || '';
+    if (!alertsD) nShort = d.short.size;
     if (open.size && !(A().short || A().recall)) refreshShown(); else render();
     return d;
   }).catch(() => { aidxP = null; });
@@ -2157,6 +2390,41 @@ function alertBanners(f) {
   if (rc.length) h += `<div class="banner recall"><b>${T(`回收紀錄 ${rc.length} 次`, `${rc.length} recall${rc.length > 1 ? 's' : ''}`)}</b><span>${T('最近 ', 'latest ')}${esc(rc[0][0])} · ${GRADE(rc[0][1])}</span><details><summary>${esc(firstLine(rc[0][3]))}</summary>${rc.map((x) => `<p><b>${esc(x[0])} · ${GRADE(x[1])}</b>\n${T('批號', 'Batches')}：${esc(x[2] || '—')}\n${T('原因', 'Reason')}：${esc(x[3])}\n<small>${esc(x[4])}</small></p>`).join('')}</details></div>`;
   return h ? `<div class="banners">${h}</div>` : '';
 }
+/* ---------- a drug in short supply: what else there is ----------
+   The reimbursed items of the same price group (same ingredients, strength and kind of form), else of the same ATC code, that no shortage
+   notice names; one per licence, the most claimed first. Only what the lists say: whether one may stand in for another is for the doctor
+   or pharmacist to judge, and no notice does not mean it is in stock. */
+let kinIx = null;
+function kinIdx() {
+  if (kinIx && kinIx.n === nhiD.rows.length && kinIx.f === (fdaD ? fdaD.rows.length : 0)) return kinIx;
+  const group = new Map(), atc = new Map(), add = (m, k, r) => { if (!k) return; const a = m.get(k); if (a) a.push(r); else m.set(k, [r]); };
+  nhiD.rows.forEach((r) => { if (r[N.price] > 0) { add(group, r[N.group], r); if (String(r[N.atc]).length >= 7) add(atc, r[N.atc], r); } });
+  return (kinIx = { n: nhiD.rows.length, f: fdaD ? fdaD.rows.length : 0, group, atc });
+}
+function kinOf(f, r) {
+  if (!r) { const rs = licIdx().codes.get(f[F.licence]) || []; r = rs.find((x) => x[N.price] > 0) || rs[0] || null; }
+  const K = kinIdx(), own = f ? f[F.licence] : '', yr = usageD ? usageD.years.reduce((a, y, i) => (y.partial ? a : i), -1) : -1;
+  const used = (x) => (yr >= 0 && ((usageD.q[x[N.code]] || [])[yr] || [])[0]) || 0;
+  const pick = (rows) => {
+    const by = new Map();
+    (rows || []).forEach((x) => { const g = licOf(x), l = g ? g[F.licence] : x[N.code]; if (l === own || isShort(g)) return; const h = by.get(l); if (!h) by.set(l, { r: x, n: used(x) }); else { h.n += used(x); if (used(x) > used(h.r)) h.r = x; } });
+    return [...by.values()].sort((a, b) => b.n - a.n).map((x) => x.r);
+  };
+  let rows = r ? pick(K.group.get(r[N.group])) : []; if (rows.length) return { by: 'group', key: r[N.group], rows };
+  const a = (r && r[N.atc]) || (f ? licAtc(f) : ''), form = r ? r[N.form] : f ? f[F.form] : '';
+  rows = pick(K.atc.get(a)); return { by: 'atc', key: a, rows: [...rows.filter((x) => x[N.form] === form), ...rows.filter((x) => x[N.form] !== form)] };
+}
+const kinList = (k, n) => `<ul class="same">${k.rows.slice(0, n).map((x) => `<li><button type="button" data-go="${esc(x[N.code])}"><span class="sn">${nmHTML(x[N.zh], x[N.en], esc)}</span><span class="sp">$${fmtP(x[N.price])}</span><span class="sm">${esc([x[N.strength], x[N.form], x[N.code]].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`;
+const KIN_NOTE = () => T('沒有缺藥公告，不代表現在一定有貨；能不能換，由醫師或藥師判斷。', 'No shortage notice does not mean it is in stock; whether it can stand in is for the doctor or pharmacist to judge.');
+function kinHTML(f, r) {
+  if (!isShort(f) || !nhiD) return '';
+  if (!usageD && !usageP) loadUsage().then(refreshShown).catch(() => {});
+  const k = kinOf(f, r), n = k.rows.length;
+  if (!n) return `<section class="kin"><p>${T('健保給付的同成分藥品中，沒有其他品項，或都在缺藥。', 'Nothing else with this ingredient is reimbursed, or all of it is short.')}</p></section>`;
+  return `<section class="kin"><h3>${k.by === 'group' ? T('同分組、沒有缺藥公告的', 'Same price group, no shortage notice') : T(`同成分、沒有缺藥公告的（ATC ${esc(k.key)}）`, `Same ATC (${esc(k.key)}), no shortage notice`)} <small>${T(`${n} 種`, `${n}`)}</small></h3>
+    ${k.by === 'atc' ? `<p>${T('同分組沒有其他可用的；以下含量或劑型可能不同。', 'Nothing left in the same price group; strength or form may differ.')}</p>` : ''}${kinList(k, 5)}
+    ${n > 5 ? `<button type="button" class="small" ${k.by === 'group' ? `data-chipgroup="${esc(k.key)}"` : `data-chipatc="${esc(k.key)}"`}>${k.by === 'group' ? T('看同分組全部', 'See the whole group') : T(`看 ATC ${esc(k.key)} 全部`, `See all of ATC ${esc(k.key)}`)}</button>` : ''}<p>${KIN_NOTE()}</p></section>`;
+}
 // licence number → its row, and → the NHI codes that point to it
 let licIndex = null;
 function licIdx() {
@@ -2166,7 +2434,8 @@ function licIdx() {
   licIndex = { n: nhiD.rows.length, f: fdaD ? fdaD.rows.length : 0, byNo, codes };
   return licIndex;
 }
-const codeBtns = (licence) => { const rs = (licIdx().codes.get(licence) || []).slice(0, 8); return rs.length ? `<span class="codes">${rs.map((r) => `<button type="button" data-go="${esc(r[N.code])}" title="${esc(nmR(r))}">${esc(r[N.code])}${r[N.price] > 0 ? ' $' + fmtP(r[N.price]) : ''}</button>`).join('')}</span>` : ''; };
+// the reimbursed codes; the delisted ones only when there is nothing else
+const codeBtns = (licence) => { const a = licIdx().codes.get(licence) || [], paid = a.filter((r) => r[N.price] > 0), rs = (paid.length ? paid : a).slice(0, 8); return rs.length ? `<span class="codes">${rs.map((r) => `<button type="button" data-go="${esc(r[N.code])}" title="${esc(nmR(r))}">${esc(r[N.code])}${r[N.price] > 0 ? ' $' + fmtP(r[N.price]) : ''}</button>`).join('')}</span>` : ''; };
 
 /* ---------- NHI usage ---------- */
 let usageD = null, usageP = null;
@@ -2479,38 +2748,67 @@ const drugBtn = (code) => `<button type="button" data-go="${esc(code)}">${esc(na
 
 /* batch lookup: a pasted list of codes, licence numbers, ATC codes or names, one result table */
 const BATCH_MAX = 2000;
-// an NHI code with a Sig after it, as a pharmacist would type it: BC22890100 1# BID PC x28
-const MC_CODE_SIG = /^([A-Za-z]{1,2}\d{8,9})\s+(\S.*)$/;
-const mcCodeSig = (l) => { const m = l.match(MC_CODE_SIG); return m && m[1].length === 10 && mcParseSig(m[2]).any ? { code: m[1].toUpperCase(), sig: m[2].trim() } : null; };
+// NHI codes in a line of text: ten letters and digits, one or two letters first (AC57114100, and AC368201G0 for a foil pack)
+const codesIn = (l) => [...l.matchAll(/(^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{9})(?![A-Za-z0-9])/g)].map((m) => ({ code: m[2].toUpperCase(), at: m.index + m[1].length })).filter((x) => x.code.replace(/\D/g, '').length >= 4);
+// the Sig at the end of an entry, as a pharmacist would type it (1# BID PC x28). It starts at an amount with a unit, a frequency or a route;
+// a bare number counts as the amount only right after a code, since after a name it is the strength (metformin 500 BID)
+const SIG_N = /^(?:\d+(?:\.\d+)?|\d+[/⁄]\d+|\d*½)$/, SIG_NU = /^(?:\d+(?:\.\d+)?|\d+[/⁄]\d+|\d*½)(?:#|tabs?|caps?|packs?|ml|puffs?|gtts?|patch|amp)$/i;
+function sigOf(text, afterCode) {
+  const toks = String(text || '').replace(/[\t,，、]/g, ' ').trim().split(/\s+/).filter(Boolean), often = (t) => { const { p, bad } = mcParseSig(t || ''); return !bad.length && !!(p.fm || p.rt); };
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], next = toks[i + 1] || '', n = SIG_N.test(t);
+    if (!(SIG_NU.test(t) || (n && /^#|^(tabs?|caps?|packs?|ml|puffs?|gtts?)$/i.test(next)) || (n && afterCode && !i && (often(next) || /^[+&]$/.test(next))) || (/^[A-Za-z]/.test(t) && often(t)))) continue;
+    const s = toks.slice(i).join(' '), { p } = mcParseSig(s); if (p.fm || p.un || p.rt) return { sig: s, before: toks.slice(0, i).join(' ') };
+  }
+  return null;
+}
+// one line of a pasted list → its entries. A line with one code is one entry, whatever stands beside it (a name, a Sig, a quantity);
+// with several codes, one entry per code; without any, it is split at commas and tabs, and a Sig or a lone number stays with what it follows
+function batchLine(line) {
+  const l = line.replace(/[\s　]+/g, (x) => (x.includes('\t') ? '\t' : ' ')).trim().replace(/^(?:[(（]?\d{1,3}(?:[.)）、．]\s*(?=\D)|\s+(?=[A-Za-z]{1,2}\d{6}))|[-•·●○▪*]\s*)/, '').trim();
+  const tidy = (s) => s.replace(/\t/g, ' ').replace(/^[\s,，、]+|[\s,，、]+$/g, ''), cs = codesIn(l);
+  if (cs.length === 1) return [{ s: tidy(l), code: cs[0].code, after: l.slice(cs[0].at + 10) }];
+  if (cs.length) return cs.map((c, i) => { const s = tidy(l.slice(c.at, i + 1 < cs.length ? cs[i + 1].at : undefined)); return { s, code: c.code, after: s.slice(10) }; });
+  const no = l.match(/[^\s,，、]*字第\s*[0-9A-Za-z]+\s*號?/g); if (no && no.length === 1) return [{ s: tidy(l), no: no[0] }];
+  const out = [];
+  l.split(/[\t,，、]+/).map((x) => x.trim()).filter(Boolean).forEach((x) => { const g = sigOf(x, true); if (out.length && (/^\d+(\.\d+)?$/.test(x) || (g && !g.before))) out[out.length - 1] += ' ' + x; else out.push(x); });
+  return out.map((s) => ({ s }));
+}
 function batchItems(text) {
   const seen = new Set(), out = [];
-  const add = (s) => { const k = TW.fold(s); if (!seen.has(k)) { seen.add(k); out.push(s); } };
-  String(text || '').split(/[\n\r;；]+/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
-    // a code and its Sig stay one entry, even with a tab between them; anything else splits as before
-    if (mcCodeSig(l.replace(/\t/g, ' '))) add(l.replace(/\t/g, ' ').replace(/\s+/g, ' '));
-    else l.split(/[\t,，、]+/).map((s) => s.trim()).filter(Boolean).forEach(add);
-  });
+  String(text || '').split(/[\n\r;；]+/).filter((l) => l.trim()).forEach((l) => batchLine(l).forEach((e) => { const k = TW.fold(e.s); if (k && !seen.has(k)) { seen.add(k); out.push(e); } }));
   return out.slice(0, BATCH_MAX);
 }
-// one input → { kind, rows (NHI), lic (licence-only) }
-function batchMatch(s) {
-  const cs = mcCodeSig(s);
-  if (cs && nhiD.byCode.has(cs.code)) return { kind: 'code', rows: [nhiD.byCode.get(cs.code)], lic: [], sig: cs.sig };
-  const k = TW.fold(s).trim(), up = s.trim().toUpperCase();
-  if (nhiD.byCode.has(up)) return { kind: 'code', rows: [nhiD.byCode.get(up)], lic: [] };
-  if (/字第/.test(s)) {
-    const f = licIdx().byNo.get(s.trim());
-    if (f) { const rs = licIdx().codes.get(f[F.licence]) || []; return { kind: 'licence', rows: rs, lic: rs.length ? [] : [f] }; }
+// one entry → { kind, rows (NHI), lic (licence-only), sig, miss: the part to correct when nothing was found }
+function batchMatch(e) {
+  if (typeof e === 'string') { const c = codesIn(e); e = c.length === 1 ? { s: e, code: c[0].code, after: e.slice(c[0].at + 10) } : { s: e }; }
+  const s = e.s, k = TW.fold(s).trim();
+  if (e.code) {
+    const r = nhiD.byCode.get(e.code), g = r && sigOf(e.after, true);
+    return { kind: 'code', rows: r ? [r] : [], lic: [], ...(r ? {} : { miss: e.code }), ...(g ? { sig: g.sig } : {}) };
+  }
+  if (e.no || /字第/.test(s)) {
+    const no = (e.no || s).trim(), f = licIdx().byNo.get(no), g = e.no ? sigOf(s.slice(s.indexOf(e.no) + e.no.length), true) : null;
+    if (f) { const rs = licIdx().codes.get(f[F.licence]) || []; return { kind: 'licence', rows: rs, lic: rs.length ? [] : [f], ...(g ? { sig: g.sig } : {}) }; }
     return { kind: 'licence', rows: [], lic: [] };
   }
   if (ATC_RE.test(k)) { const rs = nhiD.rows.filter((r) => r[N.atc].toLowerCase().startsWith(k)); if (rs.length) return { kind: 'atc', rows: rs, lic: [] }; }
   // a name: the exact Chinese or English name first, else every item that has all its words
-  const H = haystack();
-  let rs = nhiD.rows.filter((r, i) => zF[i] === k || eF[i] === k);
-  if (!rs.length) { const ts = k.split(/\s+/).filter(Boolean); rs = nhiD.rows.filter((r, i) => ts.every((t) => H[i].includes(t))); }
-  let lic = [];
-  if (!rs.length) { const L = licOnlyRows(), ts = k.split(/\s+/).filter(Boolean); lic = L.filter((f, i) => ts.every((t) => licHay[i].includes(t))); }
-  return { kind: 'name', rows: rs, lic };
+  // a bare number (metformin 500) has to stand in the name; elsewhere it would match any code or licence number
+  const num = (t) => (/^\d+(\.\d+)?$/.test(t) ? new RegExp('(^|[^\\d.])' + t.replace('.', '\\.') + '(?![\\d.])') : null);
+  const H = haystack(), byName = (q) => {
+    const ts = TW.fold(q).split(/\s+/).filter(Boolean).map((t) => num(t) || t), has = (h, z, e) => ts.every((t) => (typeof t === 'string' ? hasWord(h, t) : t.test(z) || t.test(e))); q = TW.fold(q).trim(); if (!ts.length) return { rows: [], lic: [] };
+    let rows = nhiD.rows.filter((r, i) => zF[i] === q || eF[i] === q), lic = [];
+    if (!rows.length) rows = nhiD.rows.filter((r, i) => H[i] != null && has(H[i], zF[i], eF[i]));
+    if (!rows.length) lic = (licOnly || []).filter((f, i) => has(licHay[i], TW.fold(f[F.zh]), TW.fold(f[F.en])));
+    return { rows, lic };
+  };
+  const whole = byName(k); if (whole.rows.length || whole.lic.length) return { kind: 'name', ...whole };
+  // a name with a Sig or a quantity after it, or with its number in the list before it
+  const g = sigOf(s, false), name = (g ? g.before : s).trim(), bare = name.replace(/(?:\s+[x×*]?\s*\d+(?:\.\d+)?)+$/i, '').trim();
+  const sig = g ? { sig: g.sig } : {};
+  for (const q of new Set([name, bare, bare.replace(/^\d{1,3}\s+/, '')])) { if (!q || q === s) continue; const m = byName(q); if (m.rows.length || m.lic.length) return { kind: 'name', ...m, ...sig }; }
+  return { kind: 'name', rows: [], lic: [], miss: bare || s, ...sig };
 }
 let batchRes = null;
 const batchPaidFirst = (a, b) => (b[N.price] > 0) - (a[N.price] > 0) || (a[N.zh] || '').localeCompare(b[N.zh] || '', 'zh-Hant');
@@ -2518,7 +2816,7 @@ async function renderBatch() {
   const box = $('vBatch');
   if (!box.querySelector('#bq')) {
     box.innerHTML = `<div class="subv" id="batchBar" role="tablist" aria-label="${T('查詢方式', 'How to look up')}"><button type="button" role="tab" data-bmode="list">${T('貼清單查詢', 'Paste a list')}</button><button type="button" role="tab" data-bmode="sql">${T('SQL 查詢', 'SQL')}</button></div><div id="bList"><div class="batch">
-      <label for="bq" class="batch-l">${T('每行一個（也可以用逗號分開）：健保代號、許可證字號、ATC 碼或藥名、成分。健保代號後面可以接 Sig，加入用藥卡時會帶入用法', 'One per line (or comma-separated): NHI codes, licence numbers, ATC codes, names or ingredients. A Sig after an NHI code fills in the dosing on the medication card')}</label>
+      <label for="bq" class="batch-l">${T('每行一個（也可以用逗號分開）：健保代號、許可證字號、ATC 碼或藥名、成分。後面可以接 Sig，加入用藥卡時會帶入用法', 'One per line (or comma-separated): NHI codes, licence numbers, ATC codes, names or ingredients. A Sig after it fills in the dosing on the medication card')}</label>
       <textarea id="bq" rows="7" spellcheck="false" placeholder="A009186100&#10;BC23743100 1# BID PC x28&#10;C10AA05&#10;metformin"></textarea>
       <div class="batch-acts"><button type="button" class="primary" id="bGo">${T('查詢', 'Look up')}</button><button type="button" id="bClear">${T('清除', 'Clear')}</button><span class="hint" id="bCount" style="margin:0"></span></div>
       <div id="bOut"></div></div></div><div id="bSql" hidden></div>`;
@@ -3035,9 +3333,9 @@ async function runBatch() {
   const items = batchItems($('bq').value);
   if (!items.length) { $('bOut').innerHTML = ''; return; }
   $('bOut').innerHTML = `<div class="loading">${T('載入完整資料中…', 'Loading the full lists…')}</div>`;
-  try { await Promise.all([loadAll(), loadFdaAll()]); } catch (e) { $('bOut').innerHTML = `<div class="empty-state">${esc(e.message || e)}</div>`; return; }
+  try { await Promise.all([loadAll(), loadFdaAll()]); await warm(); } catch (e) { $('bOut').innerHTML = `<div class="empty-state">${esc(e.message || e)}</div>`; return; }
   try { await loadAlertIdx(); } catch (e) { /* the alert filters stay hidden */ }
-  batchRes = items.map((s) => ({ s, ...batchMatch(s) }));
+  batchRes = items.map((e) => ({ s: e.s, ...batchMatch(e) }));
   drawBatch();
 }
 let batchOnlyMiss = false;
@@ -3057,7 +3355,7 @@ function batchSuggest(str) {
     return out;
   }
   if (/字第/.test(str)) return [];
-  const fx = fuzzyFix(str); if (!fx) return [];
+  const fx = fuzzyFix(str, true); if (!fx) return [];
   return [fx.q, ...fx.alts].slice(0, 3).map((q) => { const m = batchMatch(q), n = m.rows.length + m.lic.length; return n ? { q, label: T(`${q}（${n} 筆）`, `${q} (${n})`) } : null; }).filter(Boolean);
 }
 // filters over the matched rows; an input whose rows are all filtered out is left out
@@ -3129,8 +3427,9 @@ function drawBatch() {
       return;
     }
     const fx = e.target.closest('[data-bfix]'); if (!fx) return;
-    const ta = $('bq'), from = TW.fold(fx.dataset.bfrom).trim();
-    ta.value = ta.value.split(/([\n\r\t,;，；、]+)/).map((t) => (TW.fold(t).trim() === from ? fx.dataset.bfix : t)).join('');
+    // only the part that was wrong is replaced; a Sig beside it stays
+    const ta = $('bq'), from = fx.dataset.bfrom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    ta.value = ta.value.replace(new RegExp('(^|[^A-Za-z0-9])' + from + '(?![A-Za-z0-9])', 'gi'), (_, p) => p + fx.dataset.bfix);
     S.bq = ta.value.length < 60000 ? ta.value : ''; save(); runBatch();
   };
   // export and code list follow the filters when any are on
@@ -3178,8 +3477,8 @@ function drawBatchTable() {
   const COL = 3, body = shown.map(({ x, rows, lic }, xi) => {
     const rs = rows.slice().sort(batchPaidFirst), tot = rs.length + lic.length; nRows += tot;
     if (!tot) {
-      if (!x.sug) x.sug = batchSuggest(x.s);
-      return `<tbody><tr class="first miss"><td class="bi"><b>${esc(x.s)}</b><small>${kindName[x.kind]}</small></td><td colspan="5">${T('找不到', 'Not found')}${x.sug.length ? `<span class="bsug">${T('是不是：', 'Did you mean:')}${x.sug.map((g) => `<button type="button" class="small" data-bfix="${esc(g.q)}" data-bfrom="${esc(x.s)}" title="${T('換成這個再查一次', 'Use this and look up again')}">${esc(g.label)}</button>`).join('')}</span>` : ''}</td></tr></tbody>`;
+      if (!x.sug) x.sug = batchSuggest(x.miss || x.s);
+      return `<tbody><tr class="first miss"><td class="bi"><b>${esc(x.s)}</b><small>${kindName[x.kind]}</small></td><td colspan="5">${T('找不到', 'Not found')}${x.sug.length ? `<span class="bsug">${T('是不是：', 'Did you mean:')}${x.sug.map((g) => `<button type="button" class="small" data-bfix="${esc(g.q)}" data-bfrom="${esc(x.miss || x.s)}" title="${T('換成這個再查一次', 'Use this and look up again')}">${esc(g.label)}</button>`).join('')}</span>` : ''}</td></tr></tbody>`;
     }
     const fold = tot > COL + 1, cap = x.open || !fold ? PER : COL;
     const list = [...rs.slice(0, cap).map((r) => ['r', r]), ...lic.slice(0, Math.max(0, cap - rs.length)).map((f) => ['l', f])];
@@ -4416,7 +4715,7 @@ function drawPill() {
 }
 // open a licence that has no NHI code, from another view
 async function goLic(no) {
-  await Promise.all([loadAll(), loadFdaAll()]);
+  await Promise.all([loadAll(), loadFdaAll()]); await warm();
   setView('search', true); leaveSheet();
   chips = []; Q = no; $('q').value = no; shown = 50; open.clear(); openLic.clear();
   if (S.scope !== 'every' && S.scope !== 'lic') setScope('every', true);
@@ -4436,6 +4735,7 @@ async function renderChanges() {
     return;
   }
   const wi = Math.min(S.week || 0, weeks.length - 1), w = weeks[wi];
+  if (!wi && S.newsSeen !== w.to) { S.newsSeen = w.to; save(); } newsBadge();
   const pct = (o, n) => ((n - o) / o) * 100;
   const moves = [...w.down, ...w.up].map(([c, o, n]) => pct(o, n));
   // histogram of price moves in 2.5% steps, clipped to ±30%
@@ -4473,47 +4773,81 @@ $('vChanges').addEventListener('click', (e) => {
 });
 
 /* shortages and recalls */
-const calBlock = (dates, tone, title) => `<h3 class="sec">${title} <small>${T('近三年', 'last three years')}</small></h3>${calHTML(dates, S.amonth || '', tone)}<p class="cal-note">${S.amonth ? `<button type="button" class="small" data-amonth="${esc(S.amonth)}">${T(`只看 ${esc(S.amonth)}　×`, `Only ${esc(S.amonth)}  ×`)}</button>` : T('點一格只看那個月。', 'Pick a month to list only that month.')}</p>`;
+const calBlock = (dates, tone, title) => `<h3 class="sec">${title} <small>${T('近三年', 'last three years')}</small></h3>${calHTML(dates, S.amonth || '', tone)}`;
+const AL_STEP = 30;
+let alShown = AL_STEP, alRows = [];
+const AL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
 async function renderAlerts() {
-  loadingBox('vAlerts');
-  try { await Promise.all([loadAlerts(), loadFdaAll(), loadAll(), loadFdaAtc()]); } catch (e) { $('vAlerts').innerHTML = `<div class="empty-state">${esc(e.message || e)}</div>`; return; }
+  if (!(alertsD && here())) loadingBox('vAlerts');
+  try { await Promise.all([loadAlerts(), loadAlertIdx(), loadFdaAll(), loadAll(), loadFdaAtc()]); } catch (e) { $('vAlerts').innerHTML = `<div class="empty-state">${esc(e.message || e)}</div>`; return; }
+  if (S.view !== 'alerts') return;
   if (!alertsD) { $('vAlerts').innerHTML = `<div class="empty-state">${T('缺藥與回收資料暫時無法取得。', 'Shortage and recall data are not available right now.')}</div>`; return; }
-  const tab = S.atab || 'short', q = TW.fold(S.aq || '');
-  const shorts = Object.entries(alertsD.short).sort((a, b) => (a[1][0] < b[1][0] ? 1 : -1));
-  const backs = Object.entries(alertsD.recovered).sort((a, b) => (a[1][0] < b[1][0] ? 1 : -1));
-  const recalls = []; Object.entries(alertsD.recalls).forEach(([l, a]) => a.forEach((x) => recalls.push([l, x]))); recalls.sort((a, b) => (a[1][0] < b[1][0] ? 1 : -1));
-  const lic = licIdx(), licName = (l) => { const f = lic.byNo.get(l); return f ? nmF(f) : ''; };
-  const hit = (...s) => !q || TW.fold(s.join(' ')).includes(q);
-  let body = '';
-  if (tab === 'short' || tab === 'back') {
-    const src = tab === 'short' ? shorts : backs, am = S.amonth || '';
-    const rows = src.filter(([l, s]) => hit(l, s[1], s[2]) && (!am || s[0].startsWith(am)) && (!S.aatc || (licAtc1(l) || '-') === S.aatc));
-    body = `<h3 class="sec">${T(tab === 'short' ? '每天的缺藥公告' : '每天的恢復供應', tab === 'short' ? 'Shortage notices by day' : 'Recoveries by day')} <small>${T('過去一年', 'past year')}</small></h3>` + dayHeatHTML(src.map(([, s]) => s[0]), tab === 'short' ? '' : 'ok', am) + shortAtcHTML(src) + calBlock(src.map(([, s]) => s[0]), tab === 'short' ? '' : 'ok', T(tab === 'short' ? '目前缺藥，依公告月份' : '恢復供應，依公告月份', tab === 'short' ? 'Current shortages by month of notice' : 'Recoveries by month of notice')) + `<ul class="wl">${rows.slice(0, 300).map(([l, s]) => `<li><span class="t"><b>${esc(s[1])}</b><span class="sub">${esc(l)}</span>${tab === 'short' ? altLabel(s) : ''}${codeBtns(l)}</span><span class="r">${esc(s[0])}</span><details${tab === 'short' ? '' : ''}><summary>${esc(firstLine(s[2]))}</summary><p>${esc(s[2])}</p></details></li>`).join('')}</ul>${rows.length > 300 ? `<p class="hint">${T('只顯示前 300 筆，請用上方搜尋縮小範圍。', 'Showing the first 300; narrow with the search above.')}</p>` : ''}${!rows.length ? `<p class="hint">${T('沒有符合的項目。', 'Nothing matches.')}</p>` : ''}`;
-  } else {
-    const g = S.agrade || '';
-    const am = S.amonth || '';
-    const rows = recalls.filter(([l, x]) => (!g || String(x[1]) === g) && hit(l, x[5], x[6], x[3], licName(l)) && (!am || x[0].startsWith(am)));
-    // recalls per year, by class
-    const years = {}; recalls.forEach(([, x]) => { const y = x[0].slice(0, 4); if (!y) return; years[y] = years[y] || [0, 0, 0, 0]; years[y][x[1]]++; });
-    const yk = Object.keys(years).sort(), ymax = Math.max(1, ...yk.map((y) => years[y].reduce((a, b) => a + b, 0)));
-    body = `<h3 class="sec">${T('每天的回收公告', 'Recalls by day')} <small>${T('過去一年', 'past year')}</small></h3>` + dayHeatHTML(recalls.filter(([, x]) => !g || String(x[1]) === g).map(([, x]) => x[0]), 'rc', am) + calBlock(recalls.filter(([, x]) => !g || String(x[1]) === g).map(([, x]) => x[0]), 'rc', T('回收，依公告月份', 'Recalls by month of notice')) + `<h3 class="sec">${T('每年回收件數', 'Recalls per year')}</h3><div class="yearbars" role="img" aria-label="${T('每年回收件數', 'Recalls per year')}">${yk.map((y) => `<div title="${y}: ${years[y].reduce((a, b) => a + b, 0)}">${[1, 2, 3, 0].map((k) => (years[y][k] ? `<i class="g${k}" style="height:${((years[y][k] / ymax) * 80).toFixed(1)}px"></i>` : '')).join('')}</div>`).join('')}</div>
+  const tab = S.atab || 'short', am = S.amonth || '', g = S.agrade || '';
+  const newest = (a, b) => (a[1][0] < b[1][0] ? 1 : -1);
+  const shorts = Object.entries(alertsD.short).sort(newest), backs = Object.entries(alertsD.recovered).sort(newest);
+  const recalls = []; Object.entries(alertsD.recalls).forEach(([l, a]) => a.forEach((x) => recalls.push([l, x]))); recalls.sort(newest);
+  const src = tab === 'short' ? shorts : tab === 'back' ? backs : recalls;
+  let charts, filt = '';
+  if (tab === 'recall') {
+    const of = recalls.filter(([, x]) => !g || String(x[1]) === g), years = {};
+    recalls.forEach(([, x]) => { const y = x[0].slice(0, 4); if (!y) return; years[y] = years[y] || [0, 0, 0, 0]; years[y][x[1]]++; });
+    const yk = Object.keys(years).sort(), sum = (y) => years[y].reduce((a, b) => a + b, 0), ymax = Math.max(1, ...yk.map(sum));
+    charts = calBlock(of.map(([, x]) => x[0]), 'rc', T('回收，依公告月份', 'Recalls by month of notice')) + `<h3 class="sec">${T('每年回收件數', 'Recalls per year')}</h3><div class="yearbars" role="img" aria-label="${T('每年回收件數', 'Recalls per year')}">${yk.map((y) => `<div title="${y}: ${sum(y)}">${[1, 2, 3, 0].map((k) => (years[y][k] ? `<i class="g${k}" style="height:${((years[y][k] / ymax) * 80).toFixed(1)}px"></i>` : '')).join('')}</div>`).join('')}</div>
       <div class="yearax">${yk.map((y) => `<span>${y.slice(2)}</span>`).join('')}</div>
-      <div class="legend" style="margin:-8px 0 14px"><span><span class="dot" style="background:var(--c-orig)"></span> ${T('第一級', 'Class 1')}</span><span><span class="dot" style="background:var(--c-off)"></span> ${T('第二級', 'Class 2')}</span><span><span class="dot" style="background:var(--c-gen)"></span> ${T('第三級／未分級', 'Class 3 / none')}</span></div>
-      <div class="pills" role="group" aria-label="${T('分級', 'Class')}">${[['', '全部', 'All'], ['1', '第一級', 'Class 1'], ['2', '第二級', 'Class 2'], ['3', '第三級', 'Class 3']].map(([v, zh, en]) => `<button type="button" data-agrade="${v}" aria-pressed="${g === v}">${T(zh, en)}</button>`).join('')}</div>
-      <ul class="wl">${rows.slice(0, 300).map(([l, x]) => `<li><span class="t"><b>${esc(x[5] || licName(l) || l)}</b><span class="sub">${esc(l)}${x[6] ? ' · ' + esc(x[6]) : ''}</span>${codeBtns(l)}</span><span class="r">${esc(x[0])}<br><span class="tag ${x[1] === 1 ? 'recall' : ''}">${GRADE(x[1])}</span></span><details><summary>${esc(firstLine(x[3]))}</summary><p>${T('批號', 'Batches')}：${esc(x[2] || '—')}\n${T('原因', 'Reason')}：${esc(x[3])}\n${esc(x[4])}</p></details></li>`).join('')}</ul>${rows.length > 300 ? `<p class="hint">${T('只顯示前 300 筆，請用上方搜尋縮小範圍。', 'Showing the first 300; narrow with the search above.')}</p>` : ''}${!rows.length ? `<p class="hint">${T('沒有符合的項目。', 'Nothing matches.')}</p>` : ''}`;
+      <div class="legend" style="margin:-8px 0 14px"><span><span class="dot" style="background:var(--c-orig)"></span> ${T('第一級', 'Class 1')}</span><span><span class="dot" style="background:var(--c-off)"></span> ${T('第二級', 'Class 2')}</span><span><span class="dot" style="background:var(--c-gen)"></span> ${T('第三級／未分級', 'Class 3 / none')}</span></div>`
+      + `<h3 class="sec">${T('每天的回收公告', 'Recalls by day')} <small>${T('過去一年', 'past year')}</small></h3>` + dayHeatHTML(of.map(([, x]) => x[0]), 'rc', am);
+    filt = `<div class="pills" role="group" aria-label="${T('分級', 'Class')}">${[['', '全部', 'All'], ['1', '第一級', 'Class 1'], ['2', '第二級', 'Class 2'], ['3', '第三級', 'Class 3']].map(([v, zh, en]) => `<button type="button" data-agrade="${v}" aria-pressed="${g === v}">${T(zh, en)}</button>`).join('')}</div>`;
+  } else {
+    const tone = tab === 'short' ? '' : 'ok', days = src.map(([, s]) => s[0]), by = {};
+    src.forEach(([l]) => { const k = licAtc1(l) || '-'; by[k] = (by[k] || 0) + 1; });
+    charts = shortAtcHTML(src) + calBlock(days, tone, T(tab === 'short' ? '目前缺藥，依公告月份' : '恢復供應，依公告月份', tab === 'short' ? 'Current shortages by month of notice' : 'Recoveries by month of notice')) + `<h3 class="sec">${T(tab === 'short' ? '每天的缺藥公告' : '每天的恢復供應', tab === 'short' ? 'Shortage notices by day' : 'Recoveries by day')} <small>${T('過去一年', 'past year')}</small></h3>` + dayHeatHTML(days, tone, am);
+    filt = `<select id="alAtc" aria-label="${T('藥理大類', 'Drug group')}"><option value="">${T('全部大類', 'All groups')}</option>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}"${S.aatc === k ? ' selected' : ''}>${esc(k === '-' ? T('沒有 ATC 碼', 'No ATC code') : k + ' ' + atc1Name(k))}（${n}）</option>`).join('')}</select>`;
   }
+  const wide = wideQ.matches;
   $('vAlerts').innerHTML = `<div class="vhead"><h2>${T('缺藥與回收', 'Shortages & recalls')}</h2><p>${T('資料來源：食藥署藥品供應資訊、回收藥品資料集，每週更新。', 'Sources: TFDA drug supply notices and recall dataset, refreshed weekly.')}</p></div>
-    <div class="cards">${[['short', shorts.length, '缺藥中', 'In short supply'], ['back', backs.length, '已恢復供應', 'Back in supply'], ['recall', recalls.length, '回收紀錄', 'Recalls']].map(([k, n, zh, en]) => `<button type="button" data-atab="${k}" aria-pressed="${tab === k}"><b>${n.toLocaleString()}</b><span>${T(zh, en)}</span></button>`).join('')}</div>
-    <div class="vfilter"><input type="search" id="aq" value="${esc(S.aq || '')}" placeholder="${T('搜尋品名、成分、許可證字號、原因', 'Search name, licence, reason')}" aria-label="${T('搜尋', 'Search')}"></div>
-    ${body}`;
-  const inp = $('aq'); inp.oninput = RT.debounce(() => { S.aq = inp.value; save(); const pos = inp.selectionStart; renderAlerts().then(() => { const n = $('aq'); n.focus(); n.setSelectionRange(pos, pos); }); }, 250);
+    <div class="cards three">${[['short', shorts.length, '缺藥中', 'In short supply'], ['back', backs.length, '已恢復供應', 'Back in supply'], ['recall', recalls.length, '回收紀錄', 'Recalls']].map(([k, n, zh, en]) => `<button type="button" data-atab="${k}" aria-pressed="${tab === k}"><b>${n.toLocaleString()}</b><span>${T(zh, en)}</span></button>`).join('')}</div>
+    <div class="al2"><div class="al-l">
+      <div class="al-f"><label class="al-q">${AL_IC}<input type="search" id="aq" value="${esc(S.aq || '')}" placeholder="${T('搜尋藥名、成分、許可證字號、原因', 'Search name, licence, reason')}" aria-label="${T('搜尋缺藥與回收', 'Search shortages and recalls')}" autocomplete="off" enterkeyhint="search"></label>${filt}</div>
+      <div id="aList"></div></div>
+      <details class="al-ch"${wide ? ' open' : ''}><summary>${T('統計圖', 'Charts')} <small>${tab === 'recall' ? T('依月份、年份、每天', 'by month, year and day') : T('依大類、月份、每天', 'by group, month and day')}</small></summary><div>${charts}</div></details></div>`;
+  alRows = src.map(([l, s]) => ({ l, s, a: tab === 'recall' ? '' : licAtc1(l) || '-', h: null }));
+  drawAlertList();
 }
+// only the list: typing in the box redraws nothing else
+function drawAlertList() {
+  const box = $('aList'); if (!box) return;
+  const tab = S.atab || 'short', am = S.amonth || '', g = S.agrade || '', q = TW.fold(S.aq || '').split(/\s+/).filter(Boolean), lic = licIdx();
+  const nameOf = (l) => { const f = lic.byNo.get(l); return f ? nmF(f) : ''; };
+  // the notice gives the Chinese name; the English name and the ingredients come from the licence
+  const text = (x) => { if (x.h == null) { const f = lic.byNo.get(x.l); x.h = TW.fold([x.l, ...x.s.slice(1), f ? [f[F.zh], f[F.en], f[F.ingredients]].join(' ') : ''].join(' ')); } return x.h; };
+  const rows = alRows.filter((x) => (!am || String(x.s[0]).startsWith(am)) && (tab === 'recall' ? !g || String(x.s[1]) === g : !S.aatc || x.a === S.aatc) && q.every((t) => text(x).includes(t)));
+  const row = tab === 'recall'
+    ? ({ l, s: x }) => `<li><span class="t"><b>${esc(halfW(x[5] || nameOf(l) || l))}</b><span class="sub">${esc(l)}${x[6] ? ' · ' + esc(x[6]) : ''}</span>${codeBtns(l)}</span><span class="r">${esc(x[0])}<br><span class="tag ${x[1] === 1 ? 'recall' : ''}">${GRADE(x[1])}</span></span><details><summary>${esc(firstLine(x[3]))}</summary><p>${T('批號', 'Batches')}：${esc(x[2] || '—')}\n${T('原因', 'Reason')}：${esc(x[3])}\n${esc(x[4])}</p></details></li>`
+    : ({ l, s }) => { const f = tab === 'short' ? lic.byNo.get(l) : null, k = f && kinOf(f), n = k ? k.rows.length : 0; return `<li><span class="t"><b>${esc(halfW(s[1]))}</b><span class="sub">${esc(l)}</span>${tab === 'short' ? altLabel(s) : ''}${codeBtns(l)}</span><span class="r">${esc(s[0])}</span><details><summary>${esc(firstLine(s[2]))}</summary><p>${esc(s[2])}</p></details>${n ? `<details class="kd" data-kin="${esc(l)}"><summary>${k.by === 'group' ? T(`同分組還有 ${n} 種沒有缺藥公告`, `${n} more in the price group without a notice`) : T(`同成分（ATC ${esc(k.key)}）還有 ${n} 種沒有缺藥公告`, `${n} more with ATC ${esc(k.key)} without a notice`)}</summary></details>` : ''}</li>`; };
+  box.innerHTML = `<p class="al-n"><span aria-live="polite">${T(`<b>${rows.length.toLocaleString()}</b> 筆`, `<b>${rows.length.toLocaleString()}</b> ${rows.length === 1 ? 'item' : 'items'}`)}</span>${am ? `<button type="button" class="small" data-amonth="${esc(am)}">${T(`只看 ${esc(am)}`, `Only ${esc(am)}`)} ×</button>` : ''}</p>
+    ${rows.length ? `<ul class="wl">${rows.slice(0, alShown).map(row).join('')}</ul>` : `<p class="hint">${T('沒有符合的項目。', 'Nothing matches.')}</p>`}
+    ${rows.length > alShown ? `<button type="button" class="al-more" data-amore>${T(`再顯示 ${Math.min(60, rows.length - alShown)} 筆`, `Show ${Math.min(60, rows.length - alShown)} more`)}</button>` : ''}`;
+}
+$('vAlerts').addEventListener('input', RT.debounce((e) => { if (e.target.id !== 'aq') return; S.aq = e.target.value; alShown = AL_STEP; drawAlertList(); }, 120));
+$('vAlerts').addEventListener('change', (e) => { if (e.target.id === 'alAtc') { S.aatc = e.target.value; alShown = AL_STEP; renderAlerts(); } });
+// the other items of a group are written when the fold is opened
+$('vAlerts').addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.open || !d.matches || !d.matches('[data-kin]') || d.querySelector('.kin')) return;
+  const f = licIdx().byNo.get(d.dataset.kin); if (!f) return;
+  const draw = () => { const k = kinOf(f), n = k.rows.length, h = document.createElement('div'); h.className = 'kin'; h.innerHTML = `${k.by === 'atc' ? `<p>${T('同分組沒有其他可用的；以下含量或劑型可能不同。', 'Nothing left in the same price group; strength or form may differ.')}</p>` : ''}${kinList(k, 8)}${n > 8 ? `<p>${T(`另外還有 ${n - 8} 種，點開任何一個，再按「同分組」可以看全部。`, `${n - 8} more; open any of them to see its whole group.`)}</p>` : ''}<p>${KIN_NOTE()}</p>`; d.append(h); };
+  loadUsage().catch(() => {}).then(() => { if (!d.querySelector('.kin')) draw(); });
+}, true);
+wideQ.addEventListener('change', () => { const d = document.querySelector('#vAlerts .al-ch'); if (d) d.open = wideQ.matches; });
 $('vAlerts').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-atab]'), g = e.target.closest('[data-agrade]'), am = e.target.closest('[data-amonth]');
-  if (am) { S.amonth = S.amonth === am.dataset.amonth ? '' : am.dataset.amonth; save(); renderAlerts(); return; }
-  const aa = e.target.closest('[data-aatc]'); if (aa) { S.aatc = S.aatc === aa.dataset.aatc ? '' : aa.dataset.aatc; save(); renderAlerts(); return; }
-  if (t) { S.atab = t.dataset.atab; S.amonth = ''; S.aatc = ''; save(); renderAlerts(); }
-  else if (g) { S.agrade = g.dataset.agrade; save(); renderAlerts(); }
+  if (e.target.closest('[data-amore]')) { alShown += 60; drawAlertList(); return; }
+  const t = e.target.closest('[data-atab]'), g = e.target.closest('[data-agrade]'), am = e.target.closest('[data-amonth]'), aa = e.target.closest('[data-aatc]');
+  if (!t && !g && !am && !aa) return;
+  if (am) S.amonth = S.amonth === am.dataset.amonth ? '' : am.dataset.amonth;
+  else if (aa) S.aatc = S.aatc === aa.dataset.aatc ? '' : aa.dataset.aatc;
+  else if (t) { S.atab = t.dataset.atab; S.amonth = ''; S.aatc = ''; }
+  else S.agrade = g.dataset.agrade;
+  const ch = document.querySelector('#vAlerts .al-ch'), was = ch && ch.open; alShown = AL_STEP; save();
+  renderAlerts().then(() => { const d = document.querySelector('#vAlerts .al-ch'); if (d && was) d.open = true; });
 });
 
 /* rule revisions */
@@ -4566,6 +4900,7 @@ $('refs').innerHTML = RT.noticeHTML([T('資料來源：健保署「健保用藥�
   startCode = (p.get('code') || '').trim().toUpperCase();
   if (p.get('group')) chips.push({ k: 'group', v: p.get('group') });
   if (p.get('atc')) chips.push({ k: 'atc', v: p.get('atc').toUpperCase() });
+  if (p.get('watch')) { chips.push({ k: 'watch', v: '1' }); loadAll(); }
 })();
 $('scope').value = S.scope;
 setPack(['foil', 'can', 'both'].includes(S.pack) ? S.pack : 'foil', true);
@@ -4583,7 +4918,7 @@ $('aCat').innerHTML = $('aCountry').innerHTML = `<option value="">${T('不限', 
 syncAdv();
 window.addEventListener('twdrugs-newer', (e) => { RT.toast(T(`藥品資料已更新到 ${e.detail.built}，重新整理頁面即可使用。`, `Drug data of ${e.detail.built} is out; reload the page to use it.`), 6000); });
 TW.nhi().then((d) => {
-  nhiD = d;
+  nhiD = d; paidN = d.rows.length;
   drawTray();
   const forms = {}; d.rows.forEach((r) => { if (r[N.price] > 0 && r[N.form]) forms[r[N.form]] = (forms[r[N.form]] || 0) + 1; });
   $('aForm').innerHTML = `<option value="">${T('不限', 'All')}</option>` + Object.entries(forms).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([f]) => `<option value="${esc(f)}">${esc(enName(FORM_EN, f))}</option>`).join('');
@@ -4595,7 +4930,7 @@ TW.nhi().then((d) => {
   if (startCode) { if (S.view !== 'search') setView('search', true); goCode(startCode); }
   // licences come second: search works as soon as the NHI list is in
   loadFda();
-  loadAlertIdx();
+  loadAlertIdx(); whenIdle(loadCardNews);
   if (A().photo) loadExtra();
 }).catch((e) => { $('out').innerHTML = `<div class="empty-state">${esc(e.message || e)}</div>`; });
 

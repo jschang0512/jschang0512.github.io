@@ -465,6 +465,45 @@
   :root[data-theme="dark"] .dn-t { color: oklch(78% 0.12 160); } :root[data-theme="dark"] .up-t { color: oklch(76% 0.13 25); }
   .codes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .codes button { font-family: var(--font-mono); font-size: 12px; padding: 0 7px; }
+  /* shortages and recalls: the list, and the charts beside it on a wide screen */
+  .al-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .al-f .pills { margin: 0; }
+  .al-q { position: relative; flex: 1 1 170px; min-width: 0; }
+  .al-q svg { position: absolute; left: 13px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .al-q input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 8px 12px 8px 38px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 15px; appearance: none; -webkit-appearance: none; }
+  .al-q input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .al-q input::placeholder { color: var(--muted); }
+  .al-f .dd { flex: 0 1 auto; max-width: 100%; } .al-f .dd-b { min-height: 42px; border-radius: 10px; }
+  .al-n { display: flex; align-items: center; gap: 10px; min-height: 30px; margin: 0 0 6px; font-size: 14px; color: var(--muted); } .al-n b { color: var(--text); }
+  .al-more { display: block; width: 100%; padding: 10px; margin-bottom: 18px; border-radius: 10px; }
+  .al-ch > summary { cursor: pointer; padding: 10px 0; font-weight: 700; } .al-ch > summary small { margin-left: 6px; font-weight: 400; color: var(--muted); }
+  @media (min-width: 1100px) {
+    .al2 { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+    .al-ch > summary { display: none; } .al-ch h3.sec:first-child { margin-top: 0; }
+  }
+  /* what else there is when a drug is short */
+  .kin { margin: 10px 16px 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+  .kin h3 { margin: 0 0 4px; font-size: 15px; } .kin h3 small { font-weight: 400; color: var(--muted); }
+  .kin p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .kin > .small { margin-top: 8px; }
+  .kd .kin { margin: 6px 0 4px; }
+  .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 480px; }
+  ul.wl .codes button { box-sizing: border-box; padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-weight: 400; font-size: 12px; }
+  ul.wl .codes button:hover { border-color: var(--accent); text-decoration: none; }
+  ul.wl .kd summary { color: var(--accent); }
+  ul.wl .kin .same li { display: block; padding: 0; } ul.wl .kin .same li:last-child { border-bottom: 0; }
+  ul.wl .kin .same button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 7px 2px; }
+  ul.wl .kin .same button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+  /* watched drugs */
+  .ib[aria-pressed="true"] .star path { fill: currentColor; }
+  .watch h2 small { font-weight: 400; color: var(--muted); }
+  .recent .rn .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .cnews .cn-more { margin-top: 8px; }
+  .cnews .ct.rule { background: var(--accent-weak); color: var(--accent); }
+  /* similar names when nothing was found */
+  .near { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .near button { padding: 6px 14px; border-radius: 999px; font-size: 15px; }
+  .self-pay .loading.sm { padding: 0; }
+
   .vfilter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .vfilter input { flex: 1; min-width: 160px; max-width: 360px; padding: 7px 10px; }
   .vfilter select { width: auto; padding: 6px 8px; }
@@ -1431,6 +1470,8 @@
     .d-tools { gap: 6px; padding: 12px 16px 0; border-bottom: 0; background: none; }
     .d-tools .ib.lb { flex: 1 1 0; min-width: 0; height: auto; min-height: 52px; flex-direction: column; gap: 3px; padding: 6px 2px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; line-height: 1.2; }
     .d-tools .x { display: none; }
+    html[lang="en"] .d-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 359px) { .d-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .leaf { margin: 12px 16px 0; } .leaf span { font-size: 13px; }
     .banners { padding: 10px 16px 0; }
     .tabs { top: 61px; padding: 0 8px; background: var(--bg); } .tabs button { padding: 10px 8px 9px; font-size: 14px; }

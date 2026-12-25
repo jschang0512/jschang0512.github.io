@@ -3,6 +3,7 @@
 // Run: serve the repository root (npx http-server . -p 8765), then
 //   BASE=http://localhost:8765 node .github/scripts/drugs-test.mjs
 // CHANNEL=msedge (or chrome) uses an installed browser instead of Playwright's own Chromium.
+// PART=2/3 runs the second third of the tests (every third one), so three can run side by side.
 // FIX=<dir> reads the data from another folder (the default is .github/fixtures/tw-drugs/).
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,7 +37,10 @@ async function open(path = '', mobile = false, locale = LOCALE) {
   await page.waitForFunction(() => document.querySelector('#out .home, #out ul.res, #out .detail, #out .empty-state, #vPill .pill-f, #vBatch .batch, #vAlerts > *, #vChanges > *'), null, { timeout: 20000 }).catch(() => {});
   return page;
 }
+const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+let nth = 0;
 async function test(name, fn) {
+  if (nth++ % parts !== part - 1) return;
   let page = null;
   try {
     page = await fn();
@@ -48,6 +52,12 @@ async function test(name, fn) {
   } finally { if (page) await page.context().close(); }
 }
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
+// other weekly changes than the fixture's: the copy this browser keeps of the first is dropped
+const setWeeks = async (p, weeks) => {
+  await p.context().route('**/data/tw-drugs/changes.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ v: 'x', weeks }) }));
+  await p.evaluate(() => TW.changes().catch(() => {})); await p.waitForTimeout(200);
+  await p.evaluate(() => new Promise((ok2) => { const q = indexedDB.open('rt-twdrugs', 1); q.onerror = () => ok2(); q.onsuccess = () => { const d = q.result, s = [...d.objectStoreNames]; if (!s.length) { ok2(); return; } const t = d.transaction(s, 'readwrite'); s.forEach((x) => t.objectStore(x).clear()); t.oncomplete = t.onerror = () => { d.close(); ok2(); }; }; }));
+};
 const type = async (page, q) => { await page.fill('#q', q); await page.waitForTimeout(600); };
 
 await test('start page shows the four tasks', async () => {
@@ -106,14 +116,49 @@ await test('class names as people type them, raw materials last, and a word on s
   // with a hyphen, with 抑制劑 after a space, without the last character; a disease stays a search of the indications
   const got = await page.evaluate(() => ['pd-1', 'PD-L1 抑制劑', 'CDK4/6', '降血壓', '抗凝血', 'z-drug', '糖尿病', '氣喘'].map((q) => { const a = plan(TW.fold(q).split(' ')); return a.length + ':' + (a[0].c ? a[0].c.atc[0] || a[0].c.ing : '-'); }));
   ok(got.join(' ') === '1:L01FF 1:L01FF 1:*ciclib 1:C02 1:B01AA 1:N05CF 1:- 1:-', 'class names: ' + got.join(' '));
+  // a class the NHI pays little for: the self-paid ones follow at once, raw materials left out; the scope stays as it was
   await type(page, '避孕藥'); await type(page, '攝護腺藥');          // finasteride: ten in the fixture
-  await page.waitForSelector('#out .self-pay [data-scope="every"]', { timeout: 10000 });
+  await page.waitForSelector('#out .fix-note.self', { timeout: 10000 });
+  ok(await page.evaluate(() => S.scope === 'paid' && last.rows.every((r) => r[N.price] > 0) && last.lic.length > 0 && !last.lic.some(isRaw)) && await page.locator('#out li[data-lic]').count() > 0, 'the self-paid ones are not listed');
+  // a plain name: a button says how many
+  await type(page, 'finasteride'); await page.waitForSelector('#out .self-pay [data-scope="every"]', { timeout: 10000 });
+  ok(/另有 \d+ 張/.test(await page.innerText('#out .self-pay')), 'no number of self-paid ones');
   await page.click('#out .self-pay [data-scope="every"]'); await page.waitForTimeout(1500);
   ok(await page.evaluate(() => S.scope) === 'every' && !(await page.$('#out .self-pay')), 'the button did not widen the search');
   await type(page, 'colchicine'); await page.waitForFunction(() => last.lic.some(isRaw), null, { timeout: 15000 });
   ok(await page.evaluate(() => { const k = last.lic.map(isRaw); return k.some((x) => !x) && k.indexOf(true) > k.lastIndexOf(false); }), 'a raw material comes before a medicine');
   await page.selectOption('#scope', 'paid');
   return page;
+});
+await test('Chinese names typed wrong, dosage forms and strengths', async () => {
+  const p = await open('?view=search'), all = async (q) => { await type(p, q); await p.waitForFunction(() => settled() && !document.querySelector('#out .loading'), null, { timeout: 20000 }); await p.waitForTimeout(150); };
+  // the same first sound: corrected, and said so; another sound: only offered
+  await all('微福錠');
+  ok(/微福錠.*威福錠/.test(await p.innerText('#out .fix-note')) && await p.evaluate(() => last.rows.length > 0 && last.rows.every((r) => /FINASTERIDE/.test(r[N.ingredient]))), 'a name typed by its sound was not corrected');
+  await all('馬福錠');
+  ok(await p.evaluate(() => !last.rows.length) && (await p.locator('#out .near [data-fixq]').allInnerTexts()).includes('威福錠'), 'a different name was put in without asking, or not offered');
+  await p.click('#out .near [data-fixq="威福錠"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => last.rows.length > 0), 'the offered name finds nothing');
+  // an indication with a form; without a space; and one that nothing has
+  await all('糖尿病 緩釋');
+  const n = await p.evaluate(() => [last.rows.length, last.rows.every((r) => /持續|長效|緩釋/.test(r[N.form] + r[N.zh]))]);
+  ok(n[0] > 5 && n[1], 'form word: ' + n);
+  await all('糖尿病緩釋'); ok(await p.evaluate(() => last.rows.length) === n[0], 'words run together were not parted');
+  await all('糖尿病 栓劑');
+  ok(/栓劑.*糖尿病/.test(await p.innerText('#out .fix-note.drop')) && await p.evaluate(() => last.rows.length > 20), 'no result without the word nothing has');
+  const st = await p.evaluate(() => ['20公絲/公撮|20mg', '20 MG|20mg', '20毫克|20mg', '120MG|20mg', '2.5MG|5mg', '5.0 mg|5mg', '500MCG|500mg'].map((x) => { const [a, b] = x.split('|'); return +hasWord(TW.fold(a), b); }).join('') + ' ' + plan(['立普妥', '20', 'mg']).map((x) => x.t).join('/'));
+  ok(st === '1110010 立普妥/20mg', 'strengths: ' + st);
+  return p;
+});
+await test('the indexes are built in small pieces and end up the same', async () => {
+  const p = await open('?view=search');
+  const r = await p.evaluate(async () => {
+    await Promise.all([loadAll(), loadFdaAll()]); await loadMore(); await warm();
+    const col = new Intl.Collator('zh-Hant'), nm = nhiD.rows.map((x) => String(x[N.zh] || '').replace(/^[^\p{L}\p{N}]+/u, '')), by = [...rank.keys()].sort((a, b) => rank[a] - rank[b]);
+    return [settled(), hay.length === nhiD.rows.length, new Set(rank).size === nhiD.rows.length, by.every((x, i) => !i || col.compare(nm[by[i - 1]], nm[x]) <= 0), licHay.length === licOnly.length && licInd.length === licOnly.length, nhiD.rows.every((x, i) => { const f = licOf(x); return !f || hay[i].includes(TW.fold(f[F.licence])); })];
+  });
+  ok(r.every(Boolean), 'indexes: ' + r);
+  return p;
 });
 await test('a question about using a drug finds the drug and points at its leaflet', async () => {
   const p = await open('?view=search');
@@ -144,7 +189,7 @@ await test('news about the drugs on the medication card', async () => {
   // last week: the first drug fell in price, the fourth (not on the card) too; three weeks ago: the second left the shortage list; long ago: the third
   const none = { added: [], up: [], down: [], delisted: [], relisted: [], rules: [], newShort: [], resolved: [], newRecalls: [] };
   const weeks = [{ from: iso(9), to: iso(2), ...none, down: [[c[0][0], 5, 4], [c[3][0], 9, 8]] }, { from: iso(28), to: iso(21), ...none, resolved: [c[1][1]], down: [[c[0][0], 6, 5]] }, { from: iso(90), to: iso(83), ...none, up: [[c[2][0], 1, 2]] }];
-  await p.context().route('**/data/tw-drugs/changes.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ v: 'x', weeks }) }));
+  await setWeeks(p, weeks);
   await p.goto(URL0, { waitUntil: 'load' }); await p.waitForSelector('#out .cnews', { timeout: 15000 });
   const li = await p.$$eval('#out .cnews .cn', (a) => a.map((x) => x.dataset.go + ' ' + x.innerText.replace(/\s+/g, ' ')));
   ok(li.length === 2 && li[0].startsWith(c[0][0]) && /調降.*\$6\.00 → \$4\.00/.test(li[0]) && li[1].startsWith(c[1][0]) && /恢復供應/.test(li[1]), 'news: ' + li.join(' | '));
@@ -273,6 +318,21 @@ await test('batch lookup', async () => {
   ok(await p.locator('.batch-tbl tr.miss').count() === 1, 'expected one item not found');
   return p;
 });
+await test('batch lookup: lists as they are pasted', async () => {
+  const p = await open('?view=batch'); await p.waitForSelector('#bq', { timeout: 10000 });
+  const got = await p.evaluate(async () => {
+    await Promise.all([loadAll(), loadFdaAll()]); await warm();
+    const say = (t) => batchItems(t).map((e) => { const m = batchMatch(e); return m.kind + ':' + (m.rows.length + m.lic.length > 1 ? 'many' : m.rows.length ? m.rows[0][N.code] : '-') + (m.sig ? ':' + m.sig : ''); }).join(' ; ');
+    return ['A0384981G0 1# QD x28', '1. AC57265100 1# BID PC x7', '(2) metformin 500 BID', 'AC57265100\t某某錠\t28', 'AC57265100、A0384981G0', '3) 威福錠 1# QD, 28', '- metformin', 'metformin 28', 'AC99999100 1# QD'].map(say);
+  });
+  const want = ['code:A0384981G0:1# QD x28', 'code:AC57265100:1# BID PC x7', 'name:many:BID', 'code:AC57265100', 'code:AC57265100 ; code:A0384981G0', 'name:many:1# QD 28', 'name:many', 'name:many', 'code:-'];
+  want.forEach((w, i) => ok(got[i] === w, `line ${i + 1}: ${got[i]}, expected ${w}`));
+  // the correction replaces the name and leaves the Sig
+  await p.fill('#bq', '微福錠 1# QD x28'); await p.click('#bGo'); await p.waitForSelector('[data-bfix]', { timeout: 15000 });
+  await p.click('[data-bfix="威福錠"]'); await p.waitForTimeout(500);
+  ok(await p.inputValue('#bq') === '威福錠 1# QD x28', 'after the correction: ' + await p.inputValue('#bq'));
+  return p;
+});
 await test('batch filters and the medication card', async () => {
   const p = await open('?view=batch');
   await p.waitForSelector('#bq', { timeout: 10000 });
@@ -353,7 +413,7 @@ await test('batch filters and the medication card', async () => {
     const link = await mcLink(), back = await mcUnpack(link.split('#mc=')[1]);
     const strip = (xs) => JSON.stringify(xs.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== '' && v != null).sort())));
     mc().tpl = 'list'; const styled = (await mcUnpack((await mcLink()).split('#mc=')[1])).tpl; mc().tpl = 'std';
-    return [strip(back.items) === strip(mc().items) && styled === 'list', batchItems('BC22890100 1# BID PC x28\nAC58401100\t1 tab QD 28\nA, B').join('|'), (mcCodeSig('BC22890100 立普妥') || 'none')];
+    return [strip(back.items) === strip(mc().items) && styled === 'list', batchItems('BC22890100 1# BID PC x28\nAC58401100\t1 tab QD 28\nA, B').map((x) => x.s).join('|'), batchMatch('BC22890100 立普妥').sig || 'none'];
   });
   ok(trip[0] && trip[1] === 'BC22890100 1# BID PC x28|AC58401100 1 tab QD 28|A|B' && trip[2] === 'none', 'card link or batch Sig: ' + JSON.stringify(trip));
   // a removed drug and a cleared card both come back with Undo
@@ -454,6 +514,59 @@ await test('medication card in English, and links in the older format', async ()
   return p;
 });
 
+await test('a drug in short supply lists what else there is; the shortage page puts the list first', async () => {
+  const p = await open('?view=search');
+  // two colchicine licences are made short: the open one must not be offered, nor the other
+  const c = await p.evaluate(async () => {
+    await Promise.all([loadAll(), loadFdaAll(), loadAlerts(), loadAlertIdx()]);
+    const g = new Map(); nhiD.rows.forEach((r) => { if (r[N.price] > 0 && /COLCHICINE/.test(r[N.ingredient]) && licOf(r)) { const a = g.get(r[N.group]) || []; a.push(r); g.set(r[N.group], a); } });
+    const rs = [...g.values()].sort((a, b) => b.length - a.length)[0], ls = [...new Set(rs.map((r) => licOf(r)[F.licence]))];
+    ls.slice(0, 2).forEach((l) => { alertIdx.short.add(l); alertsD.short[l] = ['2026-12-01', '測試錠 ' + l, '原料延遲，預計一個月後恢復。', 1]; });
+    goCode(rs[0][N.code]); return { code: rs[0][N.code], left: ls.length - 2, bad: rs.filter((r) => ls.slice(0, 2).includes(licOf(r)[F.licence])).map((r) => r[N.code]), l: ls[0] };
+  });
+  await p.waitForSelector('.detail .kin .same [data-go]', { timeout: 10000 });
+  const kin = await p.$$eval('.detail .kin [data-go]', (a) => a.map((x) => x.dataset.go));
+  ok(kin.length === Math.min(5, c.left) && !kin.some((k) => c.bad.includes(k)), 'the others in the group: ' + kin.join(' '));
+  ok(new RegExp('\\b' + c.left + ' 種').test(await p.innerText('.detail .kin h3')) && /醫師或藥師判斷/.test(await p.innerText('.detail .kin')), 'no count, or no word that it is not a recommendation');
+  await p.evaluate(() => setView('alerts')); await p.waitForSelector('#aList li', { timeout: 15000 });
+  ok(await p.evaluate(() => !!(document.getElementById('aList').compareDocumentPosition(document.querySelector('.al-ch')) & 4) && document.querySelector('.al-ch').open), 'the charts come before the list, or are folded on a wide screen');
+  await p.evaluate(() => { document.querySelector('.al-ch').dataset.same = '1'; });
+  await p.click('#aq'); await p.keyboard.type('colchicine'); await p.waitForTimeout(400);
+  ok(await p.locator('#aList li').count() === 2 && await p.evaluate(() => document.activeElement.id === 'aq' && !!document.querySelector('.al-ch[data-same]')), 'the search by ingredient, or the whole page was drawn again');
+  await p.click('#aList [data-kin] summary'); await p.waitForSelector('#aList .kin [data-go]', { timeout: 10000 });
+  await p.fill('#aq', ''); await p.waitForTimeout(300); await p.selectOption('#alAtc', 'M'); await p.waitForTimeout(400);
+  ok(await p.locator('#aList li').count() === 2 && !(await p.locator('#vAlerts select:not(.dd-n)').count()), 'the ATC menu');
+  await p.click('#aList .kin [data-go]').catch(() => {}); return p;
+});
+await test('the number on the news tab is the latest week, until it is seen', async () => {
+  const p = await open('?view=search'), iso = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const none = { added: [], up: [], down: [], delisted: [], relisted: [], rules: [], newShort: [], resolved: [], newRecalls: [] };
+  await setWeeks(p, [{ from: iso(9), to: iso(2), ...none, down: [['AC57265100', 5, 4]], resolved: ['a', 'b'] }]);
+  await p.goto(URL0, { waitUntil: 'load' }); await p.waitForFunction(() => document.getElementById('nAlerts').textContent === '3', null, { timeout: 10000 });
+  await p.click('#views [data-view="news"]'); await p.waitForSelector('#vChanges .cards', { timeout: 15000 });
+  ok(await p.textContent('#nAlerts') === '', 'the number stayed'); await p.goto(URL0, { waitUntil: 'load' }); await p.waitForTimeout(2500);
+  ok(await p.textContent('#nAlerts') === '', 'the number came back');
+  return p;
+});
+await test('watched drugs: the star, the first page, their news and the list', async () => {
+  const p = await open('?view=search'), iso = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const c = await p.evaluate(async () => { await loadAll(); const a = nhiD.rows.filter((r) => r[N.price] > 0 && r[N.ruleFiles]); return { a: a[0][N.code], rule: a[0][N.ruleFiles].split(',')[0], off: nhiD.rows.find((r) => !(r[N.price] > 0))[N.code] }; });
+  await p.evaluate((k) => goCode(k), c.a); await p.waitForSelector('.detail [data-act="watch"]'); await p.click('.detail [data-act="watch"]');
+  ok(await p.getAttribute('.detail [data-act="watch"]', 'aria-pressed') === 'true' && await p.evaluate(() => JSON.parse(JSON.stringify(S.watch)).length) === 1, 'the star was not set');
+  await p.evaluate((k) => watchToggle(k), c.off);
+  const none = { added: [], up: [], down: [], delisted: [], relisted: [], rules: [], newShort: [], resolved: [], newRecalls: [] };
+  await setWeeks(p, [{ from: iso(9), to: iso(2), ...none, rules: [c.rule] }]);
+  await p.goto(URL0, { waitUntil: 'load' }); await p.waitForSelector('#out .watch .rc', { timeout: 15000 }); await p.waitForSelector('#out .cnews .cn', { timeout: 15000 });
+  await p.waitForFunction(() => document.querySelectorAll('#out .watch .rc').length === 2, null, { timeout: 15000 });
+  ok(/關注/.test(await p.innerText('#out .cnews header')) && /規定修訂/.test(await p.innerText('#out .cnews .cn')), 'the revised rule is not in the news');
+  // the medication card has news of its own drugs only
+  ok(await p.evaluate(() => cardNews(true).length) === 0, 'watched drugs are on the card page');
+  await p.click('#out [data-watchall]'); await p.waitForFunction(() => last.rows.length === 2, null, { timeout: 10000 });
+  ok(/關注的藥/.test(await p.innerText('#chips')), 'no condition shown'); await p.click('#chips [data-chip]'); await p.waitForTimeout(300);
+  await p.evaluate((k) => goCode(k), c.a); await p.waitForSelector('.detail [data-act="watch"][aria-pressed="true"]'); await p.click('.detail [data-act="watch"]');
+  ok(await p.evaluate(() => S.watch.length) === 1, 'the star was not taken off');
+  return p;
+});
 await test('news views and help', async () => {
   const p = await open('?view=alerts');
   ok(!(await p.locator('#newsBar').isHidden()), 'news bar hidden');
@@ -578,5 +691,6 @@ await test('the query form: every table and column is explained and works, and t
 
 await browser.close();
 const bad = results.filter(([, v]) => !v);
+if (!results.length) { console.log('No test ran.'); process.exit(1); }
 if (bad.length) { console.log(`\n${bad.length} of ${results.length} drug-lookup tests failed.`); process.exit(1); }
 console.log(`\nAll ${results.length} drug-lookup tests passed.`);

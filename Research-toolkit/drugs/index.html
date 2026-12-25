@@ -24,7 +24,7 @@
 addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.catch(function(){});v.updateCallbackDone.catch(function(){});}});</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<link rel="stylesheet" href="drugs.css?v=421c1688">
+<link rel="stylesheet" href="drugs.css?v=a3f44eed">
 </head>
 <body>
 <header class="topbar">
@@ -39,7 +39,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <button type="button" role="tab" data-view="pill" data-en="Pill finder">認藥丸</button>
     <button type="button" role="tab" data-view="batch" data-en="Batch lookup">批次查詢</button>
     <button type="button" role="tab" data-view="card" title="整理正在吃的藥，存成圖片或 PDF" data-en-title="The medicines you take, as a picture or PDF"><span data-en="Med card">用藥卡</span><span class="n" id="nCard"></span></button>
-    <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="缺藥中" data-en-title="In short supply"></span></button>
+    <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="最近一週的異動" data-en-title="Changes in the latest week"></span></button>
     <button type="button" class="help-b" id="btnHelp" aria-haspopup="dialog" aria-label="使用說明與快捷鍵" data-en-aria="Help and keyboard shortcuts" title="使用說明與快捷鍵（按 ?）" data-en-title="Help and keyboard shortcuts (press ?)">?</button>
   </nav>
   <div class="subv" id="newsBar" role="tablist" aria-label="最新動態" data-en-aria="Latest changes" hidden>
@@ -129,16 +129,17 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <h2><span id="helpT" data-en="How to use">使用說明</span><button type="button" class="small" id="helpClose" data-en="Close">關閉</button></h2>
     <h3 data-en="What each part does">每個功能一句話</h3>
     <dl>
-      <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1 work too. A full code opens the drug at once. When nothing reimbursed matches, every drug is searched.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類和俗稱也可以，例如安眠藥、降血壓、PPI、PD-1。給付中找不到時會自動找全部藥品。完整代號會直接打開那個藥。</dd>
+      <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1 work too, and a dosage form can follow (hypertension tablets). A full code opens the drug at once. When nothing reimbursed matches, every drug is searched; a misspelt name is corrected or similar ones are suggested.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類和俗稱也可以，例如安眠藥、降血壓、PPI、PD-1，後面可以加劑型，例如「糖尿病 針劑」。給付中找不到時會自動找全部藥品，藥名打錯字會改正或列出相近的。完整代號會直接打開那個藥。</dd>
       <dt data-en="Filters">篩選</dt><dd data-en="Narrow by price, form, class, licence or alerts; what is in use shows under the search box.">依價格、劑型、分類、許可證或警示縮小範圍，套用中的條件會列在搜尋框下方。</dd>
       <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list shows where each price stands in its price group, and on a wide screen the open drug stands beside it; the table compares many at once; cards show the pills.">清單看每個價格在同組的高低，寬螢幕上點開的藥會排在清單旁邊；表格一次比較很多筆；圖卡看藥丸外觀。</dd>
       <dt data-en="A drug">打開一個藥</dt><dd data-en="Price, indication, price and events in one chart, cost per month, NHI rules, licence and looks. “Leaflet” opens the TFDA page with dosing, contraindications, interactions and side effects.">支付價、適應症、價格與事件圖、每月費用試算、給付規定、許可證與外觀。「看仿單」會開食藥署的仿單頁，有用法用量、禁忌、交互作用和副作用。</dd>
+      <dt data-en="Watch">關注</dt><dd data-en="“Watch” on an open drug puts it on the first page; a price change, shortage, recall, delisting or revised rule shows there. Kept on this device only.">打開一個藥後按「關注」，它會列在首頁；調價、缺藥、回收、取消給付或給付規定修訂時，首頁會寫出來。只存在這台裝置。</dd>
       <dt data-en="Med card">用藥卡</dt><dd data-en="Put the medicines you take on one card. When one of them has a recall, a shortage, a price change or is delisted, the first page says so. Kept on this device only.">把正在吃的藥整理成一張卡。其中有藥被回收、缺藥、調價或取消給付時，打開首頁就會看到。只存在這台裝置。</dd>
       <dt data-en="Ingredient">成分全貌</dt><dd data-en="Every strength and form of one ingredient: prices, makers, claims over the years, alerts and outside references.">一個成分的所有含量與劑型：價格、廠商、歷年醫令量、警示與國外資料連結。</dd>
       <dt data-en="Compare">比較</dt><dd data-en="“Compare” on an open drug adds it; up to four, side by side.">打開一個藥後按「比較」加入，最多 4 個並排比較。</dd>
       <dt data-en="Pill finder">認藥丸</dt><dd data-en="Colour, shape, score line and the letters on the pill.">依顏色、形狀、刻痕和藥上的字找藥。</dd>
-      <dt data-en="Batch lookup">批次查詢</dt><dd data-en="Paste a list of codes or names, get one table to export; or question all of the data: choose the conditions, or write SQL. It runs in your browser.">貼上一串代號或藥名，得到一張可以匯出的表；也可以查全部資料：用選的設條件，或自己寫 SQL，每個欄位都有中文名稱和說明，在你的瀏覽器裡執行。</dd>
-      <dt data-en="What's new">最新動態</dt><dd data-en="This week's changes, shortages and recalls, and NHI rule revisions.">本週異動、缺藥與回收、給付規定修訂。</dd>
+      <dt data-en="Batch lookup">批次查詢</dt><dd data-en="Paste a list of codes or names (a Sig may follow), get one table to export; or question all of the data: choose the conditions, or write SQL. It runs in your browser.">貼上一串代號或藥名（後面可以接用法），得到一張可以匯出的表；也可以查全部資料：用選的設條件，或自己寫 SQL，每個欄位都有中文名稱和說明，在你的瀏覽器裡執行。</dd>
+      <dt data-en="What's new">最新動態</dt><dd data-en="This week's changes, shortages and recalls, and NHI rule revisions. The number on the tab is how many changes the latest week had. A drug in short supply lists what else its price group has.">本週異動、缺藥與回收、給付規定修訂。標籤上的數字是最近一週的異動數。缺藥的品項會列出同分組還有哪些藥沒有缺藥公告。</dd>
     </dl>
     <h3 data-en="Keys">快捷鍵</h3>
     <dl>
@@ -171,8 +172,8 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261225b"></script>
+<script src="../shared/common.js?v=20261226a"></script>
 <script src="../shared/twdrugs.js?v=7a478716"></script>
-<script src="drugs.js?v=f5bf55ba"></script>
+<script src="drugs.js?v=29cedb78"></script>
 </body>
 </html>
