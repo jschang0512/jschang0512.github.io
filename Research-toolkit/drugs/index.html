@@ -24,7 +24,7 @@
 addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.catch(function(){});v.updateCallbackDone.catch(function(){});}});</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<link rel="stylesheet" href="drugs.css?v=ea69de92">
+<link rel="stylesheet" href="drugs.css?v=a1e002ae">
 </head>
 <body>
 <header class="topbar">
@@ -112,9 +112,11 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <p class="dr-tips" id="tips"></p>
   </section>
 
-  <div class="dr-status" id="status" aria-live="polite"></div>
-  <div id="ovWrap"></div>
-  <div id="out"><div class="loading" data-en="Loading the NHI drug list (cached after the first visit)…">正在載入健保藥品資料（第一次之後會快取）…</div></div>
+  <div class="dr-split" id="split">
+    <div class="dr-status" id="status" aria-live="polite"></div>
+    <div id="ovWrap"></div>
+    <div id="out"><div class="loading" data-en="Loading the NHI drug list (cached after the first visit)…">正在載入健保藥品資料（第一次之後會快取）…</div></div>
+  </div>
 
   </div>
   <section id="vChanges" hidden></section>
@@ -129,11 +131,11 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <dl>
       <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1 work too. A full code opens the drug at once. When nothing reimbursed matches, every drug is searched.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類和俗稱也可以，例如安眠藥、降血壓、PPI、PD-1。給付中找不到時會自動找全部藥品。完整代號會直接打開那個藥。</dd>
       <dt data-en="Filters">篩選</dt><dd data-en="Narrow by price, form, class, licence or alerts; what is in use shows under the search box.">依價格、劑型、分類、許可證或警示縮小範圍，套用中的條件會列在搜尋框下方。</dd>
-      <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list places each price in its price group; the table compares many at once; cards show the pills.">清單看每個價格在同組的位置；表格一次比較很多筆；圖卡看藥丸外觀。</dd>
-      <dt data-en="A drug">打開一個藥</dt><dd data-en="Key numbers, price and events in one chart, cost per month, NHI rules, licence and looks. “Leaflet” opens the TFDA page with dosing, contraindications, interactions and side effects.">重點數字、價格與事件圖、每月費用試算、給付規定、許可證與外觀。「看仿單」會開食藥署的仿單頁，有用法用量、禁忌、交互作用和副作用。</dd>
+      <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list shows where each price stands in its price group, and on a wide screen the open drug stands beside it; the table compares many at once; cards show the pills.">清單看每個價格在同組的高低，寬螢幕上點開的藥會排在清單旁邊；表格一次比較很多筆；圖卡看藥丸外觀。</dd>
+      <dt data-en="A drug">打開一個藥</dt><dd data-en="Price, indication, price and events in one chart, cost per month, NHI rules, licence and looks. “Leaflet” opens the TFDA page with dosing, contraindications, interactions and side effects.">支付價、適應症、價格與事件圖、每月費用試算、給付規定、許可證與外觀。「看仿單」會開食藥署的仿單頁，有用法用量、禁忌、交互作用和副作用。</dd>
       <dt data-en="Med card">用藥卡</dt><dd data-en="Put the medicines you take on one card. When one of them has a recall, a shortage, a price change or is delisted, the first page says so. Kept on this device only.">把正在吃的藥整理成一張卡。其中有藥被回收、缺藥、調價或取消給付時，打開首頁就會看到。只存在這台裝置。</dd>
       <dt data-en="Ingredient">成分全貌</dt><dd data-en="Every strength and form of one ingredient: prices, makers, claims over the years, alerts and outside references.">一個成分的所有含量與劑型：價格、廠商、歷年醫令量、警示與國外資料連結。</dd>
-      <dt data-en="Compare">比較</dt><dd data-en="The two-column button on an open drug adds it; up to four, side by side.">打開一個藥後按右上角的雙欄按鈕加入，最多 4 個並排比較。</dd>
+      <dt data-en="Compare">比較</dt><dd data-en="“Compare” on an open drug adds it; up to four, side by side.">打開一個藥後按「比較」加入，最多 4 個並排比較。</dd>
       <dt data-en="Pill finder">認藥丸</dt><dd data-en="Colour, shape, score line and the letters on the pill.">依顏色、形狀、刻痕和藥上的字找藥。</dd>
       <dt data-en="Batch lookup">批次查詢</dt><dd data-en="Paste a list of codes or names, get one table to export; or query all of the data with SQL, in your browser.">貼上一串代號或藥名，得到一張可以匯出的表；也可以用 SQL 直接查全部資料，在你的瀏覽器裡執行。</dd>
       <dt data-en="What's new">最新動態</dt><dd data-en="This week's changes, shortages and recalls, and NHI rule revisions.">本週異動、缺藥與回收、給付規定修訂。</dd>
@@ -169,8 +171,8 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261219a"></script>
+<script src="../shared/common.js?v=20261225a"></script>
 <script src="../shared/twdrugs.js?v=7a478716"></script>
-<script src="drugs.js?v=4aac07da"></script>
+<script src="drugs.js?v=f0541c4f"></script>
 </body>
 </html>

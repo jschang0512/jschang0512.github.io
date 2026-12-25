@@ -488,6 +488,43 @@ await test('licences without an NHI code carry the TFDA ATC code and follow the 
   return p;
 });
 
+await test('a wide screen shows the open drug beside the list, one at a time', async () => {
+  const p = await open('?view=search');
+  await type(p, 'metformin');
+  await p.waitForSelector('#split.on #ovWrap .side .ov', { timeout: 10000 });
+  const row = p.locator('#out ul.res > li .row');
+  await row.nth(0).click(); await row.nth(1).click(); await p.waitForTimeout(300);
+  ok(await p.locator('#out li.open').count() === 1, 'more than one drug open beside the list');
+  const at = await p.evaluate(() => { const l = document.querySelector('#out li.open .row').getBoundingClientRect(), d = document.querySelector('#out li.open .detail').getBoundingClientRect(); return [l.right, d.left, d.bottom, innerHeight]; });
+  ok(at[0] < at[1] && at[2] <= at[3], 'the drug is not beside the list: ' + at.map(Math.round));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  ok(!(await p.locator('#out li.open').count()), 'Escape left the drug open');
+  await p.click('[data-rview="table"]'); await p.waitForTimeout(400);
+  ok(!(await p.locator('#split.on').count()), 'the table shares the width');
+  return p;
+});
+
+await test('menus and months are drawn by the page and work from the keyboard', async () => {
+  const p = await open('?view=search');
+  await type(p, 'metformin');
+  await p.focus('.dd:has(#fSort) .dd-b');
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  ok(await p.inputValue('#fSort') === 'pa', 'the sort did not follow the menu');
+  await p.click('#btnAdv');
+  await p.click('.dd:has(#aFrom) .dd-b'); await p.locator('.cal-pop .cp-g button').nth(2).click(); await p.waitForTimeout(400);
+  ok(/^\d{4}-03$/.test(await p.inputValue('#aFrom')), 'the month was not set');
+  ok(!(await p.$$eval('main select, main input[type="month"], main input[type="date"]', (a) => a.filter((e) => !e.classList.contains('dd-n')).length)), 'a menu in the browser\'s own style');
+  return p;
+});
+
+await test('names are shown with the maker apart and ordinary letters, and copied as filed', async () => {
+  const p = await open('?view=search');
+  const got = await p.evaluate(() => [zhParts('"黃氏" 鹽酸麻黃鹼錠２５毫克'), zhParts('賜康寧注射劑１公克（施華黴素）〝榮民〞'), zhParts("''嘉林''安美諾錠100毫克"), enTidy('ACUPAINLEX INJECTION 20MG/ML'), enTidy('SAUA F.C. Tablets 5mg'), ingTidy('EPHEDRINE HCL 25 MG'), ingTidy('FENTANYL (CITRATE) .05 MG/ML')]);
+  const want = [['鹽酸麻黃鹼錠25毫克', '黃氏'], ['賜康寧注射劑1公克（施華黴素）', '榮民'], ['安美諾錠100毫克', '嘉林'], 'Acupainlex Injection 20mg/mL', 'Saua F.C. Tablets 5mg', 'Ephedrine HCl 25 mg', 'Fentanyl (citrate) 0.05 mg/mL'];
+  got.forEach((g, i) => ok(JSON.stringify(g) === JSON.stringify(want[i]), JSON.stringify(g) + ' instead of ' + JSON.stringify(want[i])));
+  return p;
+});
+
 await test('SQL over the data in the browser', async () => {
   const p = await open('?view=batch');
   await p.waitForSelector('[data-bmode="sql"]', { timeout: 10000 });
