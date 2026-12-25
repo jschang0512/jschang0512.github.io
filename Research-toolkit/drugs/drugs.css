@@ -282,21 +282,6 @@
   .batch-tbl .cd button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .batch-tbl .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .batch-tbl tr.miss td { color: var(--warn-text); }
-  /* SQL */
-  .sql { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .sql-lead { margin: 0; font-size: 14px; color: var(--muted); max-width: 72ch; }
-  .sql-ex { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  #sqlQ { width: 100%; box-sizing: border-box; min-height: 10em; resize: vertical; font-family: var(--font-mono); font-size: 14px; line-height: 1.5; padding: 10px 12px; tab-size: 2; }
-  .sql-schema { font-size: 14px; }
-  .sql-schema summary { cursor: pointer; color: var(--muted); }
-  .sql-schema dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 8px 0 0; }
-  .sql-schema dt { font-weight: 700; margin-top: 6px; }
-  .sql-schema dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-  .sql-schema .col { font-family: var(--font-mono); font-size: 12px; padding: 1px 7px; border-radius: 4px; }
-  .sql-err { padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); font-size: 14px; }
-  .sql-err pre { margin: 6px 0 0; white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; }
-  #bSql .batch-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  #bSql .batch-tbl td { white-space: nowrap; max-width: 28em; overflow: hidden; text-overflow: ellipsis; }
   .empty-state b { color: var(--text); }
   .loading { padding: 28px 6px; color: var(--muted); }
   .sec-h { font-size: 14px; font-weight: 700; color: var(--muted); margin: 22px 0 6px; }
@@ -1118,7 +1103,7 @@
   .batch-tbl .bfoot .hint { margin-left: 10px; color: var(--muted); font-size: 12px; }
   @media (max-width: 640px) {
     #bTbl .batch-tbl { overflow: visible; border: 0; border-radius: 0; }
-    #bTbl .batch-tbl table, .batch-tbl tbody { display: block; }
+    #bTbl .batch-tbl table, #bTbl .batch-tbl tbody { display: block; }
     #bTbl .batch-tbl thead { display: none; }
     #bTbl .batch-tbl tbody { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
     #bTbl .batch-tbl tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; padding: 8px 12px; border-top: 1px solid var(--border); }
@@ -1465,3 +1450,94 @@
     .dr-search .dd-b { padding-left: 12px; }
   }
   @media (max-width: 520px) { .tm { gap: 0 4px; } .tm.deep, html[lang="en"] .tm { grid-template-columns: minmax(0, 1fr); } .tc { gap: 7px; padding: 10px 8px 15px; } }
+
+  /* questions over all of the data: the form or the editor on the left, what the columns mean on the right */
+  .sq { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sq h2 { margin: 0; font-size: 15px; }
+  .sq-top { display: grid; gap: 12px; }
+  .sq-ask { display: grid; gap: 8px; }
+  .sq-chips, .sq-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sq-chips button { border-radius: 999px; padding: 5px 13px; font-size: 14px; background: var(--panel); }
+  .sq-chips button:hover { border-color: var(--accent); color: var(--accent); }
+  .sq-mode .seg2 button { padding: 8px 18px; font-size: 14px; }
+  .sq-mode { justify-self: start; }
+  .sq-l { font-size: 14px; font-weight: 700; }
+  .sq-src { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+  .sq-tabs button { padding: 6px 13px; font-size: 14px; }
+  .sq-tabs button[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .sq-row { margin: 0; font-size: 14px; color: var(--muted); }
+  .sq code { font-family: var(--font-mono); font-size: 12px; font-weight: 400; background: none; padding: 0; color: var(--muted); }
+  .sq-body { display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .sq-form { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+  .sq-f { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 6px 12px; align-items: start; }
+  .sq-f > .sq-l { padding-top: 8px; font-weight: 600; color: var(--muted); }
+  .sq-conds { display: grid; gap: 8px; justify-items: start; }
+  .sq-cond { width: 100%; display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 8em) minmax(0, 1fr) 36px; gap: 6px; align-items: center; }
+  .sq-cond input[type="text"], .sq-cond input[type="search"] { width: 100%; min-height: 38px; box-sizing: border-box; padding: 6px 12px; font: inherit; font-size: 14px; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
+  .sq-x { grid-column: 4; width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--muted); }
+  .sq-x:hover { background: var(--panel-2); color: var(--text); }
+  .sq-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sq-line .dd { flex: 0 1 auto; min-width: 8em; }
+  .sq-line .seg2 button { padding: 8px 14px; font-size: 14px; }
+  .sq-show .chip { font-size: 14px; }
+  .sq .batch-acts { margin: 0; } .batch-acts .spacer { flex: 1; }
+  .sq-sql pre { margin: 0 0 8px; padding: 12px 14px; border-radius: 10px; background: var(--panel-2); font-family: ui-monospace, Consolas, Menlo, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", monospace; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sq .hint { margin: 0; }
+  #sqWrite { display: grid; gap: 6px; } #sqWrite[hidden] { display: none; }
+  .sq-ed { position: relative; }
+  #sqlQ { display: block; width: 100%; box-sizing: border-box; min-height: 9em; resize: vertical; font-family: ui-monospace, Consolas, Menlo, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", monospace; font-size: 14px; line-height: 1.6; padding: 12px 14px; tab-size: 2; border-radius: 12px; }
+  .sq-ac { position: absolute; z-index: 30; margin: 0; padding: 5px; list-style: none; width: min(30em, 100%); max-height: 260px; overflow-y: auto; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 10px 30px oklch(0% 0 0 / 0.18); }
+  .sq-ac li { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+  .sq-ac li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+  .sq-ac li:hover, .sq-ac [aria-selected="true"] { background: var(--panel-2); } .sq-ac [aria-selected="true"] b { color: var(--accent); }
+
+  /* the columns: name, what it holds, an example or its choices */
+  .sq-side { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+  .sq-side > summary { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; font-size: 15px; list-style: none; }
+  .sq-side > summary::-webkit-details-marker { display: none; }
+  .sq-side > summary::after { content: "▾"; margin-left: auto; color: var(--muted); font-size: 12px; } .sq-side[open] > summary::after { transform: rotate(180deg); }
+  .sq-side > summary small { margin-left: 4px; font-weight: 400; font-size: 13px; color: var(--muted); }
+  .sq-cols ul { list-style: none; margin: 0; padding: 0 16px 8px; }
+  .sq-cols li { padding: 9px 0; border-top: 1px solid var(--border); }
+  .sq-c { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sq-c label { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+  .sq-c label > span, .sq-nm, .sq-ins { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; min-width: 0; font-size: 14px; }
+  .sq-c i { font-style: normal; font-size: 12px; color: var(--muted); }
+  .sq-ins { all: unset; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; cursor: pointer; font-size: 14px; border-radius: 6px; } .sq-ins b { color: var(--accent); } .sq-ins:hover b { text-decoration: underline; } .sq-ins:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sq-c .small { flex: none; padding: 3px 9px; }
+  .sq-cols p { margin: 2px 0 0; font-size: 13px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+  .sq-ex { display: block; color: var(--text); }
+  .sq-vals { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; }
+  .sq-vals button { padding: 2px 9px; border-radius: 999px; font-size: 13px; white-space: normal; text-align: left; } .sq-vals small { margin-left: 5px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  /* the answer: columns as wide as what they hold */
+  #sqlOut { min-width: 0; }
+  #bSql .batch-tbl { width: fit-content; max-width: 100%; max-height: 74vh; overflow: auto; }
+  #bSql .batch-tbl table { width: auto; font-size: 14px; }
+  #bSql .batch-tbl th { z-index: 1; padding: 0; }
+  #bSql .batch-tbl th button { all: unset; box-sizing: border-box; width: 100%; display: inline-flex; flex-direction: column; gap: 0; padding: 8px 12px; cursor: pointer; color: var(--text); font-size: 13px; font-weight: 700; } #bSql .batch-tbl th.num button { align-items: flex-end; }
+  #bSql .batch-tbl th button:hover { color: var(--accent); } #bSql .batch-tbl th button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+  #bSql .batch-tbl th small { font-weight: 400; font-size: 12px; color: var(--muted); }
+  #bSql .batch-tbl th[aria-sort="ascending"] button::after, #bSql .batch-tbl th[aria-sort="descending"] button::after { content: "▲"; position: absolute; font-size: 8px; transform: translate(-9px, 6px); color: var(--accent); align-self: flex-start; } #bSql .batch-tbl th[aria-sort="descending"] button::after { content: "▼"; }
+  #bSql .batch-tbl td { padding: 7px 12px; white-space: nowrap; max-width: 24em; overflow: hidden; text-overflow: ellipsis; }
+  #bSql .batch-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  #bSql .batch-tbl td.sq-bar { min-width: 15em; }
+  .sq-bar i { float: left; width: calc(100% - 7em); height: 8px; margin-top: 7px; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--w) 100% no-repeat; }
+  .sql-err { padding: 12px 16px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-text); font-size: 14px; }
+  .sql-err p { margin: 4px 0 0; } .sql-err details { margin-top: 8px; font-size: 13px; } .sql-err summary { cursor: pointer; }
+  .sql-err pre { margin: 6px 0 0; white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; }
+  .sq-fix { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  @media (min-width: 1000px) {
+    .sq { grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: auto auto 1fr; column-gap: 24px; }
+    .sq-top { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; } .sq-ask, .sq-row { grid-column: 1 / -1; } .sq-row { margin-top: -4px; } .sq-body { grid-area: 2 / 1; } #sqlOut { grid-area: 3 / 1; }
+    .sq-side { grid-area: 2 / 2 / span 2; align-self: start; position: sticky; top: 74px; max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }
+    .sq-side > summary { position: sticky; top: 0; z-index: 2; background: var(--panel); border-radius: 14px 14px 0 0; }
+  }
+  @media (max-width: 640px) {
+    .sq-form { padding: 12px 14px; }
+    .sq-f { grid-template-columns: minmax(0, 1fr); } .sq-f > .sq-l { padding-top: 0; }
+    .sq-cond { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 36px; padding-bottom: 8px; border-bottom: 1px solid var(--border); } .sq-cond > :nth-child(3):not(.sq-x) { grid-area: 2 / 1 / auto / span 3; } .sq-x { grid-area: 1 / 3; }
+    .sq-cond input[type="text"], .sq-cond input[type="search"], #sqlQ { font-size: 16px; }
+    .sq-key { display: none; }
+    #bSql .batch-tbl td { max-width: 12.5em; } #bSql .batch-tbl td.sq-bar { min-width: 9em; } .sq-bar i { width: calc(100% - 4.5em); }
+  }

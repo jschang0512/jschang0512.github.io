@@ -529,13 +529,50 @@ await test('SQL over the data in the browser', async () => {
   const p = await open('?view=batch');
   await p.waitForSelector('[data-bmode="sql"]', { timeout: 10000 });
   await p.click('[data-bmode="sql"]');
+  await p.click('[data-sqm="write"]');
   await p.fill('#sqlQ', 'SELECT count(*) AS n FROM nhi');
-  await p.click('#sqlGo');
-  await p.waitForSelector('#sqlOut table, #sqlOut .sql-err', { timeout: 90000 });
+  await p.click('#sqlGo', { timeout: 90000 });
+  await p.waitForFunction(() => document.querySelector('#sqlOut .sql-err') || (document.querySelector('#sqlOut th') || {}).textContent === 'n', null, { timeout: 90000 });
   ok(!(await p.locator('#sqlOut .sql-err').count()), await p.locator('#sqlOut').innerText());
   const n = Number((await p.locator('#sqlOut tbody td').first().innerText()).replace(/,/g, ''));
   const want = JSON.parse(readFileSync(join(FIX, 'nhi-paid.json'))).rows.length + JSON.parse(readFileSync(join(FIX, 'nhi-rest.json'))).rows.length;
   ok(n === want, `count(*) gave ${n}, expected ${want}`);
+  await p.fill('#sqlQ', 'SELECT 藥品名 FROM 健保藥品');
+  await p.click('#sqlGo');
+  await p.waitForSelector('#sqlOut .sql-err', { timeout: 20000 });
+  ok(/找不到欄位「藥品名」/.test(await p.locator('#sqlOut .sql-err').innerText()), 'a wrong column name is not explained');
+  await p.locator('[data-sqfix]', { hasText: '藥名' }).first().click();
+  await p.waitForSelector('#sqlOut table', { timeout: 20000 });
+  ok(/SELECT 藥名 FROM/.test(await p.inputValue('#sqlQ')), 'the suggested name was not put in');
+  await p.fill('#sqlQ', '');
+  await p.locator('#sqlQ').pressSequentially('SELECT 藥名 FROM 健保藥品 WHERE 支');
+  ok((await p.locator('.sq-ac b').allInnerTexts()).includes('支付價'), 'no names suggested while typing');
+  return p;
+});
+
+await test('the query form: every table and column is explained and works, and the answer follows the form', async () => {
+  const p = await open('?view=batch');
+  await p.click('[data-bmode="sql"]');
+  await p.waitForSelector('#sqlOut table, #sqlOut .sql-err, #sqlOut .empty-state', { timeout: 90000 });
+  const bad = await p.evaluate(async () => {
+    const { conn } = await sqlEngine(() => {}), out = [], q = async (s) => { try { return (await conn.query(s)).numRows; } catch (e) { out.push(s + ': ' + String(e.message).slice(0, 160)); return -1; } };
+    for (const t of SQ_T) {
+      t.cols.forEach((c) => { if (!c.mean[0] || !c.mean[1] || (!sqEx(c) && !sqValues(t.id, c).length)) out.push(t.id + '.' + c.id + ' is not explained'); });
+      await q(`SELECT ${t.cols.map((c) => c.zh).join(', ')} FROM ${t.zh} LIMIT 1`); await q(`SELECT ${t.cols.map((c) => c.id).join(', ')} FROM ${t.id} LIMIT 1`);
+      for (const c of t.cols) for (const [op] of SQ_OPS[c.k]) await q(sqBuild(sqFresh(t.id, { conds: [[c.id, op, c.k === 'd' ? '2025-01-01' : c.k === 'n' ? '1' : c.id === 'year' ? '2025' : "a_b'%"]], limit: 1 })));
+      for (const c of t.cols.filter((x) => x.g)) await q(sqBuild(sqFresh(t.id, { m: 'count', by: c.id, metric: ['n', ''], limit: 1 })));
+    }
+    for (const [zh, , f] of SQ_ASK) { const a = f(); await q(typeof a === 'string' ? a : sqBuild(sqFresh(a.t, a))); }
+    return out;
+  });
+  ok(!bad.length, bad.slice(0, 4).join(' | '));
+  const word = await p.evaluate(() => { const m = {}; nhiD.rows.forEach((r) => { if (r[N.price] > 0) { const w = String(r[N.ingredient]).split(' ')[0]; if (/^[A-Z]{6,}$/.test(w)) m[w] = 1; } }); return Object.keys(m)[0]; });
+  await p.fill('#sqv0', word.toLowerCase());
+  const want = await p.evaluate((w) => Math.min(100, nhiD.rows.filter((r) => r[N.price] > 0 && r[N.ingredient].includes(w)).length), word);
+  await p.waitForFunction((n) => document.querySelectorAll('#sqlOut tbody tr').length === n, want, { timeout: 20000 }).catch(() => ok(false, `the form did not give ${want} rows for ${word}`));
+  ok((await p.locator('#sqlOut th').allInnerTexts()).includes('支付價'), 'the headers are not in Chinese');
+  await p.click('#sqSee');
+  ok(/FROM 健保藥品/.test(await p.locator('#sqSql pre').innerText()), 'the SQL behind the form is not shown');
   return p;
 });
 

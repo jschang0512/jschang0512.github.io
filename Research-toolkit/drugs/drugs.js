@@ -2542,25 +2542,200 @@ async function renderBatch() {
   if (batchRes) drawBatch();
 }
 
-/* ---------- SQL over the drug data, in the browser (DuckDB-WASM, loaded only when this mode opens) ---------- */
+/* ---------- questions over all of the drug data, in the browser (DuckDB-WASM, loaded only when this mode opens) ---------- */
 const DUCK = 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/+esm';
-const SQL_TABLES = [
-  ['nhi', '健保用藥品項（含已取消給付）', 'NHI drug list, delisted items too', 'code, zh, en, ingredient, strength, form, class, atc, price, price_since, first_listed, last_paid_price, price_group, vendor, maker, rule_chapters, licence, single, paid'],
-  ['lic', '食藥署許可證', 'TFDA licences', 'licence, status, zh, en, form, category, controlled, ingredients, applicant, maker, country, issued, valid_until, has_nhi, atc'],
-  ['usage', '健保醫令量（每年）', 'NHI claims per year', 'code, year, partial, claims, male'],
-  ['price_hist', '支付價歷程', 'Price history', 'code, date, price'],
-  ['shortage', '目前缺藥', 'Current shortages', 'licence, date, name, alternative, status'],
-  ['recall', '回收紀錄', 'Recalls', 'licence, date, grade, reason, batch'],
-  ['safety', '食藥署安全資訊', 'TFDA safety notices', 'date, ingredient, reason, advice'],
+// Every table and column: its name, the Chinese name (each table has a view under its Chinese name, so both work in SQL), what it holds, an example.
+// Kinds: t text, c one of a few values, n number, d date, b yes or no. Marks: + shown at first, g worth counting by.
+const SQ_T = [
+  { id: 'nhi', zh: '健保藥品', row: ['一列是一個健保代號，已取消給付的也在內', 'One row per NHI code, delisted ones included'], sort: ['price_since', 1], by: 'class', cols: [
+    ['code', '健保代號', 't+', '10 碼的健保藥品代號', 'The ten-character NHI code', 'AC57114100'],
+    ['zh', '藥名', 't+', '中文藥名，數字統一成半形', 'Chinese product name, digits in half width', '安壓得穩錠5毫克'],
+    ['en', '英文名', 't', '英文藥名', 'English product name', 'Amlodipine Tablets 5mg "CYH"'],
+    ['ingredient', '成分', 't+g', '英文成分和含量，複方用 + 連起來', 'Ingredient and strength in English, + between those of a combination', 'AMLODIPINE (BESYLATE) 5 MG'],
+    ['strength', '規格量', 't', '一支、一瓶或一條的量；錠劑和膠囊多半空白', 'Amount per vial, bottle or tube; mostly empty for tablets and capsules', '5 ML'],
+    ['form', '劑型', 'cg', '錠劑、膠囊、注射劑、藥膏等', 'Tablet, capsule, injection, cream and so on', '膜衣錠'],
+    ['class', '藥品分類', 'c+g', '研發廠（原廠）、學名藥或生物製劑', 'Originator, generic or biologic', '研發廠'],
+    ['atc', 'ATC碼', 'tg', '藥理分類碼，前幾碼相同就是同一類', 'ATC code; the same first characters mean the same class', 'C08CA01'],
+    ['atc1', '用途大類', 'cg', 'ATC 的第一碼和名稱', 'First character of the ATC code, with its name', () => sqAtc1('C08CA01')],
+    ['price', '支付價', 'n+', '健保支付價，單位是元；已取消給付的是空白', 'NHI price in NT$; empty when delisted', '2.87'],
+    ['price_since', '價格生效日', 'd', '現在這個價格從哪天開始；已取消給付的是取消那天', 'Start of the current price; for delisted items the day it ended', '2025-04-01'],
+    ['first_listed', '首次收載日', 'dg', '第一次納入健保的日期', 'First day on the NHI list', '2012-07-01'],
+    ['last_paid_price', '取消前支付價', 'n', '已取消給付的藥最後一次的價格', 'Last price of a delisted item', '8.8'],
+    ['price_group', '分類分組', 'tg', '健保訂價時放在一起比的那一組', 'The group the NHIA prices together', 'AMLODIPINE , 一般錠劑膠囊劑 , 5.00 MG'],
+    ['vendor', '藥商', 't+g', '向健保申請的藥商', 'The company listed with the NHI', '中化裕民健康事業股份有限公司'],
+    ['maker', '製造廠', 'tg', '實際製造的工廠', 'The factory that makes it', '中國化學製藥股份有限公司新豐工廠'],
+    ['country', '製造國', 'cg', '製造廠所在的國家', 'Country of the factory', () => countryName('TW'), 'country_name'],
+    ['rule_chapters', '給付規定章節', 't', '有給付規定的藥才有，多章用逗號分開', 'Chapters of the reimbursement rules, comma between several', '2.1.4.3.'],
+    ['licence', '許可證字號', 't', '食藥署許可證，可和「許可證」對照', 'TFDA licence number; links to the lic table', '衛署藥製字第057114號'],
+    ['single', '單複方', 'cg', '單方是一個成分，複方是兩個以上', '單方 is one ingredient, 複方 a combination', '單方'],
+    ['paid', '給付中', 'bg', '現在健保有沒有給付', 'Reimbursed now or not', true],
+    ['claims', '最近一年醫令量', 'n', '最近一個完整年度健保申報的數量，單位依品項（錠、支、瓶）', 'Quantity claimed in the latest full year, in the unit of the item', '29515000'],
+    ['in_shortage', '缺藥中', 'bg', '食藥署是否公告缺藥中', 'Listed by the TFDA as in short supply', false],
+  ] },
+  { id: 'lic', zh: '許可證', row: ['一列是一張食藥署藥品許可證，沒有健保的藥也在內', 'One row per TFDA licence, drugs without NHI included'], sort: ['issued', 1], by: 'category', cols: [
+    ['licence', '許可證字號', 't+', '許可證的完整字號', 'Full licence number', '衛部藥製字第061924號'],
+    ['status', '許可證狀態', 'c+g', '有效、已註銷或已廢止', '有效 valid, 已註銷 cancelled, 已廢止 revoked', '有效'],
+    ['zh', '藥名', 't+', '中文藥名，數字統一成半形', 'Chinese product name, digits in half width', '適糖穩膜衣錠100毫克'],
+    ['en', '英文名', 't', '英文藥名', 'English product name', 'Sitawin F.C. Tablets 100 mg'],
+    ['form', '劑型', 'cg', '錠劑、膠囊、注射劑、藥膏等', 'Tablet, capsule, injection, cream and so on', '膜衣錠'],
+    ['category', '處方類別', 'cg', '處方藥、指示藥、成藥或原料', 'Prescription, pharmacy, general sale or raw material', '須由醫師處方使用'],
+    ['controlled', '管制級別', 'cg', '管制藥品的級別，一般藥是空白', 'Controlled drug schedule; empty for others', '第四級管制藥品'],
+    ['ingredients', '成分', 't+g', '英文成分，不含含量，複方用 ; 分開', 'Ingredients in English without strength, ; between several', 'Sitagliptin phosphate monohydrate'],
+    ['applicant', '申請商', 't+g', '申請許可證的公司', 'The company holding the licence', '十全實業股份有限公司'],
+    ['maker', '製造廠', 'tg', '實際製造的工廠', 'The factory that makes it', '十全實業股份有限公司'],
+    ['country', '製造國', 'cg', '製造廠所在的國家', 'Country of the factory', () => countryName('TW'), 'country_name'],
+    ['issued', '發證日', 'dg', '發證日期', 'Date of issue', '2025-01-20'],
+    ['valid_until', '有效期限', 'd+g', '許可證到期日', 'Expiry date of the licence', '2030-01-20'],
+    ['has_nhi', '有健保代號', 'bg', '有沒有對應的健保代號', 'Has an NHI code or not', true],
+    ['atc', 'ATC碼', 'tg', '食藥署登記的 ATC 碼，不是每張都有', 'ATC code given by the TFDA, not on every licence', 'A10BH01'],
+  ] },
+  { id: 'usage', zh: '醫令量', row: ['一列是一個健保代號在某一年的申報數量', 'One row per NHI code and year'], sort: ['claims', 1], by: 'year', metric: ['sum', 'claims'], cols: [
+    ['code', '健保代號', 't+', '可和「健保藥品」對照', 'Links to the nhi table', 'AC57114100'],
+    ['zh', '藥名', 't+', '中文藥名', 'Chinese product name', '安壓得穩錠5毫克'],
+    ['ingredient', '成分', 't+g', '英文成分和含量', 'Ingredient and strength in English', 'AMLODIPINE (BESYLATE) 5 MG'],
+    ['atc', 'ATC碼', 'tg', '藥理分類碼', 'ATC code', 'C08CA01'],
+    ['class', '藥品分類', 'cg', '研發廠（原廠）、學名藥或生物製劑', 'Originator, generic or biologic', '研發廠'],
+    ['vendor', '藥商', 'tg', '向健保申請的藥商', 'The company listed with the NHI', '中化裕民健康事業股份有限公司'],
+    ['year', '年度', 'c+g', '西元年', 'Calendar year', '2025'],
+    ['partial', '未滿一年', 'b', '今年只有前幾個月的資料，這一欄就是「是」', 'Yes for the current year, which has only some months', false],
+    ['claims', '醫令量', 'n+', '健保申報的數量，單位依品項（錠、支、瓶）', 'Quantity claimed, in the unit of the item', '29515000'],
+    ['male', '男性醫令量', 'n', '其中用在男性身上的數量', 'The part claimed for men', '14200000'],
+  ] },
+  { id: 'price_hist', zh: '價格歷程', row: ['一列是一個健保代號的一次調價', 'One row per price change of an NHI code'], sort: ['date', 1], by: 'date', cols: [
+    ['code', '健保代號', 't+', '可和「健保藥品」對照', 'Links to the nhi table', 'AC57114100'],
+    ['zh', '藥名', 't+', '中文藥名', 'Chinese product name', '安壓得穩錠5毫克'],
+    ['ingredient', '成分', 'tg', '英文成分和含量', 'Ingredient and strength in English', 'AMLODIPINE (BESYLATE) 5 MG'],
+    ['atc', 'ATC碼', 'tg', '藥理分類碼', 'ATC code', 'C08CA01'],
+    ['date', '生效日', 'd+g', '新價格開始的日期', 'First day of the new price', '2025-04-01'],
+    ['price', '支付價', 'n+', '新價格，單位是元；0 代表從這天起取消給付', 'The new price in NT$; 0 means delisted from that day', '2.87'],
+    ['prev_price', '調整前價格', 'n+', '前一個價格；第一次收載時是空白', 'The price before; empty at first listing', '3.09'],
+    ['change_pct', '漲跌幅', 'n+', '和前一個價格比，差百分之幾；降價是負的', 'Change from the price before, in per cent; cuts are negative', '-7.1'],
+  ] },
+  { id: 'shortage', zh: '缺藥', row: ['一列是一張目前缺藥的許可證', 'One row per licence in short supply now'], sort: ['date', 1], by: 'date', cols: [
+    ['date', '公告日', 'd+g', '食藥署公告的日期', 'Date of the TFDA notice', '2026-11-02'],
+    ['name', '藥名', 't+', '公告上的中英文藥名', 'Product name in the notice', '普力馬林陰道乳膏 / PREMARIN VAGINAL CREAM'],
+    ['ingredient', '成分', 't+g', '英文成分', 'Ingredients in English', 'CONJUGATED ESTROGENS'],
+    ['alternative', '有替代藥', 'bg', '食藥署認為有沒有可替代的藥', 'The TFDA judged an alternative to exist', true],
+    ['status', '說明', 't+', '缺藥原因、預計恢復時間、替代藥', 'Cause, expected return and alternatives', '因生產問題，致國際性短缺…'],
+    ['licence', '許可證字號', 't', '可和「許可證」「健保藥品」對照', 'Links to lic and nhi', '衛署藥輸字第019489號'],
+  ] },
+  { id: 'recall', zh: '回收', row: ['一列是一次藥品回收', 'One row per recall'], sort: ['date', 1], by: 'grade', cols: [
+    ['date', '回收日', 'd+g', '公告回收的日期', 'Date of the recall', '2016-05-26'],
+    ['name', '藥名', 't+', '回收的藥', 'The product recalled', '"大豐"癒尿寧膜衣錠100毫克'],
+    ['holder', '藥商', 't+g', '負責回收的公司', 'The company recalling it', '大豐製藥股份有限公司'],
+    ['ingredient', '成分', 'tg', '英文成分', 'Ingredients in English', 'Nitrofurantoin'],
+    ['grade', '回收分級', 'c+g', '第一級最嚴重', 'Class 1 is the most serious', () => GRADE(2), 'grade_name'],
+    ['reason', '原因', 't+', '回收原因', 'Why it was recalled', '未依GMP規定改包裝及儲存藥品'],
+    ['batch', '批號', 't', '回收的批號', 'Batch numbers', '1087203、2087202'],
+    ['licence', '許可證字號', 't', '可和「許可證」「健保藥品」對照', 'Links to lic and nhi', '衛署藥製字第026175號'],
+  ] },
+  { id: 'safety', zh: '安全資訊', row: ['一列是一則食藥署用藥安全資訊', 'One row per TFDA safety communication'], sort: ['date', 1], by: 'date', cols: [
+    ['date', '日期', 'd+g', '發布日期', 'Date published', '2022-12-16'],
+    ['ingredient', '成分', 't+', '英文成分', 'Ingredient in English', 'terlipressin'],
+    ['reason', '原因', 't+', '為什麼要提醒', 'Why the warning was given', '歐洲醫藥管理局發布…'],
+    ['advice', '建議', 't', '給醫療人員和病人的建議', 'Advice for professionals and patients', '…'],
+  ] },
+].map((t) => ({ ...t, cols: t.cols.map(([id, zh, k, mz, me, ex, src]) => ({ id, zh, k: k[0], on: k.includes('+'), g: k.includes('g'), mean: [mz, me], ex, src })) }));
+const sqT = (id) => SQ_T.find((t) => t.id === id) || SQ_T[0], sqC = (t, id) => sqT(t).cols.find((c) => c.id === id);
+const SQ_EN = { nhi: 'NHI drugs', lic: 'Licences', usage: 'Claims by year', price_hist: 'Price changes', shortage: 'Shortages', recall: 'Recalls', safety: 'Safety news', code: 'NHI code', zh: 'Chinese name', en: 'English name', atc: 'ATC code', atc1: 'Main use', strength: 'pack size', price: 'price (NT$)', price_since: 'price since', last_paid_price: 'last price', rule_chapters: 'rule chapters', licence: 'licence number', single: 'single or combination', paid: 'reimbursed', claims: 'claimed quantity', male: 'claimed for men', in_shortage: 'in shortage', has_nhi: 'has an NHI code', partial: 'part of a year', prev_price: 'price before', change_pct: 'change (%)', alternative: 'has an alternative', controlled: 'controlled schedule' };
+// what a table or column is called on the screen, and in the SQL
+const sqL = (x) => T(x.zh, (SQ_EN[x.id] || x.id.replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase())), sqN = (x) => T(x.zh, x.id);
+// the tables a query uses, in the order they appear
+const sqRe = (t) => new RegExp(`(^|[^\\w\\u4e00-\\u9fff])(${t.id}|${t.zh})(?![\\w\\u4e00-\\u9fff])`, 'i');
+const sqUsed = (q) => { const s = q.replace(/--[^\n]*/g, '').replace(/'[^']*'/g, "''"), from = [...s.matchAll(/\b(?:FROM|JOIN)\s+"?([\w\u4e00-\u9fff]+)/gi)].map((m) => m[1].toLowerCase()); return SQ_T.filter((t) => from.includes(t.id) || from.includes(t.zh)).sort((a, b) => s.search(sqRe(a)) - s.search(sqRe(b))); };
+const sqEx = (c) => (typeof c.ex === 'function' ? c.ex() : typeof c.ex === 'boolean' ? (c.ex ? T('是', 'yes') : T('否', 'no')) : c.ex);
+const sqAtc1 = (a) => (a && ATC1[a[0]] ? a[0] + ' ' + atc1Name(a[0]) : '');
+const SQ_KIND = { t: ['文字', 'text'], c: ['選項', 'choice'], n: ['數字', 'number'], d: ['日期', 'date'], b: ['是／否', 'yes/no'] };
+// the choices of a column: known ones first, all of them with their counts once the tables are there
+const SQ_VAL = { class: CLS, single: ['單方', '複方'], status: ['有效', '已註銷', '已廢止'], controlled: ['第一級管制藥品', '第二級管制藥品', '第三級管制藥品', '第四級管制藥品'], category: Object.keys(CAT_EN), form: Object.keys(FORM_EN), atc1: () => Object.keys(ATC1).map(sqAtc1), country: () => ['TW', 'IN', 'JP', 'DE', 'US', 'IT', 'CN', 'CH', 'FR', 'GB'].map((c) => T(countryName(c), c)), grade: () => [1, 2, 3, 0].map((g) => T(GRADE(g), String(g))), year: () => (usageD ? usageD.years.map((y) => String(y.year)) : []) };
+const sqVals = {};
+const sqValues = (t, c) => sqVals[t + '.' + c.id] || (typeof SQ_VAL[c.id] === 'function' ? SQ_VAL[c.id]() : SQ_VAL[c.id] || []).map((v) => [v, 0]);
+const sqVL = (v) => { const e = RT.lang === 'en' && (CLS_EN[v] || CAT_EN[v] || FORM_EN[v]); return e ? `${v} (${e})` : v; };
+
+const SQ_OPS = {
+  t: [['has', '包含', 'contains'], ['starts', '開頭是', 'starts with'], ['is', '等於', 'is'], ['not', '不包含', 'does not contain'], ['filled', '有資料', 'is filled in'], ['blank', '是空白', 'is empty']],
+  c: [['is', '是', 'is'], ['isnt', '不是', 'is not'], ['filled', '有資料', 'is filled in'], ['blank', '是空白', 'is empty']],
+  n: [['ge', '至少', 'at least'], ['le', '最多', 'at most'], ['is', '等於', 'equals'], ['filled', '有資料', 'is filled in'], ['blank', '是空白', 'is empty']],
+  d: [['ge', '這天以後', 'on or after'], ['le', '這天以前', 'on or before'], ['filled', '有資料', 'is filled in'], ['blank', '是空白', 'is empty']],
+  b: [['yes', '是', 'yes'], ['no', '否', 'no']],
+};
+const SQ_FN = [['n', '只算筆數', 'count only'], ['sum', '合計', 'total'], ['avg', '平均', 'average'], ['median', '中位數', 'median'], ['min', '最低', 'lowest'], ['max', '最高', 'highest'], ['distinct', '有幾種', 'how many different']];
+const sqDay = (n) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// everyday questions: each fills in the form (or, for the last two, the SQL), so it can be changed from there
+const SQ_ASK = [
+  ['某個成分有哪些藥、多少錢', 'Items and prices of an ingredient', () => ({ t: 'nhi', cols: ['code', 'zh', 'ingredient', 'class', 'price', 'vendor'], conds: [['ingredient', 'has', 'metformin'], ['paid', 'yes']], sort: ['price', 0] })],
+  ['健保用量最大的 20 個藥', 'The 20 most claimed drugs', () => ({ t: 'nhi', cols: ['code', 'zh', 'ingredient', 'claims', 'price'], conds: [], sort: ['claims', 1], limit: 20 })],
+  ['某個成分每年用多少', 'Yearly use of an ingredient', () => ({ t: 'usage', m: 'count', conds: [['ingredient', 'has', 'atorvastatin'], ['partial', 'no']], by: 'year', metric: ['sum', 'claims'], order: 'k' })],
+  ['各類用途有幾個藥、中位價', 'Items and median price by use', () => ({ t: 'nhi', m: 'count', conds: [['paid', 'yes']], by: 'atc1', metric: ['median', 'price'], order: 'n' })],
+  ['最多藥商在賣的成分', 'Ingredients with the most companies', () => ({ t: 'nhi', m: 'count', conds: [['paid', 'yes']], by: 'ingredient', metric: ['distinct', 'vendor'], order: 'm', limit: 20 })],
+  ['近一年降價最多的藥', 'Largest price cuts in a year', () => ({ t: 'price_hist', cols: ['code', 'zh', 'date', 'prev_price', 'price', 'change_pct'], conds: [['date', 'ge', sqDay(-365)], ['change_pct', 'filled']], sort: ['change_pct', 0], limit: 20 })],
+  ['現在缺哪些藥', 'What is in short supply', () => ({ t: 'shortage', conds: [], sort: ['date', 1] })],
+  ['近一年的回收', 'Recalls in the past year', () => ({ t: 'recall', conds: [['date', 'ge', sqDay(-365)]], sort: ['date', 1] })],
+  ['半年內到期的許可證', 'Licences ending within six months', () => ({ t: 'lic', cols: ['valid_until', 'zh', 'ingredients', 'applicant', 'has_nhi', 'licence'], conds: [['status', 'is', '有效'], ['valid_until', 'ge', sqDay(0)], ['valid_until', 'le', sqDay(183)]], sort: ['valid_until', 0] })],
+  ['原廠比學名藥貴幾倍', 'Originator against the cheapest generic', () => T(`-- 同一個分類分組裡，原廠最低價和學名藥最低價相差幾倍
+SELECT 分類分組,
+       min(支付價) FILTER (WHERE 藥品分類 = '研發廠') AS 原廠最低價,
+       min(支付價) FILTER (WHERE 藥品分類 <> '研發廠') AS 學名藥最低價,
+       round(原廠最低價 / 學名藥最低價, 1) AS 幾倍
+FROM 健保藥品
+WHERE 給付中
+GROUP BY 分類分組
+HAVING 原廠最低價 > 0 AND 學名藥最低價 > 0
+ORDER BY 幾倍 DESC
+LIMIT 20;`, `-- the lowest originator price over the lowest generic price in each price group
+SELECT price_group,
+       min(price) FILTER (WHERE class = '研發廠') AS originator,
+       min(price) FILTER (WHERE class <> '研發廠') AS cheapest_generic,
+       round(originator / cheapest_generic, 1) AS ratio
+FROM nhi
+WHERE paid
+GROUP BY price_group
+HAVING originator > 0 AND cheapest_generic > 0
+ORDER BY ratio DESC
+LIMIT 20;`)],
+  ['缺藥的健保代號和用量', 'Short drugs with their codes and use', () => T(`-- 兩張表用「許可證字號」對起來
+SELECT 缺藥.公告日, 健保藥品.健保代號, 健保藥品.藥名, 健保藥品.最近一年醫令量
+FROM 缺藥
+JOIN 健保藥品 ON 健保藥品.許可證字號 = 缺藥.許可證字號
+WHERE 健保藥品.給付中
+ORDER BY 健保藥品.最近一年醫令量 DESC;`, `-- the two tables meet on the licence number
+SELECT shortage.date, nhi.code, nhi.zh, nhi.claims
+FROM shortage
+JOIN nhi ON nhi.licence = shortage.licence
+WHERE nhi.paid
+ORDER BY nhi.claims DESC;`)],
 ];
-const SQL_EX = [
-  ['各 ATC 第一層：給付品項數與支付價中位數', 'Items and median price by ATC main group', "SELECT substr(atc, 1, 1) AS atc1, count(*) AS items, round(median(price), 2) AS median_price\nFROM nhi\nWHERE paid AND atc <> ''\nGROUP BY atc1\nORDER BY items DESC;"],
-  ['最近一年醫令量前 20 名', 'Top 20 by claims in the latest full year', "SELECT n.code, n.zh, n.ingredient, u.year, u.claims\nFROM usage u JOIN nhi n USING (code)\nWHERE u.year = (SELECT max(year) FROM usage WHERE NOT partial)\nORDER BY u.claims DESC\nLIMIT 20;"],
-  ['廠商最多的成分', 'Ingredients with the most makers', "SELECT ingredient, count(DISTINCT vendor) AS vendors, count(*) AS items,\n       min(price) AS lowest, max(price) AS highest\nFROM nhi\nWHERE paid\nGROUP BY ingredient\nORDER BY vendors DESC\nLIMIT 20;"],
-  ['缺藥中的品項與健保代號', 'Short drugs and their NHI codes', "SELECT s.date, s.name, s.alternative, n.code, n.price\nFROM shortage s LEFT JOIN nhi n ON n.licence = s.licence\nORDER BY s.date DESC;"],
-  ['近一年降價幅度最大', 'Largest price cuts in the past year', "WITH h AS (\n  SELECT code, date, price, lag(price) OVER (PARTITION BY code ORDER BY date) AS before\n  FROM price_hist\n)\nSELECT n.zh, h.code, h.date, h.before, h.price,\n       round((h.price - h.before) / h.before * 100, 1) AS change_pct\nFROM h JOIN nhi n USING (code)\nWHERE h.before > 0 AND h.price > 0 AND h.date >= current_date - INTERVAL 1 YEAR\nORDER BY change_pct\nLIMIT 20;"],
-  ['原廠與學名藥的價差（同分組）', 'Originator against generics in a price group', "SELECT price_group,\n       min(price) FILTER (WHERE class = '研發廠') AS originator,\n       min(price) FILTER (WHERE class <> '研發廠') AS cheapest_generic,\n       count(*) AS items\nFROM nhi\nWHERE paid AND price_group <> ''\nGROUP BY price_group\nHAVING originator IS NOT NULL AND cheapest_generic IS NOT NULL\nORDER BY originator / cheapest_generic DESC\nLIMIT 20;"],
-];
+const sqFresh = (t, over = {}) => { const d = sqT(t); return { t: d.id, m: 'list', cols: d.cols.filter((c) => c.on).map((c) => c.id), conds: [], sort: d.sort, limit: 100, by: d.by, metric: d.metric || ['n', ''], order: d.by === 'year' || d.by === 'date' ? 'k' : 'n', ...over }; };
+
+/* the form as SQL */
+const sqStr = (v) => "'" + String(v).replace(/'/g, "''") + "'";
+const sqLike = (n, v, end, not) => { const e = /[%_\\]/.test(v), s = e ? v.replace(/[%_\\]/g, '\\$&') : v; return `${n} ${not ? 'NOT ' : ''}ILIKE ${sqStr((end ? '' : '%') + s + '%')}${e ? " ESCAPE '\\'" : ''}`; };
+function sqWhere(b, [id, op, v]) {
+  const c = sqC(b.t, id); if (!c) return ''; const n = sqN(c);
+  if (op === 'yes') return n; if (op === 'no') return `NOT ${n}`;
+  if (op === 'blank') return `${n} IS NULL`; if (op === 'filled') return `${n} IS NOT NULL`;
+  v = String(v == null ? '' : v).trim(); if (!v) return '';
+  if (c.k === 'n') { const x = Number(v.replace(/,/g, '')); return Number.isFinite(x) ? `${n} ${{ ge: '>=', le: '<=', is: '=' }[op]} ${x}` : ''; }
+  if (c.k === 'd') return `${n} ${op === 'le' ? '<=' : '>='} DATE ${sqStr(v)}`;
+  if (op === 'is') return c.id === 'year' ? `${n} = ${+v}` : `${n} = ${sqStr(v)}`;
+  if (op === 'isnt') return `${n} IS DISTINCT FROM ${c.id === 'year' ? +v : sqStr(v)}`;
+  if (op === 'starts') return sqLike(n, v, true);
+  if (op === 'not') return sqLike(`coalesce(${n}, '')`, v, false, true);
+  return v.split(/\s+/).map((w) => sqLike(n, w)).join(' AND ');
+}
+function sqBuild(b) {
+  const t = sqT(b.t), w = b.conds.map((x) => sqWhere(b, x)).filter(Boolean), where = w.length ? `\nWHERE ${w.join('\n  AND ')}` : '', lim = b.limit ? `\nLIMIT ${b.limit}` : '';
+  if (b.m !== 'count') {
+    const cs = t.cols.filter((c) => b.cols.includes(c.id)), s = b.sort && sqC(b.t, b.sort[0]);
+    return `SELECT ${cs.length ? cs.map(sqN).join(', ') : '*'}\nFROM ${sqN(t)}${where}${s ? `\nORDER BY ${sqN(s)}${b.sort[1] ? ' DESC' : ''}` : ''}${lim};`;
+  }
+  const g = sqC(b.t, b.by) || t.cols.find((c) => c.g), gd = g.k === 'd', key = gd ? T(g.zh.replace(/日期?$/, '') + '年', g.id + '_year') : sqN(g);
+  const [fn, mc] = b.metric, c = fn !== 'n' && sqC(b.t, mc), cnt = T('筆數', 'items');
+  const m = c && [{ sum: `sum(${sqN(c)})`, avg: `round(avg(${sqN(c)}), 2)`, median: `round(median(${sqN(c)}), 2)`, min: `min(${sqN(c)})`, max: `max(${sqN(c)})`, distinct: `count(DISTINCT ${sqN(c)})` }[fn], T({ sum: `${c.zh}合計`, avg: `平均${c.zh}`, median: `${c.zh}中位數`, min: `最低${c.zh}`, max: `最高${c.zh}`, distinct: `不同${c.zh}數` }[fn], { distinct: 'different_' }[fn] ? `different_${c.id}` : `${fn}_${c.id}`)];
+  const ord = b.order === 'k' ? key : `${b.order === 'm' && m ? m[1] : cnt} DESC`;
+  return `SELECT ${gd ? `year(${sqN(g)}) AS ${key}` : key}, count(*) AS ${cnt}${m ? `, ${m[0]} AS ${m[1]}` : ''}\nFROM ${sqN(t)}${where}\nGROUP BY ${key}\nORDER BY ${ord}${lim};`;
+}
+
 let duck = null, duckP = null;
 const csvCell = (v) => (v == null || v === '' ? '' : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '"' + String(v).replace(/"/g, '""') + '"');
 const toCsv = (head, rows) => head.join(',') + '\n' + rows.map((r) => r.map(csvCell).join(',')).join('\n');
@@ -2579,20 +2754,41 @@ function sqlEngine(status) {
     const [, , , , , , hd] = await Promise.all([loadAll(), loadFdaAll(), loadUsage().catch(() => null), loadAlerts(), loadSafety(), loadFdaAtc(), TW.histAll().catch(() => ({ hist: {} }))]);
     status(T('建立資料表…', 'Building the tables…'));
     const conn = await db.connect();
-    const put = async (name, head, rows) => { await db.registerFileText(name + '.csv', toCsv(head, rows)); await conn.query(`CREATE OR REPLACE TABLE ${name} AS SELECT * FROM read_csv('${name}.csv', header = true, auto_detect = true, sample_size = -1)`); };
-    const nhiRows = nhiD.rows.map((r) => { const f = licOf(r); return [r[N.code], r[N.zh], r[N.en], r[N.ingredient], r[N.strength], r[N.form], r[N.class], r[N.atc], r[N.price] || null, r[N.priceSince] || null, r[N.firstListed] || null, r[N.lastPaidPrice] || null, r[N.group], r[N.vendor], r[N.maker], r[N.ruleChapters], f ? f[F.licence] : '', r[N.single], r[N.price] > 0]; });
-    await put('nhi', ['code', 'zh', 'en', 'ingredient', 'strength', 'form', 'class', 'atc', 'price', 'price_since', 'first_listed', 'last_paid_price', 'price_group', 'vendor', 'maker', 'rule_chapters', 'licence', 'single', 'paid'], nhiRows);
+    // the kind of each column is given, not guessed: a table with few rows would otherwise get the wrong ones
+    const put = async (name, cols, rows) => {
+      const head = cols.map((c) => c.split(' ')[0]), types = cols.map((c) => `'${c.split(' ')[0]}': '${c.split(' ')[1] || 'VARCHAR'}'`).join(', ');
+      await db.registerFileText(name + '.csv', toCsv(head, rows));
+      await conn.query(`CREATE OR REPLACE TABLE ${name} AS SELECT * FROM read_csv('${name}.csv', header = true, auto_detect = false, delim = ',', quote = '"', escape = '"', new_line = '\\n', columns = {${types}})`);
+      await db.dropFile(name + '.csv').catch(() => {});
+    };
+    const ys = usageD ? usageD.years : [], full = ys.reduce((a, y, i) => (!y.partial && (a < 0 || y.year > ys[a].year) ? i : a), -1), claims = (code) => { const a = usageD && usageD.q[code]; return a && full >= 0 && a[full] ? a[full][0] : null; };
+    const short = (alertsD && alertsD.short) || {}, land = (c) => (c ? countryName(c) : '');
+    await put('nhi', ['code', 'zh', 'en', 'ingredient', 'strength', 'form', 'class', 'atc', 'atc1', 'price DOUBLE', 'price_since DATE', 'first_listed DATE', 'last_paid_price DOUBLE', 'price_group', 'vendor', 'maker', 'country', 'country_name', 'rule_chapters', 'licence', 'single', 'paid BOOLEAN', 'claims BIGINT', 'in_shortage BOOLEAN'],
+      nhiD.rows.map((r) => { const f = licOf(r), l = f ? f[F.licence] : '', c = f ? f[F.country] : ''; return [r[N.code], halfW(r[N.zh]), r[N.en], r[N.ingredient], r[N.strength], r[N.form], r[N.class], r[N.atc], sqAtc1(r[N.atc]), r[N.price] || null, r[N.priceSince] || null, r[N.firstListed] || null, r[N.lastPaidPrice] || null, r[N.group], r[N.vendor], r[N.maker], c, land(c), r[N.ruleChapters], l, r[N.single], r[N.price] > 0, claims(r[N.code]), !!short[l]]; }));
     const used = new Set(nhiD.rows.map((r) => r[N.licId]).filter(Boolean));
-    await put('lic', ['licence', 'status', 'zh', 'en', 'form', 'category', 'controlled', 'ingredients', 'applicant', 'maker', 'country', 'issued', 'valid_until', 'has_nhi', 'atc'],
-      fdaD.rows.map((f) => [f[F.licence], f[F.status] || '有效', f[F.zh], f[F.en], f[F.form], f[F.category], f[F.controlled], f[F.ingredients], f[F.applicant], f[F.maker], f[F.country], f[F.issued] || null, f[F.validUntil] || null, !!(f[F.licId] && used.has(f[F.licId])), licAtc(f)]));
-    const ur = []; if (usageD) Object.entries(usageD.q).forEach(([code, a]) => a.forEach((x, i) => { if (x && usageD.years[i]) ur.push([code, usageD.years[i].year, !!usageD.years[i].partial, x[0], x[1]]); }));
-    await put('usage', ['code', 'year', 'partial', 'claims', 'male'], ur);
+    await put('lic', ['licence', 'status', 'zh', 'en', 'form', 'category', 'controlled', 'ingredients', 'applicant', 'maker', 'country', 'country_name', 'issued DATE', 'valid_until DATE', 'has_nhi BOOLEAN', 'atc'],
+      fdaD.rows.map((f) => [f[F.licence], f[F.status] || '有效', halfW(f[F.zh]), f[F.en], f[F.form], f[F.category], f[F.controlled], f[F.ingredients], f[F.applicant], f[F.maker], f[F.country], land(f[F.country]), f[F.issued] || null, f[F.validUntil] || null, !!(f[F.licId] && used.has(f[F.licId])), licAtc(f)]));
+    const ur = []; if (usageD) Object.entries(usageD.q).forEach(([code, a]) => a.forEach((x, i) => { if (x && ys[i]) ur.push([code, ys[i].year, !!ys[i].partial, x[0], x[1]]); }));
+    await put('usage0', ['code', 'year INTEGER', 'partial BOOLEAN', 'claims BIGINT', 'male BIGINT'], ur);
     const hr = []; Object.entries((hd && hd.hist) || {}).forEach(([code, s]) => String(s).split(';').forEach((x) => { const [t, p] = x.split(':'); if (t) hr.push([code, `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`, +p]); }));
-    await put('price_hist', ['code', 'date', 'price'], hr);
-    await put('shortage', ['licence', 'date', 'name', 'alternative', 'status'], Object.entries((alertsD && alertsD.short) || {}).map(([l, s]) => [l, s[0] || null, s[1], s[3] === 0 ? false : true, s[2]]));
-    const rc = []; Object.entries((alertsD && alertsD.recalls) || {}).forEach(([l, a]) => a.forEach((x) => rc.push([l, x[0] || null, x[1], x[3], x[2]])));
-    await put('recall', ['licence', 'date', 'grade', 'reason', 'batch'], rc);
-    await put('safety', ['date', 'ingredient', 'reason', 'advice'], ((safetyD && safetyD.comms) || []).map((c) => [c[0] || null, c[1], c[3], c[5]]));
+    await put('hist0', ['code', 'date DATE', 'price DOUBLE'], hr);
+    await put('short0', ['licence', 'date DATE', 'name', 'alternative BOOLEAN', 'status'], Object.entries(short).map(([l, s]) => [l, s[0] || null, s[1], s[3] === 0 ? false : true, s[2]]));
+    const rc = []; Object.entries((alertsD && alertsD.recalls) || {}).forEach(([l, a]) => a.forEach((x) => rc.push([l, x[0] || null, x[5], x[6], x[1], GRADE(x[1]), x[3], x[2]])));
+    await put('recall0', ['licence', 'date DATE', 'name', 'holder', 'grade INTEGER', 'grade_name', 'reason', 'batch'], rc);
+    await put('safety', ['date DATE', 'ingredient', 'reason', 'advice'], ((safetyD && safetyD.comms) || []).map((c) => [c[0] || null, c[1], c[3], c[5]]));
+    // the name, ingredient and class of the drug stand in every table, so most questions need no join
+    await conn.query(`CREATE OR REPLACE TABLE usage AS SELECT u.code, n.zh, n.ingredient, n.atc, n.class, n.vendor, u.year, u.partial, u.claims, u.male FROM usage0 u LEFT JOIN nhi n ON n.code = u.code`);
+    await conn.query(`CREATE OR REPLACE TABLE price_hist AS SELECT h.code, n.zh, n.ingredient, n.atc, h.date, h.price, h.prev AS prev_price, CASE WHEN h.prev > 0 AND h.price > 0 THEN round((h.price - h.prev) / h.prev * 100, 1) END AS change_pct
+      FROM (SELECT *, lag(price) OVER (PARTITION BY code ORDER BY date) AS prev FROM hist0) h LEFT JOIN nhi n ON n.code = h.code`);
+    await conn.query(`CREATE OR REPLACE TABLE shortage AS SELECT s.date, s.name, l.ingredients AS ingredient, s.alternative, s.status, s.licence FROM short0 s LEFT JOIN lic l ON l.licence = s.licence`);
+    await conn.query(`CREATE OR REPLACE TABLE recall AS SELECT r.date, coalesce(r.name, l.zh) AS name, coalesce(r.holder, l.applicant) AS holder, l.ingredients AS ingredient, r.grade, r.grade_name, r.reason, r.batch, r.licence FROM recall0 r LEFT JOIN lic l ON l.licence = r.licence`);
+    for (const t of ['usage0', 'hist0', 'short0', 'recall0']) await conn.query(`DROP TABLE ${t}`);
+    for (const t of SQ_T) await conn.query(`CREATE OR REPLACE VIEW ${t.zh} AS SELECT ${t.cols.map((c) => `${c.src || c.id} AS ${c.zh}`).join(', ')} FROM ${t.id}`);
+    // how many rows each table has, and the choices of the columns that have a few
+    for (const t of SQ_T) {
+      t.n = Number((await conn.query(`SELECT count(*) AS n FROM ${t.id}`)).toArray()[0].n);
+      for (const c of t.cols.filter((x) => x.k === 'c')) { const s = T(c.src || c.id, c.id); sqVals[t.id + '.' + c.id] = (await conn.query(`SELECT CAST(${s} AS VARCHAR) AS v, count(*) AS n FROM ${t.id} WHERE ${s} IS NOT NULL GROUP BY 1 ORDER BY ${c.id === 'atc1' || c.id === 'year' || c.id === 'grade' ? 'min(' + c.id + ')' : '2 DESC'}`)).toArray().map((r) => [r.v, Number(r.n)]); }
+    }
     duck = { db, conn };
     return duck;
   })().catch((e) => { duckP = null; throw e; });
@@ -2605,50 +2801,234 @@ function sqlVal(v, type) {
   if (typeof v === 'bigint') return Number(v);
   if (/^Date/.test(t) && typeof v === 'number') return new Date(v).toISOString().slice(0, 10);
   if (/^Timestamp/.test(t) && typeof v === 'number') return new Date(v).toISOString().replace('T', ' ').slice(0, 19);
-  if (/^Decimal/.test(t) && v && v.length) { let b = 0n; for (let i = v.length - 1; i >= 0; i--) b = (b << 32n) + BigInt(v[i] >>> 0); const sc = (type.scale || 0); return Number(b) / 10 ** sc; }
+  if (/^Decimal/.test(t) && v && v.length) { let b = 0n; for (let i = v.length - 1; i >= 0; i--) b = (b << 32n) + BigInt(v[i] >>> 0); if (v[v.length - 1] >>> 31) b -= 1n << BigInt(32 * v.length); const sc = (type.scale || 0); return Number(b) / 10 ** sc; }
   if (typeof v === 'object') return JSON.stringify(v);
   return v;
 }
-let sqlLast = null;
+
+/* what went wrong, in words, with a way to put it right */
+function sqTrouble(msg, q) {
+  const out = (t, p, fix = []) => ({ t, p, fix }), names = (s) => [...String(s || '').matchAll(/"([^"]+)"/g)].map((m) => m[1].split('.').pop());
+  const inQ = sqUsed(q);
+  let m = msg.match(/Referenced (?:column|table) "([^"]+)" not found|does not have a column named "([^"]+)"/);
+  if (m) {
+    const bad = m[1] || m[2];
+    if (q.includes(`"${bad}"`)) return out(T(`「${bad}」是文字，要用單引號`, `"${bad}" is text and needs single quotes`), T('雙引號是欄位名稱用的。', 'Double quotes are for column names.'), [[`'${bad}'`, `"${bad}"`, `'${bad}'`]]);
+    const own = inQ.flatMap((t) => t.cols), sim = own.filter((c) => bad.length > 1 && [c.id, c.zh].some((n) => n !== bad && (n.includes(bad.toLowerCase()) || bad.toLowerCase().includes(n))));
+    const cand = [...new Set([...sim.map((c) => (/[\u4e00-\u9fff]/.test(bad) ? c.zh : c.id)), ...names((msg.match(/Candidate bindings:?([^\n]*)/i) || [])[1])])].filter((n) => n !== bad).slice(0, 4);
+    const other = SQ_T.filter((t) => !inQ.includes(t) && t.cols.some((c) => c.id === bad || c.zh === bad));
+    return out(T(`找不到欄位「${bad}」`, `No column called ${bad}`), other.length ? T(`這個欄位在「${other.map((t) => t.zh).join('」「')}」裡，你的查詢沒有用到那張表。`, `It is in ${other.map(sqN).join(', ')}, which the query does not use.`) : T('對照旁邊的欄位名稱，或改成下面其中一個：', 'Check the column list, or use one of these:'), cand.map((n) => [n, bad, n]));
+  }
+  if ((m = msg.match(/Table with name (\S+) does not exist/))) { const near = names((msg.match(/Did you mean([^\n]*)/) || [])[1]).slice(0, 1); return out(T(`沒有「${m[1]}」這張表`, `No table called ${m[1]}`), T(`可以查的表有：${SQ_T.map((t) => t.zh).join('、')}。`, `The tables are ${SQ_T.map((t) => t.id).join(', ')}.`), near.map((n) => [n, m[1], n])); }
+  if ((m = msg.match(/column "([^"]+)" must appear in the GROUP BY/i))) return out(T(`「${m[1]}」要放進 GROUP BY`, `${m[1]} has to be in GROUP BY`), T('有用 count、sum 這類統計時，其他列出來的欄位都要寫在 GROUP BY 後面，或拿掉。', 'With count, sum and the like, every other column shown has to be in GROUP BY, or left out.'));
+  if ((m = msg.match(/syntax error at or near "([^"]*)"/))) return out(T(`「${m[1]}」附近的寫法不對`, `Something is wrong near ${m[1]}`), T('常見原因是前面少了逗號、多了逗號，或關鍵字拼錯。', 'Often a comma missing or left over just before it, or a misspelt keyword.'));
+  if (/syntax error at end of input|unterminated/i.test(msg)) return out(T('查詢還沒寫完', 'The query is not finished'), T('檢查括號和單引號有沒有成對。', 'Check that brackets and quotes come in pairs.'));
+  if (/Conversion Error|Could not convert|Cannot compare values/i.test(msg)) return out(T('比較的兩邊種類不同', 'The two sides are of different kinds'), T("日期寫成 DATE '2026-01-01'，數字不要加引號。", "Write dates as DATE '2026-01-01' and numbers without quotes."));
+  if (/No function matches/i.test(msg)) return out(T('這個函式不能用在這種欄位', 'That function does not take this kind of column'), T('例如平均只能算數字，year() 只能用在日期。', 'An average needs numbers, year() needs a date.'));
+  if (/fetch|import|network|instantiate|NetworkError|Failed to load/i.test(msg)) return out(T('查詢引擎沒有下載成功', 'The query engine did not download'), T('檢查網路後再按一次。', 'Check the connection and try again.'));
+  return out(T('查詢沒有成功', 'The query failed'), '');
+}
+
+let sqlLast = null, sqB = null;
 function renderSql(box) {
-  if (box.querySelector('#sqlQ')) return;
-  box.innerHTML = `<div class="sql">
-    <p class="sql-lead">${T('用 SQL 直接查健保與食藥署資料，例如跨表統計、排名、價差。查詢全部在你的瀏覽器裡執行，不會上傳任何東西。', 'Query the NHI and TFDA data with SQL: counts across tables, rankings, price gaps. It all runs in your browser; nothing is uploaded.')}</p>
-    <div class="sql-ex"><span class="hint" style="margin:0">${T('範例：', 'Examples:')}</span>${SQL_EX.map(([zh, en], i) => `<button type="button" class="small" data-sqlex="${i}">${T(zh, en)}</button>`).join('')}</div>
-    <textarea id="sqlQ" rows="7" spellcheck="false" aria-label="SQL">${esc(S.sqlQ || SQL_EX[0][2])}</textarea>
-    <div class="batch-acts"><button type="button" class="primary" id="sqlGo">${T('執行', 'Run')}</button><span class="hint" style="margin:0">Ctrl + Enter</span><span class="hint" id="sqlSt" style="margin:0" aria-live="polite"></span></div>
-    <details class="sql-schema"><summary>${T('資料表與欄位', 'Tables and columns')}</summary><dl>${SQL_TABLES.map(([n, zh, en, cols]) => `<dt><code>${n}</code> ${T(zh, en)}</dt><dd>${cols.split(', ').map((c) => `<button type="button" class="col" data-sqlcol="${c}">${c}</button>`).join(' ')}</dd>`).join('')}</dl>
-      <p class="note">${T('文字欄位用中文原文（例如 class = \'研發廠\'）；日期是 DATE，可用 current_date - INTERVAL 1 YEAR 這類寫法。語法是 DuckDB（接近 PostgreSQL）。', 'Text columns keep the Chinese values (e.g. class = \'研發廠\'); dates are DATE, so current_date - INTERVAL 1 YEAR works. The dialect is DuckDB, close to PostgreSQL.')}</p></details>
+  if (box.querySelector('.sq')) return;
+  sqB = S.sqB && sqT(S.sqB.t).id === S.sqB.t && Array.isArray(S.sqB.conds) && Array.isArray(S.sqB.cols) ? S.sqB : sqFresh('nhi', SQ_ASK[0][2]());
+  let mode = S.sqm === 'write' ? 'write' : 'pick', panelT = sqB.t, seq = 0, ran = false, sqlOpen = false;
+  box.innerHTML = `<div class="sq">
+    <div class="sq-top">
+      <div class="sq-ask"><h2>${T('從一個題目開始', 'Start from a question')}</h2><div class="sq-chips">${SQ_ASK.map(([zh, en], i) => `<button type="button" data-sqask="${i}">${T(zh, en)}</button>`).join('')}</div></div>
+      <div class="sq-src"><span class="sq-l" id="sqSrcL"></span><div class="sq-tabs" role="group" aria-labelledby="sqSrcL"></div></div>
+      <div class="sq-mode"><div class="seg2" role="group" aria-label="${T('查詢方式', 'How to ask')}"><button type="button" data-sqm="pick">${T('用選的', 'Choose')}</button><button type="button" data-sqm="write">${T('自己寫 SQL', 'Write SQL')}</button></div></div>
+      <p class="sq-row"></p>
+    </div>
+    <div class="sq-body"><div id="sqPick"></div>
+      <div id="sqWrite" hidden><div class="sq-ed"><textarea id="sqlQ" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL" aria-autocomplete="list" aria-describedby="sqHint"></textarea></div>
+        <p class="hint" id="sqHint">${T('打欄位名稱的前幾個字會跳出提示，按 Tab 帶入；中文、英文名稱都能用。語法是 DuckDB，接近 PostgreSQL。', 'Type the start of a column name for suggestions, Tab to take one. The dialect is DuckDB, close to PostgreSQL.')}</p></div>
+      <div class="batch-acts"><button type="button" class="primary" id="sqlGo">${T('查詢', 'Run')}</button><span class="hint sq-key">Ctrl + Enter</span><span class="hint" id="sqlSt" aria-live="polite"></span><span class="spacer"></span><button type="button" class="small" id="sqSee" aria-expanded="false" aria-controls="sqSql">${T('看這個查詢的 SQL', 'See this as SQL')}</button></div>
+      <div class="sq-sql" id="sqSql" hidden><pre></pre><button type="button" class="small" id="sqTake">${T('拿去自己改', 'Edit it myself')}</button></div>
+    </div>
+    <details class="sq-side"${phone() ? '' : ' open'}><summary></summary><div class="sq-cols"></div></details>
     <div id="sqlOut"></div></div>`;
-  const ta = box.querySelector('#sqlQ'), st = (m) => { box.querySelector('#sqlSt').textContent = m; };
-  ta.addEventListener('input', RT.debounce(() => { S.sqlQ = ta.value.length < 20000 ? ta.value : ''; save(); }, 300));
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
+  const $q = (s) => box.querySelector(s), ta = $q('#sqlQ'), st = (m) => { $q('#sqlSt').textContent = m; };
+  ta.value = S.sqlQ || sqBuild(sqB);
+  const keep = () => { S.sqB = sqB; save(); };
+
+  /* the tables, and what the columns of the chosen one mean */
+  const drawTabs = () => {
+    const cur = mode === 'pick' ? sqB.t : panelT, t = sqT(cur);
+    $q('#sqSrcL').textContent = mode === 'pick' ? T('要查哪種資料', 'What to look in') : T('有哪些資料表', 'The tables');
+    $q('.sq-tabs').innerHTML = SQ_T.map((x) => `<button type="button" data-sqt="${x.id}" aria-pressed="${x.id === cur}">${esc(sqL(x))}</button>`).join('');
+    $q('.sq-row').innerHTML = `${mode === 'write' ? `<b>${esc(sqN(t))}</b>${T(`（<code>${t.id}</code>）`, '')}${T('：', ': ')}` : ''}${esc(T(...t.row))}${t.n != null ? T(`，共 ${t.n.toLocaleString()} 列`, `, ${t.n.toLocaleString()} in all`) : ''}${T('。', '.')}${mode === 'write' ? ` <button type="button" class="lnk" id="sqPeek">${T('看 10 列樣本', 'See 10 rows')}</button>` : ''}`; $q('#sqSee').hidden = mode !== 'pick'; $q('#sqSql').hidden = mode !== 'pick' || !sqlOpen;
+    box.querySelectorAll('[data-sqm]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sqm === mode)));
+    $q('#sqPick').hidden = mode !== 'pick'; $q('#sqWrite').hidden = mode !== 'write';
+  };
+  const drawPanel = () => {
+    const t = sqT(mode === 'pick' ? sqB.t : panelT), list = mode === 'pick' && sqB.m !== 'count';
+    $q('.sq-side > summary').innerHTML = `<span><b>${T(`「${t.zh}」有哪些欄位`, `Columns of ${sqL(t)}`)}</b> <small>${mode === 'write' ? T('按名稱帶進 SQL', 'press a name to put it in the SQL') : list ? T('勾起來的會顯示', 'ticked ones are shown') : T('按「條件」用它來篩選', 'press Filter to narrow by one')}</small></span>`;
+    $q('.sq-cols').innerHTML = `<ul>${t.cols.map((c) => {
+      const vs = c.k === 'c' ? sqValues(t.id, c) : [], nm = `<b>${esc(mode === 'write' ? sqN(c) : sqL(c))}</b>${mode === 'write' ? (RT.lang === 'en' ? '' : `<code>${c.id}</code>`) : ''}<i>${T(...SQ_KIND[c.k])}</i>`;
+      return `<li><div class="sq-c">${list ? `<label><input type="checkbox" data-sqcol="${c.id}"${sqB.cols.includes(c.id) ? ' checked' : ''}><span>${nm}</span></label>` : mode === 'write' ? `<button type="button" class="sq-ins" data-sqins="${esc(sqN(c))}">${nm}</button>` : `<span class="sq-nm">${nm}</span>`}${mode === 'pick' ? `<button type="button" class="small" data-sqcond="${c.id}" aria-label="${T(`用「${c.zh}」當條件`, `Filter by ${c.id}`)}">${T('＋條件', '+ Filter')}</button>` : ''}</div>
+        <p>${esc(T(...c.mean))}${vs.length ? '' : `<span class="sq-ex">${T('例：', 'e.g. ')}${esc(sqEx(c))}</span>`}</p>
+        ${vs.length ? `<div class="sq-vals">${vs.slice(0, 6).map(([v, n]) => `<button type="button" data-sqval="${esc(v)}" data-c="${c.id}">${esc(sqVL(v))}${n ? `<small>${n.toLocaleString()}</small>` : ''}</button>`).join('')}${vs.length > 6 ? `<span class="hint">${T(`等 ${vs.length} 種`, `and ${vs.length - 6} more`)}</span>` : ''}</div>` : ''}</li>`;
+    }).join('')}</ul>`;
+  };
+
+  /* the form */
+  const opt = (v, zh, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(zh)}</option>`;
+  const drawPick = () => {
+    const t = sqT(sqB.t), count = sqB.m === 'count', gs = t.cols.filter((c) => c.g), [fn, mc] = sqB.metric, nums = t.cols.filter((c) => (fn === 'distinct' ? c.k !== 'n' && c.g || c.id === 'code' : c.k === 'n'));
+    const val = (c, [id, op, v], i) => {
+      if (['yes', 'no', 'blank', 'filled'].includes(op)) return '';
+      const lab = T(`「${c.zh}」的值`, `Value of ${c.id}`);
+      if (c.k === 'c') { const vs = sqValues(sqB.t, c), has = vs.some((x) => x[0] === String(v)); return `<select id="sqv${i}" data-sqv="${i}" aria-label="${lab}">${v ? '' : opt('', T('選一個', 'Choose'), '')}${v && !has ? opt(v, sqVL(v), v) : ''}${vs.map(([x]) => opt(x, sqVL(x), v)).join('')}</select>`; }
+      if (c.k === 'd') return `<input type="date" id="sqv${i}" data-sqv="${i}" value="${esc(v || '')}" aria-label="${lab}">`;
+      return `<input type="${c.k === 'n' ? 'text' : 'search'}" id="sqv${i}" data-sqv="${i}" value="${esc(v || '')}"${c.k === 'n' ? ' inputmode="decimal"' : ''} placeholder="${T('例：', 'e.g. ')}${esc(String(sqEx(c)).split(/[\s（(]/)[0])}" aria-label="${lab}" autocomplete="off">`;
+    };
+    $q('#sqPick').innerHTML = `<div class="sq-form">
+      <div class="sq-f"><span class="sq-l">${T('條件', 'Filters')}</span><div class="sq-conds">${sqB.conds.map((x, i) => { const c = sqC(sqB.t, x[0]); return `<div class="sq-cond" role="group" aria-label="${T(`條件 ${i + 1}`, `Filter ${i + 1}`)}"><select id="sqc${i}" data-sqc="${i}" aria-label="${T('欄位', 'Column')}">${t.cols.map((y) => opt(y.id, sqL(y), c.id)).join('')}</select><select id="sqo${i}" data-sqo="${i}" aria-label="${T('比法', 'Test')}">${SQ_OPS[c.k].map(([k, zh, en]) => opt(k, T(zh, en), x[1])).join('')}</select>${val(c, x, i)}<button type="button" class="sq-x" data-sqx="${i}" aria-label="${T('拿掉這個條件', 'Remove this filter')}">✕</button></div>`; }).join('')}<button type="button" class="small" id="sqAdd">${T('＋ 加條件', '+ Add a filter')}</button></div></div>
+      <div class="sq-f"><span class="sq-l">${T('結果', 'Show')}</span><div class="sq-line"><div class="seg2" role="group" aria-label="${T('結果', 'Show')}"><button type="button" data-sqk="list" aria-pressed="${!count}">${T('一筆一筆列出來', 'Every row')}</button><button type="button" data-sqk="count" aria-pressed="${count}">${T('分組統計', 'Totals by group')}</button></div></div></div>
+      ${count ? `<div class="sq-f"><span class="sq-l">${T('依什麼分組', 'Group by')}</span><div class="sq-line"><select id="sqBy" aria-label="${T('依什麼分組', 'Group by')}">${gs.map((c) => opt(c.id, sqL(c) + (c.k === 'd' ? T('（依年）', ' (by year)') : ''), sqB.by)).join('')}</select></div></div>
+      <div class="sq-f"><span class="sq-l">${T('算什麼', 'Work out')}</span><div class="sq-line"><select id="sqFn" aria-label="${T('算什麼', 'Work out')}">${SQ_FN.map(([k, zh, en]) => opt(k, T(zh, en), fn)).join('')}</select>${fn === 'n' ? '' : `<select id="sqMc" aria-label="${T('用哪個欄位算', 'Of which column')}">${nums.map((c) => opt(c.id, sqL(c), mc)).join('')}</select>`}</div></div>`
+    : `<div class="sq-f"><span class="sq-l">${T('顯示欄位', 'Columns')}</span><div class="sq-line sq-show">${t.cols.filter((c) => sqB.cols.includes(c.id)).map((c) => `<span class="chip f">${esc(sqL(c))}<button type="button" data-sqhide="${c.id}" aria-label="${T(`不顯示「${c.zh}」`, `Hide ${c.id}`)}">✕</button></span>`).join('')}${t.cols.some((c) => !sqB.cols.includes(c.id)) ? `<select id="sqShow" aria-label="${T('加一個欄位', 'Add a column')}">${opt('', T('＋ 加欄位', '+ Add a column'), '')}${t.cols.filter((c) => !sqB.cols.includes(c.id)).map((c) => opt(c.id, sqL(c), '')).join('')}</select>` : ''}</div></div>`}
+      <div class="sq-f"><span class="sq-l">${T('排序', 'Order')}</span><div class="sq-line">${count ? `<select id="sqOrd" aria-label="${T('排序', 'Order')}">${opt('n', T('筆數多的在前', 'Most items first'), sqB.order)}${fn === 'n' ? '' : opt('m', T('算出來的數字大的在前', 'Largest figure first'), sqB.order)}${opt('k', T('依分組的順序', 'In the order of the groups'), sqB.order)}</select>`
+    : `<select id="sqSc" aria-label="${T('依哪個欄位排', 'Order by')}">${t.cols.map((c) => opt(c.id, sqL(c), sqB.sort[0])).join('')}</select><select id="sqSd" aria-label="${T('方向', 'Direction')}">${(({ n: [['0', '小到大', 'low to high'], ['1', '大到小', 'high to low']], d: [['1', '新的在前', 'newest first'], ['0', '舊的在前', 'oldest first']] })[(sqC(sqB.t, sqB.sort[0]) || {}).k] || [['0', '順著排', 'A to Z'], ['1', '倒著排', 'Z to A']]).map(([k, zh, en]) => opt(k, T(zh, en), String(+!!sqB.sort[1]))).join('')}</select>`}
+        <select id="sqLim" aria-label="${T('最多幾筆', 'At most')}">${[20, 100, 1000, 0].map((n) => opt(n, n ? T(`前 ${n.toLocaleString()} 筆`, `first ${n.toLocaleString()}`) : T('全部', 'all'), sqB.limit)).join('')}</select></div></div>
+    </div>`;
+    box.querySelectorAll(DD_SEL).forEach(dress);
+    drawSqlText();
+  };
+  const drawSqlText = () => { $q('.sq-sql pre').textContent = sqBuild(sqB); };
+  const drawAll = () => { drawTabs(); if (mode === 'pick') drawPick(); drawPanel(); };
+  // the form changed: once the tables are there the answer follows by itself
+  const soon = RT.debounce(() => { if (duck && ran && mode === 'pick') run(); }, 260);
+  const changed = (redraw = true) => { keep(); if (redraw) { drawPick(); drawPanel(); } else drawSqlText(); soon(); };
+  const setMode = (m) => { mode = m; S.sqm = m; save(); acHide(); if (m === 'write') { panelT = sqB.t; follow(); } drawAll(); fitQ(); };
+  const fitQ = () => { if (mode !== 'write') return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.max(220, innerHeight * 0.55)) + 'px'; };
+  const setQ = (q) => { ta.value = q; S.sqlQ = q; save(); fitQ(); };
+  const follow = () => { const u = sqUsed(ta.value); if (u.length && !u.some((t) => t.id === panelT)) { panelT = u[0].id; return true; } return false; };
+  const addCond = (id, v) => { const c = sqC(sqB.t, id), op = SQ_OPS[c.k][0][0]; const at = v != null ? sqB.conds.findIndex((x) => x[0] === id && x[1] === op) : -1; if (at >= 0) sqB.conds[at] = [id, op, v]; else sqB.conds.push([id, op, v == null ? '' : v]); changed(); if (v == null) { const n = sqB.conds.length - 1, el = $(`sqv${n}`) || $(`sqo${n}`), b = el && (el.closest('.dd') ? el.closest('.dd').querySelector('.dd-b') : el); if (b) b.focus(); } };
+
+  $q('#sqPick').addEventListener('change', (e) => {
+    const el = e.target, i = +(el.dataset.sqc || el.dataset.sqo || el.dataset.sqv);
+    if (el.dataset.sqc != null) { const c = sqC(sqB.t, el.value); sqB.conds[i] = [c.id, SQ_OPS[c.k][0][0], '']; changed(); }
+    else if (el.dataset.sqo != null) { sqB.conds[i][1] = el.value; changed(); }
+    else if (el.dataset.sqv != null) { sqB.conds[i][2] = el.value; changed(el.tagName === 'SELECT'); }
+    else if (el.id === 'sqBy') { sqB.by = el.value; const c = sqC(sqB.t, el.value); sqB.order = c.k === 'd' || c.id === 'year' ? 'k' : sqB.order === 'k' ? 'n' : sqB.order; changed(); }
+    else if (el.id === 'sqFn') { const f = el.value, ok = sqT(sqB.t).cols.filter((c) => (f === 'distinct' ? c.g && c.k !== 'n' || c.id === 'code' : c.k === 'n')); sqB.metric = f === 'n' || !ok.length ? ['n', ''] : [f, ok.some((c) => c.id === sqB.metric[1]) ? sqB.metric[1] : (f === 'distinct' ? ok.find((c) => c.id === 'vendor' || c.id === 'ingredient') || ok[0] : ok[0]).id]; if (f === 'n' && sqB.order === 'm') sqB.order = 'n'; changed(); }
+    else if (el.id === 'sqMc') { sqB.metric[1] = el.value; changed(); }
+    else if (el.id === 'sqOrd') { sqB.order = el.value; changed(); }
+    else if (el.id === 'sqSc') { sqB.sort = [el.value, sqC(sqB.t, el.value).k === 'd' ? 1 : 0]; changed(); }
+    else if (el.id === 'sqSd') { sqB.sort = [sqB.sort[0], +el.value]; changed(); }
+    else if (el.id === 'sqLim') { sqB.limit = +el.value; changed(); }
+    else if (el.id === 'sqShow' && el.value) { sqB.cols.push(el.value); changed(); }
+  });
+  $q('#sqPick').addEventListener('input', (e) => { const i = e.target.dataset.sqv; if (i != null && e.target.tagName === 'INPUT' && e.target.type !== 'date') { sqB.conds[+i][2] = e.target.value; changed(false); } });
+  $q('#sqPick').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing) { e.preventDefault(); run(); } });
+  $q('.sq-cols').addEventListener('change', (e) => { const id = e.target.dataset.sqcol; if (!id) return; sqB.cols = e.target.checked ? [...sqB.cols, id] : sqB.cols.filter((x) => x !== id); keep(); drawPick(); soon(); });
   box.addEventListener('click', (e) => {
-    const x = e.target.closest('[data-sqlex]'); if (x) { ta.value = SQL_EX[+x.dataset.sqlex][2]; S.sqlQ = ta.value; save(); run(); return; }
-    const c = e.target.closest('[data-sqlcol]'); if (c) { const p = ta.selectionStart; ta.setRangeText(c.dataset.sqlcol, p, ta.selectionEnd, 'end'); ta.focus(); return; }
-    if (e.target.id === 'sqlGo') run();
+    const h = (a) => e.target.closest(`[data-${a}]`); let b;
+    if ((b = h('sqask'))) {
+      const a = SQ_ASK[+b.dataset.sqask][2]();
+      if (typeof a === 'string') { setQ(a); setMode('write'); } else { sqB = sqFresh(a.t, a); keep(); if (mode === 'write') setQ(sqBuild(sqB)); panelT = a.t; drawAll(); }
+      run({ go: true }); return;
+    }
+    if ((b = h('sqm'))) { if (b.dataset.sqm !== mode) setMode(b.dataset.sqm); return; }
+    if ((b = h('sqt'))) { const id = b.dataset.sqt; panelT = id; if (mode === 'pick' && id !== sqB.t) { sqB = sqFresh(id); keep(); soon(); } drawAll(); const n = $q(`[data-sqt="${id}"]`); if (n) n.focus({ preventScroll: true }); return; }
+    if ((b = h('sqk'))) { if (sqB.m !== b.dataset.sqk) { sqB.m = b.dataset.sqk; changed(); const n = $q(`[data-sqk="${sqB.m}"]`); if (n) n.focus({ preventScroll: true }); } return; }
+    if ((b = h('sqx'))) { sqB.conds.splice(+b.dataset.sqx, 1); changed(); $q('#sqAdd').focus({ preventScroll: true }); return; }
+    if ((b = h('sqhide'))) { sqB.cols = sqB.cols.filter((x) => x !== b.dataset.sqhide); changed(); return; }
+    if ((b = h('sqcond'))) { addCond(b.dataset.sqcond); return; }
+    if ((b = h('sqval'))) { if (mode === 'pick') addCond(b.dataset.c, b.dataset.sqval); else put(sqC(panelT, b.dataset.c).id === 'year' ? b.dataset.sqval : sqStr(b.dataset.sqval)); return; }
+    if ((b = h('sqins'))) { put(b.dataset.sqins); return; }
+    if ((b = h('sqfix'))) { const [from, to] = JSON.parse(b.dataset.sqfix); setQ(ta.value.replace(new RegExp(/^["']/.test(from) ? from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : `(^|[^\\w\\u4e00-\\u9fff])${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w\\u4e00-\\u9fff])`, 'gi'), (m, p) => (typeof p === 'string' ? p : '') + to)); if (mode !== 'write') setMode('write'); run({ go: true }); return; }
+    if ((b = h('sqsort'))) { const i = +b.dataset.sqsort, was = sqlLast.by; sqlLast.by = [i, was && was[0] === i ? !was[1] : typeof (sqlLast.rows.find((r) => r[i] !== '') || [])[i] === 'number']; drawOut(); const n = $q(`[data-sqsort="${i}"]`); if (n) n.focus({ preventScroll: true }); return; }
+    if (e.target.id === 'sqAdd') { const used = sqB.conds.map((x) => x[0]), c = sqT(sqB.t).cols.find((x) => x.on && x.id !== 'code' && !used.includes(x.id)) || sqT(sqB.t).cols[0]; addCond(c.id); return; }
+    if (e.target.id === 'sqSee') { sqlOpen = !sqlOpen; e.target.setAttribute('aria-expanded', String(sqlOpen)); $q('#sqSql').hidden = !sqlOpen; return; }
+    if (e.target.id === 'sqPeek') { const t = sqT(panelT); run({ q: `SELECT * FROM ${sqN(t)} LIMIT 10`, go: true }); return; }
+    if (e.target.id === 'sqTake') { setQ(sqBuild(sqB)); panelT = sqB.t; setMode('write'); ta.focus(); return; }
+    if (e.target.id === 'sqlGo') run({ go: true });
     if (e.target.id === 'sqlCsv' && sqlLast) RT.downloadCSV([sqlLast.head, ...sqlLast.rows], 'tw-drugs-sql.csv');
   });
-  async function run() {
-    const q = ta.value.trim(); if (!q) return;
-    const out = box.querySelector('#sqlOut'), go = box.querySelector('#sqlGo');
-    go.disabled = true;
+
+  /* the editor: names put in at the caret, and suggested while typing */
+  const put = (s) => { const p = ta.selectionStart, q = ta.selectionEnd, pre = ta.value.slice(0, p); ta.setRangeText((/[\w\u4e00-\u9fff,)']$/.test(pre) ? ' ' : '') + s, p, q, 'end'); setQ(ta.value); ta.focus(); };
+  const ac = document.createElement('ul'); ac.className = 'sq-ac'; ac.id = 'sqAc'; ac.setAttribute('role', 'listbox'); ac.hidden = true; $q('.sq-ed').append(ac); ta.setAttribute('aria-controls', 'sqAc');
+  let acL = [], acAt = -1, acW = '';
+  function acHide() { ac.hidden = true; acL = []; ta.removeAttribute('aria-activedescendant'); }
+  const acMark = (i) => { acAt = i; [...ac.children].forEach((x, j) => x.setAttribute('aria-selected', String(j === i))); if (i >= 0) { ta.setAttribute('aria-activedescendant', ac.children[i].id); ac.children[i].scrollIntoView({ block: 'nearest' }); } };
+  const acTake = (i) => { const c = acL[i]; if (!c) return; const p = ta.selectionStart; ta.setRangeText(c[0], p - acW.length, p, 'end'); setQ(ta.value); acHide(); ta.focus(); };
+  function acShow() {
+    const pre = ta.value.slice(0, ta.selectionStart), quoted = (pre.replace(/--[^\n]*/g, '').match(/'/g) || []).length % 2; let l = [];
+    if (quoted) {
+      const m = pre.match(/([\w\u4e00-\u9fff]+)\s*(?:=|<>|!=|(?:NOT\s+)?IN\s*\([^)]*?)\s*'([^']*)$/i); if (!m) return acHide();
+      acW = m[2]; for (const t of SQ_T) { const c = t.cols.find((x) => x.k === 'c' && (x.zh === m[1] || x.id === m[1].toLowerCase())); if (c) { l = sqValues(t.id, c).filter(([v]) => v.includes(acW) && v !== acW).map(([v, n]) => [v, n ? T(`${n.toLocaleString()} 筆`, `${n.toLocaleString()} rows`) : '']); break; } }
+    } else {
+      acW = (pre.match(/[\w\u4e00-\u9fff]+$/) || [''])[0]; if (acW.length < (/[\u4e00-\u9fff]/.test(acW) ? 1 : 2) || /^\d/.test(acW) || /--[^\n]*$/.test(pre)) return acHide();
+      const w = acW.toLowerCase(), used = sqUsed(ta.value), seen = new Set(), all = [];
+      (used.length ? used : SQ_T).forEach((t) => t.cols.forEach((c) => all.push([c.zh, c.id, T(...c.mean)]))); SQ_T.forEach((t) => all.push([t.zh, t.id, T('資料表', 'table') + T('：', ': ') + T(...t.row)]));
+      const zhW = /[\u4e00-\u9fff]/.test(acW), rank = (x) => Math.min(...[x[0], x[1]].map((n) => (n.startsWith(w) ? 0 : n.includes(w) ? 1 : 9)));
+      l = all.filter((x) => rank(x) < 9 && x[0] !== acW && x[1] !== w).sort((a, b) => rank(a) - rank(b)).map((x) => [zhW || (RT.lang !== 'en' && !x[1].startsWith(w)) ? x[0] : x[1], x[2], RT.lang === 'en' ? '' : zhW ? x[1] : x[0]]).filter((x) => !seen.has(x[0]) && seen.add(x[0]));
+    }
+    acL = l.slice(0, 8); if (!acL.length) return acHide();
+    ac.innerHTML = acL.map((x, i) => `<li role="option" id="sqAc${i}" data-i="${i}" aria-selected="false"><b>${esc(x[0])}</b>${x[2] ? `<code>${esc(x[2])}</code>` : ''}<span>${esc(x[1])}</span></li>`).join(''); ac.hidden = false; acAt = -1;
+    // where the caret is: the same text in a box of the same shape
+    const m = document.createElement('div'), cs = getComputedStyle(ta); ['font', 'lineHeight', 'padding', 'border', 'letterSpacing', 'tabSize', 'boxSizing'].forEach((k) => (m.style[k] = cs[k])); m.style.cssText += ';position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;top:0;left:0;width:' + ta.clientWidth + 'px'; m.textContent = pre.slice(0, pre.length - acW.length); const k = document.createElement('span'); k.textContent = '\u200b'; m.append(k); ta.parentElement.append(m);
+    const x = k.offsetLeft, y = k.offsetTop + k.offsetHeight - ta.scrollTop; m.remove();
+    ac.style.left = Math.max(0, Math.min(x, ta.offsetWidth - ac.offsetWidth)) + 'px'; ac.style.top = Math.min(y + 4, ta.offsetHeight) + 'px';
+  }
+  const keepQ = RT.debounce(() => { S.sqlQ = ta.value.length < 20000 ? ta.value : ''; save(); }, 300);
+  ta.addEventListener('input', (e) => { keepQ(); fitQ(); if (!e.isComposing) acShow(); });
+  ta.addEventListener('compositionend', () => acShow());
+  ta.addEventListener('blur', () => setTimeout(acHide, 150)); ta.addEventListener('click', acHide);
+  ac.addEventListener('pointerdown', (e) => { const o = e.target.closest('[data-i]'); if (o) { e.preventDefault(); acTake(+o.dataset.i); } });
+  ta.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); acHide(); run(); return; }
+    if (ac.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); acMark((acAt + (e.key === 'ArrowDown' ? 1 : -1) + acL.length + (acAt < 0 && e.key === 'ArrowUp' ? 1 : 0)) % acL.length); }
+    else if (e.key === 'Tab' || (e.key === 'Enter' && acAt >= 0)) { e.preventDefault(); acTake(Math.max(0, acAt)); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); acHide(); }
+    else if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) acHide();
+  });
+
+  /* the answer */
+  function drawOut() {
+    const { head, by, ms, count, q, pick } = sqlLast, inQ = sqUsed(q), def = head.map((h) => { for (const t of inQ) { const c = t.cols.find((x) => x.zh === h || x.id === h); if (c) return c; } return null; });
+    if (by) sqlLast.rows.sort((a, b) => { const x = a[by[0]], y = b[by[0]]; return (x === '') - (y === '') || (by[1] ? -1 : 1) * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'zh-Hant')); });
+    const rows = sqlLast.rows, num = head.map((h, i) => rows.some((r) => typeof r[i] === 'number') && rows.every((r) => r[i] === '' || typeof r[i] === 'number')), year = head.map((h, i) => num[i] && /年|year/i.test(h) && rows.every((r) => r[i] === '' || (r[i] > 1900 && r[i] < 2200)));
+    const codeCol = head.findIndex((h, i) => (def[i] && def[i].id === 'code') || h === 'code'), bar = count ? head.length - 1 : -1, top = bar > 0 ? Math.max(1e-9, ...rows.map((r) => +r[bar] || 0)) : 0;
+    const cell = (v, i) => (i === codeCol && nhiD.byCode.has(String(v)) ? `<button type="button" class="lnk" data-go="${esc(v)}">${esc(v)}</button>` : v === '' ? (count && !i ? `<span class="hint">${T('（空白）', '(empty)')}</span>` : '') : typeof v === 'boolean' ? (v ? T('是', 'yes') : T('否', 'no')) : typeof v === 'number' ? (year[i] ? String(v) : v.toLocaleString(undefined, { maximumFractionDigits: 4 })) : esc(v));
+    $q('#sqlOut').innerHTML = !rows.length ? `<div class="empty-state"><b>${T('沒有符合的資料', 'Nothing matches')}</b><p>${mode === 'pick' ? T('放寬或拿掉一個條件再試。成分要用英文，例如 metformin。', 'Loosen or remove a filter. Ingredients are in English, e.g. metformin.') : T('檢查 WHERE 的條件；文字要和資料寫法一樣，可以用 ILIKE \'%字%\' 找部分文字。', "Check the WHERE conditions; text has to match as written, or use ILIKE '%part%'.")}</p></div>`
+      : `<div class="batch-sum"><span><b>${rows.length.toLocaleString()}</b> ${T('列', 'rows')}${rows.length > 1000 ? T('，畫面上列前 1,000 列', '; the first 1,000 shown') : mode === 'pick' && sqB.limit && rows.length === sqB.limit ? T('，可能還有更多，到「排序」改筆數', '; there may be more, change the number under Order') : ''}</span><span class="spacer"></span><button type="button" class="small" id="sqlCsv">${T('匯出 CSV', 'Export CSV')}</button></div>
+        <div class="batch-tbl"><table><thead><tr>${head.map((h, i) => `<th class="${num[i] ? 'num' : ''}"${by && by[0] === i ? ` aria-sort="${by[1] ? 'descending' : 'ascending'}"` : ''}${def[i] ? ` title="${esc(T(...def[i].mean))}"` : ''}><button type="button" data-sqsort="${i}">${esc(pick && def[i] ? sqL(def[i]) : h)}${!pick && def[i] && sqL(def[i]) !== h ? `<small>${esc(sqL(def[i]))}</small>` : ''}</button></th>`).join('')}</tr></thead><tbody>${rows.slice(0, 1000).map((r) => `<tr>${r.map((v, i) => { const s = typeof v === 'string' && v.length > 24; return `<td class="${num[i] ? 'num' : ''}${i === bar ? ' sq-bar' : ''}"${s ? ` title="${esc(v)}"` : ''}>${i === bar ? `<i style="--w:${Math.max(0, ((+v || 0) / top) * 100).toFixed(1)}%"></i>` : ''}${cell(v, i)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+    if (rows.length && ms != null) st(T(`${ms} 毫秒`, `${ms} ms`));
+  }
+  // asked for by a press, the answer is brought into view; one that follows a change in the form stays where it is
+  const show = (go) => { if (!go) return; const o = $q('#sqlOut'), y = o.getBoundingClientRect().top; if (y > innerHeight * 0.62) window.scrollBy({ top: y - innerHeight * (phone() ? 0.16 : 0.42), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  async function run(o = {}) {
+    if (mode === 'write' && !o.q && follow()) { drawTabs(); drawPanel(); }
+    const q = (o.q || (mode === 'pick' ? sqBuild(sqB) : ta.value)).trim(), me = ++seq, count = !o.q && mode === 'pick' && sqB.m === 'count'; if (!q) return;
+    const go = $q('#sqlGo'), out = $q('#sqlOut'), fresh = !duck; ran = true; go.disabled = true;
+    if (fresh) out.innerHTML = `<div class="loading">${T('第一次要先準備資料，大約幾秒…', 'Getting the data ready the first time, a few seconds…')}</div>`;
     try {
       const { conn } = await sqlEngine(st);
-      st(T('查詢中…', 'Running…'));
-      const t0 = performance.now(), res = await conn.query(q), ms = Math.round(performance.now() - t0);
+      if (fresh) { drawTabs(); drawPanel(); if (mode === 'pick' && !$q('#sqPick').contains(document.activeElement)) drawPick(); }
+      if (me !== seq) return;
+      const t0 = performance.now(), res = await conn.query(q), ms = Math.round(performance.now() - t0); if (me !== seq) return;
       const fields = res.schema.fields, head = fields.map((f) => f.name);
-      const rows = res.toArray().map((row) => fields.map((f) => sqlVal(row[f.name], f.type)));
-      sqlLast = { head, rows };
-      const codeCol = head.indexOf('code'), shownRows = rows.slice(0, 1000);
-      out.innerHTML = `<div class="batch-sum"><span>${T(`${rows.length.toLocaleString()} 列`, `${rows.length.toLocaleString()} rows`)}${rows.length > 1000 ? T('，顯示前 1,000 列', '; the first 1,000 shown') : ''} · ${ms} ms</span><span class="spacer"></span><button type="button" class="small" id="sqlCsv">${T('匯出 CSV', 'Export CSV')}</button></div>
-        <div class="batch-tbl"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${shownRows.map((r) => `<tr>${r.map((v, i) => `<td${typeof v === 'number' ? ' class="num"' : ''}>${i === codeCol && nhiD.byCode.has(String(v)) ? `<button type="button" class="lnk" data-go="${esc(v)}">${esc(v)}</button>` : esc(typeof v === 'number' ? (Number.isInteger(v) ? (Math.abs(v) >= 10000 ? v.toLocaleString() : String(v)) : +v.toFixed(4)) : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-      st('');
+      sqlLast = { q, count, pick: mode === 'pick' && !o.q, ms, head, rows: res.toArray().map((row) => { const a = [...row]; return fields.map((f, i) => sqlVal(a[i][1], f.type)); }) };
+      drawOut(); show(o.go);
     } catch (e) {
-      out.innerHTML = `<div class="sql-err"><b>${T('查詢失敗', 'The query failed')}</b><pre>${esc(String(e.message || e))}</pre></div>`;
-      st('');
-    } finally { go.disabled = false; }
+      if (me !== seq) return;
+      const msg = String(e.message || e), x = sqTrouble(msg, q);
+      out.innerHTML = `<div class="sql-err" role="alert"><b>${esc(x.t)}</b>${x.p ? `<p>${esc(x.p)}</p>` : ''}${x.fix.length ? `<div class="sq-fix">${x.fix.map(([l, a, b]) => `<button type="button" class="small" data-sqfix="${esc(JSON.stringify([a, b]))}">${T('改成 ', 'Use ')}${esc(l)}</button>`).join('')}</div>` : ''}<details><summary>${T('原始訊息', 'Message from the engine')}</summary><pre>${esc(msg)}</pre></details></div>`;
+      st(''); show(o.go);
+    } finally { if (me === seq) go.disabled = false; }
   }
+  if (mode === 'write') follow();
+  drawAll(); fitQ();
+  // an answer is the quickest way to see what the tables hold; a phone waits until asked, as the engine is a few MB
+  if (!phone()) run();
 }
 
 async function runBatch() {
