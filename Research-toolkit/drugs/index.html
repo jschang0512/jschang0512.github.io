@@ -24,23 +24,26 @@
 addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.catch(function(){});v.updateCallbackDone.catch(function(){});}});</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<link rel="stylesheet" href="drugs.css?v=f31f1f44">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="drugs.css?v=afd6a789">
 </head>
 <body>
 <header class="topbar">
   <a class="back" href="../index.html" data-en="← Home">← 工具首頁</a>
   <h1 data-en="Taiwan Drug Lookup">台灣藥品速查</h1>
   <span class="spacer"></span>
+  <button type="button" class="help-b" id="btnHelp" aria-haspopup="dialog" title="使用說明與快捷鍵（按 ?）" data-en-title="Help and keyboard shortcuts (press ?)" aria-label="使用說明與快捷鍵" data-en-aria="Help and keyboard shortcuts"><b aria-hidden="true">?</b><span data-en="Help">使用說明</span></button>
 </header>
 
 <main class="dr">
   <nav class="views" id="views" role="tablist" aria-label="檢視" data-en-aria="Views">
-    <button type="button" role="tab" data-view="search" data-en="Search">搜尋</button>
-    <button type="button" role="tab" data-view="pill" data-en="Pill finder">認藥丸</button>
-    <button type="button" role="tab" data-view="batch" data-en="Batch lookup">批次查詢</button>
-    <button type="button" role="tab" data-view="card" title="整理正在吃的藥，存成圖片或 PDF" data-en-title="The medicines you take, as a picture or PDF"><span data-en="Med card">用藥卡</span><span class="n" id="nCard"></span></button>
-    <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="最近一週的異動" data-en-title="Changes in the latest week"></span></button>
-    <button type="button" class="help-b" id="btnHelp" aria-haspopup="dialog" aria-label="使用說明與快捷鍵" data-en-aria="Help and keyboard shortcuts" title="使用說明與快捷鍵（按 ?）" data-en-title="Help and keyboard shortcuts (press ?)">?</button>
+    <button type="button" role="tab" data-view="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span data-en="Search">搜尋</span></button>
+    <button type="button" role="tab" data-view="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7.5" width="19" height="9" rx="4.5" transform="rotate(-40 12 12)"/><path d="m9 9 6 6.4"/></svg><span data-en="Pill finder">認藥丸</span></button>
+    <button type="button" role="tab" data-view="batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg><span data-en="Batch lookup">批次查詢</span></button>
+    <button type="button" role="tab" data-view="card" title="整理正在吃的藥，存成圖片或 PDF" data-en-title="The medicines you take, as a picture or PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5h8M8 12.5h8M8 16.5h5"/></svg><span data-en="Med card">用藥卡</span><span class="n" id="nCard"></span></button>
+    <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="最近一週的異動" data-en-title="Changes in the latest week"></span></button>
+    <button type="button" role="tab" data-view="spend" title="健保藥費花在哪些藥、藥價十年來怎麼變" data-en-title="Where the NHI’s drug money goes, and ten years of prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-6M12 20V5M17 20V10"/></svg><span data-en="Spending">藥費報告</span></button>
   </nav>
   <div class="subv" id="newsBar" role="tablist" aria-label="最新動態" data-en-aria="Latest changes" hidden>
     <button type="button" role="tab" data-view="changes" data-en="This week">本週異動</button>
@@ -125,6 +128,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   <section id="vBatch" hidden></section>
   <section id="vPill" hidden></section>
   <section id="vCard" hidden></section>
+  <section id="vSpend" hidden></section>
   <dialog class="help" id="helpDlg" aria-labelledby="helpT"><div class="help-in">
     <h2><span id="helpT" data-en="How to use">使用說明</span><button type="button" class="small" id="helpClose" data-en="Close">關閉</button></h2>
     <h3 data-en="What each part does">每個功能一句話</h3>
@@ -140,6 +144,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
       <dt data-en="Pill finder">認藥丸</dt><dd data-en="Colour, shape, score line and the letters on the pill, either side first; 0 and O, or 1 and I, count as the same. With no match, it says which condition to drop.">依顏色、形狀、刻痕和藥上的字找藥。兩面的字先打哪一面都可以，0 和 O、1 和 I 分不清也找得到；找不到時會告訴你拿掉哪個條件就有。</dd>
       <dt data-en="Batch lookup">批次查詢</dt><dd data-en="Paste a list of codes or names (a Sig may follow), get one table to export; or question all of the data: choose the conditions, or write SQL. It runs in your browser.">貼上一串代號或藥名（後面可以接用法），得到一張可以匯出的表；也可以查全部資料：用選的設條件，或自己寫 SQL，每個欄位都有中文名稱和說明，在你的瀏覽器裡執行。</dd>
       <dt data-en="What's new">最新動態</dt><dd data-en="This week's changes, shortages and recalls, and NHI rule revisions. The number on the tab is how many changes the latest week had. A drug in short supply shows whether the notice says it comes back or has ended, the alternatives the notice names and what else its price group has. The rules can be searched in full, with the latest revised passages shaded.">本週異動、缺藥與回收、給付規定修訂。標籤上的數字是最近一週的異動數。缺藥的品項會標出公告寫的恢復時間或停止供應，列出公告提到的替代藥，和同分組沒有缺藥公告的藥。給付規定可以搜全文，最近修訂的段落有底色。</dd>
+      <dt data-en="Spending">藥費報告</dt><dd data-en="Where the NHI's drug money goes: by year, use, ingredient, kind of drug and price. Choose a use, a route or a year and the words, charts and tables all follow; your choice is kept on this device.">健保藥費花在哪裡：依年份、用途、成分、藥品種類和價格看。選用途、給藥方式或年份，文字、圖和表格都會跟著換，選過的會記在這台裝置。</dd>
     </dl>
     <h3 data-en="Keys">快捷鍵</h3>
     <dl>
@@ -172,8 +177,9 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261227a"></script>
-<script src="../shared/twdrugs.js?v=216be6d8"></script>
-<script src="drugs.js?v=90f9751a"></script>
+<script src="../shared/common.js?v=20261227b"></script>
+<script src="../shared/twdrugs.js?v=953fd242"></script>
+<script src="charts.js?v=ae2b2346"></script>
+<script src="drugs.js?v=5e2bbd8b"></script>
 </body>
 </html>

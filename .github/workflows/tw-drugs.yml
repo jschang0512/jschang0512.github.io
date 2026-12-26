@@ -106,6 +106,8 @@ jobs:
           node .github/scripts/tw-drug-atc.mjs /tmp/out /tmp/prev --atc "$(find /tmp/src/fda41 -name '*.json' 2>/dev/null | head -1)"
           node .github/scripts/tw-drug-rules.mjs /tmp/out /tmp/prev/rules.json
           node .github/scripts/tw-drug-summary.mjs /tmp/out
+          # the figures of the spending report; without them the page uses the copy in the repository
+          node .github/scripts/tw-market.mjs /tmp/out || echo "::warning::market.json not built"
           node -e "const m=require('/tmp/out/meta.json'); console.log('reused:', m.reused.join(', ') || 'none')" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to tw-drugs-data

@@ -243,8 +243,13 @@ await test('a full NHI code opens the drug with its key numbers and chart', asyn
   await type(p, 'AC57265100');
   await p.waitForSelector('#out .detail .kpis', { timeout: 10000 });
   ok(await p.locator('#out .detail .kpi:not([hidden])').count() >= 2, 'too few key numbers');
-  await p.waitForSelector('#out .detail .tl svg', { timeout: 10000 });
   ok(await p.locator('#out .detail .tabs [data-tab]').count() === 5, 'expected five tabs');
+  // one page at a time, the price page with its chart and the same figures in a table
+  ok(await p.locator('#out .detail .tabp').count() === 1 && await p.locator('#out .detail .tabp[data-panel="sum"]').count() === 1, 'more than one page is open');
+  await p.click('#out .detail .tabs [data-tab="price"]');
+  await p.waitForSelector('#out .detail .tl svg', { timeout: 10000 });
+  ok(await p.locator('#out .detail .tabp').count() === 1 && !(await p.locator('#out .detail .d-ind').count()), 'the first page is still there');
+  ok(await p.locator('#out .detail .tl table tbody tr').count() > 0, 'no table under the timeline');
   return p;
 });
 await test('cost per month and per DDD', async () => {
@@ -261,8 +266,24 @@ await test('ingredient overview', async () => {
   const p = await open('?q=AC57265100&code=AC57265100');
   await p.waitForSelector('#out .detail [data-act="ing"]', { timeout: 10000 });
   await p.click('#out .detail [data-act="ing"]');
-  await p.waitForSelector('#ingBody .ing-t tbody tr', { timeout: 15000 });
+  await p.waitForSelector('#ingBody table tbody tr', { timeout: 15000 });
   ok(await p.evaluate(() => document.getElementById('ingDlg').open), 'dialog not open');
+  return p;
+});
+await test('spending report: a page of its own, a table under each chart, and the choices are remembered', async () => {
+  const p = await open('');
+  ok(!(await p.locator('#out .story').count()), 'the report is on the first page');
+  await p.click('#views [data-view="spend"]');
+  await p.waitForSelector('#vSpend .sy-ch svg text', { timeout: 15000 });
+  ok(await p.locator('#vSearch').isHidden() && /view=spend/.test(p.url()), 'not a page of its own');
+  const all = await p.evaluate(() => [...document.querySelectorAll('#vSpend .sy-ch')].map((c) => [c.querySelector('svg').childElementCount > 0, c.querySelectorAll('.vz-t tbody tr').length]));
+  ok(all.length === 5 && all.every(([s, n]) => s && n > 1), 'a chart without a table: ' + JSON.stringify(all));
+  const cap = () => p.locator('#vSpend [data-ch="years"] .vz-t').innerText(), before = await cap();
+  await p.click('#vSpend [data-f="r"] > button'); await p.click('#vSpend #sy-r label:has([value="i"])');
+  await p.waitForTimeout(700);
+  ok(await cap() !== before, 'the table did not follow the filter');
+  await p.reload(); await p.waitForSelector('#vSpend .sy-ch svg text', { timeout: 15000 });
+  ok(await p.locator('#vSpend #sy-r [value="i"]').isChecked(), 'the choice was forgotten');
   return p;
 });
 await test('safety notice on colchicine', async () => {

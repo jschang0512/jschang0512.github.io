@@ -14,7 +14,7 @@ S.scope4 = true;
 if (S.ctrl === true) S.adv.ctrl = 'any'; if (S.single === true) S.adv.single = '單方'; delete S.ctrl; delete S.single;
 let Q = '', Qfix = '', chips = [];            // chips: [{k: 'group'|'atc', v}]
 let nhiD = null, fdaD = null, extraD = null, rulesD = null, shown = 50, open = new Set(), openLic = new Set();
-const tabOf = new Map();           // the tab each open drug shows
+const tabOf = new Map();           // the page each open drug shows
 const $ = (id) => document.getElementById(id);
 const phone = () => matchMedia('(max-width: 760px)').matches;
 // wide screens show the list and the open drug side by side (list view only), one drug at a time
@@ -792,6 +792,7 @@ function thumbHTML(r) {
   return `<span class="thumb${src ? '' : ' noimg'}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : formIcon(r[N.form])}</span>`;
 }
 // the class as a coloured dot and a short name, in place of a tag on every row
+const clsRow = (c) => (c ? `<span class="cls" title="${esc(clsName(c))}"><span class="dot k-${CLS_KEY[c] || 'none'}"></span><span>${RT.lang === 'en' ? esc(clsName(c)) : c === 'BA/BE學名藥' ? 'BA/BE<span class="lg">學名藥</span>' : c === '一般學名藥' ? '<span class="lg">一般</span>學名藥' : esc(c)}</span></span>` : '');
 const clsDot = (c) => (c ? `<span class="cls"><span class="dot k-${CLS_KEY[c] || 'none'}"></span>${esc(clsName(c))}</span>` : '');
 // where this price sits among the reimbursed prices of its price group (foil packs apart): a strip of dots, this one larger
 function grpInfo(r) {
@@ -820,7 +821,7 @@ function rowHTML(r) {
   return `<li data-code="${esc(id)}"${isOpenRow(id) ? ' class="open"' : ''}><button type="button" class="row" aria-expanded="${isOpenRow(id)}" aria-controls="d-${esc(id)}">
     ${thumbHTML(r)}
     <span class="main"><span class="nm">${nmHTML(r[N.zh], r[N.en])}${tags ? ` <span class="tags">${tags}</span>` : ''}</span>${r[N.zh] ? `<span class="en">${hl(enTidy(r[N.en]))}</span>` : ''}
-      <span class="meta">${clsDot(r[N.class])}${r[N.form] ? `<span class="fm">${esc(r[N.form])}</span>` : ''}<span class="ig">${hl(ingTidy(r[N.ingredient]))}</span><span class="cd">${hl(id)}</span>${atc ? `<span>ATC ${hl(r[N.atc])}</span>` : ''}</span>
+      <span class="meta">${clsRow(r[N.class])}${r[N.form] ? `<span class="fm">${esc(r[N.form])}</span>` : ''}<span class="ig">${hl(ingTidy(r[N.ingredient]))}</span><span class="cd">${hl(id)}</span>${atc ? `<span>ATC ${hl(r[N.atc])}</span>` : ''}</span>
       ${indHits.has(id) ? `<span class="ind-hit"><b>${T('適應症', 'Indication')}</b> ${indSnippet(indText(f), tokens())}</span>` : ''}</span>
     <span class="pr">${price}</span>
   </button>${paneHTML(isOpenRow(id), () => detailHTML(r))}</li>`;
@@ -860,37 +861,48 @@ function rowCardHTML(r) {
   </button>${paneHTML(isOpenRow(id), () => detailHTML(r))}</li>`;
 }
 
+/* ---------- what the charts share (charts.js draws them) ---------- */
+const mnum = (x) => `<span class="n">${x}</span>`;
+// the classes from the darkest step to the lightest
+const CLS_ORDER = ['研發廠', '生物製劑', 'BA/BE學名藥', '一般學名藥', ''], CLS_STEP = { orig: 'c5', bio: 'c4', babe: 'c3', gen: 'c2' };
+const clsC = (c) => CLS_STEP[CLS_KEY[c]] || 'c0', clsLab = (c) => (c ? clsName(c) : T('未分類', 'Unclassified')), clsOf = (r) => (CLS_KEY[r[N.class]] ? r[N.class] : '');
+const clsLegend = (cs) => CLS_ORDER.filter((c) => cs.has(c)).map((c) => ({ name: clsLab(c), cls: clsC(c) }));
+const midOf = (a) => (a.length ? a[Math.floor((a.length - 1) / 2)] : 0), sumOf = (a) => a.reduce((x, y) => x + y, 0);
+const press = (attr, v, label, on = false) => `<button type="button" ${attr}="${esc(v)}"${on ? ' aria-pressed="true"' : ''}>${label}</button>`;
+const yearLab = (y) => y.year + (y.partial ? '*' : ''), partNote = (ys) => { const p = ys.find((y) => y.partial); return p ? T(`* ${p.year} 年只到 ${+p.to.slice(5)} 月。`, `* ${p.year} runs to ${p.to}.`) : ''; };
+// bands for a set of prices: 1, 2, 5, 10, 20… when they are far apart, else even steps
+function priceBands(ps) {
+  const lo = ps[0], hi = ps[ps.length - 1], e = [];
+  if (hi / Math.max(lo, 0.01) > 12) { const E = [0]; for (let d = 1; d <= 1e7; d *= 10) E.push(d, 2 * d, 5 * d); let a = E.findIndex((v, i) => E[i + 1] > lo); for (; ; a++) { e.push(E[a]); if (E[a] > hi) break; } }
+  else { const s = VZ.ticks(hi - lo, 8)[1]; for (let v = Math.floor(lo / s + 1e-9) * s; ; v += s) { e.push(+v.toPrecision(10)); if (v > hi) break; } }
+  const n = e.slice(1).map(() => 0); let j = 0; ps.forEach((p) => { while (p >= e[j + 1]) j++; n[j]++; });
+  return { e, n };
+}
+const bandP = (v) => '$' + (v >= 1e4 && RT.lang !== 'en' ? v / 1e4 + '萬' : v.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+
 /* ---------- overview of the results ---------- */
 function overviewHTML(rows) {
   if (!rows.length) return '';
-  const sc = scale;
-  const paid = rows.filter((r) => r[N.price] > 0).length;
-  const byCls = {}; rows.forEach((r) => { const k = CLS_KEY[r[N.class]] ? r[N.class] : ''; byCls[k] = (byCls[k] || 0) + 1; });
-  const ctrl = {}; if (fdaD) rows.forEach((r) => { const lv = TW.ctrlLevel((licOf(r) || [])[F.controlled]); if (lv) ctrl[lv] = (ctrl[lv] || 0) + 1; });
-  const pct = (n) => ((n / rows.length) * 100).toFixed(2) + '%';
-  // price dots: every reimbursed item, on a log scale when prices span more than 20×
-  let strip = '';
-  if (sc) {
-    // dots as positioned elements so they stay round at any width; a little vertical jitter shows where they pile up
-    const dots = sc.ps.length > 1500 ? sc.ps.filter((_, i) => i % Math.ceil(sc.ps.length / 1500) === 0) : sc.ps;
-    const left = (p) => (sc.pos(p) * 100).toFixed(2) + '%';
-    strip = `<div class="strip"><div class="track" role="img" aria-label="${T(`支付價分布：最低 $${fmtP(sc.lo)}、中位數 $${fmtP(sc.med)}、最高 $${fmtP(sc.hi)}`, `Prices: lowest $${fmtP(sc.lo)}, median $${fmtP(sc.med)}, highest $${fmtP(sc.hi)}`)}">${dots.map((p, i) => `<i style="left:${left(p)};top:${10 + ((i * 7919) % 13)}px"></i>`).join('')}<b class="med" style="left:${left(sc.med)}"></b></div>
-      <div class="ends"><span>$${fmtP(sc.lo)}</span><span>${T('中位數', 'median')} <b>$${fmtP(sc.med)}</b>${sc.log ? T('（對數刻度）', ' (log scale)') : ''}</span><span>$${fmtP(sc.hi)}</span></div></div>`;
+  const sc = scale, side = split(), on = A().cls, n = rows.length, paid = rows.filter((r) => r[N.price] > 0).length, figs = [];
+  const share = (v, t = n) => VZ.pct(v / t);
+  if (sc && sc.hi > sc.lo) {
+    const { e, n: ns } = priceBands(sc.ps), mid = e.findIndex((v, i) => sc.med < e[i + 1]), to = (i) => +(e[i + 1] - 0.01).toFixed(2), lab = (i) => `${bandP(e[i])}–${bandP(e[i + 1])}`;
+    figs.push(VZ.hold({ id: 'ov-p', cls: 'all', title: T('支付價落在哪裡', 'Where the prices lie'), sub: T(`深色是中位數 ${mnum('$' + fmtP(sc.med))} 所在的一段；點一段只看那個價位`, `the dark band holds the median, ${mnum('$' + fmtP(sc.med))}; press a band to keep only its prices`), label: T(`支付價分布：最低 $${fmtP(sc.lo)}、中位數 $${fmtP(sc.med)}、最高 $${fmtP(sc.hi)}`, `Prices: lowest $${fmtP(sc.lo)}, median $${fmtP(sc.med)}, highest $${fmtP(sc.hi)}`),
+      pic: VZ.bars({ xs: ns.map((_, i) => bandP(e[i])), edges: e.map(bandP), v: ns, on: mid, h: side ? 190 : 170, tips: ns.map((v, i) => `${lab(i)}<br>${T(`${v} 項`, `${v} items`)}`), data: ns.map((v, i) => (v ? `data-ovprice="${e[i]}|${to(i)}"` : '')) }),
+      table: { cap: T('每個價位有幾項', 'Items in each price band'), head: [T('支付價', 'Price'), T('品項', 'Items'), T('占比', 'Share')], on: ns.slice(0, mid).filter(Boolean).length, rows: ns.map((v, i) => [v, i]).filter((x) => x[0]).map(([v, i]) => [press('data-ovprice', `${e[i]}|${to(i)}`, mnum(lab(i))), v.toLocaleString(), share(v, sc.ps.length)]) } }));
   }
-  const clsBar = ['研發廠', 'BA/BE學名藥', '一般學名藥', '生物製劑', ''].filter((c) => byCls[c]).map((c) => ({ c, n: byCls[c], key: CLS_KEY[c] || 'none', name: c ? clsName(c) : T('未分類', 'Unclassified') }));
-  const on = A().cls;
-  const side = split();
-  return `${side ? `<section class="ov" id="ov"><h2>${T('這次結果的分布', 'These results at a glance')}</h2>` : `<details class="ov" id="ov"><summary><span>${T('結果分布：支付價、分類、製造國、ATC 趨勢', 'Breakdown: prices, classes, origin and ATC trend')}</span><span class="car" aria-hidden="true">▾</span></summary>`}
-    <div class="ov-body">
-      ${sc ? `<span class="k">${T('支付價', 'Price')}</span>${strip}` : ''}
-      <span class="k">${T('藥品分類', 'Class')}</span><div><div class="bar">${clsBar.map((b) => `<button type="button" class="k-${b.key}" style="width:${pct(b.n)}" data-ovcls="${esc(b.c)}" title="${esc(b.name)} ${b.n}" aria-label="${esc(b.name)} ${b.n}"></button>`).join('')}</div>
-        <div class="legend">${clsBar.map((b) => `<button type="button" data-ovcls="${esc(b.c)}" aria-pressed="${on === b.c && !!b.c}"><span class="dot k-${b.key}"></span>${esc(b.name)} <b>${b.n}</b></button>`).join('')}</div></div>
-      ${S.scope === 'every' || S.scope === 'delisted' ? `<span class="k">${T('給付狀態', 'Status')}</span><div><div class="bar"><button type="button" class="k-paid" style="width:${pct(paid)}" data-ovscope="paid" aria-label="${T('給付中', 'Reimbursed')} ${paid}"></button><button type="button" class="k-off" style="width:${pct(rows.length - paid)}" data-ovscope="delisted" aria-label="${T('已取消給付', 'Delisted')} ${rows.length - paid}"></button></div>
-        <div class="legend"><button type="button" data-ovscope="paid"><span class="dot k-paid"></span>${T('給付中', 'Reimbursed')} <b>${paid}</b></button><button type="button" data-ovscope="delisted"><span class="dot k-off"></span>${T('已取消給付', 'Delisted')} <b>${rows.length - paid}</b></button></div></div>` : ''}
-      ${(() => { const cp = classPrefix(rows); return cp ? `<span class="k top">ATC ${esc(cp)}</span><div><details class="ctr" data-ctr="${esc(cp)}"${S.ctrOpen ? ' open' : ''}><summary>${T('類別歷年趨勢：品項數、價格中位數、醫令量', 'Class over the years: items, median price, claims')}</summary><div class="ctr-box" data-ctrbox></div></details></div>` : ''; })()}
-      ${countryHTML(rows, last && last.lic)}
-      ${Object.keys(ctrl).length ? `<span class="k">${T('管制藥品', 'Controlled')}</span><div class="legend" style="margin:0">${Object.entries(ctrl).sort().map(([lv, n]) => `<button type="button" data-ovctrl="${lv}" aria-pressed="${A().ctrl === lv}"><span class="tag ctrl">${T(`第${'一二三四'[lv - 1]}級`, `Schedule ${lv}`)}</span> <b>${n}</b></button>`).join('')}</div>` : ''}
-    </div>${side ? '</section>' : '</details>'}`;
+  const cls = CLS_ORDER.map((c) => { const xs = rows.filter((r) => clsOf(r) === c); return { c, n: xs.length, med: midOf(xs.map((r) => r[N.price]).filter((p) => p > 0).sort((a, b) => a - b)) }; }).filter((x) => x.n);
+  figs.push(VZ.hold({ id: 'ov-c', title: T('藥品分類', 'Drug class'), label: T('各藥品分類的品項數：', 'Items in each class: ') + cls.map((x) => clsLab(x.c) + ' ' + x.n).join(T('、', ', ')),
+    pic: VZ.hbars({ rows: cls.map((x) => ({ name: clsLab(x.c), v: x.n, txt: x.n.toLocaleString(), cls: clsC(x.c), on: on === x.c && !!x.c, data: x.c ? `data-ovcls="${esc(x.c)}" data-go1` : '', tip: `${clsLab(x.c)}<br>${x.n} (${share(x.n)})` })) }),
+    table: { cap: T('各分類的品項數與價格', 'Items and prices by class'), head: [T('分類', 'Class'), T('品項', 'Items'), T('占比', 'Share'), T('中位價', 'Median')], on: cls.findIndex((x) => x.c && x.c === on), rows: cls.map((x) => [x.c ? press('data-ovcls', x.c, esc(clsLab(x.c)), on === x.c) : clsLab(''), x.n.toLocaleString(), share(x.n), x.med ? '$' + fmtP(x.med) : '—']) } }));
+  if (S.scope === 'every' || S.scope === 'delisted') { const st = [['paid', T('給付中', 'Reimbursed'), paid, 'c4'], ['delisted', T('已取消給付', 'Delisted'), n - paid, 'w4']].filter((x) => x[2]); figs.push(VZ.hold({ id: 'ov-s', title: T('給付狀態', 'Status'), label: st.map((x) => x[1] + ' ' + x[2]).join(T('、', ', ')), pic: VZ.hbars({ rows: st.map(([k, l, v, c]) => ({ name: l, v, txt: v.toLocaleString(), cls: c, data: `data-ovscope="${k}" data-go1` })) }), table: { cap: T('給付中與已取消', 'Reimbursed and delisted'), head: [T('狀態', 'Status'), T('品項', 'Items'), T('占比', 'Share')], rows: st.map(([k, l, v]) => [press('data-ovscope', k, l), v.toLocaleString(), share(v)]) } })); }
+  figs.push(countryHTML(rows, last && last.lic));
+  const ctrl = {}; if (fdaD) rows.forEach((r) => { const lv = TW.ctrlLevel((licOf(r) || [])[F.controlled]); if (lv) ctrl[lv] = (ctrl[lv] || 0) + 1; });
+  const cs = Object.entries(ctrl).sort(), lvl = (lv) => T(`第${'一二三四'[lv - 1]}級`, `Schedule ${lv}`);
+  if (cs.length) figs.push(VZ.hold({ id: 'ov-l', title: T('管制藥品', 'Controlled drugs'), label: cs.map(([lv, v]) => lvl(lv) + ' ' + v).join(T('、', ', ')), pic: VZ.hbars({ max: Math.max(...cs.map((x) => x[1])), rows: cs.map(([lv, v]) => ({ name: lvl(lv), v, txt: String(v), on: A().ctrl === lv, data: `data-ovctrl="${lv}" data-go1` })) }), table: { cap: T('各級管制藥品', 'Items in each schedule'), head: [T('級別', 'Schedule'), T('品項', 'Items'), T('占比', 'Share')], rows: cs.map(([lv, v]) => [press('data-ovctrl', lv, lvl(lv), A().ctrl === lv), String(v), share(v)]) } }));
+  const cp = classPrefix(rows); if (cp) figs.push(`<details class="ctr all" data-ctr="${esc(cp)}"${S.ctrOpen ? ' open' : ''}><summary>${T(`ATC ${esc(cp)} 這一類的歷年變化`, `ATC ${esc(cp)} over the years`)}</summary><div class="ctr-box" data-ctrbox></div></details>`);
+  const say = !sc ? T(`這 ${mnum(n.toLocaleString())} 項都已取消給付`, `All ${mnum(n.toLocaleString())} items are delisted`) : sc.lo === sc.hi ? T(`支付價都是 ${mnum('$' + fmtP(sc.lo))}`, `Every price is ${mnum('$' + fmtP(sc.lo))}`) : T(`支付價從 ${mnum('$' + fmtP(sc.lo))} 到 ${mnum('$' + fmtP(sc.hi))}，一半的品項不超過 ${mnum('$' + fmtP(sc.med))}`, `Prices run from ${mnum('$' + fmtP(sc.lo))} to ${mnum('$' + fmtP(sc.hi))}; half the items cost ${mnum('$' + fmtP(sc.med))} or less`);
+  return `${side ? `<section class="ov" id="ov"><h2>${say}</h2>` : `<details class="ov" id="ov"><summary><span>${T('結果分布：支付價、分類、製造國、ATC 趨勢', 'Breakdown: prices, classes, origin and ATC trend')}</span></summary>`}<div class="ov-g">${figs.join('')}</div>${side ? '</section>' : '</details>'}`;
 }
 
 /* ---------- detail ---------- */
@@ -920,6 +932,10 @@ function nextText(r) {
 }
 const nextTag = (r) => { const t = nextText(r); return t ? `<span class="tag nxt">${t}</span>` : ''; };
 // what it costs and where that stands in its price group, then the claims and the rules; a cell with nothing to say is left out
+// five pages, one at a time: the bar chooses which
+const pageOf = (id, tabs) => { const k = tabOf.get(id) || 'sum'; return tabs.some((t) => t[0] === k) ? k : 'sum'; };
+const tabsHTML = (tabs, on, html) => `<div class="tabs" role="tablist">${tabs.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === on}">${T(zh, en)}</button>`).join('')}</div>
+    <div class="tabp" role="tabpanel" data-panel="${on}">${html}</div>`;
 function kpiHTML(r) {
   const k = (label, val, sub, attr = '') => `<div class="kpi"${attr}><span class="kk">${label}</span><span class="kv">${val}</span>${sub ? `<span class="ks">${sub}</span>` : ''}</div>`;
   const g = grpInfo(r), cells = [];
@@ -964,7 +980,7 @@ document.addEventListener('click', (e) => {
   b.setAttribute('aria-expanded', String(!more)); b.textContent = more ? T('展開全文', 'Show all') : T('收合', 'Show less');
 }, true);
 function detailHTML(r) {
-  const f = licOf(r), id = r[N.code], tab = tabOf.get(id) === 'looks' ? 'lic' : tabOf.get(id) || 'sum';
+  const f = licOf(r), id = r[N.code];
   const photo = photoOf(r);
   const statusTags = [
     r[N.price] > 0 ? `<span class="tag ok">${T('給付中', 'Reimbursed')}</span>` : `<span class="tag off">${T('已取消給付', 'Delisted')}</span>`,
@@ -981,8 +997,7 @@ function detailHTML(r) {
     </div>
     ${kpiHTML(r)}
     ${notesHTML(f, r[N.ingredient], r[N.atc])}
-    <div class="tabs" role="tablist">${tabs.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${T(zh, en)}</button>`).join('')}<span class="tab-ink" aria-hidden="true"></span></div>
-    <div class="tabp" role="tabpanel" data-panel="${tab}">${tabHTML(r, tab)}</div>
+    ${tabsHTML(tabs, pageOf(id, tabs), tabHTML(r, pageOf(id, tabs)))}
   </div>`;
 }
 function tabHTML(r, tab) {
@@ -1018,7 +1033,6 @@ function tabHTML(r, tab) {
         f ? [T('許可證', 'Licence'), `${esc(f[F.licence])}${f[F.status] ? ` <span class="tag off">${esc(f[F.status])}</span>` : (f[F.validUntil] ? ` <span class="hint" style="margin:0">${T(`有效至 ${esc(f[F.validUntil])}`, `valid to ${esc(f[F.validUntil])}`)}</span>` : '')} <button type="button" class="small" data-tab="lic">${T('詳細', 'Details')}</button>`] : null,
       ])}</section>
     </div>
-    <h3 class="sec tl-h">${T('價格與事件', 'Price and events')}</h3><div class="tl" data-tl></div>
     ${pkg ? `<p class="note">${T('G0 與 00 的對應是依健保資料推得（G0 品項為鋁箔包裝，支付價適用較高的最低價），以健保署公告為準。', 'The G0 / 00 pairing is worked out from the NHI data (G0 items are foil packs with a higher price floor); the NHIA’s own notices take precedence.')}</p>` : ''}
     <div class="acts">
       ${r[N.group] ? `<button type="button" data-act="group">${T('同分組比價', 'Same price group')} <span class="n">${nGroup}</span></button>` : ''}
@@ -1027,38 +1041,32 @@ function tabHTML(r, tab) {
       ${nAtc5 ? `<button type="button" data-act="atc5">${T('同藥理分類', 'Same class')} ${esc(r[N.atc].slice(0, 5))} <span class="n">${nAtc5}</span></button>` : ''}
     </div>`;
   }
-  if (tab === 'price') {
-    return `${costHTML(r)}${dddHTML(r)}<h3 class="sec">${T('價格歷程', 'Price history')}</h3><div class="chart" data-chart><p class="hint">${T('載入中…', 'Loading…')}</p></div>
-      ${r[N.group] ? `<h3 class="sec">${T('同分組比價', 'Same price group')} <small>${esc(grpTidy(r[N.group]))}</small></h3>${groupBars(r)}` : ''}`;
-  }
+  if (tab === 'price') return `<h3 class="st" data-say="price">${r[N.price] > 0 ? T(`現在的支付價是 ${mnum('$' + fmtP(r[N.price]))}`, `The price now is ${mnum('$' + fmtP(r[N.price]))}`) : T('已取消給付', 'No longer reimbursed')}</h3><div class="tl" data-tl></div>${r[N.group] ? groupBars(r) : ''}${costHTML(r)}${dddHTML(r)}`;
   if (tab === 'rules') {
-    const chapters = r[N.ruleChapters].split(',').filter(Boolean);
-    return `<div data-rulebox><p class="hint">${T('載入給付規定…', 'Loading the rules…')}</p></div>
-      <div class="links">${chapters.map((c) => { const fl = ruleFile(r, c); return fl ? `<a href="${TW.ruleUrl(fl)}" target="_blank" rel="noopener">${T('給付規定', 'Rules')} ${esc(c)} PDF ↗</a>` : ''; }).join('')}</div>`;
+    const cs = r[N.ruleChapters].split(',').filter(Boolean), fl = ruleFile(r, cs[0]);
+    return `<h3 class="st">${T(`給付要符合第 ${mnum(esc(cs.slice(0, 2).join('、')))} ${cs.length > 2 ? `等 ${mnum(cs.length)} 章` : '章'}的條件${fl ? `，${mnum(esc(TW.ruleDate(fl)))} 修訂` : ''}`, `Reimbursed under chapter ${mnum(esc(cs.slice(0, 2).join(', ')))}${cs.length > 2 ? ` and ${mnum(cs.length - 2)} more` : ''}${fl ? `, revised ${mnum(esc(TW.ruleDate(fl)))}` : ''}`)}</h3><div data-rulebox><p class="hint">${T('載入給付規定…', 'Loading the rules…')}</p></div>
+      <div class="links">${cs.map((c) => { const l = ruleFile(r, c); return l ? `<a href="${TW.ruleUrl(l)}" target="_blank" rel="noopener">${T('給付規定', 'Rules')} ${esc(c)} PDF ↗</a>` : ''; }).join('')}</div>`;
   }
-  if (tab === 'use') return `<h3 class="sec">${T('健保醫令量', 'NHI claims')}</h3><div data-usage><p class="hint">${T('載入中…', 'Loading…')}</p></div>`;
-  if (tab === 'lic' || tab === 'looks') return licLooksHTML(r, f);
+  if (tab === 'use') return `<h3 class="st" data-say="use">${T('健保用了多少', 'How much the NHI pays for')}</h3><div data-usage><p class="hint">${T('載入中…', 'Loading…')}</p></div>`;
+  if (tab === 'lic') return licSec(r, f);
   return '';
 }
 // every reimbursed item in the same NHI price group, gathered by price: one row per price, this item's price marked
 function groupBars(r) {
-  const items = nhiD.rows.filter((x) => x[N.group] === r[N.group] && (x[N.price] > 0 || x === r)).sort((a, b) => a[N.price] - b[N.price] || (a[N.zh] || a[N.en]).localeCompare(b[N.zh] || b[N.en]));
-  if (items.length < 2) return `<p class="hint">${T('這個分組只有這一項。', 'This is the only item in its group.')}</p>`;
-  const tiers = [];
-  items.forEach((x) => { const t = tiers[tiers.length - 1]; if (t && t.p === x[N.price]) t.xs.push(x); else tiers.push({ p: x[N.price], xs: [x] }); });
-  const paid = items.filter((x) => x[N.price] > 0), mine = tiers.find((t) => t.xs.includes(r));
+  const items = nhiD.rows.filter((x) => x[N.group] === r[N.group] && x[N.price] > 0).sort((a, b) => a[N.price] - b[N.price] || (a[N.zh] || a[N.en]).localeCompare(b[N.zh] || b[N.en]));
+  const head = (say) => `<h3 class="st two">${say}</h3>`, n = items.length;
+  if (n < 2) return n && items[0] === r ? head(T('同分組只有這一項', 'The only item in its price group')) : '';
   // foil packs (G0) have a higher price floor, so this item is ranked only among its own kind of pack
-  const foil = TW.isFoil(r[N.code]), kin = paid.filter((x) => TW.isFoil(x[N.code]) === foil), anyFoil = paid.some((x) => TW.isFoil(x[N.code]));
-  const below = kin.filter((x) => r[N.price] > 0 && x[N.price] < r[N.price]).length, tied = kin.filter((x) => x !== r && x[N.price] === r[N.price]).length;
-  const among = anyFoil ? T(foil ? '（只和鋁箔包裝比）' : '（只和一般包裝比）', foil ? ' (among foil packs)' : ' (among standard packs)') : '';
-  const sum = r[N.price] > 0
-    ? (below ? T(`給付中 <b>${paid.length}</b> 項；有 <b>${below}</b> 項比這個便宜${among}。`, `<b>${paid.length}</b> reimbursed; <b>${below}</b> cost less than this one${among}.`) : T(`給付中 <b>${paid.length}</b> 項；這個是最低價${tied ? `，和另外 ${tied} 項同價` : ''}${among}。`, `<b>${paid.length}</b> reimbursed; this one is the lowest${tied ? `, tied with ${tied} more` : ''}${among}.`))
-    : T(`這個品項已取消給付；同組給付中 <b>${paid.length}</b> 項。`, `This item is delisted; <b>${paid.length}</b> others are reimbursed.`);
-  const dot = (x) => `<i class="k-${CLS_KEY[x[N.class]] || 'none'}${TW.isFoil(x[N.code]) ? ' g0' : ''}${x === r ? ' me' : ''}"></i>`;
-  const MAXDOTS = 40;
-  return `<p class="tier-sum">${sum}</p><div class="tiers">${tiers.map((t) => { const me = t === mine; return `<details class="tier${me ? ' me' : ''}"${me && t.xs.length <= 12 ? ' open' : ''}><summary><span class="p">${t.p > 0 ? '$' + fmtP(t.p) : T('已取消', 'Delisted')}</span><span class="dots" aria-hidden="true">${t.xs.slice(0, MAXDOTS).map(dot).join('')}${t.xs.length > MAXDOTS ? '…' : ''}</span><span class="n">${T(`${t.xs.length} 項`, `${t.xs.length} item${t.xs.length > 1 ? 's' : ''}`)}</span></summary>
-      <ul>${t.xs.map((x) => `<li${x === r ? ' class="me"' : ''}><span class="dot k-${CLS_KEY[x[N.class]] || 'none'}"></span><button type="button" data-go="${esc(x[N.code])}" title="${esc(x[N.code])}">${esc(nmR(x))}</button></li>`).join('')}</ul></details>`; }).join('')}</div>
-    <div class="legend" style="margin-top:8px">${CLS.map((c) => `<span><span class="dot k-${CLS_KEY[c]}"></span> ${esc(clsName(c))}</span>`).join('')}${anyFoil ? `<span><i class="sq"></i> ${T('方點＝鋁箔包裝', 'square = foil pack')}</span>` : ''}<span>${T('點價格列看品項', 'Click a price to list the items')}</span></div>`;
+  const foil = TW.isFoil(r[N.code]), kin = items.filter((x) => TW.isFoil(x[N.code]) === foil), anyFoil = items.some((x) => TW.isFoil(x[N.code])), mixed = anyFoil && kin.length < n;
+  const below = kin.filter((x) => r[N.price] > 0 && x[N.price] < r[N.price]).length, tied = kin.filter((x) => x !== r && x[N.price] === r[N.price]).length, who = mixed ? T(foil ? '鋁箔包裝' : '一般包裝', foil ? 'foil packs' : 'standard packs') : '';
+  const say = !(r[N.price] > 0) ? T(`同分組還有 ${mnum(n)} 項給付中`, `${mnum(n)} others in the price group are reimbursed`)
+    : below ? T(`同分組${who} ${mnum(kin.length)} 項裡，有 ${mnum(below)} 項比這個便宜`, `Of ${mnum(kin.length)} ${who || 'items'} in the price group, ${mnum(below)} cost less`)
+      : T(`在同分組${who} ${mnum(kin.length)} 項裡是最低價${tied ? `，另外 ${mnum(tied)} 項同價` : ''}`, `The lowest price of ${mnum(kin.length)} ${who || 'items'} in the group${tied ? `, shared with ${mnum(tied)} more` : ''}`);
+  const tiers = []; items.forEach((x) => { const t = tiers[tiers.length - 1], q = { cls: clsC(clsOf(x)), me: x === r, sq: TW.isFoil(x[N.code]), tip: `${nmR(x)}<br>${clsLab(clsOf(x))}${TW.isFoil(x[N.code]) ? T('，鋁箔包裝', ', foil pack') : ''}<br>$${fmtP(x[N.price])}`, data: `data-go="${esc(x[N.code])}"` }; if (t && t.p === x[N.price]) t.xs.push(q); else tiers.push({ p: x[N.price], xs: [q] }); });
+  tiers.forEach((t) => t.xs.sort((a, b) => b.me - a.me || (a.cls < b.cls ? 1 : -1)));
+  return head(say) + VZ.hold({ title: T('同分組每一項的支付價', 'The price of every item in the group'), sub: esc(grpTidy(r[N.group])), legend: [...clsLegend(new Set(items.map(clsOf))), ...(r[N.price] > 0 ? [{ name: T('這個藥', 'This drug'), cls: 'ring' }] : []), ...(anyFoil ? [{ name: T('方點是鋁箔包裝', 'square: foil pack'), cls: 'foil' }] : [])], label: T(`同分組 ${n} 項，$${fmtP(items[0][N.price])} 到 $${fmtP(items[n - 1][N.price])}`, `${n} items, $${fmtP(items[0][N.price])} to $${fmtP(items[n - 1][N.price])}`),
+    pic: VZ.dots({ tiers, fmt: (p) => '$' + fmtP(p), me: r[N.price] > 0 ? r[N.price] : null }),
+    table: { cap: T(`${mnum(n)} 項，由便宜到貴`, `${mnum(n)} items, cheapest first`), head: [T('品項', 'Item'), T('分類', 'Class'), ...(mixed ? [T('包裝', 'Pack')] : []), T('支付價', 'Price')], on: items.indexOf(r), cls: 'mix', rows: items.map((x) => [x === r ? `${esc(nmR(x))} (${T('這個藥', 'this drug')})` : press('data-go', x[N.code], esc(nmR(x))), `<span class="t">${esc(clsLab(clsOf(x)))}</span>`, ...(mixed ? [`<span class="t">${TW.isFoil(x[N.code]) ? T('鋁箔', 'Foil') : T('一般', 'Standard')}</span>`] : []), '$' + fmtP(x[N.price])]) } });
 }
 // the TFDA's leaflet page for a licence, in sections; it passes on to the scanned leaflet when there is no text version.
 // Cancelled licences and raw materials have none.
@@ -1171,11 +1179,13 @@ function sameIngredient(f) {
 }
 const licFirstIng = (f) => ingName(String(f[F.ingredients] || '').split(';')[0]);
 const LIC_TABS = [['sum', '概要', 'Overview'], ['lic', '許可證與外觀', 'Licence and looks']];
+const licSay = (f) => (!f ? T('許可證與外觀', 'Licence and looks') : f[F.status] ? T(`許可證${esc(f[F.status])}${f[F.cancelDate] ? `，${mnum(esc(f[F.cancelDate]))}` : ''}`, `Licence ${esc(f[F.status])}${f[F.cancelDate] ? `, ${mnum(esc(f[F.cancelDate]))}` : ''}`) : f[F.validUntil] ? T(`許可證登記的有效日期到 ${mnum(esc(f[F.validUntil]))}`, `The licence is registered as valid until ${mnum(esc(f[F.validUntil]))}`) : T('許可證與外觀', 'Licence and looks'));
+const licSec = (r, f) => `<h3 class="st">${licSay(f)}</h3>${licLooksHTML(r, f)}`;
 const licLooksHTML = (r, f) => `<h3 class="sec">${T('外觀與仿單', 'Looks and leaflet')}</h3>${looksTab(r, f)}<h3 class="sec">${T('許可證', 'Licence')}</h3>${licTab(f)}`;
 // the leaflet, a shortage, recalls and safety notices: short labels in one row; each opens in place
 const notesHTML = (f, ing, atc) => { const h = leafRow(f) + alertBanners(f) + safetyBanner(ing, atc); return h ? `<div class="notes">${h}</div>` : ''; };
 function licDetailHTML(f) {
-  const no = f[F.licence], tab = tabOf.get('L:' + no) === 'looks' ? 'lic' : tabOf.get('L:' + no) || 'sum', photo = licPhoto(f), name = nmF(f);
+  const no = f[F.licence], photo = licPhoto(f), name = nmF(f);
   const tags = [`<span class="tag off">${T('無健保代號', 'No NHI code')}</span>`, f[F.category] ? `<span class="tag">${esc(f[F.category])}</span>` : '', ctrlTag(f), rmpTag(f),
     f[F.status] ? `<span class="tag off">${T('許可證', 'Licence ')}${esc(f[F.status])}</span>` : `<span class="tag ok">${T('許可證有效', 'Licence valid')}</span>`].join('');
   return `<div class="detail" id="${licDomId(f)}" data-lic="${esc(no)}">
@@ -1186,12 +1196,11 @@ function licDetailHTML(f) {
       <div class="d-title"><h2>${nmHTML(f[F.zh], f[F.en], esc)}</h2>${f[F.zh] ? `<div class="en">${esc(enTidy(f[F.en]))}</div>` : ''}<div class="tags">${tags}</div></div>
     </div>
     ${notesHTML(f, f[F.ingredients], licAtc(f))}
-    <div class="tabs" role="tablist">${LIC_TABS.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${T(zh, en)}</button>`).join('')}<span class="tab-ink" aria-hidden="true"></span></div>
-    <div class="tabp" role="tabpanel" data-panel="${tab}">${licTabHTML(f, tab)}</div>
+    ${tabsHTML(LIC_TABS, pageOf('L:' + no, LIC_TABS), licTabHTML(f, pageOf('L:' + no, LIC_TABS)))}
   </div>`;
 }
 function licTabHTML(f, tab) {
-  if (tab === 'lic' || tab === 'looks') return licLooksHTML(null, f);
+  if (tab === 'lic') return licSec(null, f);
   const same = sameIngredient(f), paid = same.filter((r) => r[N.price] > 0).length, first = licFirstIng(f);
   const sameList = same.length ? `<ul class="same">${same.slice(0, 12).map((r) => `<li><button type="button" data-go="${esc(r[N.code])}">
       <span class="sn">${esc(nmR(r))}</span>
@@ -1228,30 +1237,16 @@ function licSummary(f) {
     `${T('成分', 'Ingredients')} ${f[F.ingredients]}`, [f[F.form], f[F.category], f[F.controlled]].filter(Boolean).join(' · '), f[F.applicant] ? `${T('申請商', 'Applicant')} ${f[F.applicant]}` : ''].filter(Boolean).join('\n');
 }
 
-/* ---------- tabs that load something: price history, rules ---------- */
+/* ---------- the pages of an open drug, and what each loads when it is shown ---------- */
 const motionOK = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const played = new Set();
-// add the entrance class the first time this chart is shown for this drug, never again
-function enterOnce(el, key) { if (!el || played.has(key)) return; played.add(key); if (motionOK()) el.classList.add('enter'); }
 // the sliding tab underline
-function placeInk(tabs, animate) {
-  if (!tabs) return;
-  const ink = tabs.querySelector('.tab-ink'), b = tabs.querySelector('[aria-selected="true"]');
-  if (!ink || !b) return;
-  ink.classList.toggle('go', !!animate);
-  ink.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop + b.offsetHeight - 2}px) scaleX(${b.offsetWidth / 100})`;
-  tabs.classList.add('inked');
-}
 function switchTab(d, tab, html) {
   d.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  placeInk(d.querySelector('.tabs'), true);
   const cs = getComputedStyle(d), tall = Math.max(d.clientHeight, parseFloat(cs.maxHeight) || 0);
   const p = d.querySelector('.tabp'); p.dataset.panel = tab; p.innerHTML = html;
-  // the chosen tab starts right under the pinned bars, whether it is shorter or longer than the one before
+  // the chosen page starts right under the pinned bars, whether it is shorter or longer than the one before
   if (/auto|scroll/.test(cs.overflowY)) { const pin = d.querySelector(phone() ? '.d-back' : '.d-tools').offsetHeight + d.querySelector('.tabs').offsetHeight; p.style.minHeight = tall - pin + 'px'; d.scrollTop = p.offsetTop - pin; }
-  p.classList.remove('in'); void p.offsetWidth; if (motionOK()) p.classList.add('in');
 }
-addEventListener('resize', RT.debounce(() => document.querySelectorAll('#out .detail .tabs').forEach((t) => placeInk(t, false)), 150));
 // phones: the row and the sheet are drawn as one shape that grows or shrinks (View Transitions); elsewhere a plain redraw
 function morph(fromEl, update, target) {
   if (!phone() || !motionOK() || !document.startViewTransition || !fromEl) return Promise.resolve(update());
@@ -1263,52 +1258,14 @@ function morph(fromEl, update, target) {
   return vt.updateCallbackDone.then(() => out, () => out);
 }
 function hydrate(root) {
-  root.querySelectorAll('.detail .tabs').forEach((t) => placeInk(t, false));
   root.querySelectorAll('.detail[data-code]').forEach((d) => {
     const r = nhiD.byCode.get(d.dataset.code); if (!r) return;
-    const tab = tabOf.get(r[N.code]) || 'sum';
+    const tab = d.querySelector('.tabp').dataset.panel;
     fillUseKpi(d.querySelector('[data-kpi-use]'), r);
-    if (tab === 'sum') drawTimeline(d.querySelector('[data-tl]'), r);
-    if (tab === 'price') drawHist(d.querySelector('[data-chart]'), r);
+    if (tab === 'price') drawTimeline(d.querySelector('[data-tl]'), r);
     if (tab === 'rules') fillRules(d.querySelector('[data-rulebox]'), r);
     if (tab === 'use') drawUsage(d.querySelector('[data-usage]'), r);
   });
-}
-async function drawHist(box, r) {
-  if (!box) return;
-  try {
-    const h = (await TW.hist(r[N.code])).filter((x) => x.date);
-    const pts = h.length ? h : (r[N.priceSince] ? [{ date: r[N.priceSince], price: r[N.price] }] : []);
-    if (!pts.length) { box.innerHTML = `<p class="hint">${T('沒有價格紀錄。', 'No price record.')}</p>`; return; }
-    const W = 640, H = 190, L = 52, R = 14, Tp = 12, B = 26;
-    const t = (d) => new Date(d).getTime();
-    const x0 = t(pts[0].date), x1 = Math.max(Date.now(), t(pts[pts.length - 1].date) + 864e5);
-    const ps = pts.map((p) => p.price).filter((p) => p > 0);
-    const max = Math.max(...ps, 0.01), min = Math.min(...ps, max);
-    // y axis: 0 when prices are close to it, else a little below the lowest
-    // (one price all along: from 0, so the line sits in the chart instead of on its top edge)
-    const y0 = min < max * 0.35 || min === max ? 0 : Math.max(0, min - (max - min) * 0.25), y1 = max + (max - y0) * (min === max ? 0.25 : 0.08) || 1;
-    const X = (d) => L + ((t(d) - x0) / (x1 - x0)) * (W - L - R), Y = (p) => Tp + (1 - (p - y0) / (y1 - y0)) * (H - Tp - B);
-    const yt = [y0, (y0 + y1) / 2, y1].map((v) => ({ v, y: Y(v) }));
-    const yrs = []; const ya = new Date(x0).getFullYear(), yb = new Date(x1).getFullYear(), step = Math.max(1, Math.ceil((yb - ya + 1) / 6));
-    for (let y = ya + (ya === new Date(x0).getFullYear() && new Date(x0).getMonth() > 0 ? 1 : 0); y <= yb; y += step) yrs.push(y);
-    let d = '', gone = '';
-    pts.forEach((p, i) => {
-      const xx = X(p.date).toFixed(1), yy = (p.price > 0 ? Y(p.price) : H - B).toFixed(1);
-      if (p.price > 0) d += (i && pts[i - 1].price > 0 ? ` H${xx} V${yy}` : ` M${xx} ${yy}`);
-      else if (i) gone += ` M${X(p.date).toFixed(1)} ${Y(pts[i - 1].price || max).toFixed(1)} V${yy} H${(W - R).toFixed(1)}`;
-    });
-    const last = pts[pts.length - 1];
-    if (last.price > 0) d += ` H${(W - R).toFixed(1)}`;
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T('支付價歷程圖', 'Price history chart')}">
-      ${yt.map((g) => `<line class="ax" x1="${L}" x2="${W - R}" y1="${g.y.toFixed(1)}" y2="${g.y.toFixed(1)}" stroke-dasharray="${g.v === y0 ? '' : '2 4'}"/><text class="lbl" x="${L - 8}" y="${(g.y + 4).toFixed(1)}" text-anchor="end">$${fmtP(+g.v.toFixed(2)) || '0'}</text>`).join('')}
-      ${yrs.map((y) => { const xx = X(`${y}-01-01`); return xx >= L && xx <= W - R ? `<line class="ax" x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${H - B}" y2="${H - B + 4}"/><text class="lbl" x="${xx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${y}</text>` : ''; }).join('')}
-      <path class="ln" pathLength="1" d="${d.trim()}"/>${gone ? `<path class="ln gone" d="${gone.trim()}"/>` : ''}
-      ${pts.filter((p) => p.price > 0).map((p) => `<circle class="pt" cx="${X(p.date).toFixed(1)}" cy="${Y(p.price).toFixed(1)}" r="2.6"><title>${esc(p.date)} $${fmtP(p.price)}</title></circle>`).join('')}
-    </svg>
-    <details class="hist-tbl"><summary>${T(`${pts.length} 次價格變動`, `${pts.length} price changes`)}</summary><table>${pts.slice().reverse().map((p) => `<tr><td>${esc(p.date)}</td><td>${p.price ? '$' + fmtP(p.price) : T('取消給付', 'delisted')}</td></tr>`).join('')}</table></details>`;
-    enterOnce(box, 'p:' + r[N.code]);
-  } catch (e) { box.innerHTML = `<p class="hint">${esc(e.message || e)}</p>`; }
 }
 // highlight the drug's own ingredients in the chapter, so the relevant paragraph is easy to find
 function ruleMarks(r) {
@@ -1456,6 +1413,22 @@ function homeHTML() {
     ${dashHTML()}
     <p class="home-stat">${T(`收錄 ${totalCodes().toLocaleString()} 個健保藥品代號（給付中 ${fmtCount()}）`, `${totalCodes().toLocaleString()} NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() ? T(`、${licTotal().toLocaleString()} 張許可證`, ` and ${licTotal().toLocaleString()} licences`) : ''}${metaD ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}${T('。', '.')}</p>
   </div>`;
+}
+/* ---------- the spending report, a page of its own (story.js) ----------
+   The script and its figures are fetched when the page is first opened; the built report is kept. */
+const STORY_V = 'e2e32dcd';
+let storyLang = '';
+const loadStory = () => loadStory.p || (loadStory.p = Promise.all([
+  window.DrugStory ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'story.js?v=' + STORY_V; s.onload = ok; s.onerror = no; document.head.append(s); }),
+  TW.market().catch(() => null).then((d) => d || fetch('market.json').then((r) => { if (!r.ok) throw new Error('market.json HTTP ' + r.status); return r.json(); })),
+]).catch((e) => { loadStory.p = null; throw e; }));
+function renderSpend() {
+  const v = $('vSpend'); if (storyLang === RT.lang) return;
+  if (!v.firstChild) v.innerHTML = `<div class="loading">${T('正在載入藥費報告…', 'Loading the spending report…')}</div>`;
+  loadStory().then(([, data]) => {
+    storyLang = RT.lang; const el = document.createElement('div'); el.className = 'story'; v.replaceChildren(el);
+    DrugStory.mount(el, { data, get: () => S.mk, set: (x) => { S.mk = x; save(); }, go: (q) => { Q = q; $('q').value = q; shown = 50; leaveSheet(); open.clear(); setView('search'); render(); window.scrollTo({ top: 0 }); } });
+  }, () => { v.innerHTML = `<p class="hint">${T('藥費報告沒有載入成功，重新整理再試一次。', 'The spending report did not load. Reload the page to try again.')}</p>`; });
 }
 /* ---------- the watch list ----------
    Codes with a star, on this device only. Their news stands on the first page with that of the medication card. */
@@ -1766,7 +1739,7 @@ function loadMore() {
   }
   return moreP[k];
 }
-// the same place after a redraw; the panel keeps its height, or a tab still loading would be too short to stay there
+// the same place after a redraw; the page keeps its height, or one still loading would be too short to stay there
 const keepAt = (n, was, at) => { const d = n.querySelector('.detail'); if (!d) return; const p = d.querySelector('.tabp'), o = was.querySelector('.tabp'); if (p && o) p.style.minHeight = o.style.minHeight; d.scrollTop = at; };
 function redrawRow(li) {
   const r = nhiD.byCode.get(li.dataset.code); if (!r) return null;
@@ -1795,8 +1768,10 @@ function closeOthers() {
 }
 // the drug beside the list fills what the window has left under it, and scrolls inside itself
 function fitPane() {
+  const pinned = (el) => (getComputedStyle(el).position === 'sticky' ? el.offsetHeight : 0);
+  document.documentElement.style.setProperty('--bar-h', pinned(document.querySelector('.topbar')) + 'px');
   const s = $('split'); if (!s.classList.contains('on')) return;
-  const bar = document.querySelector('.topbar').offsetHeight + 12, top = Math.max(bar, s.getBoundingClientRect().top);
+  const bar = pinned(document.querySelector('.dr-search')) + 4, top = Math.max(bar, s.getBoundingClientRect().top);
   s.style.setProperty('--pane-top', bar + 'px'); s.style.setProperty('--pane-h', Math.max(360, innerHeight - top - 14) + 'px');
 }
 let fitQ = 0;
@@ -1824,7 +1799,7 @@ function openDrug(li) {
 }
 function redrawLic(li) {
   const f = fdaD && licIdx().byNo.get(li.dataset.lic); if (!f) return null;
-  const tmp = document.createElement('ul'); tmp.innerHTML = licRowHTML(f); const n = tmp.firstElementChild, was = li.querySelector('.detail'), at = was ? was.scrollTop : 0, had = li.contains(document.activeElement) && document.activeElement.classList.contains('row'); li.replaceWith(n); n.querySelectorAll('.detail .tabs').forEach((t) => placeInk(t, false));
+  const tmp = document.createElement('ul'); tmp.innerHTML = licRowHTML(f); const n = tmp.firstElementChild, was = li.querySelector('.detail'), at = was ? was.scrollTop : 0, had = li.contains(document.activeElement) && document.activeElement.classList.contains('row'); li.replaceWith(n); hydrate(n);
   if (at) keepAt(n, was, at); if (had) { const b = n.querySelector('.row'); if (b.offsetParent) b.focus({ preventScroll: true }); } return n;
 }
 const licLi = (no) => document.querySelector(`#out li[data-lic="${CSS.escape(no)}"]`);
@@ -1855,11 +1830,7 @@ async function licClick(e, li) {
   const f = fdaD && licIdx().byNo.get(li.dataset.lic); if (!f) return;
   const no = f[F.licence];
   const tb = e.target.closest('[data-tab]');
-  if (tb) {
-    tabOf.set('L:' + no, tb.dataset.tab);
-    switchTab(li.querySelector('.detail'), tb.dataset.tab, licTabHTML(f, tb.dataset.tab));
-    return;
-  }
+  if (tb) { tabOf.set('L:' + no, tb.dataset.tab); switchTab(li.querySelector('.detail'), tb.dataset.tab, licTabHTML(f, tb.dataset.tab)); return; }
   const act = e.target.closest('[data-act]');
   if (act) {
     const a = act.dataset.act;
@@ -1939,7 +1910,6 @@ $('out').addEventListener('click', async (e) => {
   const ca = e.target.closest('[data-chipatc]'); if (ca) { setChip('atc', ca.dataset.chipatc); return; }
   const st = e.target.closest('[data-watchall]'); if (st) { setChip('watch', '1'); return; }
   const io = e.target.closest('[data-ingov]'); if (io) { openIng(io.dataset.ingov); return; }
-  const ac = e.target.closest('.ar .ab .c'); if (ac) { actRead(ac); return; }
   const sh = e.target.closest('[data-sorth]'); if (sh) { S.sort = sh.dataset.sorth === 'code' ? 'code' : S.sort === 'pa' ? 'pd' : 'pa'; S.byGroup = false; $('fSort').value = S.sort; save(); render(); return; }
   const tmb = e.target.closest('[data-tmby]'); if (tmb) { S.tmBy = tmb.dataset.tmby; save(); document.querySelectorAll('[data-tmby]').forEach((b) => b.setAttribute('aria-pressed', b === tmb)); drawDash(); return; }
   const ta = e.target.closest('[data-tmatc]'); if (ta) {
@@ -1963,12 +1933,8 @@ $('out').addEventListener('click', async (e) => {
   const li = e.target.closest('li[data-code]'); if (!li) return;
   const r = nhiD.byCode.get(li.dataset.code); if (!r) return;
   const tb = e.target.closest('[data-tab]');
-  if (tb) {
-    tabOf.set(r[N.code], tb.dataset.tab);
-    // the button may also be a shortcut inside a panel ("Full text"): mark the tab with the same name
-    switchTab(li.querySelector('.detail'), tb.dataset.tab, tabHTML(r, tb.dataset.tab)); hydrate(li);
-    return;
-  }
+  // the button may also be a shortcut inside a page ("Full text"): mark the tab with the same name
+  if (tb) { tabOf.set(r[N.code], tb.dataset.tab); switchTab(li.querySelector('.detail'), tb.dataset.tab, tabHTML(r, tb.dataset.tab)); hydrate(li); return; }
   const act = e.target.closest('[data-act]');
   if (act) {
     const a = act.dataset.act;
@@ -1996,6 +1962,7 @@ $('ovWrap').addEventListener('toggle', (e) => {
 $('ovWrap').addEventListener('click', (e) => {
   const cg = e.target.closest('[data-chipgroup]'); if (cg) { setChip('group', cg.dataset.chipgroup); return; }
   const io = e.target.closest('[data-ingov]'); if (io) { openIng(io.dataset.ingov); return; }
+  const op = e.target.closest('[data-ovprice]'); if (op) { const [a, b] = op.dataset.ovprice.split('|'), was = A().pmin === a && A().pmax === b; A().pmin = was ? '' : a; A().pmax = was ? '' : b; syncAdv(); shown = 50; save(); render(); return; }
   const oc = e.target.closest('[data-ovcountry]'); if (oc) { A().country = A().country === oc.dataset.ovcountry ? '' : oc.dataset.ovcountry; syncAdv(); shown = 50; save(); render(); return; }
   const c = e.target.closest('[data-ovcls]'), s = e.target.closest('[data-ovscope]'), k = e.target.closest('[data-ovctrl]');
   if (c) { A().cls = A().cls === c.dataset.ovcls ? '' : c.dataset.ovcls; syncAdv(); shown = 50; save(); render(); }
@@ -2243,17 +2210,6 @@ function ingHTML(key) {
   rows.forEach((r) => { const g = r[N.group] || (r[N.ingredient] + ' · ' + r[N.form]); const a = gs.get(g) || []; a.push(r); gs.set(g, a); });
   const grows = [...gs.entries()].map(([g, rs]) => { const p = rs.filter((r) => r[N.price] > 0), ps = p.map((r) => r[N.price]); const orig = p.filter((r) => r[N.class] === '研發廠').map((r) => r[N.price]); const dd = p.map(perDDD).filter(Boolean).map((x) => x.cost); return { g, items: rs, n: rs.length, np: p.length, lo: ps.length ? Math.min(...ps) : 0, hi: ps.length ? Math.max(...ps) : 0, orig: orig.length ? Math.min(...orig) : 0, ddd: dd.length ? Math.min(...dd) : 0, r: (p[0] || rs[0]) }; })
     .sort((a, b) => b.np - a.np || a.lo - b.lo);
-  // claims per year, split by class
-  let use = '';
-  if (usageD && usageD.years.length) {
-    const ys = usageD.years, keys = ['研發廠', 'BA/BE學名藥', '一般學名藥', '生物製劑', ''];
-    const tot = ys.map((_, i) => { const o = {}; rows.forEach((r) => { const q = usageD.q[r[N.code]]; if (!q || !q[i]) return; const c = CLS_KEY[r[N.class]] ? r[N.class] : ''; o[c] = (o[c] || 0) + q[i][0]; }); return o; });
-    const sums = tot.map((o) => Object.values(o).reduce((s, v) => s + v, 0)), mx = Math.max(1, ...sums);
-    if (sums.some(Boolean)) use = `<h3 class="sec">${T('歷年醫令量', 'Claims by year')} <small>${T('依藥品分類堆疊', 'stacked by class')}</small></h3>
-      <div class="ubars ing">${ys.map((y, i) => `<div class="ucol${y.partial ? ' part' : ''}" style="--i:${i}" title="${y.year}：${sums[i].toLocaleString()}"><span class="val">${sums[i] ? fmtN(sums[i]) : '0'}</span><span class="stack" style="height:${((sums[i] / mx) * 100).toFixed(1)}%">${keys.filter((c) => tot[i][c]).map((c) => `<i class="k-${CLS_KEY[c] || 'none'}" style="flex:${tot[i][c]}"></i>`).join('')}</span></div>`).join('')}</div>
-      <div class="uyears">${ys.map((y) => `<span>${y.year}${y.partial ? '*' : ''}</span>`).join('')}</div>
-      <div class="legend">${keys.filter((k2) => tot.some((o) => o[k2])).map((k2) => `<span><span class="dot k-${CLS_KEY[k2] || 'none'}"></span> ${k2 ? esc(clsName(k2)) : T('未分類', 'Unclassified')}</span>`).join('')}${ys.some((y) => y.partial) ? `<span>${T('* 部分月份', '* part of the year')}</span>` : ''}</div>`;
-  }
   const byLic = new Map();
   rows.forEach((r) => { const f = licOf(r); if (!f || byLic.has(f[F.licence]) || !(isShort(f) || lastRecall(f))) return; byLic.set(f[F.licence], { r, f, sh: isShort(f), rc: lastRecall(f) }); });
   const alerts = [...byLic.values()].sort((a, b) => b.sh - a.sh || String(b.rc ? b.rc[0] : '').localeCompare(String(a.rc ? a.rc[0] : '')));
@@ -2261,11 +2217,7 @@ function ingHTML(key) {
   return `<div class="ing-h"><h2>${esc(ingTidy(name))}</h2>${extLinks(rows[0][N.ingredient], rows[0][N.atc])}</div>
     <div class="kpis">${k(T('健保品項', 'NHI items'), rows.length, T(`給付中 ${paid.length}`, `${paid.length} reimbursed`))}${k(T('藥商', 'Vendors'), vendors, T('給付中品項', 'of reimbursed items'))}${k(T('原廠／學名藥', 'Originator / generic'), `${by['研發廠'] || 0} / ${(by['BA/BE學名藥'] || 0) + (by['一般學名藥'] || 0)}`, `BA/BE ${by['BA/BE學名藥'] || 0} · ${T('一般', 'generic')} ${by['一般學名藥'] || 0}${by['生物製劑'] ? ` · ${T('生物', 'bio')} ${by['生物製劑']}` : ''}`)}${k(T('無健保代號的許可證', 'Licences without NHI code'), lic, T('自費或指示藥', 'self-paid or OTC'))}</div>
     ${priceDotsHTML(grows)}
-    <h3 class="sec">${T('含量與劑型', 'Strengths and forms')} <small>${T(`${grows.length} 組`, `${grows.length} groups`)}</small></h3>
-    <div class="ing-t"><table><thead><tr><th>${T('分類分組', 'Price group')}</th><th class="n">${T('給付中', 'Paid')}</th><th class="n">${T('支付價', 'Price')}</th><th class="n">${T('原廠', 'Originator')}</th><th class="n">${T('每 DDD', 'Per DDD')}</th></tr></thead><tbody>
-      ${grows.map((x) => `<tr><td><button type="button" class="lnk" data-inggrp="${esc(x.r[N.group] || '')}" data-ingq="${esc(x.r[N.code])}">${esc(grpTidy(x.g))}</button></td><td class="n">${x.np}/${x.n}</td><td class="n">${x.np ? `$${fmtP(x.lo)}${x.hi > x.lo ? '–$' + fmtP(x.hi) : ''}` : '—'}</td><td class="n">${x.orig ? '$' + fmtP(x.orig) : '—'}</td><td class="n">${x.ddd ? '$' + fmtP(+x.ddd.toFixed(2)) : '—'}</td></tr>`).join('')}</tbody></table></div>
     ${grows.some((x) => x.ddd) ? '' : `<p class="note">${T('「每 DDD」需要先在任一品項的「價格與費用」分頁輸入這個 ATC 碼的 DDD。', '“Per DDD” needs the DDD for this ATC code, entered once under Price and cost on any item.')}</p>`}
-    ${use}
     ${shareHTML4(rows)}
     ${alerts.length ? `<h3 class="sec">${T('缺藥與回收', 'Shortages and recalls')} <small>${T(`${alerts.length} 張許可證`, `${alerts.length} licences`)}</small></h3><ul class="ing-l">${alerts.slice(0, 15).map(({ r, sh, rc }) => `<li><button type="button" class="lnk" data-ingq="${esc(r[N.code])}">${esc(nmR(r))}</button> ${sh ? (noAlt(f2(r)) ? `<span class="tag noalt">${T('缺藥・無替代', 'Short, no alternative')}</span>` : `<span class="tag short">${T('缺藥中', 'Short')}</span>`) : ''}${rc ? `<span class="tag recall">${T('最近回收', 'Last recall')} ${esc(rc[0])}</span>` : ''}</li>`).join('')}</ul>${alerts.length > 15 ? `<p class="note">${T(`另有 ${alerts.length - 15} 張許可證有回收紀錄`, `${alerts.length - 15} more licences with a recall`)}</p>` : ''}` : ''}
     ${cs.length ? `<h3 class="sec">${T('食藥署安全資訊', 'TFDA safety notices')} <small>${cs.length}</small></h3><ul class="ing-l">${cs.map((c) => `<li><span class="d">${esc(c[0])}</span> ${esc(c[1])}${c[5] ? `<details><summary>${T('食藥署說明', 'TFDA advice')}</summary><p>${esc(c[5])}</p></details>` : ''}</li>`).join('')}</ul>` : ''}
@@ -2665,32 +2617,23 @@ const codeBtns = (licence) => { const a = licIdx().codes.get(licence) || [], pai
 let usageD = null, usageP = null;
 function loadUsage() { if (!usageP) usageP = TW.usage().then((d) => (usageD = d)).catch((e) => { usageP = null; throw e; }); return usageP; }
 const fmtN = (n) => (RT.lang === 'en'
-  ? (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(0) + 'k' : n.toLocaleString())
-  : (n >= 1e8 ? (n / 1e8).toFixed(2) + ' 億' : n >= 1e4 ? (n / 1e4).toFixed(1) + ' 萬' : n.toLocaleString()));
+  ? (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(0) + 'k' : n.toLocaleString())
+  : (n >= 1e8 ? +(n / 1e8).toFixed(2) + ' 億' : n >= 1e6 ? Math.round(n / 1e4).toLocaleString() + ' 萬' : n >= 1e4 ? +(n / 1e4).toFixed(1) + ' 萬' : n.toLocaleString()));
 async function drawUsage(box, r) {
   if (!box) return;
   try { await Promise.all([loadUsage(), loadAll()]); } catch (e) { box.innerHTML = `<p class="hint">${T('無法取得用量資料。', 'Could not load the usage data.')}</p>`; return; }
-  const ys = usageD.years, mine = usageD.q[r[N.code]];
+  const ys = usageD.years, mine = usageD.q[r[N.code]], head = box.closest('.tabp') && box.closest('.tabp').querySelector('[data-say="use"]'), say = (t) => { if (head) head.innerHTML = t; };
   if (!ys.length) { box.innerHTML = `<p class="hint">${T('還沒有用量資料。', 'No usage data yet.')}</p>`; return; }
   const span = `${ys[0].year}–${ys[ys.length - 1].year}`;
-  if (!mine || !mine.some((x) => x && x[0])) { box.innerHTML = `<p class="hint">${T(`這個健保代號在 ${span} 年沒有申報用量。`, `No claims for this NHI code in ${span}.`)}</p>`; return; }
+  if (!mine || !mine.some((x) => x && x[0])) { say(T(`${mnum(span)} 年沒有申報用量`, `No claims in ${mnum(span)}`)); box.innerHTML = `<p class="hint">${T('這個健保代號在這幾年沒有申報紀錄。', 'This NHI code has no claims in these years.')}</p>`; return; }
   // the same ATC code: this item's share of all claims for that ingredient
   const peers = r[N.atc] ? nhiD.rows.filter((x) => x[N.atc] === r[N.atc]).map((x) => usageD.q[x[N.code]]).filter(Boolean) : [];
-  const atcTot = ys.map((_, i) => peers.reduce((s, p) => s + ((p[i] || [0])[0] || 0), 0));
-  const max = Math.max(...mine.map((x) => (x ? x[0] : 0)), 1);
-  const cols = ys.map((y, i) => {
-    const [t, m] = mine[i] || [0, 0], f = Math.max(0, t - m);
-    return `<div class="ucol${y.partial ? ' part' : ''}" style="--i:${i}" title="${y.year}${y.partial ? T(`（到 ${y.to}）`, ` (to ${y.to})`) : ''}"><span class="val">${t ? fmtN(t) : '0'}</span><span class="stack" style="height:${((t / max) * 100).toFixed(1)}%"><i class="f" style="flex:${f}"></i><i class="m" style="flex:${m}"></i></span></div>`;
-  }).join('');
-  box.innerHTML = `<div class="ubars" role="img" aria-label="${T('各年醫令量', 'Claims per year')}">${cols}</div>
-    <div class="uyears">${ys.map((y) => `<span>${y.year}${y.partial ? '*' : ''}</span>`).join('')}</div>
-    <div class="legend" style="margin-top:8px"><span><span class="dot" style="background:var(--accent)"></span> ${T('男性', 'Men')}</span><span><span class="dot" style="background:var(--c-bio)"></span> ${T('女性', 'Women')}</span></div>
-    <table class="utbl"><thead><tr><th>${T('年', 'Year')}</th><th>${T('醫令量', 'Claims')}</th><th>${T('男 / 女', 'Men / women')}</th>${r[N.atc] ? `<th>${T('佔同 ATC', 'Share of ATC')}</th>` : ''}</tr></thead><tbody>
-    ${ys.map((y, i) => { const [t, m] = mine[i] || [0, 0]; return `<tr><td>${y.year}${y.partial ? T(`（1–${+y.to.slice(5)} 月）`, ` (Jan–${y.to.slice(5)})`) : ''}</td><td>${t.toLocaleString()}</td><td>${t ? Math.round((m / t) * 100) + '% / ' + (100 - Math.round((m / t) * 100)) + '%' : '—'}</td>${r[N.atc] ? `<td>${atcTot[i] ? (t && t / atcTot[i] < 0.001 ? '<0.1%' : ((t / atcTot[i]) * 100).toFixed(1) + '%') : '—'}</td>` : ''}</tr>`; }).join('')}
-    </tbody></table>
-    <p class="note">${T(`醫令量是健保申報的數量（含包裹支付），單位依品項而定，例如錠、支、瓶。* 為當年度部分月份。「佔同 ATC」是同一個 ATC 代碼（${esc(r[N.atc])}）所有健保代號中，這個代號的醫令量比例；不同劑型、含量的單位不同，比例僅供參考。資料來源：健保署「健保藥品使用量」。`, `Claims are NHI quantities including bundled payments, in each item’s own unit (tablet, vial, bottle…). * marks a partial year. “Share of ATC” is this code’s part of all NHI codes with ATC ${esc(r[N.atc])}; units differ between forms and strengths, so read it as a rough guide. Source: NHIA drug usage data.`)}</p>`;
-  box.insertAdjacentHTML('beforeend', shareHTML(r));
-  enterOnce(box.querySelector('.ubars'), 'u:' + r[N.code]);
+  const atc = ys.map((_, i) => sumOf(peers.map((p) => (p[i] || [0])[0] || 0))), v = ys.map((_, i) => mine[i] || [0, 0]), li = ys.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop() ?? ys.length - 1, sh = (i) => (atc[i] ? VZ.pct(v[i][0] / atc[i]) : '—');
+  say(T(`${mnum(ys[li].year)} 年健保用了 ${mnum(fmtN(v[li][0]))}${atc[li] ? `，占同成分的 ${mnum(sh(li))}` : ''}`, `${mnum(fmtN(v[li][0]))} claimed in ${mnum(ys[li].year)}${atc[li] ? `, ${mnum(sh(li))} of the substance` : ''}`));
+  box.innerHTML = VZ.hold({ title: T('每年的醫令量', 'Claims per year'), legend: [{ name: T('男性', 'Men'), cls: 'c4' }, { name: T('女性', 'Women'), cls: 'c2' }], label: ys.map((y, i) => `${y.year} ${v[i][0].toLocaleString()}`).join(T('，', ', ')),
+    pic: VZ.bars({ xs: ys.map(yearLab), parts: v.map(([t, m]) => [m, Math.max(0, t - m)]), keys: ['c4', 'c2'], soft: ys.map((y) => y.partial), fmt: (n) => fmtN(Math.round(n)), tips: ys.map((y, i) => `${yearLab(y)}<br>${v[i][0].toLocaleString()}<br>${T('男性', 'Men')} ${v[i][0] ? VZ.pct(v[i][1] / v[i][0], 0) : '—'}`) }),
+    table: { cap: T('醫令量，依品項自己的單位（錠、支、瓶…）', 'Claims in the item’s own unit (tablet, vial, bottle…)'), head: [T('年', 'Year'), T('醫令量', 'Claims'), T('男性', 'Men'), T('女性', 'Women'), ...(r[N.atc] ? [T('占同 ATC', 'Share of ATC')] : [])], on: li, rows: ys.map((y, i) => { const [t, m] = v[i]; return [mnum(yearLab(y)), t.toLocaleString(), t ? VZ.pct(m / t, 0) : '—', t ? VZ.pct(Math.max(0, t - m) / t, 0) : '—', ...(r[N.atc] ? [sh(i)] : [])]; }) },
+    note: `${partNote(ys)}${T(`含包裹支付。「占同 ATC」是所有 ${esc(r[N.atc])} 健保代號裡的比例，劑型和含量的單位不同，只看大概。資料來源：健保署「健保藥品使用量」。`, ` Bundled payments included. “Share of ATC” is this code’s part of every NHI code with ATC ${esc(r[N.atc])}; units differ between forms, so read it as a rough guide. Source: NHIA drug usage data.`)}` }) + shareHTML(r);
 }
 
 
@@ -2699,7 +2642,18 @@ const TL_KIND = {
   lic: ['許可證', 'Licence'], list: ['收載／恢復給付', 'Listed'], down: ['調降', 'Price cut'], up: ['調升', 'Price rise'],
   rule: ['給付規定修訂', 'Rule revised'], short: ['缺藥', 'Shortage'], back: ['恢復供應', 'Back in supply'], recall: ['回收', 'Recall'], safety: ['安全資訊', 'Safety notice'], off: ['取消給付／許可證註銷', 'Delisted / licence cancelled'],
 };
-const TL_COLOR = { lic: 'var(--accent)', list: 'var(--accent)', down: 'var(--c-babe)', up: 'var(--c-orig)', rule: 'var(--c-bio)', short: 'var(--c-off)', back: 'var(--c-babe)', recall: 'var(--c-orig)', safety: 'var(--warn-text)', off: 'var(--muted)' };
+// one mark: its shape says what happened, the warm colour is for what needs care
+function tlShape(kind, x, y, w = 12) {
+  const X1 = x.toFixed(1), Y1 = y.toFixed(1);
+  if (kind === 'short') return `<rect class="e-short" x="${X1}" y="${y - 4}" width="${w.toFixed(1)}" height="8" rx="2"/>`;
+  if (kind === 'rule') return `<path class="e-rule" d="M${X1} ${y - 6} l6 6 -6 6 -6 -6z"/>`;
+  if (kind === 'recall') return `<rect class="e-recall" x="${(x - 4.5).toFixed(1)}" y="${y - 4.5}" width="9" height="9" rx="1"/>`;
+  if (kind === 'down') return `<path class="e-down" d="M${(x - 5.5).toFixed(1)} ${y - 9} h11 l-5.5 8z"/>`;
+  if (kind === 'up') return `<path class="e-up" d="M${(x - 5.5).toFixed(1)} ${y + 9} h11 l-5.5 -8z"/>`;
+  if (kind === 'off') return `<path class="e-off" d="M${(x - 4).toFixed(1)} ${y - 4} l8 8 M${(x + 4).toFixed(1)} ${y - 4} l-8 8"/>`;
+  return `<circle class="e-${kind}" cx="${X1}" cy="${Y1}" r="${kind === 'safety' || kind === 'back' ? 4 : 5}"/>`;
+}
+const tlKey = (kind) => { const dy = kind === 'down' ? 5 : kind === 'up' ? -5 : 0; return `<svg class="tl-k" viewBox="-8 -8 16 16" aria-hidden="true">${tlShape(kind, kind === 'short' ? -6 : 0, dy)}</svg>`; };
 // price and events in one picture: the price as a step line with its changes marked on it,
 // and a lane above for what does not move the price (licence, rules, shortages, recalls)
 const TL_LANE = new Set(['lic', 'rule', 'short', 'back', 'recall', 'safety']);
@@ -2734,7 +2688,7 @@ async function drawTimeline(box, r) {
   if (!ev.length) { box.innerHTML = ''; return; }
   ev.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   // drawn at the box's own width, so marks and labels keep their size on a phone
-  const W = Math.max(280, Math.round(box.clientWidth || 640)), Hh = 158, L = 52, R = 14, LANE = 14, P0 = 40, P1 = 118, AX = 128;
+  const W = Math.max(280, Math.round(box.clientWidth || 640)), Hh = 216, L = Math.max(50, VZ.wide('$' + fmtP(Math.max(0, ...pts.map((x) => x.price))), 12.5) + 14), R = 14, LANE = 14, P0 = 44, P1 = 174, AX = 186;
   const t = (d) => new Date(d).getTime();
   let x0 = Math.min(t(ev[0].date), pts.length ? t(pts[0].date) : Infinity), x1 = t(today);
   if (x1 - x0 < 3e10) x0 = x1 - 3e10;                 // at least about a year wide
@@ -2758,16 +2712,7 @@ async function drawTimeline(box, r) {
     const g = e.kind === 'short' ? null : groups.find((q) => q.lane === inLane(e) && q.kind !== 'short' && Math.abs(q.x - e.x) < 9 && Math.abs(q.y - e.y) < 7);
     if (g) { g.n++; g.e = e; } else groups.push({ x: e.x, y: e.y, lane: inLane(e), kind: e.kind, e, n: 1 });
   });
-  const shape = (e, x, y) => {
-    const X1 = x.toFixed(1), Y1 = y.toFixed(1);
-    if (e.kind === 'short') { const w = Math.max(3, X(e.end) - x).toFixed(1); return `<rect class="e-short" x="${X1}" y="${y - 4}" width="${w}" height="8" rx="2"/>`; }
-    if (e.kind === 'rule') return `<path class="e-rule" d="M${X1} ${y - 6} l6 6 -6 6 -6 -6z"/>`;
-    if (e.kind === 'recall') return `<rect class="e-recall" x="${(x - 4.5).toFixed(1)}" y="${y - 4.5}" width="9" height="9" rx="1.5"/>`;
-    if (e.kind === 'down') return `<path class="e-down" d="M${(x - 5.5).toFixed(1)} ${y - 9} h11 l-5.5 8z"/>`;
-    if (e.kind === 'up') return `<path class="e-up" d="M${(x - 5.5).toFixed(1)} ${y + 9} h11 l-5.5 -8z"/>`;
-    if (e.kind === 'off') return `<path class="e-off" d="M${(x - 4).toFixed(1)} ${y - 4} l8 8 M${(x + 4).toFixed(1)} ${y - 4} l-8 8"/>`;
-    return `<circle class="e-${e.kind}" cx="${X1}" cy="${Y1}" r="${e.kind === 'lic' || e.kind === 'list' ? 5 : 4}"/>`;
-  };
+  const shape = (e, x, y) => tlShape(e.kind, x, y, e.kind === 'short' ? Math.max(3, X(e.end) - x) : 0);
   const mark = (g) => {
     const e = g.e, hit = e.kind === 'short' ? `<rect class="hit" x="${g.x.toFixed(1)}" y="${g.y - 10}" width="${Math.max(16, X(e.end) - g.x).toFixed(1)}" height="20"/>` : `<circle class="hit" cx="${g.x.toFixed(1)}" cy="${(e.kind === 'down' ? g.y - 5 : e.kind === 'up' ? g.y + 5 : g.y).toFixed(1)}" r="11"/>`;
     const cnt = g.n > 1 ? `<circle class="cnt" cx="${(g.x + 8).toFixed(1)}" cy="${(g.y - 8).toFixed(1)}" r="6.5"/><text class="cnt-t" x="${(g.x + 8).toFixed(1)}" y="${(g.y - 5).toFixed(1)}" text-anchor="middle">${g.n}</text>` : '';
@@ -2789,10 +2734,13 @@ async function drawTimeline(box, r) {
       ${line ? `<path class="pl" pathLength="1" d="${line.trim()}"/>` : ''}
       ${groups.map(mark).join('')}
     </svg>
-    <div class="legend">${kinds.map((k) => `<span><span class="dot" style="background:${TL_COLOR[k]}"></span> ${T(TL_KIND[k][0], TL_KIND[k][1])} <b>${ev.filter((e) => e.kind === k).length}</b></span>`).join('')}<span class="tl-hint">${T('點圖示看說明', 'Tap a mark for details')}</span></div>
-    <details><summary>${T(`最近：${esc(latest[0].date)} ${esc(latest[0].label)}（全部 ${ev.length} 個事件）`, `Latest: ${esc(latest[0].date)} ${esc(latest[0].label)} (all ${ev.length} events)`)}</summary>
-      <ol>${latest.slice(0, 80).map((e) => `<li><span class="d">${esc(e.date)}</span><span><span class="dot" style="background:${TL_COLOR[e.kind]}"></span> ${esc(e.label)}</span></li>`).join('')}</ol></details>`;
-  enterOnce(box, 't:' + r[N.code]);
+    <div class="legend">${kinds.map((k) => `<span>${tlKey(k)}${T(TL_KIND[k][0], TL_KIND[k][1])} <b>${ev.filter((e) => e.kind === k).length}</b></span>`).join('')}</div>
+    <div class="vz"><div class="vz-t" tabindex="0" role="region" aria-label="${T('價格與事件：資料表', 'Price and events: data table')}">${VZ.table({ cap: T(`${mnum(ev.length)} 個事件，最近的在前`, `${mnum(ev.length)} events, latest first`), head: [T('日期', 'Date'), T('事件', 'Event'), T('內容', 'Details')], cls: 'ev', rows: latest.map((e) => [mnum(esc(e.date)), T(...TL_KIND[e.kind]), esc(e.label).replace(/(\$[\d.,]+|[+−-]?[\d.]+%)/g, mnum)]) })}</div></div>`;
+  // the sentence over the chart: from the first price to the one now
+  const first = pts.find((x) => x.price > 0), lastP = pts[pts.length - 1], nCh = pts.filter((x, i) => i && x.price > 0 && pts[i - 1].price > 0 && x.price !== pts[i - 1].price).length, head = box.closest('.tabp') && box.closest('.tabp').querySelector('[data-say="price"]');
+  if (head && first) { const a = mnum('$' + fmtP(first.price)), y0 = mnum(first.date.slice(0, 4)), now = lastP.price > 0 ? lastP.price : 0, ch = now ? Math.round(((now - first.price) / first.price) * 100) : 0;
+    head.innerHTML = !now ? T(`${mnum(esc(lastP.date))} 取消給付，之前是 ${mnum('$' + fmtP(r[N.lastPaidPrice] || first.price))}`, `Delisted on ${mnum(esc(lastP.date))}; it was ${mnum('$' + fmtP(r[N.lastPaidPrice] || first.price))}`) : !nCh ? T(`從 ${y0} 年到現在都是 ${a}`, `${a} ever since ${y0}`) : T(`從 ${y0} 年的 ${a} 到現在的 ${mnum('$' + fmtP(now))}${ch ? `，${ch < 0 ? '便宜' : '貴'}了 ${mnum(Math.abs(ch) + '%')}` : ''}，調過 ${mnum(nCh)} 次價`, `From ${a} in ${y0} to ${mnum('$' + fmtP(now))} now${ch ? `, ${mnum(Math.abs(ch) + '%')} ${ch < 0 ? 'less' : 'more'}` : ''}, over ${mnum(nCh)} change${nCh > 1 ? 's' : ''}`); }
+  if (!box._ro) { box._ro = new ResizeObserver(() => { const w = Math.max(280, Math.round(box.clientWidth || 0)); if (box.clientWidth && w !== box._w) { box._w = w; drawTimeline(box, r); } }); box._ro.observe(box); } box._w = W;
   box._tl = { ev, today };
   box.onclick = (x) => { const g = x.target.closest('.ev'); if (g) { x.stopPropagation(); tlPop(box, g); } else if (x.target.closest('[data-tlx]')) tlClose(true); };
   box.onkeydown = (x) => { const g = x.target.closest('.ev'); if (g && (x.key === 'Enter' || x.key === ' ')) { x.preventDefault(); tlPop(box, g); } };
@@ -2820,7 +2768,7 @@ function tlPop(box, g) {
   const pop = document.createElement('div');
   pop.className = 'tl-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', T('事件說明', 'Event details'));
   pop.innerHTML = `<button type="button" class="icon" data-tlx aria-label="${T('關閉', 'Close')}">×</button>` + near.map((o) => `<div class="it">
-      <div class="k"><span class="dot" style="background:${TL_COLOR[o.kind]}"></span><b>${T(...TL_KIND[o.kind])}</b><span class="d">${esc(o.date)}</span></div>
+      <div class="k">${tlKey(o.kind)}<b>${T(...TL_KIND[o.kind])}</b><span class="d">${esc(o.date)}</span></div>
       <div>${esc(o.label)}</div>
       <div class="d">${o.kind === 'short' ? T(`至今 ${span(o.date)}`, `${span(o.date)} so far`) : T(`${span(o.date)}前`, `${span(o.date)} ago`)}</div>
     </div>`).join('');
@@ -2843,43 +2791,33 @@ function shareHTML(r) {
     if (x[N.group] !== r[N.group]) return;
     const q = usageD.q[x[N.code]]; if (!q) return;
     const k = x[N.code].slice(0, 8);                 // the 00 and G0 packs of one product count together
-    const p = prods.get(k) || { k, code: x[N.code], name: nmR(x), cls: x[N.class], y: ys.map(() => 0) };
+    const p = prods.get(k) || { k, code: x[N.code], name: nmR(x), y: ys.map(() => 0) };
     if (x === r) p.code = r[N.code];
     q.forEach((v, i) => { p.y[i] += (v && v[0]) || 0; });
     prods.set(k, p);
   });
-  const sum = (a) => a.reduce((x, y) => x + y, 0);
-  const list = [...prods.values()].filter((p) => sum(p.y) > 0).sort((a, b) => sum(b.y) - sum(a.y));
+  const list = [...prods.values()].filter((p) => sumOf(p.y) > 0), tot = ys.map((_, i) => sumOf(list.map((p) => p.y[i])));
   if (list.length < 2) return '';
-  let top = list.slice(0, 6);
-  if (!top.some((p) => p.k === me)) { const mine = list.find((p) => p.k === me); if (mine) top = list.slice(0, 5).concat([mine]); }
-  const rest = list.filter((p) => !top.includes(p));
-  const segs = rest.length ? top.concat([{ k: '', other: true, name: T(`其他 ${rest.length} 項`, `${rest.length} others`), y: ys.map((_, i) => sum(rest.map((p) => p.y[i]))) }]) : top;
-  // products of the same class share a colour, a step lighter each time
-  const seen = {}; segs.forEach((p) => { const c = p.other ? 'none' : CLS_KEY[p.cls] || 'none'; p.key = c; p.op = p.other ? 1 : [1, 0.72, 0.5, 0.36][Math.min(3, (seen[c] = (seen[c] || 0) + 1) - 1)]; });
-  const tot = ys.map((_, i) => sum(segs.map((p) => p.y[i])));
-  const li = ys.map((y, i) => (!y.partial && tot[i] ? i : -1)).filter((i) => i >= 0).pop() ?? ys.length - 1;
-  const pct = (p, i) => (tot[i] ? (p.y[i] / tot[i]) * 100 : 0);
-  return `<h3 class="sec">${T('同分組市占', 'Share within the price group')} <small>${esc(grpTidy(r[N.group]))}</small></h3>
-    <div class="share" role="img" aria-label="${T('同分組各品項每年醫令量占比', 'Share of claims per product and year')}">${ys.map((y, i) => `<div class="sh-row"><span>${y.year}${y.partial ? '*' : ''}</span><span class="sh-bar">${segs.map((p) => (p.y[i] ? `<i class="k-${p.key}${p.k === me ? ' me' : ''}" style="width:${pct(p, i).toFixed(2)}%;opacity:${p.op}" title="${esc(p.name)} ${pct(p, i).toFixed(1)}%"></i>` : '')).join('')}</span></div>`).join('')}</div>
-    <ul class="sh-leg">${segs.map((p) => `<li class="${p.k === me ? 'me' : ''}"><span class="dot k-${p.key}" style="opacity:${p.op}"></span>${p.other ? `<span>${esc(p.name)}</span>` : `<button type="button" data-go="${esc(p.code)}" title="${esc(p.name)}">${esc(p.name)}${p.k === me ? T('（本品）', ' (this one)') : ''}</button>`}<b>${pct(p, li).toFixed(1)}%</b></li>`).join('')}</ul>
-    <p class="note">${T(`健保「分類分組」是同成分、同含量、同劑型的一組藥，單位一致，所以占比可以直接比較。右側百分比是 ${ys[li].year} 年；同一品項的 00 與 G0 包裝合併計算，顏色依藥品分類。`, `An NHI price group is one ingredient at one strength and form, so the units match and the shares compare directly. Percentages on the right are for ${ys[li].year}; the 00 and G0 packs of a product are counted together; colours follow the drug class.`)}</p>`;
+  const li = ys.map((y, i) => (!y.partial && tot[i] ? i : -1)).filter((i) => i >= 0).pop() ?? ys.length - 1, sh = (p, i) => (tot[i] ? p.y[i] / tot[i] : 0);
+  list.sort((a, b) => sh(b, li) - sh(a, li) || sumOf(b.y) - sumOf(a.y));
+  // this drug at the foot of each column in the darkest step, then the others by size, the rest together
+  const mine = list.find((p) => p.k === me), top = list.filter((p) => p !== mine).slice(0, 5), rest = list.filter((p) => p !== mine && !top.includes(p));
+  const segs = [...(mine ? [{ ...mine, cls: 'c5' }] : []), ...top.map((p, i) => ({ ...p, cls: i % 2 ? 'c2' : 'c3' })), ...(rest.length ? [{ name: T(`其他 ${rest.length} 項`, `${rest.length} others`), y: ys.map((_, i) => sumOf(rest.map((p) => p.y[i]))), cls: 'c0' }] : [])], at = mine ? list.indexOf(mine) : -1;
+  return `<h3 class="st two">${mine ? T(`${mnum(ys[li].year)} 年在同分組占 ${mnum(VZ.pct(sh(mine, li)))}，${mnum(list.length)} 個品項裡排第 ${mnum(at + 1)}`, `${mnum(VZ.pct(sh(mine, li)))} of the price group in ${mnum(ys[li].year)}, number ${mnum(at + 1)} of ${mnum(list.length)}`) : T('同分組各品項的用量', 'Claims within the price group')}</h3>` + VZ.hold({ title: T('同分組各品項的占比', 'Shares within the price group'), sub: esc(grpTidy(r[N.group])), legend: [...(mine ? [{ name: T('這個藥', 'This drug'), cls: 'c5' }] : []), { name: T('用量前幾名', 'The largest others'), cls: 'c3' }, ...(rest.length ? [{ name: segs[segs.length - 1].name, cls: 'c0' }] : [])], label: T('同分組各品項每年的占比，數字在下面的表格', 'Yearly shares within the price group; the figures are in the table below'),
+    pic: VZ.stack({ xs: ys.map(yearLab), v: ys.map((_, i) => segs.map((p) => sh(p, i))), keys: segs, on: li, soft: ys.map((y) => y.partial) }),
+    table: { cap: T(`依 ${mnum(ys[li].year)} 年的用量排列`, `By claims in ${mnum(ys[li].year)}`), head: [T('品項', 'Item'), ...ys.map((y) => mnum(yearLab(y)))], on: at, rows: list.map((p) => [p === mine ? `${esc(p.name)} (${T('這個藥', 'this drug')})` : press('data-go', p.code, esc(p.name)), ...ys.map((_, i) => (p.y[i] ? VZ.pct(sh(p, i)) : '—'))]) },
+    note: T('同分組是同成分、同含量、同劑型，單位一致，占比可以直接比。00 與 G0 包裝合併計算。', 'A price group is one ingredient at one strength and form, so the shares compare directly. The 00 and G0 packs of a product count together.') });
 }
 
 /* ---------- C. new shortages, recoveries or recalls per month ---------- */
-function calHTML(dates, sel, tone) {
-  const Y = new Date().getFullYear(), M = new Date().getMonth() + 1, cnt = {};
+function calHTML(dates, sel, tone, title) {
+  const now = new Date(), cnt = {}, ks = [];
   dates.forEach((d) => { const m = String(d || '').slice(0, 7); if (m) cnt[m] = (cnt[m] || 0) + 1; });
-  const years = [Y - 2, Y - 1, Y], key = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
-  const max = Math.max(1, ...years.flatMap((y) => Array.from({ length: 12 }, (_, i) => cnt[key(y, i + 1)] || 0)));
-  const cell = (y, m) => {
-    const k = key(y, m), n = cnt[k] || 0;
-    if (y === Y && m > M) return '<span class="c" aria-hidden="true"></span>';
-    const lv = n ? 1 + Math.min(3, Math.floor((n / max) * 4)) : 0;
-    return `<button type="button" class="c${lv ? ' l' + lv : ''}" data-amonth="${k}" aria-pressed="${sel === k}" title="${k}：${n}" aria-label="${k} ${n}"></button>`;
-  };
-  return `<div class="cal ${tone}" role="group" aria-label="${T('每月件數', 'Count per month')}"><span></span>${Array.from({ length: 12 }, (_, i) => `<span class="h">${i + 1}</span>`).join('')}
-    ${years.map((y) => `<span>${y}</span>${Array.from({ length: 12 }, (_, i) => cell(y, i + 1)).join('')}`).join('')}</div>`;
+  for (let i = 35; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); ks.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
+  const v = ks.map((k) => cnt[k] || 0), pick = String(sel || '').slice(0, 7);
+  return VZ.hold({ id: 'al-m' + tone, title, sub: T('近三年；點一個月只看那個月', 'last three years; press a month to see only that month'), label: T(`近三年每月件數，共 ${sumOf(v)} 件`, `Per month over three years, ${sumOf(v)} in all`),
+    pic: VZ.bars({ xs: ks.map((k) => k.slice(2).replace('-', '/')), v, cls: tone === 'ok' ? 'c3' : 'w4', on: ks.indexOf(pick), h: 180, labels: false, tips: ks.map((k, i) => `${k}<br>${T(`${v[i]} 件`, String(v[i]))}`), data: ks.map((k, i) => (v[i] ? `data-amonth="${k}"` : '')) }),
+    table: { cap: T('每月件數，最近的在前', 'Per month, latest first'), head: [T('月份', 'Month'), T('件數', 'Number')], on: v[ks.indexOf(pick)] ? ks.slice().reverse().filter((k) => cnt[k]).indexOf(pick) : -1, rows: ks.slice().reverse().filter((k) => cnt[k]).map((k) => [press('data-amonth', k, mnum(k), sel === k), String(cnt[k])]) } });
 }
 
 /* ---------- D. an ATC class over the years ---------- */
@@ -2897,7 +2835,7 @@ const ctrCache = new Map();
 async function drawClassTrend(det) {
   const p = det.dataset.ctr, box = det.querySelector('[data-ctrbox]');
   if (!box) return;
-  if (ctrCache.has(p)) { box.innerHTML = ctrCache.get(p); return; }
+  if (ctrCache.has(p)) { box.innerHTML = ctrCache.get(p)(); return; }
   box.innerHTML = `<p class="hint" style="margin:0">${T('載入歷年資料…', 'Loading the history…')}</p>`;
   let H;
   try { [, H] = await Promise.all([loadAll(), TW.histAll(), loadUsage()]); } catch (e) { box.innerHTML = `<p class="hint" style="margin:0">${T('暫時無法取得歷年資料。', 'The history is not available right now.')}</p>`; return; }
@@ -2920,24 +2858,20 @@ async function drawClassTrend(det) {
   usageD.years.forEach((u, i) => { const sn = snap.find((x) => x.y === u.year); if (sn) { sn.q = rows.reduce((a, r) => { const v = (usageD.q[r[N.code]] || [])[i]; return a + ((v && v[0]) || 0); }, 0); sn.part = u.partial; } });
   while (snap.length > 2 && !snap[0].n) snap.shift();
   if (!snap.some((x) => x.n)) { box.innerHTML = `<p class="hint" style="margin:0">${T('這個類別沒有價格紀錄。', 'No price records for this class.')}</p>`; return; }
-  const n = snap.length, VW = 300, VH = 40, bw = VW / n;
-  const bars = (vals, cls) => { const mx = Math.max(1, ...vals.map((v) => v || 0)); return vals.map((v, i) => (v == null ? '' : `<rect class="${cls(i)}" x="${(i * bw + bw * 0.15).toFixed(2)}" y="${(VH - Math.max(1, (v / mx) * VH)).toFixed(2)}" width="${(bw * 0.7).toFixed(2)}" height="${Math.max(1, (v / mx) * VH).toFixed(2)}"><title>${snap[i].y}${snap[i].part ? '*' : ''}: ${v.toLocaleString()}</title></rect>`)).join(''); };
-  const mx = Math.max(...snap.map((x) => x.med), 0.01), mn = Math.min(...snap.filter((x) => x.med).map((x) => x.med), mx);
-  const lo = mn < mx * 0.4 ? 0 : mn * 0.9, Yp = (v) => (VH - 3 - ((v - lo) / (mx - lo || 1)) * (VH - 6)).toFixed(2);
-  const line = snap.map((x, i) => (x.med ? `${i && snap[i - 1].med ? 'L' : 'M'}${(i * bw + bw / 2).toFixed(2)} ${Yp(x.med)}` : '')).join(' ');
-  const lastQ = snap.filter((x) => x.q != null && !x.part).pop(), last = snap[n - 1];
-  const svg = (inner, label) => `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" role="img" aria-label="${label}">${inner}</svg>`;
-  const html = `<div class="ctr-row"><span class="k">${T('給付品項數', 'Items paid')}</span>${svg(bars(snap.map((x) => x.n), () => ''), T('各年給付品項數', 'Items paid per year'))}<span class="v">${last.n.toLocaleString()}</span></div>
-    <div class="ctr-row"><span class="k">${T('支付價中位數', 'Median price')}</span>${svg(`<line class="base" x1="0" x2="${VW}" y1="${VH - 0.5}" y2="${VH - 0.5}"/><path class="ln" pathLength="1" d="${line}"/>${snap.map((x, i) => (x.med ? `<rect x="${(i * bw).toFixed(2)}" y="0" width="${bw.toFixed(2)}" height="${VH}" class="hit"><title>${x.y}: $${fmtP(x.med)}</title></rect>` : '')).join('')}`, T('各年支付價中位數', 'Median price per year'))}<span class="v">$${fmtP(last.med)}</span></div>
-    ${snap.some((x) => x.q) ? `<div class="ctr-row"><span class="k">${T('醫令量', 'Claims')}</span>${svg(bars(snap.map((x) => x.q), (i) => (snap[i].part ? 'part' : '')), T('各年醫令量', 'Claims per year'))}<span class="v">${lastQ ? fmtN(lastQ.q) : '—'}</span></div>` : ''}
-    <div class="ctr-ax"><span></span><span class="yrs">${snap.map((x, i) => { const step = Math.ceil(n / 6); return `<span${(n - 1 - i) % step ? ' class="off"' : ''}>${x.y}</span>`; }).join('')}</span><span></span></div>
-    <p class="note">${T(`ATC ${esc(p)} 共 ${rows.length} 個健保代號（含已取消給付）。品項數與價格中位數取每年 7 月 1 日（今年為今天）的狀態；不同含量、劑型混在一起，只看大方向。醫令量 * 為部分月份。`, `ATC ${esc(p)}: ${rows.length} NHI codes, delisted ones included. Item counts and median prices are as of 1 July each year (today for this year); strengths and forms are mixed, so read the direction only. * marks a partial year of claims.`)}</p>`;
+  const last = snap[snap.length - 1], lastQ = snap.filter((x) => x.q != null && !x.part).pop(), hasQ = snap.some((x) => x.q);
+  const html = () => VZ.hold({ label: T(`ATC ${p} 各年的給付品項數、支付價中位數與醫令量`, `ATC ${p}: items paid, median price and claims by year`),
+    pic: VZ.rows({ xs: snap.map((x) => x.y), soft: snap.map((x) => x.part), sets: [
+      { name: T('給付品項數', 'Items paid'), v: snap.map((x) => x.n), last: last.n.toLocaleString(), tips: snap.map((x) => x.n.toLocaleString()) },
+      { name: T('支付價中位數', 'Median price'), v: snap.map((x) => x.med), last: '$' + fmtP(last.med), line: true, tips: snap.map((x) => '$' + fmtP(x.med)) },
+      ...(hasQ ? [{ name: T('醫令量', 'Claims'), v: snap.map((x) => x.q), last: lastQ ? fmtN(lastQ.q) : '—', tips: snap.map((x) => (x.q == null ? '' : fmtN(x.q))) }] : [])] }),
+    table: { cap: T(`ATC ${esc(p)}，${mnum(rows.length)} 個健保代號（含已取消）`, `ATC ${esc(p)}, ${mnum(rows.length)} NHI codes, delisted ones included`), head: [T('年', 'Year'), T('品項', 'Items'), T('中位價', 'Median'), ...(hasQ ? [T('醫令量', 'Claims')] : [])], rows: snap.slice().reverse().map((x) => [mnum(x.y + (x.part ? '*' : '')), x.n.toLocaleString(), x.med ? '$' + fmtP(x.med) : '—', ...(hasQ ? [x.q == null ? '—' : x.q.toLocaleString()] : [])]) },
+    note: T('品項數和中位價看每年 7 月 1 日（今年看今天）。含量和劑型混在一起，只看方向。* 只有部分月份。', 'Items and median prices are as of 1 July (today for this year). Strengths and forms are mixed, so read the direction only. * part of the year.') });
   ctrCache.set(p, html);
-  if (det.isConnected) { box.innerHTML = html; enterOnce(box, 'c:' + p); }
+  if (det.isConnected) box.innerHTML = html();
 }
 
 /* ---------- views ---------- */
-const VIEWS = ['search', 'changes', 'alerts', 'rules', 'pill', 'batch', 'card'];
+const VIEWS = ['search', 'changes', 'alerts', 'rules', 'pill', 'batch', 'card', 'spend'];
 const NEWS = ['changes', 'alerts', 'rules'];
 function setView(v, quiet) {
   if (v === 'news') v = NEWS.includes(S.newsSub) ? S.newsSub : 'changes';
@@ -2947,10 +2881,12 @@ function setView(v, quiet) {
   if (v !== 'search') document.body.classList.remove('sheet-open');
   const top = NEWS.includes(v) ? 'news' : v;
   $('views').querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === top)));
+  // on a phone the row of views is wider than the screen: the chosen one is brought into sight
+  const tabBar = $('views'), on = tabBar.querySelector('[aria-selected="true"]'); if (on) tabBar.scrollLeft = on.offsetLeft - (tabBar.clientWidth - on.offsetWidth) / 2;
   $('newsBar').hidden = !NEWS.includes(v);
   $('newsBar').querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
-  $('vSearch').hidden = v !== 'search'; $('vChanges').hidden = v !== 'changes'; $('vAlerts').hidden = v !== 'alerts'; $('vRules').hidden = v !== 'rules'; $('vBatch').hidden = v !== 'batch'; $('vPill').hidden = v !== 'pill'; $('vCard').hidden = v !== 'card';
-  if (v === 'changes') renderChanges(); else if (v === 'alerts') renderAlerts(); else if (v === 'rules') renderRulesView(); else if (v === 'batch') renderBatch(); else if (v === 'pill') renderPill(); else if (v === 'card') renderCard();
+  $('vSearch').hidden = v !== 'search'; $('vChanges').hidden = v !== 'changes'; $('vAlerts').hidden = v !== 'alerts'; $('vRules').hidden = v !== 'rules'; $('vBatch').hidden = v !== 'batch'; $('vPill').hidden = v !== 'pill'; $('vCard').hidden = v !== 'card'; $('vSpend').hidden = v !== 'spend';
+  if (v === 'changes') renderChanges(); else if (v === 'alerts') renderAlerts(); else if (v === 'rules') renderRulesView(); else if (v === 'batch') renderBatch(); else if (v === 'pill') renderPill(); else if (v === 'card') renderCard(); else if (v === 'spend') renderSpend();
   if (!quiet) sync();
 }
 $('views').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) { leaveSheet(); setView(b.dataset.view); window.scrollTo({ top: 0 }); } });
@@ -4995,7 +4931,6 @@ async function renderChanges() {
   const moves = [...w.down, ...w.up].map(([c, o, n]) => pct(o, n));
   // histogram of price moves in 2.5% steps, clipped to ±30%
   const bins = new Map(); moves.forEach((p) => { const b = Math.max(-30, Math.min(30, Math.round(p / 2.5) * 2.5)); bins.set(b, (bins.get(b) || 0) + 1); });
-  const keys = [...bins.keys()].sort((a, b) => a - b), hmax = Math.max(1, ...bins.values());
   const sec = S.wsec || 'all';
   const CARDS = [['added', '新收載', 'New listings'], ['down', '調降', 'Price cuts'], ['up', '調升', 'Price rises'], ['delisted', '取消給付', 'Delisted'], ['relisted', '恢復給付', 'Relisted'], ['rules', '給付規定改版', 'Rules revised'], ['newShort', '新增缺藥', 'New shortages'], ['resolved', '離開缺藥清單', 'Off the shortage list'], ['newRecalls', '新增回收', 'New recalls']];
   const lic = licIdx();
@@ -5018,8 +4953,15 @@ async function renderChanges() {
     ${weeks.length > 1 ? `<div class="pills" role="group" aria-label="${T('週次', 'Week')}">${weeks.map((x, i) => `<button type="button" data-week="${i}" aria-pressed="${i === wi}">${esc(x.to.slice(5))}</button>`).join('')}</div>` : ''}
     <div class="cards">${CARDS.filter(([k]) => (w[k] || []).length).map(([k, zh, en]) => `<button type="button" data-wsec="${k}" aria-pressed="${sec === k}"><b>${(w[k] || []).length}</b><span>${T(zh, en)}</span></button>`).join('')}</div>
     ${CARDS.some(([k]) => !(w[k] || []).length) ? `<p class="hint wk0">${T('沒有變動：', 'No change: ')}${CARDS.filter(([k]) => !(w[k] || []).length).map(([, zh, en]) => T(zh, en)).join(T('、', ', '))}</p>` : ''}
-    ${moves.length > 9 ? `<h3 class="sec">${T('調價幅度分布', 'Size of price changes')} <small>${T(`${moves.length} 項`, `${moves.length} items`)}</small></h3><div class="histo" role="img" aria-label="${T('調價幅度分布', 'Price change distribution')}">${keys.map((k) => `<i class="${k < 0 ? 'dn' : 'upb'}" style="height:${((bins.get(k) / hmax) * 100).toFixed(1)}%" title="${k > 0 ? '+' : ''}${k}%: ${bins.get(k)}"></i>`).join('')}</div><div class="histo-ax"><span>${keys[0] > 0 ? '+' : ''}${keys[0]}%</span><span>0</span><span>${keys[keys.length - 1] > 0 ? '+' : ''}${keys[keys.length - 1]}%</span></div>` : ''}
+    ${moves.length > 9 ? moveFig(bins, moves.length) : ''}
     ${(sec === 'all' ? CARDS.map((c) => c[0]) : [sec]).map(list).join('') || `<p class="hint">${T('這一類本週沒有異動。', 'Nothing in this group this week.')}</p>`}`;
+}
+function moveFig(bins, n) {
+  const ks = [...bins.keys()].sort((a, b) => a - b), all = []; for (let k = Math.min(ks[0], 0); k <= Math.max(ks[ks.length - 1], 0); k += 2.5) all.push(k);
+  const lab = (k) => (k > 0 ? '+' : k < 0 ? '−' : '') + Math.abs(k) + '%', far = (k) => (k <= -30 ? T('以上', ' or more') : k >= 30 ? T('以上', ' or more') : ''), v = all.map((k) => bins.get(k) || 0);
+  return VZ.hold({ title: T('調價的幅度', 'How far the prices moved'), sub: T(`${mnum(n)} 項，每 ${mnum('2.5%')} 一格`, `${mnum(n)} items in steps of ${mnum('2.5%')}`), legend: [{ name: T('調降', 'Cut'), cls: 'c3' }, { name: T('調升', 'Rise'), cls: 'c5' }], label: T(`${n} 項調價的幅度分布`, `Size of ${n} price changes`),
+    pic: VZ.bars({ xs: all.map(lab), parts: all.map((k, i) => (k <= 0 ? [v[i], 0] : [0, v[i]])), keys: ['c3', 'c5'], h: 190, tips: all.map((k, i) => `${lab(k)}${far(k)}<br>${T(`${v[i]} 項`, `${v[i]} items`)}`) }),
+    table: { cap: T('每個幅度有幾項', 'Items at each step'), head: [T('幅度', 'Change'), T('品項', 'Items'), T('占比', 'Share')], rows: all.map((k, i) => [k, v[i]]).filter((x) => x[1]).map(([k, x]) => [mnum(lab(k)) + far(k), String(x), VZ.pct(x / n)]) } });
 }
 $('vChanges').addEventListener('click', (e) => {
   const wk = e.target.closest('[data-week]'), sc = e.target.closest('[data-wsec]');
@@ -5028,7 +4970,7 @@ $('vChanges').addEventListener('click', (e) => {
 });
 
 /* shortages and recalls */
-const calBlock = (dates, tone, title) => `<h3 class="sec">${title} <small>${T('近三年', 'last three years')}</small></h3>${calHTML(dates, S.amonth || '', tone)}`;
+const calBlock = (dates, tone, title) => calHTML(dates, S.amonth || '', tone, title);
 const AL_STEP = 30;
 let alShown = AL_STEP, alRows = [];
 const AL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
@@ -5046,16 +4988,16 @@ async function renderAlerts() {
   if (tab === 'recall') {
     const of = recalls.filter(([, x]) => !g || String(x[1]) === g), years = {};
     recalls.forEach(([, x]) => { const y = x[0].slice(0, 4); if (!y) return; years[y] = years[y] || [0, 0, 0, 0]; years[y][x[1]]++; });
-    const yk = Object.keys(years).sort(), sum = (y) => years[y].reduce((a, b) => a + b, 0), ymax = Math.max(1, ...yk.map(sum));
-    charts = calBlock(of.map(([, x]) => x[0]), 'rc', T('回收，依公告月份', 'Recalls by month of notice')) + `<h3 class="sec">${T('每年回收件數', 'Recalls per year')}</h3><div class="yearbars" role="img" aria-label="${T('每年回收件數', 'Recalls per year')}">${yk.map((y) => `<div title="${y}: ${sum(y)}">${[1, 2, 3, 0].map((k) => (years[y][k] ? `<i class="g${k}" style="height:${((years[y][k] / ymax) * 80).toFixed(1)}px"></i>` : '')).join('')}</div>`).join('')}</div>
-      <div class="yearax">${yk.map((y) => `<span>${y.slice(2)}</span>`).join('')}</div>
-      <div class="legend" style="margin:-8px 0 14px"><span><span class="dot" style="background:var(--c-orig)"></span> ${T('第一級', 'Class 1')}</span><span><span class="dot" style="background:var(--c-off)"></span> ${T('第二級', 'Class 2')}</span><span><span class="dot" style="background:var(--c-gen)"></span> ${T('第三級／未分級', 'Class 3 / none')}</span></div>`
-      + `<h3 class="sec">${T('每天的回收公告', 'Recalls by day')} <small>${T('過去一年', 'past year')}</small></h3>` + dayHeatHTML(of.map(([, x]) => x[0]), 'rc', am);
+    const yk = Object.keys(years).sort(), sum = (y) => years[y].reduce((a, b) => a + b, 0);
+    charts = calBlock(of.map(([, x]) => x[0]), 'rc', T('回收，依公告月份', 'Recalls by month of notice')) + VZ.hold({ id: 'al-y', title: T('每年回收件數', 'Recalls per year'), legend: [{ name: T('第一級', 'Class 1'), cls: 'w4' }, { name: T('第二級', 'Class 2'), cls: 'c4' }, { name: T('第三級／未分級', 'Class 3 / none'), cls: 'c2' }], label: yk.map((y) => y + ' ' + sum(y)).join(T('、', ', ')),
+      pic: VZ.bars({ xs: yk, parts: yk.map((y) => [years[y][1], years[y][2], years[y][3] + years[y][0]]), keys: ['w4', 'c4', 'c2'], soft: yk.map((y) => +y === new Date().getFullYear()), h: 190, tips: yk.map((y) => `${y}<br>${T('第一級', 'Class 1')} ${years[y][1]}<br>${T('第二級', 'Class 2')} ${years[y][2]}<br>${T('第三級／未分級', 'Class 3 / none')} ${years[y][3] + years[y][0]}`) }),
+      table: { cap: T('每年件數，依危害分級', 'Per year, by class of hazard'), head: [T('年', 'Year'), T('第一級', 'Class 1'), T('第二級', 'Class 2'), T('第三級／未分級', 'Class 3 / none'), T('合計', 'All')], rows: yk.slice().reverse().map((y) => [mnum(y), years[y][1], years[y][2], years[y][3] + years[y][0], sum(y)]) } })
+      + dayHeatHTML(of.map(([, x]) => x[0]), 'rc', am, T('每天的回收公告', 'Recalls by day'));
     filt = `<div class="pills" role="group" aria-label="${T('分級', 'Class')}">${[['', '全部', 'All'], ['1', '第一級', 'Class 1'], ['2', '第二級', 'Class 2'], ['3', '第三級', 'Class 3']].map(([v, zh, en]) => `<button type="button" data-agrade="${v}" aria-pressed="${g === v}">${T(zh, en)}</button>`).join('')}</div>`;
   } else {
     const tone = tab === 'short' ? '' : 'ok', days = src.map(([, s]) => s[0]), by = {};
     src.forEach(([l]) => { const k = licAtc1(l) || '-'; by[k] = (by[k] || 0) + 1; });
-    charts = shortAtcHTML(src) + calBlock(days, tone, T(tab === 'short' ? '目前缺藥，依公告月份' : '恢復供應，依公告月份', tab === 'short' ? 'Current shortages by month of notice' : 'Recoveries by month of notice')) + `<h3 class="sec">${T(tab === 'short' ? '每天的缺藥公告' : '每天的恢復供應', tab === 'short' ? 'Shortage notices by day' : 'Recoveries by day')} <small>${T('過去一年', 'past year')}</small></h3>` + dayHeatHTML(days, tone, am);
+    charts = shortAtcHTML(src) + calBlock(days, tone, T(tab === 'short' ? '目前缺藥，依公告月份' : '恢復供應，依公告月份', tab === 'short' ? 'Current shortages by month of notice' : 'Recoveries by month of notice')) + dayHeatHTML(days, tone, am, T(tab === 'short' ? '每天的缺藥公告' : '每天的恢復供應', tab === 'short' ? 'Shortage notices by day' : 'Recoveries by day'));
     filt = `<select id="alAtc" aria-label="${T('藥理大類', 'Drug group')}"><option value="">${T('全部大類', 'All groups')}</option>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}"${S.aatc === k ? ' selected' : ''}>${esc(k === '-' ? T('沒有 ATC 碼', 'No ATC code') : k + ' ' + atc1Name(k))}（${n}）</option>`).join('')}</select>`;
     if (tab === 'short') { const ns = {}; src.forEach(([, s]) => { const k = supState(s[2]); ns[k] = (ns[k] || 0) + 1; }); filt += `<select id="alSup" aria-label="${T('供應狀況', 'Supply')}"><option value="">${T('供應狀況不限', 'Any supply status')}</option>${SUP_ST.filter(([k]) => ns[k]).map(([k, zh, en]) => `<option value="${k}"${S.asup === k ? ' selected' : ''}>${T(zh, en)}（${ns[k]}）</option>`).join('')}</select>`; }
   }
@@ -5176,14 +5118,11 @@ async function renderRulesView() {
   const mon = {}; const cut = (() => { const d = new Date(); d.setMonth(d.getMonth() - 24); return d.toISOString().slice(0, 7); })();
   all.forEach((e) => { const m = e.date.slice(0, 7); if (m >= cut) mon[m] = (mon[m] || 0) + 1; });
   const mk = []; { const d = new Date(cut + '-01'); const end = new Date().toISOString().slice(0, 7); while (d.toISOString().slice(0, 7) <= end) { mk.push(d.toISOString().slice(0, 7)); d.setMonth(d.getMonth() + 1); } }
-  const mmax = Math.max(1, ...Object.values(mon));
   $('vRules').innerHTML = `<div class="vhead"><h2>${T('給付規定修訂', 'Rule revisions')}</h2><p>${T(`共 ${all.length} 個章節；日期取自健保署公告的 PDF 檔名。`, `${all.length} chapters; dates come from the NHIA PDF file names.`)}</p></div>
     <div class="al-f"><label class="al-q">${AL_IC}<input type="search" id="rq" value="${esc(S.rq || '')}" placeholder="${T('藥名、疾病、章節編號', 'Drug, disease or chapter')}" aria-label="${T('搜尋給付規定全文', 'Search the full rule texts')}" autocomplete="off" enterkeyhint="search"></label>
       <select id="rmonths" aria-label="${T('期間', 'Period')}">${[['1', '近 1 個月', 'Last month'], ['3', '近 3 個月', 'Last 3 months'], ['6', '近 6 個月', 'Last 6 months'], ['12', '近 1 年', 'Last year'], ['all', '全部章節', 'All chapters']].map(([v, zh, en]) => `<option value="${v}"${v === months ? ' selected' : ''}>${T(zh, en)}</option>`).join('')}</select></div>
     <div id="rvList"></div>
-    <h3 class="sec">${T('每月修訂章節數（近兩年）', 'Chapters revised per month (two years)')}</h3>
-    <div class="yearbars" role="img" aria-label="${T('每月修訂章節數', 'Chapters revised per month')}">${mk.map((m) => `<div title="${m}: ${mon[m] || 0}">${mon[m] ? `<i class="g2" style="height:${((mon[m] / mmax) * 80).toFixed(1)}px"></i>` : ''}</div>`).join('')}</div>
-    <div class="yearax mo">${mk.map((m, i) => `<span>${i % 4 === 0 ? m.slice(2).replace('-', '/') : ''}</span>`).join('')}</div>`;
+    ${VZ.hold({ title: T('每月修訂的章節數', 'Chapters revised per month'), sub: T('近兩年', 'two years'), label: T(`近兩年共修訂 ${sumOf(Object.values(mon))} 章次`, `${sumOf(Object.values(mon))} revisions in two years`), pic: VZ.bars({ xs: mk.map((m) => m.slice(2).replace('-', '/')), v: mk.map((m) => mon[m] || 0), h: 180, labels: false, tips: mk.map((m) => `${m}<br>${T(`${mon[m] || 0} 章`, `${mon[m] || 0} chapters`)}`) }), table: { cap: T('每月章節數，最近的在前', 'Chapters per month, latest first'), head: [T('月份', 'Month'), T('章節', 'Chapters')], rows: mk.slice().reverse().filter((m) => mon[m]).map((m) => [mnum(m), String(mon[m])]) } })}`;
   ruleShown = 40; drawRules();
 }
 // only the list is written again while typing, so a Chinese input method is never cut off
@@ -5325,30 +5264,15 @@ async function drawDash() {
 }
 
 /* 2. home: what changed month by month, from the price history and the shortage notices */
-// a tapped (or hovered) month: its count takes the place of the row's total until another month or the same one again
-// mode: 'tap' toggles and pins, 'hover' shows without pinning, 'leave' clears a hover-only readout
-function actRead(c, mode = 'tap') {
-  const row = c.closest('.ar'), as = row && row.querySelector('.as'); if (!as) return;
-  const on = c.classList.contains('on'), hov = c.dataset.hov === '1';
-  if (mode === 'tap' && on && hov) { delete c.dataset.hov; return; }       // hovered, then clicked: keep it
-  if (mode === 'hover' && on) return;
-  if (mode === 'leave' && !(on && hov)) return;
-  document.querySelectorAll('.ar .ab .c.on').forEach((x) => { x.classList.remove('on'); delete x.dataset.hov; const b = x.closest('.ar').querySelector('.as'); b.textContent = b.dataset.sum; b.classList.remove('rd'); });
-  if (mode === 'leave' || (mode === 'tap' && on)) return;
-  c.classList.add('on'); as.classList.add('rd'); if (mode === 'hover') c.dataset.hov = '1';
-  as.innerHTML = `<small>${T(`${c.dataset.m} 月`, MONTHS_EN[+c.dataset.m - 1])}</small>${c.dataset.v}`;
-}
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const c = e.target.closest && e.target.closest('.ar .ab .c'); if (c && !c.classList.contains('on') && !document.querySelector('.ar .ab .c.on:not([data-hov])')) actRead(c, 'hover'); });
-document.addEventListener('pointerout', (e) => { if (e.pointerType !== 'mouse') return; const c = e.target.closest && e.target.closest('.ar .ab .c'); if (c && !c.contains(e.relatedTarget)) actRead(c, 'leave'); });
 let actCache = null;
 async function drawActivity() {
   const box = $('act'); if (!box) return;
   if (!metaD) return;          // drawn again once the data version is known
-  const ck = 'rt:drugs:act2', key = (metaD && metaD.v ? metaD.v : '') + '|' + RT.lang;
-  if (!actCache && metaD) { try { const k = JSON.parse(localStorage.getItem(ck) || 'null'); if (k && k.key === key) actCache = k.h; } catch (e) { /* none */ } }
-  if (actCache) { box.innerHTML = actCache; return; }
-  if (!drawActivity.waited) { drawActivity.waited = true; await new Promise((r) => whenIdle(r)); if (!$('act')) return; if (actCache) { $('act').innerHTML = actCache; return; } }
+  const ck = 'rt:drugs:act3', key = metaD.v || '';
+  if (!actCache) { try { localStorage.removeItem('rt:drugs:act2'); const k = JSON.parse(localStorage.getItem(ck) || 'null'); if (k && k.key === key) actCache = k.d; } catch (e) { /* none */ } }
+  if (actCache) { box.innerHTML = actHTML(actCache); return; }
+  if (!drawActivity.waited) { drawActivity.waited = true; await new Promise((r) => whenIdle(r)); if (!$('act')) return; if (actCache) { $('act').innerHTML = actHTML(actCache); return; } }
   let H = null, SM = null;
   try { SM = await TW.summary(); } catch (e) { SM = null; }
   if (!SM) try { [H] = await Promise.all([TW.histAll(), loadAlerts().catch(() => null)]); } catch (e) { box.innerHTML = `<p class="hint">${T('歷史價格讀不到。', 'Could not load the price history.')}</p>`; return; }
@@ -5377,102 +5301,58 @@ async function drawActivity() {
     Object.values(alertsD.short).forEach((s) => { const i = idx.get(String(s[0]).slice(0, 7)); if (i != null) R.short[i]++; });
     Object.values(alertsD.recovered).forEach((s) => { const i = idx.get(String(s[0]).slice(0, 7)); if (i != null) R.back[i]++; });
   }
-  const row = (k, zh, en, tone, note) => {
-    const a = R[k], mx = Math.max(1, ...a), sum = a.reduce((x, y) => x + y, 0);
-    return `<div class="ar"><span class="an">${T(zh, en)}${note ? `<small>${note}</small>` : ''}</span><span class="ab ${tone}" role="img" aria-label="${T(zh, en)}${T('：', ': ')}${months.map((m, i) => m + ' ' + a[i]).join(T('、', ', '))}">${a.map((v, i) => `<span class="c" data-m="${+months[i].slice(5)}" data-v="${v.toLocaleString()}" title="${months[i]}${T('：', ': ')}${v.toLocaleString()}"><i style="height:${v ? Math.max(8, (v / mx) * 100).toFixed(0) : 0}%"></i></span>`).join('')}</span><b class="as" data-sum="${sum.toLocaleString()}">${sum.toLocaleString()}</b></div>`;
-  };
-  const mlab = (m) => String(+m.slice(5));
-  actCache = row('add', '新收載', 'Newly listed', 'g-add') + row('down', '調降價', 'Price cut', 'g-down') + row('up', '調升價', 'Price raised', 'g-up') + row('off', '取消給付', 'Delisted', 'g-off')
-    + (withAlerts ? row('short', '缺藥公告', 'Shortage notices', 'g-short', T('仍在缺的', 'still short')) + row('back', '恢復供應', 'Back in supply', 'g-back') : '')
-    + `<div class="ar ax"><span class="an"></span><span class="ab">${months.map((m) => `<span>${mlab(m)}</span>`).join('')}</span><b class="as">${T('合計', 'Total')}</b></div>`
-    + `<p class="hint" style="margin:6px 0 0">${T('依健保署價格歷史與食藥署公告，到 ', 'From NHIA price history and TFDA notices, up to ')}${esc(end)}${T('。', '.')}</p>`;
-  if ($('act')) $('act').innerHTML = actCache;
-  if (metaD && metaD.v) { try { localStorage.setItem('rt:drugs:act2', JSON.stringify({ key: (metaD.v || '') + '|' + RT.lang, h: actCache })); } catch (e) { /* full */ } }
+  actCache = { months, R, end, alerts: withAlerts };
+  if ($('act')) $('act').innerHTML = actHTML(actCache);
+  try { localStorage.setItem(ck, JSON.stringify({ key, d: actCache })); } catch (e) { /* full */ }
+}
+function actHTML({ months, R, end, alerts }) {
+  const K = [['add', '新收載', 'Newly listed', 'c4'], ['down', '調降價', 'Price cut', 'c3'], ['up', '調升價', 'Price raised', 'c5'], ['off', '取消給付', 'Delisted', 'c2'], ...(alerts ? [['short', '缺藥公告', 'Shortage notices', 'w4'], ['back', '恢復供應', 'Back in supply', 'c3']] : [])], f = (v) => v.toLocaleString();
+  return VZ.hold({ label: K.map(([k, zh, en]) => `${T(zh, en)} ${f(sumOf(R[k]))}`).join(T('、', ', ')), pic: VZ.rows({ xs: months.map((m) => +m.slice(5)), rh: 46, sets: K.map(([k, zh, en, cls]) => ({ name: T(zh, en), v: R[k], last: f(sumOf(R[k])), cls, tips: R[k].map(f) })) }),
+    table: { cap: T(`每月件數，到 ${mnum(esc(end))}`, `Per month, up to ${mnum(esc(end))}`), head: [T('月份', 'Month'), ...K.map(([, zh, en]) => T(zh, en))], rows: [...months.map((m, i) => [mnum(m), ...K.map(([k]) => f(R[k][i]))]).reverse(), [T('合計', 'Total'), ...K.map(([k]) => f(sumOf(R[k])))]] },
+    note: alerts ? T('缺藥只算到現在還沒恢復的公告。', 'Shortages count only the notices still open.') : '' });
 }
 
 /* 3. ingredient page: every item's price, one row per strength and form, originators marked */
 function priceDotsHTML(grows) {
-  const gsP = grows.filter((x) => x.np >= 1).slice(0, 14);
-  if (!gsP.length) return '';
-  const lines = gsP.map((x) => {
-    const p = x.items.filter((r) => r[N.price] > 0), ps = p.map((r) => r[N.price]).sort((a, b) => a - b);
-    const lo = ps[0], hi = ps[ps.length - 1], span = hi - lo;
-    const pos = (v) => (span ? 4 + ((v - lo) / span) * 92 : 50);
-    const gen = p.filter((r) => r[N.class] !== '研發廠' && r[N.class] !== '生物製劑').map((r) => r[N.price]).sort((a, b) => a - b);
-    const med = gen.length ? gen[Math.floor((gen.length - 1) / 2)] : 0;
-    const ratio = x.orig && med ? x.orig / med : 0;
-    // equal prices sit side by side, originators first, in a row centred on the price
-    const tie = {}; p.forEach((r) => (tie[r[N.price]] = (tie[r[N.price]] || 0) + 1));
-    const seen = {}, rank = (r) => (r[N.class] === '研發廠' || r[N.class] === '生物製劑' ? 0 : 1);
-    const dots = p.sort((a, b) => a[N.price] - b[N.price] || rank(a) - rank(b)).map((r) => {
-      const k = r[N.price], n = (seen[k] = (seen[k] || 0) + 1) - 1, dx = (n - (tie[k] - 1) / 2) * 9;
-      return `<button type="button" class="pd k-${CLS_KEY[r[N.class]] || 'none'}${TW.isFoil(r[N.code]) ? ' g0' : ''}" style="left:calc(clamp(${(tie[k] - 1) * 4.5 + 8}px, ${pos(k).toFixed(2)}%, 100% - ${(tie[k] - 1) * 4.5 + 8}px) + ${dx}px)" data-ingdot="${esc(r[N.code])}" title="${esc(nmR(r) + '｜' + (r[N.vendor] || '') + '｜$' + fmtP(k))}" aria-label="${esc(nmR(r) + ' $' + fmtP(k))}"></button>`;
-    }).join('');
-    const short = grpTidy(x.g).split(' · ').slice(1).join(' · ') || grpTidy(x.g);
-    return `<div class="pdr"><span class="pl" title="${esc(x.g)}">${esc(short)}<small>${p.length} ${T('項', 'items')}${ratio >= 1.05 ? ` · ${T('原廠是學名藥中位數的', 'originator')} <b>${ratio.toFixed(1)}</b>${T(' 倍', '× generic median')}` : ''}</small></span>
-      <span class="pt">${dots}</span><span class="pe"><span>$${fmtP(lo)}</span><span>${hi > lo ? '$' + fmtP(hi) : ''}</span></span></div>`;
-  }).join('');
-  return `<h3 class="sec">${T('各廠牌價格', 'Price of every item')} <small>${T('每列一個含量與劑型，點一個點打開那個品項', 'one row per strength and form; click a dot to open it')}</small></h3>
-    <div class="pdots">${lines}</div>
-    <div class="legend">${CLS.map((c) => `<span><span class="dot k-${CLS_KEY[c]}"></span> ${esc(clsName(c))}</span>`).join('')}<span><i class="sq"></i> ${T('方點＝鋁箔包裝', 'square = foil pack')}</span></div>`;
+  const gs = grows.filter((x) => x.np >= 1), nm = (x) => grpTidy(x.g).split(' · ').slice(1).join(' · ') || grpTidy(x.g), paid = gs.flatMap((x) => x.items.filter((r) => r[N.price] > 0)), anyFoil = paid.some((r) => TW.isFoil(r[N.code]));
+  // how much dearer the originator is than the middle generic of the same strength
+  const ratio = (x) => { const g = x.items.filter((r) => r[N.price] > 0 && /學名藥/.test(r[N.class])).map((r) => r[N.price]).sort((a, b) => a - b); return x.orig && g.length ? (x.orig / midOf(g)).toFixed(1) + T(' 倍', '×') : '—'; };
+  const hasDDD = grows.some((x) => x.ddd), rows = gs.slice(0, 16).map((x) => ({ name: nm(x), xs: x.items.filter((r) => r[N.price] > 0).sort((a, b) => CLS_ORDER.indexOf(clsOf(a)) - CLS_ORDER.indexOf(clsOf(b))).map((r) => ({ p: r[N.price], cls: clsC(clsOf(r)), sq: TW.isFoil(r[N.code]), data: `data-ingdot="${esc(r[N.code])}"`, tip: `${nmR(r)}<br>${r[N.vendor] || ''}<br>$${fmtP(r[N.price])}` })) }));
+  const spec = { title: T('每一項的支付價', 'The price of every item'), sub: T('一列是一種含量與劑型，點一個點打開那個品項', 'one row per strength and form; press a dot to open the item'), legend: [...clsLegend(new Set(paid.map(clsOf))), ...(anyFoil ? [{ name: T('方點是鋁箔包裝', 'square: foil pack'), cls: 'foil' }] : [])], label: T(`${gs.length} 種含量與劑型的支付價，數字在下面的表格`, `Prices of ${gs.length} strengths and forms; the figures are in the table below`),
+    pic: rows.length ? VZ.strips({ rows, fmt: (p) => '$' + fmtP(p).replace(/\.00$/, '') }) : null,
+    table: { cap: T(`${mnum(grows.length)} 種含量與劑型`, `${mnum(grows.length)} strengths and forms`), head: [T('分類分組', 'Price group'), T('給付中', 'Paid'), T('支付價', 'Price'), T('原廠', 'Originator'), T('原廠對學名藥', 'vs generics'), ...(hasDDD ? [T('每 DDD', 'Per DDD')] : [])], rows: grows.map((x) => [`<button type="button" data-inggrp="${esc(x.r[N.group] || '')}" data-ingq="${esc(x.r[N.code])}">${esc(grpTidy(x.g))}</button>`, `${x.np}/${x.n}`, x.np ? `$${fmtP(x.lo)}${x.hi > x.lo ? '–$' + fmtP(x.hi) : ''}` : '—', x.orig ? '$' + fmtP(x.orig) : '—', ratio(x), ...(hasDDD ? [x.ddd ? '$' + fmtP(+x.ddd.toFixed(2)) : '—'] : [])]) } };
+  return rows.length ? VZ.hold(spec) : `<div class="vz"><div class="vz-t">${VZ.table(spec.table)}</div></div>`;
 }
 
 /* 4. ingredient page: who supplies it (latest full year) and the originator's share over the years */
 function shareHTML4(rows) {
   if (!usageD || !usageD.years.length) return '';
-  const ys = usageD.years, yi = ys.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop();
-  if (yi == null) return '';
-  const q = (r, i) => ((usageD.q[r[N.code]] || [])[i] || [0])[0] || 0;
-  // vendors in the latest full year
-  const vs = new Map();
-  rows.forEach((r) => { const v = q(r, yi); if (!v) return; const k = r[N.vendor] || T('不明', 'Unknown'); const o = vs.get(k) || { n: 0, cls: {} }; o.n += v; o.cls[r[N.class]] = (o.cls[r[N.class]] || 0) + v; vs.set(k, o); });
-  const tot = [...vs.values()].reduce((a, b) => a + b.n, 0);
-  let vend = '';
-  if (tot) {
-    const list = [...vs.entries()].sort((a, b) => b[1].n - a[1].n), top = list.slice(0, 6), rest = list.slice(6).reduce((a, b) => a + b[1].n, 0);
-    const main = (o) => Object.entries(o.cls).sort((a, b) => b[1] - a[1])[0][0];
-    const segs = top.map(([k, o]) => ({ k, n: o.n, key: CLS_KEY[main(o)] || 'none' })).concat(rest ? [{ k: T(`其他 ${list.length - 6} 家`, `${list.length - 6} others`), n: rest, key: 'rest' }] : []);
-    vend = `<h3 class="sec">${T('市占', 'Market share')} <small>${T(`${ys[yi].year} 年醫令量，依藥商`, `claims in ${ys[yi].year}, by vendor`)}</small></h3>
-      <div class="vshare">${segs.map((s) => `<div class="vr"><span class="vn" title="${esc(s.k)}">${esc(s.k)}</span><span class="vb"><i class="k-${s.key}" style="width:${((s.n / tot) * 100).toFixed(1)}%"></i></span><b>${((s.n / tot) * 100).toFixed(s.n / tot < 0.1 ? 1 : 0)}%</b></div>`).join('')}</div>
-      <p class="hint" style="margin:2px 0 0">${T('顏色是該藥商這個成分主要品項的藥品分類。', 'Colour is the class of most of the vendor’s claims for this ingredient.')}</p>`;
-  }
-  // class shares over the years, as a 100% stacked area
-  const keys = ['研發廠', '生物製劑', 'BA/BE學名藥', '一般學名藥', ''];
-  const by = ys.map((_, i) => { const o = {}; rows.forEach((r) => { const v = q(r, i); if (!v) return; const c = CLS_KEY[r[N.class]] ? r[N.class] : ''; o[c] = (o[c] || 0) + v; }); return o; });
-  const sums = by.map((o) => Object.values(o).reduce((a, b) => a + b, 0)), used = ys.map((_, i) => i).filter((i) => sums[i]);
-  let area = '';
-  if (used.length >= 2 && keys.filter((c) => by.some((o) => o[c])).length >= 2) {
-    const W = 100, Hh = 40, X = (j) => (j / (used.length - 1)) * W;
-    let base = used.map(() => 0);
-    const layers = keys.filter((c) => by.some((o) => o[c])).map((c) => {
-      const top = used.map((i, j) => base[j] + ((by[i][c] || 0) / sums[i]) * Hh);
-      const d = 'M' + used.map((_, j) => `${X(j).toFixed(2)},${(Hh - top[j]).toFixed(2)}`).join('L') + 'L' + used.slice().reverse().map((_, jj) => { const j = used.length - 1 - jj; return `${X(j).toFixed(2)},${(Hh - base[j]).toFixed(2)}`; }).join('L') + 'Z';
-      const mid = used.map((_, j) => (base[j] + top[j]) / 2);
-      base = top;
-      return { c, d, mid };
-    });
-    const oi = used.length - 1, origShare = (i) => (((by[i]['研發廠'] || 0) + (by[i]['生物製劑'] || 0)) / sums[i]) * 100;
-    area = `<h3 class="sec">${T('原廠與學名藥市占', 'Originator vs generic share')} <small>${T('歷年醫令量比例', 'share of claims by year')}</small></h3>
-      <div class="sarea"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="${T(`原廠（含生物製劑）市占由 ${origShare(used[0]).toFixed(0)}% 變為 ${origShare(used[oi]).toFixed(0)}%`, `Originator share went from ${origShare(used[0]).toFixed(0)}% to ${origShare(used[oi]).toFixed(0)}%`)}">${layers.map((l) => `<path class="f-${CLS_KEY[l.c] || 'none'}" d="${l.d}"/>`).join('')}</svg>
-        <div class="sax">${used.map((i) => `<span>${ys[i].year}${ys[i].partial ? '*' : ''}<b>${origShare(i).toFixed(0)}%</b></span>`).join('')}</div></div>
-      <div class="legend">${layers.map((l) => `<span><span class="dot k-${CLS_KEY[l.c] || 'none'}"></span> ${l.c ? esc(clsName(l.c)) : T('未分類', 'Unclassified')}</span>`).join('')}<span>${T('百分比＝原廠＋生物製劑', '% = originator + biologic')}</span></div>`;
-  }
-  return vend + area;
+  const ys = usageD.years, q = (r, i) => ((usageD.q[r[N.code]] || [])[i] || [0])[0] || 0, by = ys.map((_, i) => { const o = {}; rows.forEach((r) => { const v = q(r, i); if (v) o[clsOf(r)] = (o[clsOf(r)] || 0) + v; }); return o; });
+  const sums = by.map((o) => sumOf(Object.values(o))), cs = CLS_ORDER.filter((c) => by.some((o) => o[c])), yi = ys.map((y, i) => (y.partial || !sums[i] ? -1 : i)).filter((i) => i >= 0).pop(); if (yi == null) return '';
+  const legend = clsLegend(new Set(cs)), keys = cs.map((c) => ({ name: clsLab(c), cls: clsC(c) })), soft = ys.map((y) => y.partial), sh = (c, i) => (sums[i] ? (by[i][c] || 0) / sums[i] : 0);
+  const a = VZ.hold({ title: T('每年的醫令量', 'Claims per year'), legend, label: ys.map((y, i) => `${y.year} ${sums[i].toLocaleString()}`).join(T('，', ', ')), pic: VZ.bars({ xs: ys.map(yearLab), parts: by.map((o) => cs.map((c) => o[c] || 0)), keys: cs.map(clsC), soft, fmt: (n) => fmtN(Math.round(n)), tips: ys.map((y, i) => `${yearLab(y)}<br>${sums[i].toLocaleString()}`) }),
+    table: { cap: T('依藥品分類', 'By class'), head: [T('年', 'Year'), ...cs.map(clsLab), T('合計', 'All')], on: yi, rows: ys.map((y, i) => [mnum(yearLab(y)), ...cs.map((c) => (by[i][c] || 0).toLocaleString()), sums[i].toLocaleString()]) }, note: partNote(ys) });
+  const b = cs.length > 1 ? VZ.hold({ title: T('各分類的占比', 'Shares by class'), legend, label: cs.map((c) => `${clsLab(c)} ${VZ.pct(sh(c, yi))}`).join(T('、', ', ')), pic: VZ.stack({ xs: ys.map(yearLab), v: ys.map((_, i) => cs.map((c) => sh(c, i))), keys, on: yi, soft }), table: { cap: T('占每年醫令量的比例', 'Share of each year’s claims'), head: [T('年', 'Year'), ...cs.map(clsLab)], on: yi, rows: ys.map((y, i) => [mnum(yearLab(y)), ...cs.map((c) => (sums[i] ? VZ.pct(sh(c, i)) : '—'))]) } }) : '';
+  const vs = new Map(); rows.forEach((r) => { const v = q(r, yi); if (!v) return; const k = r[N.vendor] || T('不明', 'Unknown'), o = vs.get(k) || { n: 0, cls: {} }; o.n += v; o.cls[clsOf(r)] = (o.cls[clsOf(r)] || 0) + v; vs.set(k, o); });
+  const list = [...vs.entries()].sort((x, y) => y[1].n - x[1].n), top = list.slice(0, 8), rest = sumOf(list.slice(8).map((x) => x[1].n)), main = (o) => Object.entries(o.cls).sort((x, y) => y[1] - x[1])[0][0], t = sums[yi];
+  const c = VZ.hold({ title: T('各藥商的占比', 'Shares by vendor'), sub: T(`${mnum(ys[yi].year)} 年醫令量`, `claims in ${mnum(ys[yi].year)}`), legend: clsLegend(new Set(top.map((x) => main(x[1])))), label: top.slice(0, 3).map(([k, o]) => `${k} ${VZ.pct(o.n / t)}`).join(T('、', ', ')), pic: VZ.hbars({ rows: [...top.map(([k, o]) => ({ name: k, v: o.n / t, txt: VZ.pct(o.n / t), cls: clsC(main(o)), tip: `${k}<br>${VZ.pct(o.n / t)}<br>${o.n.toLocaleString()}` })), ...(rest ? [{ name: T(`其他 ${list.length - 8} 家`, `${list.length - 8} others`), v: rest / t, txt: VZ.pct(rest / t), cls: 'c0' }] : [])] }),
+    table: { cap: T('顏色和分類是這家藥商用量最多的一種', 'Colour and class are the vendor’s largest'), head: [T('藥商', 'Vendor'), T('分類', 'Class'), T('醫令量', 'Claims'), T('占比', 'Share')], rows: list.map(([k, o]) => [esc(k), `<span class="t">${esc(clsLab(main(o)))}</span>`, o.n.toLocaleString(), VZ.pct(o.n / t)]) } });
+  return a + b + c;
 }
 
 /* 7. alerts: every day of the past year as a square, GitHub style */
-function dayHeatHTML(dates, tone, sel) {
+function dayHeatHTML(dates, tone, sel, title) {
   const cnt = {}; dates.forEach((d) => { const k = String(d || '').slice(0, 10); if (k.length === 10) cnt[k] = (cnt[k] || 0) + 1; });
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const start = new Date(today); start.setDate(start.getDate() - 7 * 52 - today.getDay());
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const days = []; for (let d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) days.push(iso(d));
-  const mx = Math.max(1, ...days.map((k) => cnt[k] || 0)), n = days.reduce((a, k) => a + (cnt[k] || 0), 0);
-  const weeks = Math.ceil(days.length / 7);
-  const heads = []; for (let w = 0; w < weeks; w++) { const k = days[w * 7]; if (k && (w === 0 ? +k.slice(8) <= 7 : k.slice(8) <= '07')) heads.push(`<span style="grid-column:${w + 2}">${+k.slice(5, 7)}${T('月', '')}</span>`); }
-  const cells = days.map((k, i) => { const v = cnt[k] || 0, lv = v ? 1 + Math.min(3, Math.floor((v / mx) * 4)) : 0; return `<button type="button" class="d${lv ? ' l' + lv : ''}" style="grid-column:${Math.floor(i / 7) + 2};grid-row:${(i % 7) + 2}" data-amonth="${k}" aria-pressed="${sel === k}" title="${k}${T('：', ': ')}${v}" aria-label="${k} ${v}"${v ? '' : ' tabindex="-1"'}></button>`; }).join('');
-  return `<div class="dheat-w"><div class="dheat ${tone}" role="group" aria-label="${T(`過去一年每天的公告，共 ${n} 件`, `Notices each day of the past year, ${n} in all`)}">${heads.join('')}${['日', '一', '二', '三', '四', '五', '六'].map((d, i) => (i % 2 ? `<span class="wd" style="grid-row:${i + 2}">${T(d, 'SMTWTFS'[i])}</span>` : '')).join('')}${cells}</div></div>
-    <p class="hint" style="margin:2px 0 10px">${T(`過去一年 ${n} 件；點一天只看那天。`, `${n} in the past year; click a day to see only that day.`)}</p>`;
+  const v = days.map((k) => cnt[k] || 0), n = sumOf(v), months = [];
+  for (let w = 0; w * 7 < days.length; w++) { const k = days[w * 7]; if (w === 0 || +k.slice(8) <= 7) months.push([w, T(`${+k.slice(5, 7)}月`, MONTHS_EN[+k.slice(5, 7) - 1])]); }
+  const has = days.filter((k) => cnt[k]).reverse();
+  return VZ.hold({ title, sub: T(`過去一年 ${mnum(n)} 件；點一天只看那天`, `${mnum(n)} in the past year; press a day to see only that day`), label: T(`過去一年每天的件數，共 ${n} 件`, `Per day over the past year, ${n} in all`),
+    pic: VZ.heat({ days, n: v, cls: tone === 'ok' ? 'c' : 'w', on: String(sel || '').length === 10 ? sel : '', months, data: (d) => `data-amonth="${d}"`, tip: (d, x) => `${d}<br>${T(`${x} 件`, String(x))}` }),
+    table: has.length ? { cap: T('有公告的日子，最近的在前', 'Days with a notice, latest first'), head: [T('日期', 'Date'), T('件數', 'Number')], on: has.indexOf(sel), rows: has.map((k) => [press('data-amonth', k, mnum(k), sel === k), String(cnt[k])]) } : null });
 }
 
 /* 8. alerts: current shortages by ATC group */
@@ -5482,10 +5362,11 @@ function licAtc1(l) {
   return a ? a[0] : '';
 }
 function shortAtcHTML(src) {
-  const by = {}; src.forEach(([l]) => { const k = licAtc1(l); by[k] = (by[k] || 0) + 1; });
-  const list = Object.entries(by).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...list.map((x) => x[1])), sel = S.aatc;
-  return `<h3 class="sec">${T('依 ATC 大類', 'By ATC group')} <small>${T('點一列只看那一類', 'click a row to see only that group')}</small></h3>
-    <div class="atcb" role="group">${list.map(([k, n]) => `<button type="button" data-aatc="${esc(k || '-')}" aria-pressed="${sel === (k || '-')}"><span class="an"><b>${esc(k || '—')}</b> ${esc(atc1Name(k))}</span><span class="ab"><i style="width:${((n / mx) * 100).toFixed(1)}%"></i></span><span class="av">${n}</span></button>`).join('')}</div>`;
+  const by = {}; src.forEach(([l]) => { const k = licAtc1(l) || '-'; by[k] = (by[k] || 0) + 1; });
+  const list = Object.entries(by).sort((a, b) => b[1] - a[1]), n = src.length, nm = (k) => (k === '-' ? T('沒有 ATC 碼', 'No ATC code') : atc1Name(k)), ok = (S.atab || 'short') !== 'short';
+  return VZ.hold({ id: 'al-a' + (S.atab || ''), title: T('依用途', 'By use'), sub: T('點一列只看那一類', 'press a row to see only that group'), label: list.slice(0, 4).map(([k, v]) => nm(k) + ' ' + v).join(T('、', ', ')),
+    pic: VZ.hbars({ rows: list.map(([k, v]) => ({ name: nm(k), v, txt: String(v), on: S.aatc === k, cls: S.aatc === k ? 'c5' : ok ? 'c3' : 'w4', data: `data-aatc="${esc(k)}" data-go1` })) }),
+    table: { cap: T('各大類的件數', 'Number in each group'), head: [T('大類', 'Group'), 'ATC', T('件數', 'Number'), T('占比', 'Share')], on: list.findIndex(([k]) => k === S.aatc), rows: list.map(([k, v]) => [press('data-aatc', k, esc(nm(k)), S.aatc === k), k === '-' ? '—' : esc(k), String(v), VZ.pct(v / n)]) } });
 }
 
 /* 9. results: made in Taiwan or abroad, and where */
@@ -5496,12 +5377,10 @@ function countryHTML(rows, lic) {
   const add = (f) => { if (!f || seen.has(f[F.licence])) return; seen.add(f[F.licence]); const c = f[F.country]; if (!c) return; by[c] = (by[c] || 0) + 1; n++; };
   rows.forEach((r) => add(licOf(r))); (lic || []).forEach(add);
   if (n < 2) return '';
-  const tw = by.TW || 0, list = Object.entries(by).filter(([c]) => c !== 'TW').sort((a, b) => b[1] - a[1]), on = A().country;
-  const pct = (v) => ((v / n) * 100).toFixed(2) + '%';
-  const top = list.slice(0, 7), rest = list.slice(7).reduce((a, b) => a + b[1], 0);
-  return `<span class="k">${T('製造國', 'Made in')}</span><div><div class="bar cbar">${tw ? `<button type="button" class="c-tw" style="width:${pct(tw)}" data-ovcountry="TW" aria-label="${T('國產', 'Taiwan')} ${tw}"></button>` : ''}${top.map(([c, v], i) => `<button type="button" class="c-im" style="width:${pct(v)};--o:${(1 - i * 0.11).toFixed(2)}" data-ovcountry="${esc(c)}" aria-label="${esc(countryName(c))} ${v}"></button>`).join('')}${rest ? `<button type="button" class="c-im" style="width:${pct(rest)};--o:.2" aria-label="${T('其他', 'Other')} ${rest}" disabled></button>` : ''}</div>
-    <div class="legend">${tw ? `<button type="button" data-ovcountry="TW" aria-pressed="${on === 'TW'}"><span class="dot c-tw"></span>${T('國產', 'Taiwan')} <b>${tw}</b> <small>${((tw / n) * 100).toFixed(0)}%</small></button>` : ''}${top.map(([c, v], i) => `<button type="button" data-ovcountry="${esc(c)}" aria-pressed="${on === c}"><span class="dot c-im" style="--o:${(1 - i * 0.11).toFixed(2)}"></span>${esc(countryName(c))} <b>${v}</b></button>`).join('')}${rest ? `<span>${T('其他', 'other')} <b>${rest}</b></span>` : ''}</div>
-    <p class="hint" style="margin:2px 0 0">${T(`依 ${n} 張許可證；輸入 ${n - tw}${T('（', ' (')}${(((n - tw) / n) * 100).toFixed(0)}%）。`, `From ${n} licences; ${n - tw} imported (${(((n - tw) / n) * 100).toFixed(0)}%).`)}</p></div>`;
+  const list = Object.entries(by).sort((a, b) => b[1] - a[1]), top = list.slice(0, 6), rest = sumOf(list.slice(6).map((x) => x[1])), on = A().country, tw = by.TW || 0, nm = (c) => (RT.lang === 'en' ? c : COUNTRY[c] || c);
+  return VZ.hold({ id: 'ov-m', title: T('製造國', 'Made in'), sub: T(`國產 ${mnum(VZ.pct(tw / n, 0))}`, `Taiwan ${mnum(VZ.pct(tw / n, 0))}`), label: T('各製造國的許可證數：', 'Licences by country: ') + top.map(([c, v]) => nm(c) + ' ' + v).join(T('、', ', ')),
+    pic: VZ.hbars({ rows: [...top.map(([c, v]) => ({ name: nm(c), v, txt: v.toLocaleString(), on: on === c, cls: c === 'TW' ? 'c5' : 'c3', data: `data-ovcountry="${esc(c)}" data-go1` })), ...(rest ? [{ name: T(`其他 ${list.length - 6} 國`, `${list.length - 6} others`), v: rest, txt: rest.toLocaleString(), cls: 'c0' }] : [])] }),
+    table: { cap: T(`依 ${mnum(n.toLocaleString())} 張許可證`, `From ${mnum(n.toLocaleString())} licences`), head: [T('製造國', 'Country'), T('許可證', 'Licences'), T('占比', 'Share')], on: list.findIndex(([c]) => c === on), rows: list.map(([c, v]) => [press('data-ovcountry', c, esc(countryName(c)), on === c), v.toLocaleString(), VZ.pct(v / n)]) } });
 }
 
 
@@ -5525,56 +5404,30 @@ async function drawOffline() {
 }
 
 /* ---------- G. the compare dialog in pictures: price now, price over the years, claims per year ---------- */
-var CMP_COL = ['#3b6fd8', '#d8572a', '#1d9e75', '#8f6bcf', '#c9962e', '#d4537e'];
+var CMP_COL = ['k1', 'k2', 'k3', 'k4'];
 function cmpName(r) { const n = nmR(r) || r[N.code]; return n.length > 18 ? n.slice(0, 17) + '…' : n; }
 function cmpVizHTML(rs) {
-  const mx = Math.max(...rs.map((r) => r[N.price] || 0), 0.01);
-  const legend = `<div class="cv-leg">${rs.map((r, i) => `<span><i style="background:${CMP_COL[i]}"></i>${esc(cmpName(r))}</span>`).join('')}</div>`;
-  const bars = rs.map((r, i) => { const p = r[N.price] || 0; return `<div class="cv-row"><span class="cv-n" title="${esc(nmR(r))}">${esc(cmpName(r))}</span><span class="cv-b"><i style="width:${((p / mx) * 100).toFixed(1)}%;background:${CMP_COL[i]}"></i></span><b>${p > 0 ? '$' + fmtP(p) : T('已取消', 'Delisted')}</b></div>`; }).join('');
-  return `<section class="cmp-viz">${legend}
-    <div class="cv-grid">
-      <div class="cv-card"><h3>${T('支付價', 'NHI price')}</h3>${bars}</div>
-      <div class="cv-card"><h3>${T('價格歷程', 'Price over the years')}</h3><div id="cvHist"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>
-      <div class="cv-card"><h3>${T('每年醫令量', 'Claims per year')}</h3><div id="cvUse"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>
-    </div></section>`;
+  const legend = rs.map((r, i) => ({ name: cmpName(r), cls: CMP_COL[i] })), lo = Math.min(...rs.map((r) => r[N.price]).filter((p) => p > 0));
+  return `<section class="cmp-viz">${VZ.hold({ title: T('支付價', 'NHI price'), label: rs.map((r) => `${cmpName(r)} ${r[N.price] > 0 ? '$' + fmtP(r[N.price]) : T('已取消', 'delisted')}`).join(T('、', ', ')), pic: VZ.hbars({ rows: rs.map((r, i) => ({ name: cmpName(r), v: r[N.price] || 0, txt: r[N.price] > 0 ? '$' + fmtP(r[N.price]) : T('已取消', 'Delisted'), cls: CMP_COL[i] })) }), table: { cap: T('和最便宜的比', 'Against the cheapest'), head: [T('品項', 'Item'), T('支付價', 'Price'), T('相差', 'Difference')], rows: rs.map((r) => [esc(cmpName(r)), r[N.price] > 0 ? '$' + fmtP(r[N.price]) : '—', !(r[N.price] > 0) ? '—' : r[N.price] === lo ? T('最低', 'lowest') : `+${VZ.pct(r[N.price] / lo - 1, 0)}`]) } })}
+    <div id="cvHist"><p class="hint">${T('載入中…', 'Loading…')}</p></div><div id="cvUse"><p class="hint">${T('載入中…', 'Loading…')}</p></div></section>`;
 }
 // step lines on one time axis; each item from its first listing
 async function drawCmpHist(rs) {
   let H;
   try { H = await Promise.all(rs.map((r) => TW.hist(r[N.code]))); } catch (e) { if ($('cvHist')) $('cvHist').innerHTML = `<p class="hint">${T('價格歷程讀不到。', 'Could not load the price history.')}</p>`; return; }
   const box = $('cvHist'); if (!box) return;
-  const t = (d) => Date.parse(d + 'T00:00:00Z'), now = Date.now();
-  const all = H.flat().filter((x) => x.date);
-  if (!all.length) { box.innerHTML = `<p class="hint">${T('沒有價格歷程。', 'No price history.')}</p>`; return; }
-  const t0 = Math.min(...all.map((x) => t(x.date))), pmax = Math.max(...all.map((x) => x.price), 0.01);
-  const W = 320, Hh = 150, L = 38, Rr = 6, Tp = 8, B = 20, X = (v) => L + ((v - t0) / Math.max(1, now - t0)) * (W - L - Rr), Y = (p) => Tp + (1 - p / pmax) * (Hh - Tp - B);
-  const y0 = new Date(t0).getUTCFullYear(), y1 = new Date(now).getUTCFullYear(), step = Math.max(1, Math.ceil((y1 - y0) / 5));
-  let axis = '';
-  for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) { const x = X(Date.UTC(y, 0, 1)); axis += `<line x1="${x}" y1="${Hh - B}" x2="${x}" y2="${Hh - B + 3}" class="cv-ax"/><text x="${x}" y="${Hh - 6}" text-anchor="middle">${y}</text>`; }
-  [0, 0.5, 1].forEach((f) => { const p = pmax * f; axis += `<text x="${L - 4}" y="${Y(p) + 3}" text-anchor="end">${fmtP(+p.toFixed(p < 10 ? 2 : 0))}</text><line x1="${L}" y1="${Y(p)}" x2="${W - Rr}" y2="${Y(p)}" class="cv-grid-l"/>`; });
-  const lines = H.map((h, i) => {
-    if (!h.length) return '';
-    let d = '';
-    h.forEach((x, k) => { const xx = X(t(x.date)), yy = Y(x.price); d += k ? `H${xx.toFixed(1)}V${yy.toFixed(1)}` : `M${xx.toFixed(1)},${yy.toFixed(1)}`; });
-    const last = h[h.length - 1]; d += `H${X(now).toFixed(1)}`;
-    return `<path d="${d}" fill="none" stroke="${CMP_COL[i]}" stroke-width="2"${last.price === 0 ? ' stroke-dasharray="4 3"' : ''}/>`;
-  }).join('');
-  box.innerHTML = `<svg class="cv-svg" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${T('各品項的支付價歷程', 'Price history of each item')}">${axis}<line x1="${L}" y1="${Hh - B}" x2="${W - Rr}" y2="${Hh - B}" class="cv-ax"/>${lines}</svg>`;
+  H = H.map((h) => h.filter((x) => x.date)); if (!H.some((h) => h.length)) { box.innerHTML = `<p class="hint">${T('沒有價格歷程。', 'No price history.')}</p>`; return; }
+  const at = (h, d) => { let v = null; for (const x of h) { if (x.date <= d) v = x.price; else break; } return v; }, y1 = new Date().getFullYear(), y0 = Math.max(y1 - 14, +H.flat().map((x) => x.date).sort()[0].slice(0, 4)), ys = []; for (let y = y1; y >= y0; y--) ys.push(y);
+  box.innerHTML = VZ.hold({ title: T('價格歷程', 'Price over the years'), legend: rs.map((r, i) => ({ name: cmpName(r), cls: CMP_COL[i], line: true })), label: T('各品項的支付價歷程，數字在下面的表格', 'Price history of each item; the figures are in the table below'), pic: VZ.steps({ series: H.map((h, i) => ({ name: cmpName(rs[i]), cls: CMP_COL[i], pts: h.map((x) => [Date.parse(x.date + 'T00:00:00Z'), x.price]) })), fmt: (p) => '$' + fmtP(p) }),
+    table: { cap: T('每年 7 月 1 日的支付價（今年是今天）', 'Price on 1 July of each year (today for this year)'), head: [T('年', 'Year'), ...rs.map((r) => esc(cmpName(r)))], rows: ys.map((y) => [mnum(y), ...H.map((h) => { const v = at(h, y === y1 ? '9999' : `${y}-07-01`); return v ? '$' + fmtP(v) : v === 0 ? T('取消給付', 'delisted') : '—'; })]) } });
 }
 // claims per year, grouped bars
 function drawCmpUse(rs) {
   const box = $('cvUse'); if (!box) return;
   if (!usageD || !usageD.years.length) { box.innerHTML = `<p class="hint">${T('沒有醫令量資料。', 'No claims data.')}</p>`; return; }
   const ys = usageD.years, q = (r, i) => ((usageD.q[r[N.code]] || [])[i] || [0])[0] || 0;
-  const mx = Math.max(1, ...ys.flatMap((_, i) => rs.map((r) => q(r, i))));
-  if (mx <= 1 && !rs.some((r) => ys.some((_, i) => q(r, i)))) { box.innerHTML = `<p class="hint">${T('這幾個品項都沒有醫令量。', 'None of these items has claims.')}</p>`; return; }
-  const W = 320, Hh = 150, L = 38, Rr = 6, Tp = 8, B = 20, gw = (W - L - Rr) / ys.length, bw = Math.max(2, (gw * 0.8) / rs.length), Y = (v) => Tp + (1 - v / mx) * (Hh - Tp - B);
-  let s = '';
-  [0, 0.5, 1].forEach((f) => { const v = mx * f; s += `<text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${fmtN(Math.round(v))}</text><line x1="${L}" y1="${Y(v)}" x2="${W - Rr}" y2="${Y(v)}" class="cv-grid-l"/>`; });
-  ys.forEach((y, i) => {
-    const x0 = L + i * gw + gw * 0.1;
-    rs.forEach((r, k) => { const v = q(r, i); if (v) s += `<rect x="${(x0 + k * bw).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(Hh - B - Y(v)).toFixed(1)}" fill="${CMP_COL[k]}"${y.partial ? ' fill-opacity=".55"' : ''}><title>${esc(cmpName(r))} ${y.year}${T('：', ': ')}${v.toLocaleString()}</title></rect>`; });
-    s += `<text x="${(L + i * gw + gw / 2).toFixed(1)}" y="${Hh - 6}" text-anchor="middle">${y.year}${y.partial ? '*' : ''}</text>`;
-  });
-  box.innerHTML = `<svg class="cv-svg" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${T('各品項每年的醫令量', 'Claims per year for each item')}">${s}<line x1="${L}" y1="${Hh - B}" x2="${W - Rr}" y2="${Hh - B}" class="cv-ax"/></svg>${ys.some((y) => y.partial) ? `<p class="hint" style="margin:2px 0 0">${T('* 部分月份', '* part of the year')}</p>` : ''}`;
+  if (!rs.some((r) => ys.some((_, i) => q(r, i)))) { box.innerHTML = `<p class="hint">${T('這幾個品項都沒有醫令量。', 'None of these items has claims.')}</p>`; return; }
+  const li = ys.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop() ?? ys.length - 1;
+  box.innerHTML = VZ.hold({ title: T('每年的醫令量', 'Claims per year'), sub: T('每一列用自己的高度', 'each row has its own height'), label: rs.map((r) => `${cmpName(r)} ${fmtN(q(r, li))}`).join(T('、', ', ')), pic: VZ.rows({ xs: ys.map(yearLab), soft: ys.map((y) => y.partial), sets: rs.map((r, k) => ({ name: cmpName(r), v: ys.map((_, i) => q(r, i)), last: fmtN(q(r, li)), cls: CMP_COL[k], tips: ys.map((_, i) => q(r, i).toLocaleString()) })) }),
+    table: { cap: T('醫令量，依各品項自己的單位', 'Claims in each item’s own unit'), head: [T('年', 'Year'), ...rs.map((r) => esc(cmpName(r)))], on: li, rows: ys.map((y, i) => [mnum(yearLab(y)), ...rs.map((r) => q(r, i).toLocaleString())]) }, note: partNote(ys) });
 }
