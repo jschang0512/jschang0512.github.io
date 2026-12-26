@@ -7,7 +7,8 @@
 // Writes into <dataDir>:
 //   alerts.json   recalls (TFDA 回收藥品資料集), current shortages (藥品供應資訊: 短缺中) and recoveries (已恢復供應)
 //   usage.json    NHI 藥品使用量 per NHI code and year (with bundled payments), plus the reporting months per year
-//   changes.json  what changed against last week's data, for the newest eight weeks
+//   changes.json  what changed against last week's data, for the newest eight weeks; a shortage that left the list keeps the first
+//                 point of its last notice (left), which says whether supply came back or was ended
 // and folds them into meta.json's version.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,6 +39,8 @@ const col = (t, k) => { const i = t.head.indexOf(k); if (i < 0) throw new Error(
 const clean = (v) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim();
 const ymd = (v) => { const m = String(v || '').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
 const licences = (v) => String(v || '').match(/[一-鿿]+字第\d+號/g) || [];
+// a shortage notice is a numbered list: the first point is about the supply itself, the later ones about other drugs
+const firstPoint = (s) => String(s || '').split(/\s2\s*[.、．]\s*(?!\d)/)[0].replace(/\s+/g, ' ').trim().slice(0, 300);
 const reused = [];
 
 /* ---------- recalls and shortages ---------- */
@@ -112,10 +115,13 @@ const now = nhiOf(dir), before = nhiOf(prevDir);
 let weeks = (prevJson('changes.json') || {}).weeks || [];
 if (now && before && prevMeta && prevMeta.built !== meta.built) {
   const C = now.C, w = { from: prevMeta.built, to: meta.built, added: [], up: [], down: [], delisted: [], relisted: [], rules: [], newShort: [], resolved: [], newRecalls: [] };
+  // data written before 'next' existed gave an announced price as if it were already in effect: take the one of that day from its history
+  const ph = before.C.next == null ? (prevJson('hist.json') || {}).hist || {} : {}, day = prevMeta.built.replace(/-/g, '');
+  const priceThen = (o) => { const h = o[before.C.priceSince] > prevMeta.built ? (ph[o[before.C.code]] || '').split(';').filter((x) => x && x.slice(0, 8) <= day).pop() : ''; return h ? +h.slice(9) : o[before.C.price]; };
   for (const [code, r] of now.by) {
     const o = before.by.get(code), p = r[C.price];
     if (!o) { w.added.push([code, p]); continue; }
-    const op = o[C.price];
+    const op = priceThen(o);
     if (op > 0 && p > 0 && op !== p) (p > op ? w.up : w.down).push([code, op, p]);
     else if (op > 0 && !(p > 0)) w.delisted.push([code, op]);
     else if (!(op > 0) && p > 0) w.relisted.push([code, p]);
@@ -128,10 +134,10 @@ if (now && before && prevMeta && prevMeta.built !== meta.built) {
   w.rules = [...new Set(w.rules)].sort();
   const pa = prevAlerts;
   if (pa.short) w.newShort = Object.keys(short).filter((l) => !pa.short[l]);
-  if (pa.short) w.resolved = Object.keys(pa.short).filter((l) => !short[l]);
+  if (pa.short) { w.resolved = Object.keys(pa.short).filter((l) => !short[l]); w.left = Object.fromEntries(w.resolved.map((l) => [l, [pa.short[l][0], pa.short[l][1], firstPoint(pa.short[l][2])]])); }
   if (pa.recalls) for (const [l, list] of Object.entries(recalls)) { const old = new Set((pa.recalls[l] || []).map((x) => x.join('|'))); list.forEach((x) => { if (!old.has(x.join('|'))) w.newRecalls.push([l, x[0], x[1]]); }); }
   // the very first comparison against data that predates the recall/shortage lists would list every alert as new
-  if (!pa.short) { w.newShort = []; w.resolved = []; w.newRecalls = []; }
+  if (!pa.short) { w.newShort = []; w.resolved = []; w.left = {}; w.newRecalls = []; }
   const any = ['added', 'up', 'down', 'delisted', 'relisted', 'rules', 'newShort', 'resolved', 'newRecalls'].some((k) => w[k].length);
   if (any) weeks = [w, ...weeks.filter((x) => x.to !== w.to)].slice(0, 8);
 }

@@ -6,8 +6,15 @@
  */
 (function () {
   const RT = (window.RT = {});
-  RT.VERSION = 'v3.34 (2026-12-26)';
+  RT.VERSION = 'v3.35 (2026-12-27)';
   RT.DEV = { name: '張家菘', email: 'js.chang0512@gmail.com' };
+
+  // phones read Chinese in the font they come with: the web font for it is about a megabyte, and its list of files alone 250 KB.
+  // An @import with a media query would still fetch that list, so the link is added here
+  if (window.matchMedia('(min-width: 641px)').matches) {
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap'; document.head.appendChild(l);
+  }
 
   /* ---------- i18n ---------- */
   RT.lang = (() => {

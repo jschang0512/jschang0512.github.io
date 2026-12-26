@@ -53,20 +53,21 @@ const num = (v) => { const n = parseFloat(String(v).trim()); return Number.isFin
 const isJson = (p) => /\.json$/i.test(String(p || ''));
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const reused = [];
-const NHI_COLS = ['code', 'en', 'zh', 'ingredient', 'price', 'priceSince', 'firstListed', 'lastPaidPrice', 'lastPaidSince', 'vendor', 'maker', 'form', 'class', 'group', 'atc', 'ruleChapters', 'ruleFiles', 'licId', 'single', 'strength'];
+const NHI_COLS = ['code', 'en', 'zh', 'ingredient', 'price', 'priceSince', 'firstListed', 'lastPaidPrice', 'lastPaidSince', 'vendor', 'maker', 'form', 'class', 'group', 'atc', 'ruleChapters', 'ruleFiles', 'licId', 'single', 'strength', 'next'];
 const FDA_COLS = ['licence', 'status', 'cancelDate', 'cancelReason', 'validUntil', 'issued', 'zh', 'en', 'indication', 'form', 'package', 'category', 'controlled', 'ingredients', 'applicant', 'maker', 'country', 'licId'];
 // the long text fields go to fda-more.json, read only when a drug is opened
 const FDA_MORE = ['indication', 'package'];
 // bump when the files change shape, so the next run publishes even if the content did not change
-const FORMAT = 3;
+const FORMAT = 4;
 
 /* ---------- NHI ---------- */
 let nhi = [], hist = {};
 if (isJson(nhiFile)) {
   const dir = path.dirname(nhiFile), paid = path.join(dir, 'nhi-paid.json'), rest = path.join(dir, 'nhi-rest.json');
   const parts = fs.existsSync(paid) ? [readJson(paid), fs.existsSync(rest) ? readJson(rest) : { cols: NHI_COLS, rows: [] }] : [readJson(nhiFile)];
-  parts.forEach((p) => { if (JSON.stringify(p.cols) !== JSON.stringify(NHI_COLS)) throw new Error('previous NHI data has other columns'); });
-  nhi = parts.flatMap((p) => p.rows).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  // last week's rows may lack a column added since; any other difference would put values in the wrong place
+  parts.forEach((p) => { if (JSON.stringify(p.cols) !== JSON.stringify(NHI_COLS.slice(0, p.cols.length)) || p.cols.length < 20) throw new Error('previous NHI data has other columns'); });
+  nhi = parts.flatMap((p) => p.rows).map((r) => { const x = r.slice(0, NHI_COLS.length); while (x.length < NHI_COLS.length) x.push(''); return x; }).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const h = path.join(path.dirname(nhiFile), 'hist.json'); if (fs.existsSync(h)) hist = readJson(h).hist || {};
   reused.push('nhi');
 } else {
@@ -97,7 +98,7 @@ for (const [code, e] of byCode) {
     cur.price, cur.from, rs[0].from,
     cur.price > 0 || !lastPaid ? 0 : lastPaid.price, cur.price > 0 || !lastPaid ? '' : lastPaid.from,
     clean(r[C.vendor]), clean(r[C.maker]), clean(r[C.form]), clean(r[C.cls]), clean(r[C.grp]), clean(r[C.atc]).toUpperCase(),
-    clean(r[C.rule]), ruleFiles, lic, clean(r[C.mix]), amt ? (amt + (unit ? ' ' + unit : '')) : '',
+    clean(r[C.rule]), ruleFiles, lic, clean(r[C.mix]), amt ? (amt + (unit ? ' ' + unit : '')) : '', '',
   ]);
   // keep only the rows where the price changed
   const h = []; let last = null;
@@ -105,6 +106,25 @@ for (const [code, e] of byCode) {
   if (h.length > 1) hist[code] = h.join(';');
 }
 nhi.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+/* The NHI list announces prices before they start: the row that is open-ended may begin next month. 'price' is the price in effect on the
+   day of the build, and 'next' the first change still to come ("2027-02-01:8733"; a price of 0 is a delisting). An item with no price in
+   effect yet (newly listed from a later date) keeps its announced price and date. Done for reused rows as well, so a date that has come
+   takes effect even in a week the list could not be downloaded. */
+{
+  const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), iso = (d) => (d ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '');
+  const K = Object.fromEntries(NHI_COLS.map((c, i) => [c, i])); let ahead = 0;
+  for (const r of nhi) {
+    r[K.next] = '';
+    const h = (hist[r[K.code]] || '').split(';').filter(Boolean).map((x) => ({ date: iso(x.slice(0, x.indexOf(':'))), price: +x.slice(x.indexOf(':') + 1) }));
+    const later = h.filter((x) => x.date > today), past = h.filter((x) => x.date <= today);
+    if (!h.length || !past.length || (!later.length && r[K.priceSince] <= today)) continue;
+    const cur = past[past.length - 1], paid = past.filter((x) => x.price > 0).pop();
+    if (later.length) { r[K.next] = later[0].date + ':' + later[0].price; ahead++; }
+    r[K.price] = cur.price; r[K.priceSince] = cur.date;
+    r[K.lastPaidPrice] = cur.price > 0 || !paid ? 0 : paid.price; r[K.lastPaidSince] = cur.price > 0 || !paid ? '' : paid.date;
+  }
+  console.log('prices announced for a later date:', ahead);
 }
 
 /* ---------- TFDA licences ---------- */

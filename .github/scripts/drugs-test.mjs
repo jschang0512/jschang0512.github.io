@@ -18,15 +18,16 @@ const LOCALE = process.env.LOCALE || 'zh-TW';
 const browser = await chromium.launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
 const results = [];
 
-async function open(path = '', mobile = false, locale = LOCALE) {
+// swap: { 'file.json': (data) => data } changes a fixture file on its way to the page; size: another window
+async function open(path = '', mobile = false, locale = LOCALE, { swap = {}, size = null } = {}) {
   const ctx = await browser.newContext(mobile
     ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale }
-    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', locale });
+    : { viewport: size || { width: 1280, height: 900 }, serviceWorkers: 'block', locale });
   // the data come from the fixture; outside images are not needed
   await ctx.route('**/Research-toolkit/data/tw-drugs/**', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
     const f = join(FIX, name);
-    return existsSync(f) ? route.fulfill({ status: 200, contentType: 'application/json', body: readFileSync(f) }) : route.fulfill({ status: 404, body: '' });
+    return existsSync(f) ? route.fulfill({ status: 200, contentType: 'application/json', body: swap[name] ? JSON.stringify(swap[name](JSON.parse(readFileSync(f)))) : readFileSync(f) }) : route.fulfill({ status: 404, body: '' });
   });
   await ctx.route(/^https:\/\/(mcp\.fda\.gov\.tw|cdn\.jsdelivr\.net\/gh|raw\.githubusercontent\.com)\//, (route) => route.abort());
   const page = await ctx.newPage();
@@ -537,6 +538,80 @@ await test('a drug in short supply lists what else there is; the shortage page p
   await p.fill('#aq', ''); await p.waitForTimeout(300); await p.selectOption('#alAtc', 'M'); await p.waitForTimeout(400);
   ok(await p.locator('#aList li').count() === 2 && !(await p.locator('#vAlerts select:not(.dd-n)').count()), 'the ATC menu');
   await p.click('#aList .kin [data-go]').catch(() => {}); return p;
+});
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+await test('an announced price waits for its day, and one whose day has come is used', async () => {
+  const codes = [], p = await open('?view=search', false, LOCALE, { swap: { 'nhi-paid.json': (d) => {
+    const c = Object.fromEntries(d.cols.map((k, i) => [k, i])); d.cols.push('next'); const rs = d.rows.filter((r) => r[c.price] > 0).slice(0, 4);
+    d.rows.forEach((r) => r.push('')); const nx = d.cols.length - 1; rs.forEach((r) => codes.push(r[c.code]));
+    rs[0][nx] = day(60) + ':7.77'; rs[1][nx] = day(-1) + ':8.88'; rs[2][nx] = day(60) + ':0'; rs[3][c.priceSince] = day(60); return d; } } });
+  const v = await p.evaluate((cs) => cs.map((c) => { const r = nhiD.byCode.get(c); return [r[N.price], r[N.next] || '', nextText(r)]; }), codes);
+  ok(v[0][0] !== 7.77 && /起改為 \$7\.77/.test(v[0][2]) && v[1][0] === 8.88 && !v[1][2] && v[2][0] > 0 && /起取消給付/.test(v[2][2]), 'prices: ' + JSON.stringify(v));
+  await p.evaluate((c) => goCode(c), codes[0]); await p.waitForSelector('.detail .k-next'); ok(/7\.77/.test(await p.innerText('.detail .k-next')), 'not shown on the drug');
+  await p.evaluate((c) => goCode(c), codes[3]); await p.waitForSelector('#d-' + codes[3]); ok(/公告的支付價.*才生效/s.test(await p.innerText('.detail .kpis')), 'a price not yet in effect looks like the current one');
+  return p;
+});
+await test('a shortage says whether it ends, and names the alternatives of the notice', async () => {
+  let ls = [], alt = null;
+  const y = new Date().getFullYear(), paid = JSON.parse(readFileSync(join(FIX, 'nhi-paid.json'))), fda = JSON.parse(readFileSync(join(FIX, 'fda-paid.json')));
+  { const li = paid.cols.indexOf('licId'), F1 = Object.fromEntries(fda.cols.map((k, i) => [k, i])), withCode = fda.rows.filter((r) => !r[F1.status] && /字第0\d{5}號/.test(r[F1.licence])); ls = withCode.slice(0, 3).map((r) => r[F1.licence]); alt = withCode.slice(3).map((r) => r[F1.licence]).find((l) => l.replace(/\D/g, '')); ok(li >= 0 && alt, 'the fixture has too few licences'); }
+  const p = await open('?view=alerts', false, LOCALE, { swap: {
+    'alerts.json': (d) => ({ ...d, short: { [ls[0]]: ['2026-12-01', '甲錠', '1.藥廠表示本品項已停止供應。', 1], [ls[1]]: ['2026-11-01', '乙錠', `1.因原料問題，預計${y - 1911 - 1}年3月恢復供應。`, 1], [ls[2]]: ['2026-10-01', '丙錠', `1.因原料問題，預計${y - 1911 + 1}年第二季恢復供應。 2.建議以同成分藥品替代，如：某錠 (${alt})。`, 1] } }),
+    'alerts-index.json': (d) => ({ ...d, short: ls }) } });
+  await p.waitForSelector('#aList li', { timeout: 15000 }); const t = (await p.locator('#aList li .t').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
+  ok(t.length === 3 && /廠商停止供應/.test(t[0]) && /已過/.test(t[1]) && /預計 \d+ 年第 2 季恢復/.test(t[2]), 'tags: ' + t.join(' | '));
+  await p.selectOption('#alSup', 'late'); await p.waitForTimeout(300); ok(await p.locator('#aList li').count() === 1 && /乙錠/.test(await p.innerText('#aList')), 'the supply menu'); await p.selectOption('#alSup', '');
+  const named = await p.evaluate((l) => { const f = licIdx().byNo.get(l), a = altsHTML(f); return [namedAlts(f).map((g) => g[F.licence]), /公告提到的替代藥/.test(a.html)]; }, ls[2]);
+  ok(named[0].length === 1 && named[0][0] === alt && named[1], 'alternatives: ' + JSON.stringify(named));
+  // off the list is "back" only when the TFDA has a newer recovery notice
+  const left = await p.evaluate(() => { const w = (t) => ({ from: '2026-12-01', left: { x: ['2026-12-01', 'x', t] } }), a = [leftHow('x', w('藥廠表示已停止供應')).k, leftHow('x', w('預計本月恢復供應')).k]; alertsD.recovered.x = ['2026-12-20', 'x', '已恢復供應']; return a.concat(leftHow('x', w('預計本月恢復供應')).k).join(); });
+  ok(left === 'stop,gone,back', 'leaving the list: ' + left);
+  return p;
+});
+await test('foreign names, abbreviations and everyday words; an English name is only put right when that is safe', async () => {
+  const p = await open('?view=search'), said = async (q) => { await type(p, q); await p.waitForTimeout(500); return (await p.locator('#out .fix-note, #out .empty-state').allInnerTexts()).join(' ').replace(/\s+/g, ' '); };
+  const all = (re) => p.evaluate((s) => last.rows.length > 0 && last.rows.every((r) => new RegExp(s, 'i').test(r[N.ingredient])), re.source);
+  ok(/國外的商品名.*dapagliflozin/.test(await said('Farxiga')) && await all(/dapagliflozin/), 'Farxiga'); ok(/動暈症/.test(await said('暈車藥')) && await all(/dimenhydrinate/), '暈車藥');
+  const c = await said('Claritin'); ok(/loratadine/.test(c) && !(await p.locator('#out li[data-code]').count()), 'Claritin: ' + c);
+  ok(/metformin/.test(await said('metformine')) && await all(/metformin/), 'metformine');
+  const w = await p.evaluate(() => { const v = vocabulary(); return v.words.map((x) => x[0]).filter((x) => /^[a-z]{7,}$/.test(x) && !v.ing.has(x)).map((x) => x.slice(0, 3) + (x[3] === 'q' ? 'z' : 'q') + x.slice(4)).map((x) => fuzzyFix(x)).filter(Boolean).filter((x) => x.sure && !v.ing.has(x.pairs[0][1])).length; });
+  ok(w === 0, 'a brand name was put right without asking'); ok(await p.evaluate(() => ['tmp-smx', 't-pa', 'ntg', 'mmf', '6-mp', 'epo', 'ismn'].every((t) => plan([t])[0].c)), 'an abbreviation is not known');
+  return p;
+});
+await test('pill finder: either side first, look-alike letters, and which condition to drop', async () => {
+  const p = await open('?view=pill'); await p.waitForSelector('#vPill [data-pcol]', { timeout: 15000 }); await p.waitForSelector('#pOut .empty-state', { timeout: 15000 });
+  const m = await p.evaluate(() => { const I = pillIndex().items, x = I.find((i) => i.sides[0].length > 1 && i.sides[1].length > 1 && i.sides[0] !== i.sides[1]) || null, o = I.find((i) => /[0O]/.test(i.sides[0])); const at = (q, i) => pillSearch({ ...PILL_DEF, mark: q }).includes(i); return { two: x ? at(x.sides[1] + ' ' + x.sides[0], x) : true, o: o ? at(o.sides[0].replace(/[0O]/g, (c) => (c === '0' ? 'O' : '0')), o) : true, mark: I.find((i) => i.mark.length > 2 && !i.col.includes('紫')).mark, none: pillSearch({ ...PILL_DEF, mark: 'QQXXQQ' }).length }; });
+  ok(m.two && m.o && !m.none, 'imprints: ' + JSON.stringify(m));
+  await p.fill('#pMark', m.mark); await p.waitForSelector('#pOut .res li', { timeout: 10000 }); await p.click('#vPill [data-pcol="紫"]'); await p.waitForSelector('#pOut [data-pdrop="col"]', { timeout: 10000 });
+  await p.click('#pOut [data-pdrop="col"]'); await p.waitForSelector('#pOut .res li', { timeout: 10000 }); ok(await p.locator('#vPill [data-pcol][aria-pressed="true"]').count() === 0 && await p.inputValue('#pMark') === m.mark, 'the colour stayed, or the letters went');
+  return p;
+});
+await test('rule texts: searched in full, the latest passages shaded, typing not cut off', async () => {
+  const p = await open('?view=rules'); await p.waitForSelector('#rvList .al-n', { timeout: 15000 });
+  const s = await p.evaluate(() => { const t = '1.1.甲藥（114/1/1、115/8/1）\n  1.限成人。(114/1/1)\n  2.需事前審查。(114/1/1、115/8/1)3.其他。', n = ruleNew(t, '1.1._20260801.pdf'), o = ruleNew(t, '1.1._20261201.pdf'); return [n.spans.map(([a, b]) => t.slice(a, b)), n.date, /沒有標出/.test(o.say), ruleHead('附表\n「藥品給付規定」修訂對照表\n1.3.6.Modafinil(如 Provigil) 1.3.6.Modafinil', '1.3.6._20230301.pdf').title, wordsRe(['類風濕性關節炎']).test('類風 濕關節炎')]; });
+  ok(JSON.stringify(s) === JSON.stringify([['2.需事前審查。(114/1/1、115/8/1)'], '2026-08-01', true, 'Modafinil(如 Provigil)', true]), 'passages: ' + JSON.stringify(s));
+  const word = await p.evaluate(() => { const e = ruleIndex().list.find((x) => x.text.length > x.from + 40), m = /[\u4e00-\u9fff]{4}/.exec(e.text.slice(e.from)); return [m[0], e.c]; });
+  await p.evaluate(() => { document.getElementById('rq').dataset.same = '1'; }); await p.click('#rq'); await p.keyboard.type(word[0]); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => document.activeElement.id === 'rq' && document.activeElement.dataset.same === '1'), 'the box was drawn again while typing');
+  ok((await p.$$eval('#rvList .rv', (a) => a.map((x) => x.dataset.c))).includes(word[1]) && await p.locator('#rvList .rv-s mark').count() > 0, 'not found, or no words around it: ' + word.join(' '));
+  await p.locator('#rvList .rv summary').first().click(); await p.waitForSelector('#rvList .rv[open] .txt mark', { timeout: 5000 });
+  return p;
+});
+await test('the open drug on a small laptop: its text shows, a tab starts under the bars and stays there', async () => {
+  const p = await open('?q=AC57265100&code=AC57265100', false, LOCALE, { size: { width: 1366, height: 657 } }); await p.waitForSelector('.detail .tabs'); await p.waitForTimeout(1500);
+  const see = () => p.evaluate(() => { const d = document.querySelector('.detail'), t = d.querySelector('.tabs').getBoundingClientRect(), q = d.querySelector('.tabp').getBoundingClientRect(); return [Math.round(d.getBoundingClientRect().bottom - t.bottom), Math.round(q.top - t.bottom)]; });
+  const a = await see(); ok(a[0] >= 120, 'only ' + a[0] + ' px of the drug show');
+  await p.click('.detail .tabs [data-tab="use"]'); await p.waitForTimeout(400); const b = await see(); await p.evaluate(() => render()); const c = await see();
+  ok(b[0] > 300 && Math.abs(b[1]) <= 2 && Math.abs(c[1] - b[1]) <= 2, 'after a tab: ' + JSON.stringify([b, c]));
+  return p;
+});
+await test('phones: a shared link opens the drug, another one opens from it, Back closes it, and no web font for Chinese', async () => {
+  const p = await open('?q=AC57265100&code=AC57265100', true); await p.waitForTimeout(1500); const now = () => p.$$eval('.detail', (a) => a.map((x) => x.dataset.code).join());
+  ok(await now() === 'AC57265100', 'open: ' + await now()); const to = await p.evaluate(() => nhiD.rows.find((r) => r[N.price] > 0 && r[N.code] !== 'AC57265100')[N.code]);
+  await p.evaluate((c) => goCode(c), to); await p.waitForTimeout(900); ok(await now() === to, 'the second: ' + await now());
+  await p.goBack(); await p.waitForTimeout(700); ok(await now() === '', 'still open after Back: ' + await now());
+  const fonts = (q) => q.evaluate(() => performance.getEntriesByType('resource').map((x) => x.name).filter((x) => /Noto\+Sans\+TC/.test(x)).length); ok(await fonts(p) === 0, 'the web font was loaded');
+  return p;
 });
 await test('the number on the news tab is the latest week, until it is seen', async () => {
   const p = await open('?view=search'), iso = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);

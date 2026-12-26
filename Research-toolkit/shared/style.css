@@ -2,7 +2,8 @@
  * nav: N9 · footer: Ft2 · 加料: none · tone: 實用 · 推斷: 受眾=做研究的同儕 用途=填資料、輸出論文圖表
  * Research Toolkit — shared styles. Figures in .paper stay white: they are the output, not the UI.
  */
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Noto+Sans:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Noto+Sans:wght@400;700&display=swap");
+/* the Chinese font is added by common.js, on wide screens only */
 :root {
   --bg: oklch(97.5% 0.006 250);
   --panel: oklch(99.3% 0.003 250);
@@ -26,7 +27,7 @@
   --scrim: oklch(18% 0.020 255 / 0.45);
   --radius: 8px;
   --font-display: "Fraunces", ui-serif, Georgia, serif;
-  --font-body: "Noto Sans TC", system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --font-body: "Noto Sans TC", system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 360ms;

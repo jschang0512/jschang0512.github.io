@@ -101,13 +101,34 @@
   }
   const split = async () => ((await meta()).format || 1) >= 2;
   const split3 = async () => ((await meta()).format || 1) >= 3;
+  /* The price in effect today. The list announces changes ahead of time: next = "2027-02-01:8733" (a price of 0 = no longer paid for).
+     A date that has come since the build takes effect here. Files built before that column existed put an announced delisting in the
+     price itself, with the price still being paid beside it (lastPaidPrice): that one is put back until its day comes. */
+  function inEffect(d) {
+    if (!d.cols.includes('next')) d.cols.push('next');
+    N.next = d.cols.indexOf('next');
+    const day = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
+    d.rows.forEach((r) => {
+      if (r[N.next] == null) {
+        r[N.next] = '';
+        if (r[N.priceSince] > day && !(r[N.price] > 0) && r[N.lastPaidPrice] > 0) { r[N.next] = r[N.priceSince] + ':0'; r[N.price] = r[N.lastPaidPrice]; r[N.priceSince] = r[N.lastPaidSince]; r[N.lastPaidPrice] = 0; r[N.lastPaidSince] = ''; }
+      }
+      const at = String(r[N.next]).slice(0, 10);
+      if (at && at <= day) {
+        const p = +String(r[N.next]).slice(11) || 0;
+        if (!(p > 0) && r[N.price] > 0) { r[N.lastPaidPrice] = r[N.price]; r[N.lastPaidSince] = r[N.priceSince]; } else if (p > 0) { r[N.lastPaidPrice] = 0; r[N.lastPaidSince] = ''; }
+        r[N.price] = p; r[N.priceSince] = at; r[N.next] = '';
+      }
+    });
+    return d;
+  }
   // NHI items reimbursed now: enough for most searches, about a third of the codes
   async function nhi() {
     if (memo.nhiD) return memo.nhiD;
     memo.nhiD = (async () => {
       const d = await file((await split()) ? 'nhi-paid' : 'nhi');
       if (!d._ready) {
-        colIndex(d.cols, N);
+        colIndex(d.cols, N); inEffect(d);
         d.byCode = new Map(d.rows.map((r) => [r[N.code], r]));
         d.complete = !(await split());
         d._ready = true;
@@ -122,7 +143,7 @@
     const d = await nhi();
     if (d.complete) return d;
     if (!memo.rest) memo.rest = file('nhi-rest').then((rest) => {
-      if (!d.complete) { rest.rows.forEach((r) => { d.rows.push(r); d.byCode.set(r[N.code], r); }); d.complete = true; }
+      if (!d.complete) { inEffect(rest).rows.forEach((r) => { d.rows.push(r); d.byCode.set(r[N.code], r); }); d.complete = true; }
       return d;
     }).catch((e) => { memo.rest = null; throw e; });
     return memo.rest;
