@@ -26,7 +26,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;700&display=swap">
-<link rel="stylesheet" href="drugs.css?v=afd6a789">
+<link rel="stylesheet" href="drugs.css?v=f3fee0e8">
 </head>
 <body>
 <header class="topbar">
@@ -98,7 +98,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
       <fieldset data-grp="lic"><legend><span data-en="Licence and makers">許可證與廠商</span><span class="badge"></span></legend>
         <label><span data-en="Prescription category">處方類別</span><select id="aCat"></select></label>
         <label><span data-en="Controlled drug">管制藥品</span><select id="aCtrl"><option value="" data-en="All">不限</option><option value="any" data-en="Any schedule">任一級</option><option value="1" data-en="Schedule 1">第一級</option><option value="2" data-en="Schedule 2">第二級</option><option value="3" data-en="Schedule 3">第三級</option><option value="4" data-en="Schedule 4">第四級</option><option value="none" data-en="Not controlled">非管制藥品</option></select></label>
-        <label><span data-en="Licence">許可證狀態</span><select id="aLic"><option value="" data-en="All">不限</option><option value="valid" data-en="Valid">有效</option><option value="gone" data-en="Cancelled or revoked">已註銷／廢止</option></select></label>
+        <label><span data-en="Licence">許可證狀態</span><select id="aLic"><option value="" data-en="All">不限</option><option value="valid" data-en="Valid">有效</option><option value="past" data-en="Past its date, no cancellation on record">效期已過，沒有註銷紀錄</option><option value="gone" data-en="Cancelled or revoked">已註銷／廢止</option></select></label>
         <label><span data-en="Made in">製造國別</span><select id="aCountry"></select></label>
         <label class="wide2"><span data-en="Vendor or manufacturer">藥商或製造廠</span><input id="aWho" autocomplete="off"></label>
       </fieldset>
@@ -133,12 +133,12 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <h2><span id="helpT" data-en="How to use">使用說明</span><button type="button" class="small" id="helpClose" data-en="Close">關閉</button></h2>
     <h3 data-en="What each part does">每個功能一句話</h3>
     <dl>
-      <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1, abbreviations (NTG, MMF) and brand names used abroad (Farxiga) work too, and a dosage form can follow (hypertension tablets). A full code opens the drug at once. When nothing reimbursed matches, every drug is searched; a misspelt name is corrected when the slip is clear, otherwise similar ones are suggested.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類、俗稱、縮寫和國外的商品名也可以，例如安眠藥、降血壓、PPI、NTG、Farxiga，後面可以加劑型，例如「糖尿病 針劑」。給付中找不到時會自動找全部藥品，藥名打錯字時，很明顯的會改正，不確定的只列出相近的讓你選。完整代號會直接打開那個藥。</dd>
+      <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1, abbreviations (NTG, MMF) and brand names used abroad (Farxiga) work too, and a dosage form can follow (hypertension tablets). Everyday names of illnesses (shingles, gout) and control levels (schedule IV) work as well. A full code opens the drug at once. When nothing reimbursed matches, every drug is searched; a misspelt name is corrected when the slip is clear, otherwise similar ones are suggested.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類、俗稱、縮寫和國外的商品名也可以，例如安眠藥、降血壓、PPI、NTG、Farxiga，後面可以加劑型，例如「糖尿病 針劑」。病名的俗稱（皮蛇、痛風）和管制級別（管四、一級管制）也可以。給付中找不到時會自動找全部藥品，藥名打錯字時，很明顯的會改正，不確定的只列出相近的讓你選。完整代號會直接打開那個藥。</dd>
       <dt data-en="Filters">篩選</dt><dd data-en="Narrow by price, form, class, licence or alerts; what is in use shows under the search box.">依價格、劑型、分類、許可證或警示縮小範圍，套用中的條件會列在搜尋框下方。</dd>
       <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list shows where each price stands in its price group, and on a wide screen the open drug stands beside it; the table compares many at once; cards show the pills.">清單看每個價格在同組的高低，寬螢幕上點開的藥會排在清單旁邊；表格一次比較很多筆；圖卡看藥丸外觀。</dd>
       <dt data-en="A drug">打開一個藥</dt><dd data-en="Price, indication, price and events in one chart, cost per month, NHI rules, licence and looks. “Leaflet” opens the TFDA page with dosing, contraindications, interactions and side effects.">支付價、適應症、價格與事件圖、每月費用試算、給付規定、許可證與外觀。「看仿單」會開食藥署的仿單頁，有用法用量、禁忌、交互作用和副作用。</dd>
       <dt data-en="Watch">關注</dt><dd data-en="“Watch” on an open drug puts it on the first page; a price change, shortage, recall, delisting or revised rule shows there. Kept on this device only.">打開一個藥後按「關注」，它會列在首頁；調價、缺藥、回收、取消給付或給付規定修訂時，首頁會寫出來。只存在這台裝置。</dd>
-      <dt data-en="Med card">用藥卡</dt><dd data-en="Put the medicines you take on one card. When one of them has a recall, a shortage, a price change or is delisted, the first page says so. Kept on this device only.">把正在吃的藥整理成一張卡。其中有藥被回收、缺藥、調價或取消給付時，打開首頁就會看到。只存在這台裝置。</dd>
+      <dt data-en="Med card">用藥卡</dt><dd data-en="Put the medicines you take on one card. The dosing can be typed as a Sig (1# BID PC x28) or in Chinese; anything not understood is shown beside it. Drugs with the same ingredient or of the same kind are pointed out. When one of them has a recall, a shortage, a price change or is delisted, the first page says so. Kept on this device only.">把正在吃的藥整理成一張卡。用法可以打 1# BID PC x28，也可以打「早晚飯後各一顆」，看不懂的字會標出來。成分相同或同一類的藥會提醒。其中有藥被回收、缺藥、調價或取消給付時，打開首頁就會看到。只存在這台裝置。</dd>
       <dt data-en="Ingredient">成分全貌</dt><dd data-en="Every strength and form of one ingredient: prices, makers, claims over the years, alerts and outside references.">一個成分的所有含量與劑型：價格、廠商、歷年醫令量、警示與國外資料連結。</dd>
       <dt data-en="Compare">比較</dt><dd data-en="“Compare” on an open drug adds it; up to four, side by side.">打開一個藥後按「比較」加入，最多 4 個並排比較。</dd>
       <dt data-en="Pill finder">認藥丸</dt><dd data-en="Colour, shape, score line and the letters on the pill, either side first; 0 and O, or 1 and I, count as the same. With no match, it says which condition to drop.">依顏色、形狀、刻痕和藥上的字找藥。兩面的字先打哪一面都可以，0 和 O、1 和 I 分不清也找得到；找不到時會告訴你拿掉哪個條件就有。</dd>
@@ -177,9 +177,9 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261227b"></script>
-<script src="../shared/twdrugs.js?v=953fd242"></script>
-<script src="charts.js?v=ae2b2346"></script>
-<script src="drugs.js?v=5e2bbd8b"></script>
+<script src="../shared/common.js?v=20261227c"></script>
+<script src="../shared/twdrugs.js?v=2b30ac8f"></script>
+<script src="charts.js?v=aaae3604"></script>
+<script src="drugs.js?v=8e3773a6"></script>
 </body>
 </html>

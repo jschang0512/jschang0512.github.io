@@ -262,11 +262,14 @@
   async function changes() { return ((await meta()).counts || {}).usageYears != null ? file('changes') : { weeks: [] }; }
   // the date in a rule PDF's name: 5.1._20250601.pdf → 2025-06-01
   const ruleDate = (f) => { const m = String(f || '').match(/_(\d{4})(\d{2})(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
-  // full-width letters and digits → half-width, lower case, no spaces
-  const fold = (s) => String(s || '').replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/　/g, ' ').toLowerCase();
+  // two ways to write one character (溼疹/濕疹, 便祕/便秘, 疱疹/皰疹): both appear in the lists, so they are read as one
+  const VAR = { 溼: '濕', 祕: '秘', 疱: '皰', 痲: '麻', 癎: '癇', 臺: '台', 菸: '煙', 週: '周', 粘: '黏', 痠: '酸', 裏: '裡', 痒: '癢' };
+  const FOLD_RE = new RegExp('[！-～　' + Object.keys(VAR).join('') + ']', 'g');
+  // full-width letters and digits → half-width, lower case. Length and positions stay the same: the highlighting counts on it
+  const fold = (s) => String(s || '').replace(FOLD_RE, (c) => VAR[c] || (c === '　' ? ' ' : String.fromCharCode(c.charCodeAt(0) - 0xfee0))).toLowerCase();
 
   RT.twDrugs = {
-    BASE, N, F, meta, nhi, nhiAll, fda, fdaAll, fdaMore, licText, hist, histAll: () => file('hist'), extra, leaflets, summary, market, fetchAll, offlineReady, rules, alertIndex, alerts, safety, fdaAtc, usage, changes, ruleDate, fold,
+    BASE, N, F, meta, nhi, nhiAll, fda, fdaAll, fdaMore, licText, hist, histAll: () => file('hist'), extra, leaflets, summary, market, fetchAll, offlineReady, rules, alertIndex, alerts, safety, fdaAtc, usage, changes, ruleDate, fold, VAR,
     /** 第一級…第四級管制藥品 (not 取消管制藥品註記, which marks a schedule that was lifted) */
     ctrlLevel: (v) => { const m = String(v || '').match(/^第(.)級管制藥品$/); return m ? '一二三四'.indexOf(m[1]) + 1 : 0; },
     /** NHI codes ending in G0 are the foil-packed (PTP) version of the same product; worked out from the data, not an NHIA definition */

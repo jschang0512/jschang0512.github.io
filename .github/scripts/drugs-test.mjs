@@ -734,6 +734,96 @@ await test('names are shown with the maker apart and ordinary letters, and copie
   return p;
 });
 
+await test('an open drug: every page is boxed, and the cost question follows the form', async () => {
+  const p = await open('?q=AC57265100&code=AC57265100');
+  await p.waitForSelector('#out .detail .tabs', { timeout: 10000 });
+  for (const t of ['price', 'usage', 'lic']) {
+    const b = p.locator(`#out .detail [data-tab="${t}"]`); if (!await b.count()) continue;
+    await b.click(); await p.waitForSelector('#out .detail .bx > h3', { timeout: 8000 });
+    ok(await p.evaluate(() => [...document.querySelectorAll('#out .detail .bx')].filter((x) => x.offsetParent).every((x) => x.querySelector('h3') && getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)')), t + ': a block without a heading or a frame');
+  }
+  const k = await p.evaluate(() => {
+    const r0 = nhiD.byCode.get('AC57265100'), mk = (form, strength, code = 'AC57265100', price = 100) => { const r = [...r0]; r[N.form] = form; r[N.strength] = strength; r[N.code] = code; r[N.price] = price; return costKind(r); };
+    return [mk('錠劑', '500 MG'), mk('點眼液劑', '5 ML'), mk('注射劑', '10 ML'), mk('口腔吸入劑', '120 DOSE'), mk('子宮內避孕器', '52 MG'), mk('軟膏劑', '15 GM')].map((x) => (x ? x.k + ' ' + (x.w ? x.w[1] : '') : 'none'));
+  });
+  ok(/^day tablet/.test(k[0]) && /^last bottle/.test(k[1]) && /^last/.test(k[2]) && /^last/.test(k[3]) && k[4] === 'none' && /^last tube/.test(k[5]), 'kinds of question: ' + k.join(' | '));
+  return p;
+});
+await test('a licence past its date is not called valid', async () => {
+  const p = await open('?q=AC57265100&code=AC57265100', false, LOCALE, { swap: { 'fda-paid.json': (d) => { const i = d.cols.indexOf('validUntil'); d.rows.forEach((r) => { r[i] = '2020-01-31'; }); return d; } } });
+  await p.waitForSelector('#out .detail .tag.late', { timeout: 10000 });
+  ok(/效期已過/.test(await p.locator('#out .detail .tag.late').first().innerText()) && await p.locator('#out .detail .tag.ok', { hasText: '許可證有效' }).count() === 0, 'a licence past its date is still called valid');
+  ok(await p.evaluate(() => { const f = fdaD.rows.find((x) => !x[F.status]); return licWord(f) === '效期已過' && !!document.querySelector('#aLic option[value="past"]'); }), 'no word or filter for a passed date');
+  return p;
+});
+await test('illnesses, control levels and names from elsewhere as people type them', async () => {
+  const p = await open('?view=search', false, LOCALE, { swap: { 'fda-paid.json': (d) => { const c = d.cols.indexOf('controlled'), g = d.cols.indexOf('ingredients'); d.rows.forEach((r) => { if (/COLCHICINE/.test(r[g])) r[c] = '第四級管制藥品'; }); return d; } } });
+  const first = () => p.evaluate(() => { const r = document.querySelector('#out li[data-code]'); return r ? nhiD.byCode.get(r.dataset.code)[N.atc] : ''; });
+  await type(p, '痛風的藥'); await p.waitForFunction(() => document.querySelector('#out li[data-code]'), null, { timeout: 8000 });
+  ok(/^M04/.test(await first()), 'an illness word: ' + await first());
+  await type(p, '暈車'); ok(/^R06/.test(await first()), 'motion sickness: ' + await first());
+  await type(p, '管四'); await p.waitForFunction(() => document.querySelector('#out li[data-code]'), null, { timeout: 8000 });
+  ok(await p.evaluate(() => { const l = [...document.querySelectorAll('#out li[data-code]')]; return l.length > 3 && l.every((x) => nhiD.byCode.get(x.dataset.code)[N.atc] === 'M04AC01'); }) && /第四級管制藥品/.test(await p.locator('#out').innerText()), 'a control level finds other drugs');
+  const w = await p.evaluate(() => {
+    const nm = (k) => { const i = illOf(TW.fold(k)); return i ? i.zh : ''; };
+    return { ill: ['便祕', '溼疹', '皮蛇', '愛滋', '高血壓用藥'].map(nm), ctl: ['一級管制', '第二級管制藥品', '管四', 'schedule iv', '普拿疼'].map((x) => { const c = ctlOf(TW.fold(x)); return c || 0; }), cn: [!!TERM_IX.get('達菲')?.cn, TW.fold('溼疹') === TW.fold('濕疹'), TW.fold('便祕') === TW.fold('便秘')],
+      bands: [[1.5, 1.6, 1.7, 1.8, 1.9, 2], [0.99, 1, 1.5], [2, 2], [0.5, 900]].map((x) => { try { const o = priceBands(x); return o.e.length === o.n.length + 1 && o.n.reduce((a, b) => a + b, 0) === x.length && o.n.every(Number.isFinite); } catch (e) { return String(e.message); } }) };
+  });
+  ok(w.ill.every(Boolean), 'illness words not known: ' + w.ill.join(','));
+  ok(JSON.stringify(w.ctl) === JSON.stringify([1, 2, 4, 4, 0]), 'control levels: ' + w.ctl.join(','));
+  ok(w.cn.every(Boolean), 'a name from elsewhere or a variant character: ' + w.cn.join(','));
+  ok(w.bands.every((x) => x === true), 'price bands: ' + w.bands.join(','));
+  // a licence found by its name is not said to be found by its indication
+  await type(p, 'dimenhydrinate'); await p.selectOption('#scope', 'lic'); await p.waitForSelector('#out li[data-lic]', { timeout: 8000 });
+  ok(await p.evaluate(() => [...document.querySelectorAll('#out .ind-hit')].every((x) => x.textContent.replace(/^\s*適應症\s*/, '').trim())), 'an empty indication line');
+  return p;
+});
+await test('medication card: Chinese dosing is read, what is not understood is shown, and drugs of the same kind are pointed out', async () => {
+  const p = await open('?view=batch');
+  await p.waitForFunction(() => typeof nhiD !== 'undefined' && !!nhiD, null, { timeout: 15000 });
+  const s = await p.evaluate(() => {
+    const read = (t) => { const o = mcParseSig(t), it = { rt: '口服', un: '顆', n: '1', ...o.p }, u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)) + (o.bad.length ? ' BAD' : ''); };
+    return ['早晚飯後各一顆', '早1顆晚2顆', '每週一三五 1顆', '睡前半顆', '三餐飯前1顆', 'TIDPC', '1# QN', '需要時吃1顆 最多4次', '一天1-2次 每次一顆', '每天三次 每次一顆 配果汁', '30顆 早晚各一顆'].map(read);
+  });
+  ok(s.join(' | ') === '1 tab PO BID PC | PO 1 tab QDAM + 2 tab QDPM | 1 tab PO QDAM, Mon/Wed/Fri (TIW) | 1/2 tab PO HS | 1 tab PO TID AC | 1 tab PO TID PC | 1 tab PO QDPM | 1 tab PO PRN (max 4/day) | 1 tab PO BAD | 1 tab PO TID BAD | 1 tab PO BID BAD', 'readings: ' + s.join(' | '));
+  const k = await p.evaluate(() => { const f = (a, i) => mcKinds(a, mcIngKeys(i)).map((x) => x.key).join(); return [f('C09AA02', 'ENALAPRIL MALEATE 5 MG'), f('C09CA03', 'VALSARTAN 80 MG'), f('C10BA05', 'ATORVASTATIN 10 MG;EZETIMIBE 10 MG'), f('C10AA05', 'ATORVASTATIN 10 MG'), f('M02AA15', 'DICLOFENAC 10 MG'), f('N02BE01', 'ACETAMINOPHEN 500 MG'), f('A10BX02', 'REPAGLINIDE 1 MG'), f('C03CA01', 'FUROSEMIDE 40 MG')]; });
+  ok(k[0] === k[1] && k[0] && k[2].includes(k[3]) && k[3] && k[4] === 'M02AA' && !k[5] && !k[6] && k[7] === 'C03CA', 'kinds: ' + k.join(' | '));
+  // two motion-sickness drugs of the same kind but not the same ingredient
+  const r = await p.evaluate(async () => {
+    const rs = nhiD.rows.filter((x) => x[N.price] > 0), a = rs.find((x) => x[N.atc] === 'R06AA02'), ka = mcIngKeys(a[N.ingredient]); let b = rs.find((x) => x[N.atc].startsWith('R06') && !mcIngKeys(x[N.ingredient]).some((y) => ka.includes(y)));
+    if (!b) { b = rs.find((x) => x[N.atc] === 'M04AC01'); b[N.atc] = 'R06AE07'; }
+    const out = mcAdd([a[N.code], b[N.code]], { [a[N.code]]: '早晚飯後各一顆 配果汁', [b[N.code]]: '睡前1顆' }); return [out.unread, out.dosed, mcDupMsg(out.dups)];
+  });
+  ok(r[0] === 1 && r[1] === 2 && /同類藥：抗組織胺/.test(r[2]), 'what adding says: ' + JSON.stringify(r));
+  await p.click('[data-view="card"]'); await p.waitForSelector('#vCard .mc-list li', { timeout: 10000 });
+  ok(/看不懂：配果汁/.test(await p.locator('#vCard .mc-list li[data-i="0"] .mc-sum').innerText()), 'the unread part is not in the list');
+  await p.waitForSelector('#mcard .mc-b'); ok(/與第 2 項是同類藥：抗組織胺/.test(await p.locator('#mcard').innerText()), 'the same kind is not on the card');
+  // what it is for: the page's own list, with the keyboard
+  ok(await p.locator('datalist').count() === 0, 'a browser list is left');
+  await p.click('[data-mcopen="0"]'); await p.click('.mc-w-pu');
+  ok(await p.locator('.mc-pu-w li').count() > 5, 'no list under the purpose'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  ok(await p.inputValue('.mc-w-pu') === '降血壓' && await p.evaluate(() => mc().items[0].pu) === '降血壓' && !await p.locator('.mc-pu-w ul').isVisible(), 'the pick did not take');
+  await p.fill('#mcSig-0', '1# BID'); ok(await p.evaluate(() => !mc().items[0].bad) && !/看不懂/.test(await p.locator('#mcSigZh-0').innerText()), 'the unread part stayed after a new Sig');
+  // a capsule whose looks are not on record still draws
+  ok(await p.evaluate(() => /<svg/.test(mcPillSVG(null, '膠囊劑', 44))), 'no picture for a capsule without looks');
+  return p;
+});
+await test('English: the form, category and control level are in English on screen, as filed in a copy', async () => {
+  const p = await open('?q=metformin', false, 'en-US');
+  await p.waitForSelector('#out li[data-code] .row', { timeout: 10000 });
+  const o = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#out li[data-code] .fm, #out .c-form')].map((x) => x.textContent).filter((x) => /[\u4e00-\u9fff]/.test(x)).length, forms: [...new Set([...nhiD.rows.map((r) => r[N.form]), ...fdaD.rows.map((f) => f[F.form])])].filter((v) => v && /[\u4e00-\u9fff]/.test(fmN(v))), ctl: ctlN('第三級管制藥品'), grp: grpTidy('METFORMIN , 一般錠劑膠囊劑 , 500.00 MG'), csv: csvRow(nhiD.rows[0]).join('|') }));
+  ok(!o.rows && !o.forms.length, 'forms still in Chinese: ' + o.rows + ' ' + o.forms.join(','));
+  ok(o.ctl === 'Schedule III controlled drug' && /Tablets and capsules/.test(o.grp) && /錠/.test(o.csv), 'level, group or copy: ' + o.ctl + ' | ' + o.grp);
+  return p;
+});
+await test('phone: what is pressed is big enough, and no folding block has the browser\'s triangle', async () => {
+  const p = await open('?view=alerts', true);
+  await p.waitForSelector('#vAlerts ul.wl li', { timeout: 10000 }); await p.waitForTimeout(400);
+  const small = () => p.evaluate(() => [...document.querySelectorAll('button, summary, .ext a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 0 && r.height < 32 && getComputedStyle(e).visibility !== 'hidden'; }).map((e) => e.className + ' ' + e.textContent.trim().slice(0, 12) + ' ' + Math.round(e.getBoundingClientRect().height)));
+  ok(!(await small()).length, 'too small to press: ' + (await small()).slice(0, 5).join(' | '));
+  ok(await p.evaluate(() => [...document.querySelectorAll('summary')].every((s) => getComputedStyle(s).display !== 'list-item')), 'a browser triangle is left');
+  return p;
+});
 await test('SQL over the data in the browser', async () => {
   const p = await open('?view=batch');
   await p.waitForSelector('[data-bmode="sql"]', { timeout: 10000 });
