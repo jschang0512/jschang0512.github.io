@@ -72,7 +72,7 @@ function foldRow(i) {
   const r = nhiD.rows[i], f = hayLic[i] ? null : licOf(r);
   if (i >= hay.length) {
     zF[i] = TW.fold(r[N.zh]); eF[i] = TW.fold(r[N.en]); iF[i] = TW.fold(r[N.ingredient]);
-    hay[i] = [TW.fold(r[N.code]), eF[i], zF[i], iF[i], TW.fold([r[N.atc], r[N.vendor], r[N.maker], r[N.group], r[N.form]].join(' \u0001 '))].join(' \u0001 ');
+    hay[i] = [TW.fold(r[N.code]), eF[i], zF[i], iF[i], TW.fold([r[N.atc], r[N.vendor], r[N.maker], /[+\/]/.test(r[N.group]) ? '' : r[N.group], r[N.form]].join(' \u0001 '))].join(' \u0001 ');
   }
   if (f) { hay[i] += ' \u0001 ' + TW.fold(f[F.licence] + ' \u0001 ' + f[F.ingredients]); hayLic[i] = true; }
 }
@@ -957,6 +957,8 @@ function deCaps(s, title) {
     });
 }
 const enTidy = (s) => deCaps(halfW(s), true);
+// the strength of a single ingredient stands apart, so a long name can never push it out of sight
+const ingLine = (s) => { const t = ingTidy(s), m = /[+;]/.test(t) ? null : t.match(/^(.*\D)\s+(\d.*)$/); return m && m[2].length < 24 ? `<span class="ig">${hl(m[1].replace(/\s*\([^)]*\)/g, ''))}</span><span class="igs">${hl(m[2])}</span>` : `<span class="ig">${hl(t)}</span>`; };
 const ingTidy = (s) => deCaps(halfW(s).replace(/\s*[（(]\s*/g, ' (').replace(/\s*[）)]/g, ')').replace(/(^|[^\d.])\.(\d)/g, (m, a, b) => a + '0.' + b).replace(/\s*\+\s*/g, ' + ').trim(), false);
 // "APIXABAN , 一般錠劑膠囊劑 , 2.50 MG" as "Apixaban · 一般錠劑膠囊劑 · 2.5 mg"
 const grpTidy = (s) => grpEn(String(s || '')).split(/\s*,\s*/).filter(Boolean).map((x) => ingTidy(x).replace(/\d+\.\d+/g, (m) => String(+m))).join(' · ');
@@ -1021,7 +1023,8 @@ function stripHTML(g) {
   if (g.hi === g.lo) return `<span class="gs one" title="${tip}"><span class="gs-e"><span>${T(`同組 ${g.n} 項同價`, `all ${g.n} in group at this price`)}</span></span></span>`;
   return `<span class="gs" title="${tip}"><span class="gs-t" role="img" aria-label="${tip}">${[...new Set(g.ps)].map((v) => `<i style="left:${pos(v)}"></i>`).join('')}<i class="me${g.low ? ' lo' : ''}" style="left:${pos(g.p)}"></i></span><span class="gs-e"><span>$${fmtP(g.lo)}</span><span>${T(`同組 ${g.n} 項`, `${g.n} in group`)}</span><span>$${fmtP(g.hi)}</span></span></span>`;
 }
-const rareTags = (r, f) => [pkgTag(r), ctrlTag(f), alertTags(f), nextTag(r), f && f[F.status] ? `<span class="tag off">${T('許可證', 'Licence ')}${esc(f[F.status])}</span>` : ''].join('');
+const relTag = (form, name) => { const k = rxRel(form, name); return k ? `<span class="tag rel">${k === 'ec' ? T('腸溶', 'Enteric') : T('緩釋', 'Slow release')}</span>` : ''; };
+const rareTags = (r, f) => [pkgTag(r), relTag(r[N.form], r[N.zh] + ' ' + r[N.en]), ctrlTag(f), alertTags(f), nextTag(r), f && f[F.status] ? `<span class="tag off">${T('許可證', 'Licence ')}${esc(f[F.status])}</span>` : ''].join('');
 const isOpenRow = (id) => open.has(id);
 function rowHTML(r) {
   if (S.rview === 'table') return rowTblHTML(r);
@@ -1033,7 +1036,7 @@ function rowHTML(r) {
   return `<li data-code="${esc(id)}"${isOpenRow(id) ? ' class="open"' : ''}><button type="button" class="row" aria-expanded="${isOpenRow(id)}" aria-controls="d-${esc(id)}">
     ${thumbHTML(r)}
     <span class="main"><span class="nm">${nmHTML(r[N.zh], r[N.en])}${tags ? ` <span class="tags">${tags}</span>` : ''}</span>${r[N.zh] ? `<span class="en">${hl(enTidy(r[N.en]))}</span>` : ''}
-      <span class="meta">${clsRow(r[N.class])}${r[N.form] ? `<span class="fm">${esc(fmN(r[N.form]))}</span>` : ''}<span class="ig">${hl(ingTidy(r[N.ingredient]))}</span><span class="cd">${hl(id)}</span>${atc ? `<span>ATC ${hl(r[N.atc])}</span>` : ''}</span>
+      <span class="meta"><span class="ln">${ingLine(r[N.ingredient])}${r[N.form] ? `<span class="fm">${esc(fmN(r[N.form]))}</span>` : ''}</span><span class="ln">${clsRow(r[N.class])}<span class="cd">${hl(id)}</span>${atc ? `<span>ATC ${hl(r[N.atc])}</span>` : ''}</span></span>
       ${indHits.has(id) ? `<span class="ind-hit"><b>${T('適應症', 'Indication')}</b> ${indSnippet(indText(f), tokens())}</span>` : ''}</span>
     <span class="pr">${price}</span>
   </button>${paneHTML(isOpenRow(id), () => detailHTML(r))}</li>`;
@@ -1126,13 +1129,15 @@ const bx = (title, inner, say = '', key = '') => `<section class="bx"><h3>${titl
 const kv = (rows) => `<dl class="kv">${rows.filter((x) => x && x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 function ruleFile(r, c) { const files = r[N.ruleFiles] ? r[N.ruleFiles].split(',') : []; return files.find((x) => x.startsWith(c + '_')) || ''; }
 function zoomBtn(src, cap, inner) { return `<button type="button" class="zoom" data-photo="${esc(src)}" data-cap="${esc(cap)}" aria-label="${T('放大照片', 'Enlarge photo')}" title="${T('點一下放大', 'Click to enlarge')}">${inner}</button>`; }
-const TABS = [['sum', '概要', 'Overview'], ['price', '價格與費用', 'Price and cost'], ['use', '用量', 'Usage'], ['rules', '給付規定', 'NHI rules'], ['lic', '許可證與外觀', 'Licence and looks']];
+const TABS = [['sum', '重點', 'Key points'], ['same', '同成分', 'Same drug'], ['rules', '給付規定', 'NHI rules'], ['calc', '計算', 'Work out'], ['price', '價格與用量', 'Price and usage'], ['lic', '許可證與外觀', 'Licence and looks']];
+const tabsOf = (r) => { const n = rxSameN(r); return TABS.filter(([k]) => (k !== 'rules' || r[N.ruleChapters]) && (k !== 'calc' || rxCalcKind(r) || (r[N.price] > 0 && costKind(r)))).map((t) => (t[0] === 'same' && n ? [t[0], `${t[1]} <i class="n">${n}</i>`, `${t[2]} <i class="n">${n}</i>`] : t)); };
 const ICO = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h7M18 15v6M15 18h6"/></svg>',
   cmp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>',
   watch: '<svg class="star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
   mcard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
 };
@@ -1148,27 +1153,16 @@ function nextText(r) {
 }
 const nextTag = (r) => { const t = nextText(r); return t ? `<span class="tag nxt">${t}</span>` : ''; };
 // what it costs and where that stands in its price group, then the claims and the rules; a cell with nothing to say is left out
-// five pages, one at a time: the bar chooses which
-const pageOf = (id, tabs) => { const k = tabOf.get(id) || 'sum'; return tabs.some((t) => t[0] === k) ? k : 'sum'; };
+// its pages, one at a time: the bar chooses which
+const pageOf = (id, tabs) => { let k = tabOf.get(id) || 'sum'; if (k === 'use') k = 'price'; return tabs.some((t) => t[0] === k) ? k : 'sum'; };
 const tabsHTML = (tabs, on, html) => `<div class="tabs" role="tablist">${tabs.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === on}">${T(zh, en)}</button>`).join('')}</div>
     <div class="tabp" role="tabpanel" data-panel="${on}">${html}</div>`;
 function kpiHTML(r) {
-  const k = (label, val, sub, attr = '') => `<div class="kpi"${attr}><span class="kk">${label}</span><span class="kv">${val}</span>${sub ? `<span class="ks">${sub}</span>` : ''}</div>`;
-  const g = grpInfo(r), cells = [];
-  const price = r[N.price] > 0 ? `<span class="kk">${notYet(r) ? T('公告的支付價', 'Announced') : T('健保支付價', 'Price')}</span><span class="kv">$${fmtP(r[N.price])}</span><span class="ks">${notYet(r) ? T(`${esc(r[N.priceSince])} 才生效`, `from ${esc(r[N.priceSince])}`) : T(`${esc(r[N.priceSince] || '—')} 起`, `since ${esc(r[N.priceSince] || '—')}`)}</span>`
+  const g = grpInfo(r), later = nextTag(r);
+  const price = r[N.price] > 0 ? `<span class="kk">${notYet(r) ? T('公告的支付價', 'Announced') : T('健保支付價', 'NHI price')}</span><span class="kv">$${fmtP(r[N.price])}</span><span class="ks">${notYet(r) ? T(`${esc(r[N.priceSince])} 才生效`, `from ${esc(r[N.priceSince])}`) : T(`${esc(r[N.priceSince] || '—')} 起`, `since ${esc(r[N.priceSince] || '—')}`)}</span>`
     : `<span class="kk">${T('健保支付價', 'NHI price')}</span><span class="kv gone">${T('已取消給付', 'Delisted')}</span><span class="ks">${r[N.lastPaidPrice] ? T(`最後 $${fmtP(r[N.lastPaidPrice])}`, `last $${fmtP(r[N.lastPaidPrice])}`) : esc(r[N.priceSince] || '')}</span>`;
-  const grp = g ? `<div class="kg"><span class="kk">${T(`同組 ${g.n} 項${g.foil ? '鋁箔包裝' : ''}`, `Group of ${g.n}${g.foil ? ' foil packs' : ''}`)}</span><span class="kl${g.low ? ' lo' : ''}">${g.hi === g.lo ? T('全部同價', 'same price') : g.low ? T('最低價', 'lowest price') : T(`比最低貴 ${g.label.slice(1)}`, `${g.label} vs low`)}</span>${g.hi > g.lo ? stripHTML(g) : ''}</div>` : '';
-  cells.push(`<div class="kpi main"><div class="kp">${price}</div>${grp}</div>`);
-  const later = nextTag(r);
-  cells.push('<div class="kpi" data-kpi-use hidden></div>');
-  if (r[N.ruleChapters]) {
-    const cs = r[N.ruleChapters].split(',').filter(Boolean), fl = ruleFile(r, cs[0]);
-    cells.push(k(T('給付規定', 'NHI rules'), esc(cs.slice(0, 2).join('、')) + (cs.length > 2 ? T(` 等 ${cs.length} 章`, ` +${cs.length - 2}`) : ''), fl ? T(`${esc(TW.ruleDate(fl))} 修訂`, `rev. ${esc(TW.ruleDate(fl))}`) : ''));
-  } else if (r[N.firstListed]) {
-    const y = Math.floor((Date.now() - new Date(r[N.firstListed])) / 3.156e10);
-    cells.push(k(T('首次收載', 'First listed'), esc(r[N.firstListed].slice(0, 7)), y >= 1 ? T(`${y} 年`, `${y} year${y > 1 ? 's' : ''}`) : ''));
-  }
-  return `<div class="kpis">${cells.join('')}</div>${later ? `<p class="k-next">${later}</p>` : ''}`;
+  const grp = g ? `<div class="kg"><span class="kk">${T(`同組 ${g.n} 項`, `Group of ${g.n}`)}${g.foil ? `<i class="fo">${T('鋁箔包裝', ' foil packs')}</i>` : ''}</span><span class="kl${g.low ? ' lo' : ''}">${g.hi === g.lo ? T('全部同價', 'same price') : g.low ? T('最低價', 'lowest price') : T(`比最低貴 ${g.label.slice(1)}`, `${g.label} vs low`)}</span>${g.hi > g.lo ? stripHTML(g) : ''}</div>` : '';
+  return `<div class="kpis"><div class="kp">${price}</div>${grp}<div class="ku" data-kpi-use hidden></div></div>${later ? `<p class="k-next">${later}</p>` : ''}`;
 }
 // last full year of claims and its change on the year before
 async function fillUseKpi(el, r) {
@@ -1180,7 +1174,7 @@ async function fillUseKpi(el, r) {
   const v = (mine[i] || [0])[0], pv = i > 0 ? (mine[i - 1] || [0])[0] : 0;
   if (!v && !pv) return;
   const ch = pv ? Math.round(((v - pv) / pv) * 100) : null;
-  el.innerHTML = `<span class="kk">${T(`${ys[i].year} 醫令量`, `${ys[i].year} claims`)}</span><span class="kv">${fmtN(v)}</span>${ch != null ? `<span class="ks">${ch > 0 ? '↑' : ch < 0 ? '↓' : '→'} ${Math.abs(ch)}% ${T('較前一年', 'in a year')}</span>` : ''}`;
+  el.innerHTML = `<span class="kk">${T(`${ys[i].year} 醫令量`, `${ys[i].year} claims`)}</span><span class="kl">${fmtN(v)}</span>${ch != null ? `<span class="ks">${ch > 0 ? '↑' : ch < 0 ? '↓' : '→'} ${Math.abs(ch)}% ${T('較前一年', 'in a year')}</span>` : ''}`;
   el.hidden = false;
 }
 // an indication: long ones show four lines and a button for the rest
@@ -1195,6 +1189,9 @@ document.addEventListener('click', (e) => {
   const t = b.previousElementSibling, more = t.classList.toggle('clamp');
   b.setAttribute('aria-expanded', String(!more)); b.textContent = more ? T('展開全文', 'Show all') : T('收合', 'Show less');
 }, true);
+// the tools: the leaflet first, the rest of the copying and collecting behind "More"
+const moreBtn = (act, ico, zh, en) => `<button type="button" data-act="${act}">${ICO[ico]}<span>${T(zh, en)}</span></button>`;
+const toolsHTML = (f, main, more) => `<div class="d-tools">${f ? leafRow(f) : ''}${main}<details class="menu d-more"><summary>${ICO.more}<span>${T('更多', 'More')}</span></summary><div class="menu-pop">${more}</div></details>${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>`;
 function detailHTML(r) {
   const f = licOf(r), id = r[N.code];
   const photo = photoOf(r);
@@ -1203,15 +1200,16 @@ function detailHTML(r) {
     clsTag(r[N.class]), sizeTag(r), ctrlTag(f), pkgTag(r), alertTags(f), rmpTag(f),
     f ? licTag(f) : '',
   ].join('');
-  const tabs = TABS.filter(([k]) => k !== 'rules' || r[N.ruleChapters]);
+  const tabs = tabsOf(r);
   return `<div class="detail" id="d-${esc(id)}" data-code="${esc(id)}">
     <div class="d-back"><button type="button" data-act="close">← ${T('返回', 'Back')}</button><span>${esc(nmR(r))}</span></div>
-    <div class="d-tools">${labBtn('watch', 'watch', '關注：有調價、缺藥、回收或給付規定修訂時，在首頁告訴你', 'Watch: price changes, shortages, recalls and revised rules show on the first page', '關注', 'Watch', ` aria-pressed="${watched(id)}"`)}${labBtn('copy', 'copy', '複製摘要', 'Copy summary', '複製摘要', 'Summary')}${labBtn('link', 'link', '複製連結', 'Copy link', '複製連結', 'Link')}${labBtn('codelist', 'list', '加入代碼清單', 'Add to code list', '代碼清單', 'Code list')}${labBtn('cmp', 'cmp', '加入比較（最多 4 個）', 'Add to compare (up to 4)', '比較', 'Compare', ` aria-pressed="${(S.cmp || []).includes(id)}"`)}${labBtn('mcard', 'mcard', '加入用藥卡（可存成圖片或 PDF）', 'Add to the medication card (save it as a picture or PDF)', '用藥卡', 'Med card', ` aria-pressed="${mcHas(id)}"`)}${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>
-    <div class="d-head">
+    ${toolsHTML(f, labBtn('watch', 'watch', '關注：有調價、缺藥、回收或給付規定修訂時，在首頁告訴你', 'Watch: price changes, shortages, recalls and revised rules show on the first page', '關注', 'Watch', ` aria-pressed="${watched(id)}"`) + labBtn('mcard', 'mcard', '加入用藥卡（可存成圖片或 PDF）', 'Add to the medication card (save it as a picture or PDF)', '用藥卡', 'Med card', ` aria-pressed="${mcHas(id)}"`) + labBtn('cmp', 'cmp', '加入比較（最多 4 個）', 'Add to compare (up to 4)', '比較', 'Compare', ` aria-pressed="${(S.cmp || []).includes(id)}"`),
+      moreBtn('copy', 'copy', '複製摘要', 'Copy the summary') + moreBtn('link', 'link', '複製連結', 'Copy the link') + moreBtn('codelist', 'list', '加入代碼清單', 'Add to the code list'))}
+    <div class="d-top"><div class="d-head">
       <div class="d-pic${photo ? '' : ' noimg'}">${photo ? zoomBtn(photo, nmR(r), `<img src="${esc(photo)}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" decoding="async">`) : formIcon(r[N.form])}</div>
-      <div class="d-title"><h2>${nmHTML(r[N.zh], r[N.en], esc)}</h2>${r[N.zh] ? `<div class="en">${esc(enTidy(r[N.en]))}</div>` : ''}<div class="tags"><span class="cd">${esc(id)}</span>${statusTags}</div></div>
+      <div class="d-title"><h2>${nmHTML(r[N.zh], r[N.en], esc)}</h2>${r[N.zh] ? `<div class="en">${esc(enTidy(r[N.en]))}</div>` : ''}${rxIdent(r[N.ingredient], r[N.form], f)}<div class="tags"><span class="cd">${esc(id)}</span>${statusTags}</div></div>
     </div>
-    ${kpiHTML(r)}
+    ${kpiHTML(r)}</div>
     ${notesHTML(f, r[N.ingredient], r[N.atc])}
     ${tabsHTML(tabs, pageOf(id, tabs), tabHTML(r, pageOf(id, tabs)))}
   </div>`;
@@ -1221,13 +1219,12 @@ function tabHTML(r, tab) {
   if (tab === 'sum') {
     const sibs = siblings(r);
     const pkg = TW.isFoil(r[N.code]) ? T('鋁箔包裝（代號末兩碼 G0）', 'Foil pack (code ends in G0)') : hasFoilTwin(r) ? T('一般包裝（同品項另有 G0 鋁箔包裝）', 'Standard pack (a G0 foil pack also exists)') : '';
-    const nGroup = r[N.group] ? nhiD.rows.filter((x) => x[N.group] === r[N.group]).length : 0;
     const nAtc = r[N.atc] ? nhiD.rows.filter((x) => x[N.atc] === r[N.atc]).length : 0;
     const nAtc5 = r[N.atc] && r[N.atc].length > 5 ? nhiD.rows.filter((x) => x[N.atc].startsWith(r[N.atc].slice(0, 5))).length : 0;
     const rules = r[N.ruleChapters] ? r[N.ruleChapters].split(',').filter(Boolean).map((c) => { const fl = ruleFile(r, c); return `<b>${esc(c)}</b>${fl ? ` <span class="hint" style="margin:0">${T('修訂', 'revised')} ${esc(TW.ruleDate(fl))}</span>` : ''}`; }).join('　') + ` <button type="button" class="small" data-tab="rules">${T('看全文', 'Full text')}</button>` : T('沒有特別給付規定', 'No specific rule');
     const yrs = r[N.firstListed] ? Math.floor((Date.now() - new Date(r[N.firstListed])) / 3.156e10) : 0;
     const ind = f && TW.licText(f) ? String(TW.licText(f).indication || '').trim() : null;
-    return `${kinHTML(f, r)}${f && ind !== '' ? `<section class="d-ind"><h3>${T('適應症', 'Indication')}</h3>${ind ? indHTML(ind) : `<span class="hint">${T('載入中…', 'Loading…')}</span>`}</section>` : ''}
+    return `${kinHTML(f, r)}${rxBox(r, f)}${f && ind !== '' ? `<section class="d-ind"><h3>${T('適應症', 'Indication')}</h3>${ind ? indHTML(ind) : `<span class="hint">${T('載入中…', 'Loading…')}</span>`}</section>` : ''}
     <div class="fgrps">
       <section><h4>${T('這是什麼藥', 'What it is')}</h4>${kv([
         [T('成分', 'Ingredient'), esc(ingTidy(r[N.ingredient]))],
@@ -1251,19 +1248,19 @@ function tabHTML(r, tab) {
     </div>
     ${pkg ? `<p class="note">${T('G0 與 00 的對應是依健保資料推得（G0 品項為鋁箔包裝，支付價適用較高的最低價），以健保署公告為準。', 'The G0 / 00 pairing is worked out from the NHI data (G0 items are foil packs with a higher price floor); the NHIA’s own notices take precedence.')}</p>` : ''}
     <div class="acts">
-      ${r[N.group] ? `<button type="button" data-act="group">${T('同分組比價', 'Same price group')} <span class="n">${nGroup}</span></button>` : ''}
       ${r[N.atc] ? `<button type="button" data-act="atc">${T('同 ATC 藥品', 'Same ATC')} ${esc(r[N.atc])} <span class="n">${nAtc}</span></button>` : ''}
       <button type="button" data-act="ing">${T('成分全貌', 'Ingredient overview')}</button>
       ${nAtc5 ? `<button type="button" data-act="atc5">${T('同藥理分類', 'Same class')} ${esc(r[N.atc].slice(0, 5))} <span class="n">${nAtc5}</span></button>` : ''}
     </div>`;
   }
-  if (tab === 'price') return bx(T('價格歷程', 'Price history'), '<div class="tl" data-tl></div>', r[N.price] > 0 ? T(`現在的支付價是 ${mnum('$' + fmtP(r[N.price]))}`, `The price now is ${mnum('$' + fmtP(r[N.price]))}`) : T('已取消給付', 'No longer reimbursed'), 'price') + (r[N.group] ? groupBars(r) : '') + costHTML(r) + dddHTML(r);
+  if (tab === 'same') return rxSameTab(r);
+  if (tab === 'calc') return rxCalcHTML(r) + costHTML(r) + dddHTML(r);
+  if (tab === 'price') return bx(T('價格歷程', 'Price history'), '<div class="tl" data-tl></div>', r[N.price] > 0 ? T(`現在的支付價是 ${mnum('$' + fmtP(r[N.price]))}`, `The price now is ${mnum('$' + fmtP(r[N.price]))}`) : T('已取消給付', 'No longer reimbursed'), 'price') + `<div data-usage>${bx(USE_T(), `<p class="hint">${T('載入中…', 'Loading…')}</p>`)}</div>`;
   if (tab === 'rules') {
     const cs = r[N.ruleChapters].split(',').filter(Boolean), fl = ruleFile(r, cs[0]);
     return `<h3 class="st">${T(`給付要符合第 ${mnum(esc(cs.slice(0, 2).join('、')))} ${cs.length > 2 ? `等 ${mnum(cs.length)} 章` : '章'}的條件${fl ? `，${mnum(esc(TW.ruleDate(fl)))} 修訂` : ''}`, `Reimbursed under chapter ${mnum(esc(cs.slice(0, 2).join(', ')))}${cs.length > 2 ? ` and ${mnum(cs.length - 2)} more` : ''}${fl ? `, revised ${mnum(esc(TW.ruleDate(fl)))}` : ''}`)}</h3><div data-rulebox><p class="hint">${T('載入給付規定…', 'Loading the rules…')}</p></div>
       <div class="links">${cs.map((c) => { const l = ruleFile(r, c); return l ? `<a href="${TW.ruleUrl(l)}" target="_blank" rel="noopener">${T('給付規定', 'Rules')} ${esc(c)} PDF ↗</a>` : ''; }).join('')}</div>`;
   }
-  if (tab === 'use') return `<div data-usage>${bx(USE_T(), `<p class="hint">${T('載入中…', 'Loading…')}</p>`)}</div>`;
   if (tab === 'lic') return licSec(r, f);
   return '';
 }
@@ -1351,7 +1348,7 @@ function catShort(v) {
   return s;
 }
 function licRowHTML(f) {
-  const no = f[F.licence], isOpen = openLic.has(no), src = licPhoto(f), tags = ctrlTag(f) + alertTags(f), cat = catShort(f[F.category]);
+  const no = f[F.licence], isOpen = openLic.has(no), src = licPhoto(f), tags = relTag(f[F.form], f[F.zh] + ' ' + f[F.en]) + ctrlTag(f) + alertTags(f), cat = catShort(f[F.category]);
   const li = (cls, inner) => `<li data-lic="${esc(no)}"${isOpen ? ' class="open"' : ''}><button type="button" class="${cls}" aria-expanded="${isOpen}" aria-controls="${licDomId(f)}" title="${esc(f[F.category] || '')}">${inner}</button>${paneHTML(isOpen, () => licDetailHTML(f))}</li>`;
   const noPrice = `<span class="nop">${T('無健保價', 'No NHI price')}</span>`;
   if (S.rview === 'table') return li('row t', `
@@ -1367,7 +1364,7 @@ function licRowHTML(f) {
   return li('row', `
     <span class="thumb${src ? '' : ' noimg'}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : formIcon(f[F.form])}</span>
     <span class="main"><span class="nm">${nmHTML(f[F.zh], f[F.en])}${tags ? ` <span class="tags">${tags}</span>` : ''}</span>${f[F.zh] ? `<span class="en">${hl(enTidy(f[F.en]))}</span>` : ''}
-      <span class="meta"><span class="cat">${esc(cat)}</span>${f[F.form] ? `<span class="fm">${esc(fmN(f[F.form]))}</span>` : ''}<span class="ig">${hl(ingTidy(f[F.ingredients]))}</span><span class="cd">${hl(no)}</span>${licAtc(f) ? `<span>ATC ${hl(licAtc(f))}</span>` : ''}</span>
+      <span class="meta"><span class="ln">${ingLine(f[F.ingredients])}${f[F.form] ? `<span class="fm">${esc(fmN(f[F.form]))}</span>` : ''}</span><span class="ln"><span class="cat">${esc(cat)}</span><span class="cd">${hl(no)}</span>${licAtc(f) ? `<span>ATC ${hl(licAtc(f))}</span>` : ''}</span></span>
       ${indHits.has('L:' + no) ? `<span class="ind-hit"><b>${T('適應症', 'Indication')}</b> ${indSnippet(indText(f), tokens())}</span>` : ''}</span>
     <span class="pr">${noPrice}</span>`);
 }
@@ -1397,19 +1394,19 @@ function sameIngredient(f) {
 const licFirstIng = (f) => ingName(String(f[F.ingredients] || '').split(';')[0]);
 const LIC_TABS = [['sum', '概要', 'Overview'], ['lic', '許可證與外觀', 'Licence and looks']];
 const licSec = (r, f) => (f ? `<div class="fgrps">${bx(T('外觀與仿單', 'Looks and leaflet'), looksTab(r, f))}${licTab(f)}</div>` : looksTab(r, f));
-// the leaflet, a shortage, recalls and safety notices: short labels in one row; each opens in place
-const notesHTML = (f, ing, atc) => { const h = leafRow(f) + alertBanners(f) + safetyBanner(ing, atc); return h ? `<div class="notes">${h}</div>` : ''; };
+// a shortage, recalls and safety notices: short labels in one row; each opens in place
+const notesHTML = (f, ing, atc) => { const h = alertBanners(f) + safetyBanner(ing, atc); return h ? `<div class="notes">${h}</div>` : ''; };
 function licDetailHTML(f) {
   const no = f[F.licence], photo = licPhoto(f), name = nmF(f);
   const tags = [`<span class="tag off">${T('無健保代號', 'No NHI code')}</span>`, f[F.category] ? `<span class="tag">${esc(catN(f[F.category]))}</span>` : '', ctrlTag(f), rmpTag(f),
     licTag(f)].join('');
   return `<div class="detail" id="${licDomId(f)}" data-lic="${esc(no)}">
     <div class="d-back"><button type="button" data-act="close">← ${T('返回', 'Back')}</button><span>${esc(name)}</span></div>
-    <div class="d-tools">${labBtn('copy', 'copy', '複製摘要', 'Copy summary', '複製摘要', 'Summary')}${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>
-    <div class="d-head">
+    <div class="d-tools">${leafRow(f)}${labBtn('copy', 'copy', '複製摘要', 'Copy summary', '複製摘要', 'Summary')}${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>
+    <div class="d-top"><div class="d-head">
       <div class="d-pic${photo ? '' : ' noimg'}">${photo ? zoomBtn(photo, name, `<img src="${esc(photo)}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" decoding="async">`) : formIcon(f[F.form])}</div>
-      <div class="d-title"><h2>${nmHTML(f[F.zh], f[F.en], esc)}</h2>${f[F.zh] ? `<div class="en">${esc(enTidy(f[F.en]))}</div>` : ''}<div class="tags">${tags}</div></div>
-    </div>
+      <div class="d-title"><h2>${nmHTML(f[F.zh], f[F.en], esc)}</h2>${f[F.zh] ? `<div class="en">${esc(enTidy(f[F.en]))}</div>` : ''}${rxIdent(String(f[F.ingredients] || '').replace(/;+/g, ' + '), f[F.form], f)}<div class="tags">${tags}</div></div>
+    </div></div>
     ${notesHTML(f, f[F.ingredients], licAtc(f))}
     ${tabsHTML(LIC_TABS, pageOf('L:' + no, LIC_TABS), licTabHTML(f, pageOf('L:' + no, LIC_TABS)))}
   </div>`;
@@ -1423,7 +1420,7 @@ function licTabHTML(f, tab) {
       <span class="sp">${r[N.price] > 0 ? '$' + fmtP(r[N.price]) : `<small>${T('已取消給付', 'delisted')}</small>`}</span></button></li>`).join('')}</ul>
       ${same.length > 12 ? `<p class="same-more">${T(`另有 ${same.length - 12} 筆，用下面的「搜尋」看全部`, `${same.length - 12} more; use Search below to see them all`)}</p>` : ''}`
     : `<p class="hint" style="margin:0">${T('健保用藥品項裡沒有成分組合完全相同的品項。', 'No NHI item has exactly the same ingredients.')}</p>`;
-  return `${kinHTML(f)}<p class="lic-why">${T('這張許可證沒有對應的健保代號（常見於指示藥、成藥、自費藥或疫苗），健保署就沒有它的支付價、價格歷程、醫令量與給付規定。下面是食藥署許可證資料。', 'This licence has no NHI code (common for OTC, self-paid drugs and vaccines), so the NHIA has no price, price history, claims or rules for it. Below is what the TFDA licence record holds.')}</p>
+  return `${kinHTML(f)}${rxBox(null, f)}<p class="lic-why">${T('這張許可證沒有對應的健保代號（常見於指示藥、成藥、自費藥或疫苗），健保署就沒有它的支付價、價格歷程、醫令量與給付規定。下面是食藥署許可證資料。', 'This licence has no NHI code (common for OTC, self-paid drugs and vaccines), so the NHIA has no price, price history, claims or rules for it. Below is what the TFDA licence record holds.')}</p>
     <section class="d-ind"><h3>${T('適應症', 'Indication')}</h3>${TW.licText(f) ? indHTML(TW.licText(f).indication) : `<span class="hint">${T('載入中…', 'Loading…')}</span>`}</section>
     <div class="fgrps">
       <section><h4>${T('這是什麼藥', 'What it is')}</h4>${kv([
@@ -1481,9 +1478,8 @@ function hydrate(root) {
     const r = nhiD.byCode.get(d.dataset.code); if (!r) return;
     const tab = d.querySelector('.tabp').dataset.panel;
     fillUseKpi(d.querySelector('[data-kpi-use]'), r);
-    if (tab === 'price') drawTimeline(d.querySelector('[data-tl]'), r);
+    if (tab === 'price') { drawTimeline(d.querySelector('[data-tl]'), r); drawUsage(d.querySelector('[data-usage]'), r); }
     if (tab === 'rules') fillRules(d.querySelector('[data-rulebox]'), r);
-    if (tab === 'use') drawUsage(d.querySelector('[data-usage]'), r);
   });
 }
 // highlight the drug's own ingredients in the chapter, so the relevant paragraph is easy to find
@@ -1617,17 +1613,17 @@ const HOME_IC = {
   pill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="m9.3 7.6 5.4 8.8"/></svg>',
   batch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h10M4 11h10M4 16h6"/><circle cx="17" cy="16" r="3"/><path d="m19.2 18.2 2 2"/></svg>',
   alerts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.5"/></svg>',
-  changes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  dates: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.4 2.3 4.6-4.6"/></svg>',
 };
 // before anything is typed: what they looked at last, the four other jobs, the drugs by class
 // wait: the same page before the list has arrived, with blank cards where its figures will be, so that nothing moves when they come
 const GHOST = '<span class="rc gh"><span class="thumb"></span><span class="rn"><b>&nbsp;</b><small>&nbsp;</small></span><span class="rp"></span></span>';
 function homeHTML(wait) {
   const rec = wait ? (S.recent || []).slice(0, 6) : (S.recent || []).map((x) => nhiD.byCode.get(x)).filter(Boolean).slice(0, 6), rq = (S.recentQ || []).slice(0, 6);
-  const task = (v, zh, en, szh, sen) => `<button type="button" class="task" data-home="${v}">${HOME_IC[v]}<b>${T(zh, en)}</b><span>${T(szh, sen)}</span></button>`;
+  const task = (v, zh, en, szh, sen, go) => `<button type="button" class="task" data-home="${go || v}">${HOME_IC[v]}<b>${T(zh, en)}</b><span>${T(szh, sen)}</span></button>`;
   return `<div class="home">
     <div data-cnews hidden></div>
-    <div class="tasks">${task('pill', '認一顆藥丸', 'Identify a pill', '依顏色、形狀、藥上的字', 'by colour, shape and imprint')}${task('batch', '一次查一串代號', 'Look up a list', '貼上清單，匯出一張表', 'paste a list, export one table')}${task('alerts', '缺藥與回收', 'Shortages and recalls', nShort ? `${nShort} 項缺藥中` : '食藥署公告', nShort ? `${nShort} in short supply` : 'TFDA notices')}${task('changes', '本週異動', "This week's changes", '價格、收載、給付規定', 'prices, listings, rules')}</div>
+    <div class="tasks">${task('pill', '認一顆藥丸', 'Identify a pill', '依顏色、形狀、藥上的字', 'by colour, shape and imprint')}${task('batch', '檢查一張處方', 'Check a prescription', '重複、管制、缺藥，一次看', 'duplicates, controls, shortages', 'batch:list')}${task('dates', '算領藥日', 'Refill dates', '連續處方箋、一般處方', 'when each supply can be collected', 'batch:date')}${task('alerts', '缺藥與回收', 'Shortages and recalls', nShort ? `${nShort} 項缺藥中` : '食藥署公告', nShort ? `${nShort} in short supply` : 'TFDA notices')}</div>
     ${wait ? ((S.watch || []).length ? `<section class="recent watch"><div class="rh"><h2>${T('關注的藥', 'Watched drugs')} <small>${S.watch.length}</small></h2><button type="button" class="small" disabled>${T('看清單', 'Open as a list')}</button></div><div class="rcs">${GHOST.repeat(Math.min(S.watch.length, 6))}</div></section>` : '') : watchHTML()}
     ${rec.length || rq.length ? `<section class="recent"><div class="rh"><h2>${T('最近查過', 'Recently viewed')}</h2><button type="button" class="small" data-homeclr>${T('清除', 'Clear')}</button></div>
       ${rec.length ? `<div class="rcs">${wait ? GHOST.repeat(rec.length) : rec.map((r) => smallCard(r)).join('')}</div>` : ''}
@@ -1746,38 +1742,6 @@ function qType() {
 }
 const QTYPE = { code: ['以健保代號查詢', 'NHI code'], lic: ['以許可證字號查詢', 'Licence number'], atc: ['以 ATC 碼查詢', 'ATC code'] };
 // when nearly every result is the same ingredient, one line per strength (price group) with its price range, above the list
-let sumOpen = null;   // folded or not, once the reader has chosen
-['out', 'ovWrap'].forEach((id) => $(id).addEventListener('click', (e) => { const s = e.target.closest('.ing-sum > summary'); if (s && !e.target.closest('button')) sumOpen = !s.parentElement.open; }));
-function ingStrengthHTML(rows) {
-  if (!tokens().length || S.byGroup || chips.some((c) => c.k === 'group') || rows.length < 6) return '';
-  // single-ingredient price groups read "NAME , FORM , STRENGTH"; combinations put the strengths in the name instead
-  const parts = (g) => g.split(',').map((x) => x.trim());
-  const single = (g) => { const x = parts(g); return x.length >= 3 && /\d/.test(x[x.length - 1]) && !/\+/.test(x[0]) ? x[0] : ''; };
-  const cnt = new Map(); rows.forEach((r) => { const k = r[N.group] ? single(r[N.group]) : ''; if (k) cnt.set(k, (cnt.get(k) || 0) + 1); });
-  let key = '', n = 0; cnt.forEach((v, k) => { if (v > n) { n = v; key = k; } });
-  if (!key || n < rows.length * 0.6) return '';
-  const gs = new Map(); let ing = '', combo = 0;
-  rows.forEach((r) => {
-    const k = r[N.group] ? single(r[N.group]) : '';
-    if (k !== key) { if (r[N.group] && parts(r[N.group])[0].includes(key)) combo++; return; }
-    ing = ing || r[N.ingredient]; const a = gs.get(r[N.group]); if (a) a.push(r); else gs.set(r[N.group], [r]);
-  });
-  if (gs.size < 2) return '';
-  const str = (g) => parts(g).pop().replace(/\d+\.\d+/g, (m) => String(+m)), form = (g) => { const x = parts(g); return x[x.length - 2]; };
-  const forms = new Set([...gs.keys()].map(form));
-  const list = [...gs.entries()].map(([g, rs]) => {
-    const ps = rs.filter((r) => r[N.price] > 0).map((r) => r[N.price]), orig = rs.filter((r) => r[N.price] > 0 && r[N.class] === '研發廠').map((r) => r[N.price]);
-    return { g, n: rs.length, np: ps.length, lo: ps.length ? Math.min(...ps) : 0, hi: ps.length ? Math.max(...ps) : 0, orig: orig.length ? Math.min(...orig) : 0, f: form(g), v: parseFloat(parts(g).pop()) || 0 };
-  }).sort((a, b) => a.f.localeCompare(b.f) || a.v - b.v);
-  const MAX = 10, cut = list.length - MAX;
-  return `<details class="ing-sum"${(sumOpen == null ? !phone() : sumOpen) ? ' open' : ''}>
-    <summary class="is-h" title="${T('依含量比價', 'Prices by strength')}"><b>${esc(ingTidy(key))}</b><span>${T(`${gs.size} 種含量${combo ? `，另有 ${combo} 項複方` : ''}`, `${gs.size} strengths${combo ? `, plus ${combo} combination items` : ''}`)}</span><button type="button" class="small" data-ingov="${esc(ing)}">${T('成分全貌', 'Ingredient overview')}</button><span class="car" aria-hidden="true">▾</span></summary>
-    <table><thead><tr><th>${T('含量', 'Strength')}</th><th class="n">${T('品項', 'Items')}</th><th class="n">${T('支付價', 'Price')}</th><th class="n">${T('原廠', 'Originator')}</th></tr></thead><tbody>
-    ${list.slice(0, MAX).map((x) => `<tr><td><button type="button" class="lnk" data-chipgroup="${esc(x.g)}" title="${T('只看這一組', 'Only this group')}">${esc(ingTidy(str(x.g)))}${forms.size > 1 && x.f ? `<small>${esc(x.f)}</small>` : ''}</button></td><td class="n">${x.np < x.n ? `${x.np}/${x.n}` : x.n}</td><td class="n">${x.np ? `$${fmtP(x.lo)}${x.hi > x.lo ? '–$' + fmtP(x.hi) : ''}` : `<span class="hint">${T('已取消', 'delisted')}</span>`}</td><td class="n">${x.orig ? '$' + fmtP(x.orig) : '—'}</td></tr>`).join('')}
-    </tbody></table>
-    <p class="hint">${T('點含量只看那一組。', 'Tap a strength to see only that group.')}${cut > 0 ? T(`另有 ${cut} 組，看成分全貌。`, ` ${cut} more in the ingredient overview.`) : ''}</p>
-  </details>`;
-}
 let autoQ = null;
 // the rest of the data is several megabytes, so it is fetched only after a pause in the typing; false once it is here or has failed
 let widenT = 0, widenFail = false;
@@ -1895,6 +1859,8 @@ function draw() {
       if (n !== 0) selfPay = `<p class="self-pay"><span>${n ? T(`另有 <b>${n}</b> 張沒有健保代號的許可證（自費藥、指示藥或成藥）。`, `<b>${n}</b> more licence${n > 1 ? 's have' : ' has'} no NHI code (self-paid or OTC).`) : T('這裡只列健保有給付的。', 'Only what the NHI pays for is listed here.')}</span><button type="button" class="small" data-scope="every">${n ? T('也列出來', 'List them too') : T('也找自費藥、指示藥和成藥', 'Look for self-paid and OTC drugs too')}</button></p>`;
     }
   }
+  const pick = rxPick(last.rows);
+  if (pick && rxSel.k && rxSel.q === rxQ()) { const sel = last.rows.filter((r) => pick.at(r) === rxSel.k); if (sel.length) last = { ...last, rows: sel, lic: [] }; else rxSel.k = ''; }
   scale = makeScale(last.about || last.rows);
   const total = last.rows.length;
   const idle = noAsk();
@@ -1912,8 +1878,7 @@ function draw() {
   const side = split() && (total > 0 || last.lic.length > 0), keepOpen = $('ov') ? $('ov').open : null;
   if (side && open.size + openLic.size > 1) { const k = [...open].pop(); open.clear(); if (k) { open.add(k); openLic.clear(); } else { const l = [...openLic].pop(); openLic.clear(); openLic.add(l); } }
   layout(side);
-  const strengths = total ? ingStrengthHTML(last.rows) : '';
-  $('ovWrap').innerHTML = side ? `<div class="side">${strengths}${overviewHTML(last.rows) || `<p class="ov-none">${T('點一個藥，內容會出現在這裡。', 'Choose a drug to see it here.')}</p>`}</div>` : overviewHTML(last.rows, !keepOpen);
+  $('ovWrap').innerHTML = side ? `<div class="side">${rxPickTable(pick)}${overviewHTML(last.rows) || `<p class="ov-none">${T('點一個藥，內容會出現在這裡。', 'Choose a drug to see it here.')}</p>`}</div>` : overviewHTML(last.rows, !keepOpen);
   if (keepOpen != null && $('ov')) $('ov').open = keepOpen;
   { const ct = $('ovWrap').querySelector('details.ctr[open]'); if (ct) drawClassTrend(ct); }
   // the list: plain, or gathered under one heading per price group (in the order the sort puts them)
@@ -1948,7 +1913,7 @@ function draw() {
   const ul = total ? `<ul class="${ulCls}">${S.rview === 'table' ? tblHeadHTML() : ''}${listHTML}</ul>` : '';
   // drawn again under a reader: the open drug stays where it was read
   const read = [...document.querySelectorAll('#out .detail')].filter((d) => d.scrollTop > 0).map((d) => [d.id, d, d.scrollTop]);
-  $('out').innerHTML = fixNote + (side ? '' : strengths) + (S.rview === 'table' && ul ? `<div class="tbl-wrap">${ul}</div>` : ul) +
+  $('out').innerHTML = fixNote + rxPickHTML(pick, side) + (S.rview === 'table' && ul ? `<div class="tbl-wrap">${ul}</div>` : ul) +
     (total > used ? `<div class="more"><button type="button" id="btnMore">${T(`再顯示 ${Math.min(100, total - used)} 筆`, `Show ${Math.min(100, total - used)} more`)}</button></div>` : '') +
     selfPay + (last.ind ? `<p class="ind-more"><button type="button" class="small" data-indmore>${T(`另有 ${last.ind} 筆只在適應症提到「${esc(Qfix || Q)}」`, `${last.ind} more only mention “${esc(Qfix || Q)}” in the indication`)}</button></p>` : '') +
     (last.lic.length ? `<section class="lic-sec"${S.scope === 'lic' ? ' data-only' : ''}><div class="lic-h"${S.scope === 'lic' ? ' hidden' : ''}><h2>${T('沒有健保代號的許可證', 'Licences without an NHI code')} <span class="n">${last.lic.length}</span></h2><p>${T('健保沒有收載，所以沒有健保價。多半是自費處方藥、指示藥或成藥；點開看許可證資料與同成分的健保品項。', 'Not on the NHI list, so there is no NHI price. Mostly self-paid prescription drugs, pharmacy medicines or general-sale products; open one for its licence record and the NHI items with the same ingredients.')}</p></div>${(() => { const ul = `<ul class="res${S.rview === 'table' ? ' tbl' : S.rview === 'cards' ? ' cards' : ''}">${S.rview === 'table' ? tblHeadHTML() : ''}${licListHTML(last.lic)}</ul>`; return S.rview === 'table' ? `<div class="tbl-wrap">${ul}</div>` : ul; })()}${last.lic.length > 50 ? `<p class="hint">${T(`只列前 50 張，請加關鍵字縮小範圍`, `Showing the first 50; add words to narrow it down`)}</p>` : ''}</section>` : '');
@@ -1973,7 +1938,7 @@ const totalCodes = () => (metaD && metaD.counts ? metaD.counts.nhiCodes : nhiD.r
 let allP = null;
 function loadAll() {
   if (nhiD && nhiD.complete) return Promise.resolve(nhiD);
-  if (!allP) allP = TW.nhiAll().then((d) => { nhiD = d; if (!Q) renderSoon(); warmThen(); return d; }).catch((e) => { allP = null; RT.toast(String(e.message || e), 5000); });
+  if (!allP) allP = TW.nhiAll().then((d) => { nhiD = d; rxNames(); if (!Q) renderSoon(); warmThen(); return d; }).catch((e) => { allP = null; RT.toast(String(e.message || e), 5000); });
   return allP;
 }
 const moreP = {};
@@ -2170,7 +2135,7 @@ $('out').addEventListener('click', async (e) => {
   }
   const tu = e.target.closest('[data-tmup]'); if (tu) { S.tmPath = tu.dataset.tmup; save(); drawDash(); return; }
   const tl = e.target.closest('[data-tmlist]'); if (tl) { setChip('atc', tl.dataset.tmlist); window.scrollTo({ top: 0 }); return; }
-  const hm = e.target.closest('[data-home]'); if (hm) { setView(hm.dataset.home); window.scrollTo({ top: 0 }); return; }
+  const hm = e.target.closest('[data-home]'); if (hm) { const [v, m] = hm.dataset.home.split(':'); if (m) { S.bmode = m; if ($('bq')) batchMode(m); } setView(v); window.scrollTo({ top: 0 }); return; }
   const rq = e.target.closest('[data-rulesq]'); if (rq) { S.rq = rq.dataset.rulesq; S.rmonths = 'all'; ruleShown = 40; setView('rules'); window.scrollTo({ top: 0 }); return; }
   const hq = e.target.closest('[data-homeq]'); if (hq) { Q = hq.dataset.homeq; $('q').value = Q; shown = 50; sync(); render(); return; }
   if (e.target.closest('[data-homeclr]')) { S.recent = []; S.recentQ = []; save(); render(); return; }
@@ -2532,7 +2497,7 @@ let ddNow = null, ddId = 0;
 const ddName = (el) => { const l = el.getAttribute('aria-label') || '', s = el.closest('label') && el.closest('label').querySelector(':scope > span:not(.dd):not(.pair)'); return [s ? s.textContent.trim() : '', l].filter((x, i, a) => x && a.indexOf(x) === i).join(' '); };
 const ddText = (el) => {
   if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return o ? o.textContent.trim() : ''; }
-  if (!el.value) return T('不限', 'Any');
+  if (!el.value) return el.dataset.none || T('不限', 'Any');
   const [y, m, d] = el.value.split('-').map(Number);
   return el.type === 'month' ? T(`${y} 年 ${m} 月`, `${MON_EN[m - 1]} ${y}`) : T(`${y} 年 ${m} 月 ${d} 日`, `${d} ${MON_EN[m - 1]} ${y}`);
 };
@@ -2618,7 +2583,7 @@ function ddCal(pop, el, name) {
       cells = T('日一二三四五六', 'SMTWTFS').split('').map((w) => `<span aria-hidden="true">${w}</span>`).join('') + Array.from({ length: 42 }, (_, i) => { const d = new Date(Date.UTC(y, m - 1, 1 - s + i)), v = d.toISOString().slice(0, 10); return cell(v, d.getUTCDate(), el.value === v, now === v, d.getUTCMonth() !== m - 1); }).join('');
     }
     pop.innerHTML = `<div class="cp-h"><button type="button" class="cp-n" data-go="-1" aria-label="${T('往前', 'Back')}">‹</button><button type="button" class="cp-t" data-up${mode === 'y' ? ' disabled' : ''}>${title}</button><button type="button" class="cp-n" data-go="1" aria-label="${T('往後', 'Forward')}">›</button></div><div class="cp-g ${cls}">${cells}</div>
-      <div class="cp-f">${day ? `<button type="button" class="small" data-now>${T('今天', 'Today')}</button>` : `<button type="button" class="small" data-clr>${T('不限', 'Any')}</button>`}</div>`;
+      <div class="cp-f">${day ? `<button type="button" class="small" data-now>${T('今天', 'Today')}</button>${el.dataset.none && el.value ? `<button type="button" class="small" data-clr>${T('清除', 'Clear')}</button>` : ''}` : `<button type="button" class="small" data-clr>${T('不限', 'Any')}</button>`}</div>`;
     const f = focus === 'cell' ? pop.querySelector('[aria-pressed="true"]') || pop.querySelector('.now:not(.out)') || pop.querySelector('.cp-g button:not(.out)') : focus ? pop.querySelector(focus) : null;
     if (f) f.focus({ preventScroll: true });
   };
@@ -2642,6 +2607,8 @@ function ddCal(pop, el, name) {
 }
 addEventListener('pointerdown', (e) => { if (ddNow && !ddNow.pop.contains(e.target) && !ddNow.b.contains(e.target)) ddClose(false); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && ddNow) { e.preventDefault(); e.stopPropagation(); ddClose(true); } }, true);
+// Escape closes an open menu first, and leaves the drug under it open
+addEventListener('keydown', (e) => { const m = e.key === 'Escape' && !e.defaultPrevented && document.querySelector('details.menu[open]'); if (m) { e.preventDefault(); e.stopPropagation(); m.open = false; m.querySelector('summary').focus(); } }, true);
 // the list stays with its button while the page moves, and goes when the button leaves the window
 addEventListener('scroll', (e) => { if (!ddNow || ddNow.pop.contains(e.target)) return; const r = ddNow.b.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) ddClose(false); else ddPlace(); }, true);
 addEventListener('resize', () => ddClose(false));
@@ -2716,7 +2683,7 @@ function warmIndexes() {
 const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(() => fn(), { timeout: 1500 }) : setTimeout(fn, 200));
 function loadFda() {
   if (fdaP) return fdaP;
-  fdaP = TW.fda().then((d) => { fdaD = d; licOptions(d); renderSoon(); warmThen(); })
+  fdaP = TW.fda().then((d) => { fdaD = d; rxNames(); licOptions(d); renderSoon(); warmThen(); })
     .catch((e) => { fdaP = null; RT.toast(String(e.message || e), 5000); });
   return fdaP;
 }
@@ -2731,7 +2698,7 @@ const licAtc = (f) => (fdaAtcD && f ? fdaAtcD[f[F.licence]] || '' : '');
 function loadFdaAll() {
   loadFdaAtc();
   if (!fdaAllP) fdaAllP = Promise.all([TW.fdaAll(), loadFdaAtc()]).then(([d]) => {
-    fdaD = d; licIndex = null; licOptions(d);
+    fdaD = d; licIndex = null; rxNames(); licOptions(d);
     if (open.size) { loadMore(); refreshShown(); } else if (!Q) renderSoon();
     warmThen();
   }).catch((e) => { fdaAllP = null; RT.toast(String(e.message || e), 5000); });
@@ -2903,7 +2870,7 @@ const codeBtns = (licence) => { const a = licIdx().codes.get(licence) || [], pai
 
 /* ---------- NHI usage ---------- */
 let usageD = null, usageP = null;
-function loadUsage() { if (!usageP) usageP = TW.usage().then((d) => (usageD = d)).catch((e) => { usageP = null; throw e; }); return usageP; }
+function loadUsage() { if (!usageP) usageP = TW.usage().then((d) => { usageD = d; if (open.size) setTimeout(refreshShown); return d; }).catch((e) => { usageP = null; throw e; }); return usageP; }
 const fmtN = (n) => (RT.lang === 'en'
   ? (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(0) + 'k' : n.toLocaleString())
   : (n >= 1e8 ? +(n / 1e8).toFixed(2) + ' 億' : n >= 1e6 ? Math.round(n / 1e4).toLocaleString() + ' 萬' : n >= 1e4 ? +(n / 1e4).toFixed(1) + ' 萬' : n.toLocaleString()));
@@ -3254,23 +3221,31 @@ function batchMatch(e) {
     if (!rows.length) lic = (licOnly || []).filter((f, i) => has(licHay[i], TW.fold(f[F.zh]), TW.fold(f[F.en])));
     return { rows, lic };
   };
-  const whole = byName(k); if (whole.rows.length || whole.lic.length) return { kind: 'name', ...whole };
+  const rx = (m, q) => ({ ...m, ...rxNarrow(q, m.rows) }), dosed = /[A-Za-z]{4,}.*\d/.test(s);
+  const whole = byName(k); if (whole.rows.length || whole.lic.length) return { kind: 'name', ...(dosed ? rx(whole, k) : whole) };
   // a name with a Sig or a quantity after it, or with its number in the list before it
   const g = sigOf(s, false), name = (g ? g.before : s).trim(), bare = name.replace(/(?:\s+[x×*]?\s*\d+(?:\.\d+)?)+$/i, '').trim();
   const sig = g ? { sig: g.sig } : {};
-  for (const q of new Set([name, bare, bare.replace(/^\d{1,3}\s+/, '')])) { if (!q || q === s) continue; const m = byName(q); if (m.rows.length || m.lic.length) return { kind: 'name', ...m, ...sig }; }
+  for (const q of new Set([name, bare, bare.replace(/^\d{1,3}\s+/, '')])) { if (!q || q === s) continue; const m = byName(q); if (m.rows.length || m.lic.length) return { kind: 'name', ...(dosed ? rx(m, q) : m), ...sig }; }
   return { kind: 'name', rows: [], lic: [], miss: bare || s, ...sig };
 }
 let batchRes = null;
 const batchPaidFirst = (a, b) => (b[N.price] > 0) - (a[N.price] > 0) || (a[N.zh] || '').localeCompare(b[N.zh] || '', 'zh-Hant');
+// three ways in: a pasted list, the dates of a prescription, or SQL over all of it
+function batchMode(m) {
+  S.bmode = m = ['date', 'sql'].includes(m) ? m : 'list'; save();
+  $('vBatch').querySelectorAll('[data-bmode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.bmode === m)));
+  $('bList').hidden = m !== 'list'; $('bDate').hidden = m !== 'date'; $('bSql').hidden = m !== 'sql';
+  if (m === 'sql') renderSql($('bSql')); else if (m === 'date') renderDates($('bDate'));
+}
 async function renderBatch() {
   const box = $('vBatch');
   if (!box.querySelector('#bq')) {
-    box.innerHTML = `<div class="subv" id="batchBar" role="tablist" aria-label="${T('查詢方式', 'How to look up')}"><button type="button" role="tab" data-bmode="list">${T('貼清單查詢', 'Paste a list')}</button><button type="button" role="tab" data-bmode="sql">${T('SQL 查詢', 'SQL')}</button></div><div id="bList"><div class="batch">
-      <label for="bq" class="batch-l">${T('每行一個（也可以用逗號分開）：健保代號、許可證字號、ATC 碼或藥名、成分。後面可以接 Sig，加入用藥卡時會帶入用法', 'One per line (or comma-separated): NHI codes, licence numbers, ATC codes, names or ingredients. A Sig after it fills in the dosing on the medication card')}</label>
-      <textarea id="bq" rows="7" spellcheck="false" placeholder="A009186100&#10;BC23743100 1# BID PC x28&#10;C10AA05&#10;metformin"></textarea>
+    box.innerHTML = `<div class="subv" id="batchBar" role="tablist" aria-label="${T('查詢方式', 'How to look up')}"><button type="button" role="tab" data-bmode="list">${T('貼處方或清單', 'Paste a prescription or list')}</button><button type="button" role="tab" data-bmode="date">${T('領藥日', 'Refill dates')}</button><button type="button" role="tab" data-bmode="sql">${T('SQL 查詢', 'SQL')}</button></div><div id="bList"><div class="batch">
+      <label for="bq" class="batch-l">${T('每行一個藥：藥名或成分加含量，也可以是健保代號、許可證字號、ATC 碼。後面可以接用法，加入用藥卡時會帶入', 'One drug per line: a name or an ingredient with its strength, or an NHI code, licence number or ATC code. A Sig may follow; it goes along to the medication card')}</label>
+      <textarea id="bq" rows="7" spellcheck="false" placeholder="amlodipine 5mg 1# QD PC x28&#10;metformin 500mg 1# BID PC x28&#10;BC23743100 1# HS&#10;A009186100"></textarea>
       <div class="batch-acts"><button type="button" class="primary" id="bGo">${T('查詢', 'Look up')}</button><button type="button" id="bClear">${T('清除', 'Clear')}</button><span class="hint" id="bCount" style="margin:0"></span></div>
-      <div id="bOut"></div></div></div><div id="bSql" hidden></div>`;
+      <div id="bOut"></div></div></div><div id="bDate" hidden></div><div id="bSql" hidden></div>`;
     const ta = $('bq'); ta.value = S.bq || '';
     const cnt = () => { const n = batchItems(ta.value).length; $('bCount').textContent = n ? T(`${n} 項${n >= BATCH_MAX ? `（上限 ${BATCH_MAX}）` : ''}`, `${n} items${n >= BATCH_MAX ? ` (limit ${BATCH_MAX})` : ''}`) : ''; };
     ta.oninput = RT.debounce(() => { S.bq = ta.value.length < 60000 ? ta.value : ''; save(); cnt(); }, 300);
@@ -3278,15 +3253,8 @@ async function renderBatch() {
     $('bGo').onclick = runBatch;
     $('bClear').onclick = () => { ta.value = ''; S.bq = ''; save(); batchRes = null; $('bOut').innerHTML = ''; cnt(); ta.focus(); };
     cnt();
-    // two ways in: a pasted list, or SQL over all of it
-    const setMode = (m) => {
-      S.bmode = m; save();
-      box.querySelectorAll('[data-bmode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.bmode === m)));
-      $('bList').hidden = m !== 'list'; $('bSql').hidden = m !== 'sql';
-      if (m === 'sql') renderSql($('bSql'));
-    };
-    box.querySelector('#batchBar').addEventListener('click', (e) => { const b = e.target.closest('[data-bmode]'); if (b) setMode(b.dataset.bmode); });
-    setMode(S.bmode === 'sql' ? 'sql' : 'list');
+    box.querySelector('#batchBar').addEventListener('click', (e) => { const b = e.target.closest('[data-bmode]'); if (b) batchMode(b.dataset.bmode); });
+    batchMode(S.bmode);
   }
   if (batchRes) drawBatch();
 }
@@ -3848,7 +3816,7 @@ function drawBatch() {
   const nShort = alertIdx ? [...all.map(licOf), ...allLic].filter(isShort).length : 0, nRecall = alertIdx ? [...all.map(licOf), ...allLic].filter(lastRecall).length : 0;
   if (bF.cls && !cls[bF.cls]) bF.cls = '';
   const opt = (v, label, n, cur) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${label}${n != null ? `（${n}）` : ''}</option>`;
-  $('bOut').innerHTML = `<div class="batch-sum"><span>${T(`共 ${res.length} 項：<b>${one}</b> 項對到一筆、<b>${many}</b> 項對到多筆、<b>${none}</b> 項找不到`, `${res.length} items: <b>${one}</b> one match, <b>${many}</b> several, <b>${none}</b> not found`)}</span>
+  $('bOut').innerHTML = `${rxCheckHTML(res)}<div class="batch-sum"><span>${T(`共 ${res.length} 項：<b>${one}</b> 項對到一筆、<b>${many}</b> 項對到多筆、<b>${none}</b> 項找不到`, `${res.length} items: <b>${one}</b> one match, <b>${many}</b> several, <b>${none}</b> not found`)}</span>
       <label class="batch-miss"><input type="checkbox" id="bMiss"${batchOnlyMiss ? ' checked' : ''}> ${T('只看多筆或找不到的', 'Only several or not found')}</label>
       <span class="spacer"></span><button type="button" class="small" id="bCsv">${T('匯出 CSV', 'Export CSV')}</button><button type="button" class="small" id="bCl">${T('健保代號加入代碼清單', 'Add NHI codes to code list')}</button><button type="button" class="small" id="bMc" title="${T('每個輸入取一個給付中的品項', 'One reimbursed item per input')}">${T('加入用藥卡', 'Add to med card')}</button></div>
     ${all.length + allLic.length > 1 ? `<div class="bf" role="group" aria-label="${T('篩選結果', 'Filter the results')}">
@@ -3917,7 +3885,7 @@ function drawBatchTable() {
   const inTd = (x, n, rs, tot) => {
     const ps = rs.map((r) => r[N.price]).filter((v) => v > 0), lo = ps.length ? Math.min(...ps) : 0, hi = ps.length ? Math.max(...ps) : 0;
     const rng = ps.length > 1 && lo !== hi ? `$${fmtP(lo)}–$${fmtP(hi)}` : ps.length ? `$${fmtP(lo)}` : '';
-    return `<td rowspan="${n}" class="bi"><b>${esc(x.s)}</b><small>${kindName[x.kind]}${tot > 1 ? T(` · ${tot} 筆`, ` · ${tot} rows`) : ''}${tot > 1 && rng ? ` · ${rng}` : ''}</small></td>`;
+    return `<td rowspan="${n}" class="bi"><b>${esc(x.s)}</b><small>${kindName[x.kind]}${tot > 1 ? T(` · ${tot} 筆`, ` · ${tot} rows`) : ''}${tot > 1 && rng ? ` · ${rng}` : ''}</small>${x.mix ? `<small class="mixn">${T(`沒有列出 ${x.mix} 筆含量不同或複方的`, `${x.mix} of other strengths or combinations not listed`)}</small>` : ''}</td>`;
   };
   const rowTr = (x, r, first, n, rs, tot) => `<tr${first ? ' class="first"' : ''}>${first ? inTd(x, n, rs, tot) : ''}
     <td class="cd c-code"><button type="button" data-go="${esc(r[N.code])}">${esc(r[N.code])}</button></td><td class="c-name">${nmHTML(r[N.zh], r[N.en], esc)} ${sizeTag(r)}${flags(licOf(r))}<small>${r[N.zh] ? esc(enTidy(r[N.en])) : ''}</small></td>
@@ -4569,9 +4537,16 @@ const mcDateText = (d) => String(d || todayISO()).split('-').map(Number).join('/
 // one row of the card: everything the screen, the print and the picture show
 // one drug on the card, with everything the screen, the print and the picture show
 // salt and form words that do not change which medicine it is
-const MC_SALT = new Set(['SODIUM', 'POTASSIUM', 'CALCIUM', 'MAGNESIUM', 'HYDROCHLORIDE', 'HCL', 'HYDROBROMIDE', 'BESYLATE', 'BESILATE', 'MALEATE', 'MESYLATE', 'MESILATE', 'TARTRATE', 'SUCCINATE', 'FUMARATE', 'CITRATE', 'SULFATE', 'SULPHATE', 'PHOSPHATE', 'ACETATE', 'BROMIDE', 'CHLORIDE', 'DIHYDRATE', 'MONOHYDRATE', 'TRIHYDRATE', 'HYDRATE', 'ANHYDROUS', 'MICRONIZED', 'EQ', 'AS', 'TO', 'OF']);
-// the active ingredients of a drug as plain names, to spot two drugs that carry the same one
-const mcIngKeys = (ing) => [...new Set(String(ing || '').toUpperCase().split(/[;+,、，]|\bAND\b|\bWITH\b/).map((p) => p.replace(/\([^)]*\)/g, ' ').replace(/[\d.].*$/, '').split(/[^A-Z]+/).filter((x) => x.length > 2 && !MC_SALT.has(x)).join(' ')).filter(Boolean))];
+const MC_SALT = new Set(('SODIUM POTASSIUM CALCIUM MAGNESIUM DISODIUM MONOSODIUM TRISODIUM DIPOTASSIUM HYDROCHLORIDE DIHYDROCHLORIDE HCL HYDROBROMIDE HBR BESYLATE BESILATE MALEATE MESYLATE MESILATE METHANESULFONATE DIMETHANESULFONATE ETHANESULFONATE ESYLATE TOSYLATE EDISYLATE '
+  + 'SULFONATE SULPHONATE BENZENESULFONATE NAPHTHALENEDISULFONATE TARTRATE HEMITARTRATE BITARTRATE SUCCINATE FUMARATE HEMIFUMARATE CITRATE SULFATE SULPHATE BISULFATE PHOSPHATE ACETATE BROMIDE BUTYLBROMIDE BROMOBUTYLATE METHYLBROMIDE METHOBROMIDE CHLORIDE NITRATE MONONITRATE '
+  + 'LACTATE LACTOBIONATE PAMOATE EMBONATE STEARATE PALMITATE PROPIONATE DIPROPIONATE VALERATE BENZOATE ACETONIDE BUTYRATE CYPIONATE DECANOATE ENANTHATE FUROATE XINAFOATE HYDROXYNAPHTHOATE NICOTINATE NIACINATE ERBUMINE ARGININE LYSINE OLAMINE MEGLUMINE TROMETHAMINE TROMETAMOL CLATHRATE '
+  + 'HEMIHYDRATE MONOHYDRATE SESQUIHYDRATE DIHYDRATE TRIHYDRATE TETRAHYDRATE PENTAHYDRATE HEXAHYDRATE HEPTAHYDRATE HYDRATE HYDRATED ANHYDROUS HYDROGEN SALT BASE SALIFIED MAG '
+  + 'MICRONIZED MICROCRYSTALLINE MICROCRYSTALLIZED PELLET PELLETS GRANULE GRANULES CRYSTAL ENTERIC COATED DISPERSION SOLUBLE POWDER EQUIVALENT WITHIN EQ AS TO OF').split(' '));
+const MC_METAL = /^(SODIUM|POTASSIUM|CALCIUM|MAGNESIUM)$/, MC_MIN = /^(BI)?CARBONATE$|^(HYDR)?OXIDE$|^(GLUCONATE|POLYSTYRENE|IODIDE|FLUORIDE|ASCORBATE|FOLINATE|POLYCARBOPHIL)$/, MC_SAME = { 'ACETYLSALICYLIC ACID': 'ASPIRIN', PARACETAMOL: 'ACETAMINOPHEN', AMOXYCILLIN: 'AMOXICILLIN', ALBUTEROL: 'SALBUTAMOL', DYPHYLLINE: 'DIPROPHYLLINE', CYCLOSPORINE: 'CICLOSPORIN' };
+// the active ingredients of a drug as plain names, to spot two drugs that carry the same one. A mineral salt (calcium carbonate, potassium chloride) keeps its whole name
+const mcIngKeys = (ing) => [...new Set(String(ing || '').toUpperCase().split(/[;+,、，]|\bAND\b|\bWITH\b/).map((p) => {
+  const w = p.replace(/\([^)]*\)?/g, ' ').replace(/[\d.％%].*$/, '').split(/[^A-Z]+/).filter((x) => x.length > 2), k = w.filter((x) => !MC_SALT.has(x)), s = (k.length && !(MC_METAL.test(w[0]) && MC_MIN.test(k[0])) ? k : w).join(' '); return MC_SAME[s] || s;
+}).filter(Boolean))];
 /* Kinds of drug that are one kind although their ATC codes differ (an ACE inhibitor and an ARB, a statin alone and in a combination):
    [label zh, label en, ATC codes, ingredients]. Otherwise the same chemical group (five characters of the ATC code) counts, except the
    groups that only gather what is left over (…X) and the fixed combinations. A reminder only: many are meant to be taken together. */
@@ -5404,7 +5379,8 @@ async function renderChanges() {
     <div class="cards">${CARDS.filter(([k]) => (w[k] || []).length).map(([k, zh, en]) => `<button type="button" data-wsec="${k}" aria-pressed="${sec === k}"><b>${(w[k] || []).length}</b><span>${T(zh, en)}</span></button>`).join('')}</div>
     ${CARDS.some(([k]) => !(w[k] || []).length) ? `<p class="hint wk0">${T('沒有變動：', 'No change: ')}${CARDS.filter(([k]) => !(w[k] || []).length).map(([, zh, en]) => T(zh, en)).join(T('、', ', '))}</p>` : ''}
     ${moves.length > 9 ? moveFig(bins, moves.length) : ''}
-    ${(sec === 'all' ? CARDS.map((c) => c[0]) : [sec]).map(list).join('') || `<p class="hint">${T('這一類本週沒有異動。', 'Nothing in this group this week.')}</p>`}`;
+    ${(sec === 'all' ? CARDS.map((c) => c[0]) : [sec]).map(list).join('') || `<p class="hint">${T('這一類本週沒有異動。', 'Nothing in this group this week.')}</p>`}${actCard()}`;
+  drawActivity();
 }
 function moveFig(bins, n) {
   const ks = [...bins.keys()].sort((a, b) => a - b), all = []; for (let k = Math.min(ks[0], 0); k <= Math.max(ks[ks.length - 1], 0); k += 2.5) all.push(k);
@@ -5640,7 +5616,7 @@ function dashHTML() {
       <div class="tm-path" id="tmPath" hidden></div>
       <div class="tm" id="tm" role="group" aria-label="${T('依 ATC 分類，點一類看下一層', 'By ATC class; choose one to go deeper')}"></div>
       <p class="hint tm-note" id="tmNote"></p></div>
-    <div class="dcard act-card"><div class="dh"><h2>${T('最近 12 個月的動態', 'The last 12 months')}</h2></div><div id="act"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>
+    <div class="dcard sh-card"><div class="dh"><h2>${T('缺藥中，用量最大的', 'Short now, most used')}</h2><button type="button" class="small" data-home="alerts">${T('全部', 'All')}</button></div><div id="rxShort"><ul class="same rxs gh">${'<li><button type="button" disabled><span class="thumb"></span><span class="sn">&nbsp;</span><span class="sm">&nbsp;</span><span class="sp"></span></button></li>'.repeat(8)}</ul></div></div>
   </section>`;
 }
 // second-level ATC names (WHO therapeutic subgroups)
@@ -5710,7 +5686,7 @@ async function drawDash() {
   $('tmPath').hidden = !path;
   $('tmNote').textContent = (byQ && claimYear ? T(`數字是 ${claimYear} 年健保醫令量。`, `The figures are NHI claims in ${claimYear}. `) : T('數字是給付中的品項數。', 'The figures are reimbursed items. '))
     + (len >= 7 ? T('這一層是成分，點一個就列出它的品項。', 'This level is single substances; choose one to list its items.') : T('點一類看下一層，最深到單一成分。', 'Choose a class to go one level deeper, down to single substances.'));
-  drawActivity();
+  rxShortTop();
 }
 
 /* 2. home: what changed month by month, from the price history and the shortage notices */
@@ -5755,6 +5731,7 @@ async function drawActivity() {
   if ($('act')) $('act').innerHTML = actHTML(actCache);
   try { localStorage.setItem(ck, JSON.stringify({ key, d: actCache })); } catch (e) { /* full */ }
 }
+const actCard = () => `<div class="dcard act-card"><div class="dh"><h2>${T('最近 12 個月的動態', 'The last 12 months')}</h2></div><div id="act"><p class="hint">${T('載入中…', 'Loading…')}</p></div></div>`;
 function actHTML({ months, R, end, alerts }) {
   const K = [['add', '新收載', 'Newly listed', 'c4'], ['down', '調降價', 'Price cut', 'c3'], ['up', '調升價', 'Price raised', 'c5'], ['off', '取消給付', 'Delisted', 'c2'], ...(alerts ? [['short', '缺藥公告', 'Shortage notices', 'w4'], ['back', '恢復供應', 'Back in supply', 'c3']] : [])], f = (v) => v.toLocaleString();
   return VZ.hold({ label: K.map(([k, zh, en]) => `${T(zh, en)} ${f(sumOf(R[k]))}`).join(T('、', ', ')), pic: VZ.rows({ xs: months.map((m) => +m.slice(5)), rh: 46, sets: K.map(([k, zh, en, cls]) => ({ name: T(zh, en), v: R[k], last: f(sumOf(R[k])), cls, tips: R[k].map(f) })) }),
