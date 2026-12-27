@@ -836,6 +836,52 @@ await test('coming from another tool: the rail is not stretched, and nothing mov
   ok(a.slice(1, 5).join() === z.slice(1, 5).join() && !z[5], 'moved: ' + a.join() + ' → ' + z.join());
   return p;
 });
+// a few reimbursed rows changed on their way to the page: [code, { column: value }]
+const paidWith = (sets) => ({ 'nhi-paid.json': (d) => { sets.forEach(([code, o]) => { const r = d.rows.find((x) => x[0] === code); if (!r) throw new Error('no ' + code); Object.entries(o).forEach(([k, v]) => { r[d.cols.indexOf(k)] = v; }); }); return d; } });
+const names = (p) => p.evaluate(() => [...document.querySelectorAll('#out li[data-code]')].map((x) => x.dataset.code));
+await test('a pack size tells items of the same name apart, in the list, the table and the comparison', async () => {
+  const p = await open('?q=' + encodeURIComponent('克暈注射液')); await p.waitForSelector('#out .tag.sz');
+  const l = await p.evaluate(() => [...document.querySelectorAll('#out li[data-code]')].map((x) => x.querySelector('.tag.sz')?.textContent)); ok(l.includes('1 mL') && l.includes('5 mL'), 'sizes: ' + l);
+  const cs = await names(p), c = await p.evaluate((cs) => { S.cmp = cs.slice(0, 2); return cs.slice(0, 2).map((x) => cmpName(nhiD.byCode.get(x))); }, cs); ok(c[0] !== c[1] && / mL$/.test(c[0]), 'compare: ' + c);
+  await p.click('[data-rview="table"]'); ok(await p.locator('#out .row.t .tag.sz').count() === l.length, 'table without sizes');
+  ok(await p.evaluate(() => { const r = [...nhiD.rows.find((x) => x[N.price] > 0)], at = (zh, s) => { r[N.zh] = zh; r[N.strength] = s; return sizeTag(r).replace(/<[^>]+>/g, ''); }; return [at('甲藥膏5公克', '5 GM'), at('甲藥膏5毫克/公克', '5 GM'), at('甲注射液100毫克/5毫升', '5 ML'), at('甲', '500 MCL'), at('甲', '2 x10^13 VG/ML'), at('甲', '1 L (LITER)')].join('|'); }) === '|5 g|5 mL|0.5 mL||1 L', 'a size is read wrong');
+  return p;
+});
+await test('one very dear drug among the results does not stop the page', async () => {
+  const p = await open('', false, LOCALE, { swap: paidWith([['A036349100', { price: 99990000 }]]) });
+  await p.fill('#q', 'metformin'); await p.waitForSelector('#ov [data-ovprice]'); ok((await names(p)).length > 10, 'no list'); return p;
+});
+await test('a child’s word puts what a child can swallow first and sends to the leaflet', async () => {
+  const p = await open('', false, LOCALE, { swap: paidWith([['A036349100', { form: '內服液劑' }], ['A039546100', { form: '注射用懸液劑' }]]) });
+  await p.fill('#q', '兒童 metformin'); await p.waitForSelector('#out .fix-note'); await p.waitForFunction(() => document.querySelector('#out li[data-code]'));
+  ok((await names(p))[0] === 'A036349100', 'first is ' + (await names(p))[0]); const n = await p.locator('#out .fix-note').first().innerText(); ok(/口服液.*排在前面/.test(n) && /看仿單/.test(n), n);
+  await p.fill('#q', '兒童 注射液'); await p.waitForTimeout(500); ok(!/排在前面/.test(await p.locator('#out').innerText()), 'a named form should win'); return p;
+});
+await test('a rule chapter, rare diseases, dearest and cheapest, and Chinese medicines are understood', async () => {
+  const p = await open('', false, LOCALE, { swap: { 'fda-paid.json': (d) => { d.rows[0][0] = '衛部罕藥輸字第000001號'; return d; } } });
+  const go = async (q) => { await p.evaluate((q) => { $('q').value = Q = q; render(); }, q); await p.waitForTimeout(150); return names(p); };
+  const per = await p.evaluate(() => nhiD.rows.filter((r) => r[N.price] > 0 && r[N.ruleChapters].split(',').some((c) => c.startsWith('5.2.2.1.'))).map((r) => r[N.code]).sort().join());
+  for (const q of ['5.2.2.1', '5.2.2.1.', '給付規定 5.2.2.1', '給付規定5.2.2.1']) { const g = await p.evaluate((q) => { Q = q; return search().rows.length; }, q); ok(per && g > 0, q + ': ' + g); }
+  await go('5.2.2.1'); await p.click('[data-rulesq]'); ok(await p.locator('#rq').inputValue() === '5.2.2.1', 'the rule is not opened'); await p.evaluate(() => setView('search'));
+  const one = await p.evaluate(() => [ruleOf('0.9'), ruleOf('8.2'), ruleOf('8.2', '給付規定'), ruleOf('8.2.'), ruleOf('第2.6.1節')].join('|')); ok(one === '||8.2.|8.2.|2.6.1.', one);
+  await p.evaluate(() => loadFda()); ok(await p.evaluate(() => { Q = '孤兒藥'; const a = plan(tokens())[0]; return !!a.rare && isRare(['衛部罕藥輸字第000001號']) && !isRare(['衛部藥輸字第000001號']); }), 'rare diseases');
+  const prices = (l) => p.evaluate((l) => l.map((c) => nhiD.byCode.get(c)[N.price]), l), up = await prices(await go('最便宜的 metformin')), down = await prices(await go('metformin 最貴'));
+  ok(up.length > 5 && up.every((v, i) => !i || v >= up[i - 1]) && down.every((v, i) => !i || v <= down[i - 1]) && down[0] > down[down.length - 1], up.slice(0, 5) + ' / ' + down.slice(0, 5));
+  ok((await go('藥價最貴')).length > 20 && !await p.locator('#vSearch.is-home').count(), 'the dearest of all');
+  await go('中藥'); ok(/沒有收中藥/.test(await p.locator('#out').innerText()) && await p.locator('#out a[href*="mohw.gov.tw"]').count() === 1, 'Chinese medicines'); return p;
+});
+await test('Tab reaches the list before the figures, and a redraw keeps the focus', async () => {
+  const p = await open('?q=metformin', false, LOCALE, { size: { width: 1366, height: 860 } }); await p.waitForSelector('#split.on #out li[data-code]'); await p.focus('#q');
+  let n = 0; for (; n < 30; n++) { await p.keyboard.press('Tab'); if (await p.evaluate(() => !!document.activeElement.closest('#out li[data-code]'))) break; } ok(n < 11, n + 1 + ' presses to the first drug');
+  const id = await p.evaluate(() => { const c = document.activeElement.closest('li').dataset.code; render(); return [c, document.activeElement.closest('li')?.dataset.code]; }); ok(id[0] === id[1], 'focus lost: ' + id);
+  await p.setViewportSize({ width: 900, height: 860 }); await p.evaluate(() => render()); ok(await p.evaluate(() => $('ovWrap').nextElementSibling === $('out')), 'the figures go above the list on a narrow page'); return p;
+});
+await test('on a phone the first screen is drawn first, then every row; the filter arrows can be seen', async () => {
+  const p = await open('', true); await p.evaluate(async () => { await warm(); });
+  const n = await p.evaluate(async () => { $('q').value = Q = 'metformin'; render(); const a = document.querySelectorAll('#out li[data-code]').length; await new Promise((k) => setTimeout(k, 400)); return [a, document.querySelectorAll('#out li[data-code]').length, Math.min(50, last.rows.length), new Set([...document.querySelectorAll('#out li[data-code]')].map((x) => x.dataset.code)).size]; }); ok(n[0] === 12 && n[1] === n[2] && n[3] === n[2], 'rows ' + n);
+  await p.click('#ov > summary'); await p.waitForSelector('#ov .ov-g .vz'); await p.evaluate(() => showAdv(true)); await p.waitForTimeout(300);
+  const c = await p.evaluate(() => { const lum = (s) => { const m = s.match(/[\d.]+/g).map(Number); return (m[0] + m[1] + m[2]) / 3; }, b = document.querySelector('.adv .dd-b'); return [getComputedStyle(b.querySelector('.dd-c')).color, getComputedStyle(b).backgroundColor].map((x) => (x.startsWith('rgb') ? lum(x) : x)); }); ok(typeof c[0] !== 'number' || Math.abs(c[0] - c[1]) > 60, 'arrow on its ground: ' + c); return p;
+});
 await test('SQL over the data in the browser', async () => {
   const p = await open('?view=batch');
   await p.waitForSelector('[data-bmode="sql"]', { timeout: 10000 });

@@ -26,7 +26,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;700&display=swap">
-<link rel="stylesheet" href="drugs.css?v=298c5a6e">
+<link rel="stylesheet" href="drugs.css?v=6b39d3a0">
 </head>
 <body>
 <header class="topbar">
@@ -133,7 +133,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <h2><span id="helpT" data-en="How to use">使用說明</span><button type="button" class="small" id="helpClose" data-en="Close">關閉</button></h2>
     <h3 data-en="What each part does">每個功能一句話</h3>
     <dl>
-      <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1, abbreviations (NTG, MMF) and brand names used abroad (Farxiga) work too, and a dosage form can follow (hypertension tablets). Everyday names of illnesses (shingles, gout) and control levels (schedule IV) work as well. A full code opens the drug at once. When nothing reimbursed matches, every drug is searched; a misspelt name is corrected when the slip is clear, otherwise similar ones are suggested.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類、俗稱、縮寫和國外的商品名也可以，例如安眠藥、降血壓、PPI、NTG、Farxiga，後面可以加劑型，例如「糖尿病 針劑」。病名的俗稱（皮蛇、痛風）和管制級別（管四、一級管制）也可以。給付中找不到時會自動找全部藥品，藥名打錯字時，很明顯的會改正，不確定的只列出相近的讓你選。完整代號會直接打開那個藥。</dd>
+      <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1, abbreviations (NTG, MMF) and brand names used abroad (Farxiga) work too, and a dosage form can follow (hypertension tablets). Everyday names of illnesses (shingles, gout) and control levels (schedule IV) work as well, as do a rule chapter (2.6.1), “orphan drugs”, a child’s word (children fever) and “cheapest” or “most expensive”. A full code opens the drug at once. When nothing reimbursed matches, every drug is searched; a misspelt name is corrected when the slip is clear, otherwise similar ones are suggested.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類、俗稱、縮寫和國外的商品名也可以，例如安眠藥、降血壓、PPI、NTG、Farxiga，後面可以加劑型，例如「糖尿病 針劑」。病名的俗稱（皮蛇、痛風）和管制級別（管四、一級管制）也可以，還有給付規定章節（2.6.1）、孤兒藥、兒童退燒藥，或加上「最便宜」「最貴」。給付中找不到時會自動找全部藥品，藥名打錯字時，很明顯的會改正，不確定的只列出相近的讓你選。完整代號會直接打開那個藥。</dd>
       <dt data-en="Filters">篩選</dt><dd data-en="Narrow by price, form, class, licence or alerts; what is in use shows under the search box.">依價格、劑型、分類、許可證或警示縮小範圍，套用中的條件會列在搜尋框下方。</dd>
       <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list shows where each price stands in its price group, and on a wide screen the open drug stands beside it; the table compares many at once; cards show the pills.">清單看每個價格在同組的高低，寬螢幕上點開的藥會排在清單旁邊；表格一次比較很多筆；圖卡看藥丸外觀。</dd>
       <dt data-en="A drug">打開一個藥</dt><dd data-en="Price, indication, price and events in one chart, cost per month, NHI rules, licence and looks. “Leaflet” opens the TFDA page with dosing, contraindications, interactions and side effects.">支付價、適應症、價格與事件圖、每月費用試算、給付規定、許可證與外觀。「看仿單」會開食藥署的仿單頁，有用法用量、禁忌、交互作用和副作用。</dd>
@@ -149,7 +149,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <h3 data-en="Keys">快捷鍵</h3>
     <dl>
       <dt><kbd>/</kbd></dt><dd data-en="Go to the search box">跳到搜尋框</dd>
-      <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd data-en="Move through the results (← → among cards)">在結果之間移動（圖卡也可以用 ← →）</dd>
+      <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd data-en="From the search box to the results, and through them (← → among cards)">從搜尋框到結果，並在結果之間移動（圖卡也可以用 ← →）</dd>
       <dt><kbd>Enter</kbd></dt><dd data-en="Open the drug">打開這個藥</dd>
       <dt><kbd>Esc</kbd></dt><dd data-en="Close or clear">關閉或清除</dd>
       <dt><kbd>?</kbd></dt><dd data-en="This help">這份說明</dd>
@@ -177,9 +177,9 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261227d"></script>
+<script src="../shared/common.js?v=20261227e"></script>
 <script src="../shared/twdrugs.js?v=2b30ac8f"></script>
 <script src="charts.js?v=aaae3604"></script>
-<script src="drugs.js?v=7414221b"></script>
+<script src="drugs.js?v=bb420c4e"></script>
 </body>
 </html>
