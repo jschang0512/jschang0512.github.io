@@ -1574,6 +1574,11 @@
   .dr { max-width: none; padding: 0 14px 96px; }
   .dr button, .dr .btn { border-radius: 99px; }
   .topbar { position: static; border: 0; box-shadow: none; background: var(--head); color: #fff; }
+  /* the other pages have a bar across the top; here it is a rail or a header of another height, and a shared name would stretch one into the other */
+  .topbar { view-transition-name: none; } ::view-transition-old(rt-topbar) { animation-duration: 180ms; }
+  /* before the data arrive: the room they will take is kept, so the foot of the page does not jump */
+  .gh { pointer-events: none; } #out:has(> .loading:only-child), main > section > .loading:only-child { min-height: 70vh; box-sizing: border-box; }
+  #act:has(> .hint:only-child) { min-height: 468px; } :lang(en) #act:has(> .hint:only-child) { min-height: 488px; } #tm:empty { min-height: 480px; }
   .topbar h1 { color: #fff; } .topbar .back, .topbar .back:hover { color: #ffffffd9; }
   .topbar button { min-height: 34px; border-color: transparent; border-radius: 99px; background: #ffffff24; color: #fff; } .topbar button:hover { border-color: #fff; color: #fff; }
   .help-b b { font-size: 14px; } .topbar button:focus-visible, .topbar .back:focus-visible, .views button:focus-visible { outline-color: #fff; }

@@ -1563,18 +1563,20 @@ const HOME_IC = {
   changes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
 };
 // before anything is typed: what they looked at last, the four other jobs, the drugs by class
-function homeHTML() {
-  const rec = (S.recent || []).map((x) => nhiD.byCode.get(x)).filter(Boolean).slice(0, 6), rq = (S.recentQ || []).slice(0, 6);
+// wait: the same page before the list has arrived, with blank cards where its figures will be, so that nothing moves when they come
+const GHOST = '<span class="rc gh"><span class="thumb"></span><span class="rn"><b>&nbsp;</b><small>&nbsp;</small></span><span class="rp"></span></span>';
+function homeHTML(wait) {
+  const rec = wait ? (S.recent || []).slice(0, 6) : (S.recent || []).map((x) => nhiD.byCode.get(x)).filter(Boolean).slice(0, 6), rq = (S.recentQ || []).slice(0, 6);
   const task = (v, zh, en, szh, sen) => `<button type="button" class="task" data-home="${v}">${HOME_IC[v]}<b>${T(zh, en)}</b><span>${T(szh, sen)}</span></button>`;
   return `<div class="home">
     <div data-cnews hidden></div>
     <div class="tasks">${task('pill', '認一顆藥丸', 'Identify a pill', '依顏色、形狀、藥上的字', 'by colour, shape and imprint')}${task('batch', '一次查一串代號', 'Look up a list', '貼上清單，匯出一張表', 'paste a list, export one table')}${task('alerts', '缺藥與回收', 'Shortages and recalls', nShort ? `${nShort} 項缺藥中` : '食藥署公告', nShort ? `${nShort} in short supply` : 'TFDA notices')}${task('changes', '本週異動', "This week's changes", '價格、收載、給付規定', 'prices, listings, rules')}</div>
-    ${watchHTML()}
+    ${wait ? ((S.watch || []).length ? `<section class="recent watch"><div class="rh"><h2>${T('關注的藥', 'Watched drugs')} <small>${S.watch.length}</small></h2><button type="button" class="small" disabled>${T('看清單', 'Open as a list')}</button></div><div class="rcs">${GHOST.repeat(Math.min(S.watch.length, 6))}</div></section>` : '') : watchHTML()}
     ${rec.length || rq.length ? `<section class="recent"><div class="rh"><h2>${T('最近查過', 'Recently viewed')}</h2><button type="button" class="small" data-homeclr>${T('清除', 'Clear')}</button></div>
-      ${rec.length ? `<div class="rcs">${rec.map((r) => smallCard(r)).join('')}</div>` : ''}
+      ${rec.length ? `<div class="rcs">${wait ? GHOST.repeat(rec.length) : rec.map((r) => smallCard(r)).join('')}</div>` : ''}
       ${rq.length ? `<div class="rq">${T('搜尋過', 'Searched')}${rq.map((q) => `<button type="button" data-homeq="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}</section>` : ''}
     ${dashHTML()}
-    <p class="home-stat">${T(`收錄 ${totalCodes().toLocaleString()} 個健保藥品代號（給付中 ${fmtCount()}）`, `${totalCodes().toLocaleString()} NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() ? T(`、${licTotal().toLocaleString()} 張許可證`, ` and ${licTotal().toLocaleString()} licences`) : ''}${metaD ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}${T('。', '.')}</p>
+    <p class="home-stat">${wait ? T('正在載入健保藥品資料，第一次之後會更快。', 'Loading the NHI drug list; quicker after the first visit.') : T(`收錄 ${totalCodes().toLocaleString()} 個健保藥品代號（給付中 ${fmtCount()}）`, `${totalCodes().toLocaleString()} NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() && !wait ? T(`、${licTotal().toLocaleString()} 張許可證`, ` and ${licTotal().toLocaleString()} licences`) : ''}${metaD && !wait ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}${wait ? '' : T('。', '.')}</p>
   </div>`;
 }
 /* ---------- the spending report, a page of its own (story.js) ----------
@@ -5588,7 +5590,7 @@ function tmName(code, rs) {
   return code.length === 7 ? (top[0] || code) : top.slice(0, 2).join(', ') + (top.length > 2 ? ' …' : '');
 }
 async function drawDash() {
-  const box = $('tm'); if (!box) return;
+  const box = $('tm'); if (!box || !nhiD) return;
   const byQ = S.tmBy === 'q';
   let SM = null;
   if (byQ) { try { SM = await TW.summary(); } catch (e) { SM = null; } if (!$('tm')) return; }
@@ -5795,4 +5797,10 @@ function drawCmpUse(rs) {
   const li = ys.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop() ?? ys.length - 1;
   box.innerHTML = VZ.hold({ title: T('每年的醫令量', 'Claims per year'), sub: T('每一列用自己的高度', 'each row has its own height'), label: rs.map((r) => `${cmpName(r)} ${fmtN(q(r, li))}`).join(T('、', ', ')), pic: VZ.rows({ xs: ys.map(yearLab), soft: ys.map((y) => y.partial), sets: rs.map((r, k) => ({ name: cmpName(r), v: ys.map((_, i) => q(r, i)), last: fmtN(q(r, li)), cls: CMP_COL[k], tips: ys.map((_, i) => q(r, i).toLocaleString()) })) }),
     table: { cap: T('醫令量，依各品項自己的單位', 'Claims in each item’s own unit'), head: [T('年', 'Year'), ...rs.map((r) => esc(cmpName(r)))], on: li, rows: ys.map((y, i) => [mnum(yearLab(y)), ...rs.map((r) => q(r, i).toLocaleString())]) }, note: partNote(ys) });
+}
+/* ---------- the first page while the list is still on its way ---------- */
+if (!nhiD && S.view === 'search' && !startCode && !tokens().length && !chips.length && !advCount()) {
+  layout(false, true); $('out').innerHTML = homeHTML(true);
+  if (!S.tmPath) $('tm').innerHTML = Object.keys(ATC1).map((l) => `<span class="tc gh"><b>${l}</b><span class="tn">${esc(atc1Name(l))}</span><span class="tv">&nbsp;</span></span>`).join('');
+  $('tmNote').textContent = T('數字是給付中的品項數。點一類看下一層，最深到單一成分。', 'The figures are reimbursed items. Choose a class to go one level deeper, down to single substances.');
 }

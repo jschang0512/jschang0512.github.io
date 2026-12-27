@@ -824,6 +824,18 @@ await test('phone: what is pressed is big enough, and no folding block has the b
   ok(await p.evaluate(() => [...document.querySelectorAll('summary')].every((s) => getComputedStyle(s).display !== 'list-item')), 'a browser triangle is left');
   return p;
 });
+await test('coming from another tool: the rail is not stretched, and nothing moves when the data arrive', async () => {
+  const p = await open('?view=batch');
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('.topbar')).viewTransitionName) === 'none', 'the rail shares its name with the bar of the other pages');
+  await p.context().route('**/data/tw-drugs/nhi-*.json*', async (r) => { await new Promise((k) => setTimeout(k, 1500)); return r.fallback(); });
+  await p.evaluate(() => new Promise((k) => { const q = indexedDB.deleteDatabase('rt-twdrugs'); q.onsuccess = q.onerror = q.onblocked = () => k(); }));
+  await p.goto(URL0 + '?view=search', { waitUntil: 'domcontentloaded' }); await p.waitForSelector('#out .home');
+  const at = () => p.evaluate(() => [!!nhiD, ...['.tasks', '.dash', '#tm', '#act'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(r.top + scrollY); }), document.querySelectorAll('#tm .tc.gh').length, document.querySelector('#fSort').closest('.dd')?.offsetHeight || 0]);
+  const a = await at(); ok(!a[0] && a[5] === 14 && !a[6], 'the page before its data: ' + a.join());
+  await p.waitForFunction(() => nhiD && document.querySelector('#tm button.tc'), null, { timeout: 15000 }); const z = await at();
+  ok(a.slice(1, 5).join() === z.slice(1, 5).join() && !z[5], 'moved: ' + a.join() + ' → ' + z.join());
+  return p;
+});
 await test('SQL over the data in the browser', async () => {
   const p = await open('?view=batch');
   await p.waitForSelector('[data-bmode="sql"]', { timeout: 10000 });

@@ -6,7 +6,7 @@
  */
 (function () {
   const RT = (window.RT = {});
-  RT.VERSION = 'v3.37 (2026-12-27)';
+  RT.VERSION = 'v3.38 (2026-12-27)';
   RT.DEV = { name: '張家菘', email: 'js.chang0512@gmail.com' };
 
   // phones read Chinese in the font they come with: the web font for it is about a megabyte, and its list of files alone 250 KB.
