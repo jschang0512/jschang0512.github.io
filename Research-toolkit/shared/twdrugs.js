@@ -219,14 +219,12 @@
   }
   // home-screen figures worked out when the data were built (null for data built before they existed)
   async function summary() { return ((await meta()).counts || {}).summary ? file('summary') : null; }
-  // the first page's spending report, added up for every mix of its filters (null for data built before it existed)
-  async function market() { return ((await meta()).counts || {}).market ? file('market') : null; }
   // every data file into this browser, for use without a connection; onStep(done, total, name) after each
   async function fetchAll(onStep) {
     const m = await meta(), c = m.counts || {}, f3 = (m.format || 1) >= 3, f2 = (m.format || 1) >= 2;
     const names = [...(f2 ? ['nhi-paid', 'nhi-rest'] : ['nhi']), ...(f3 ? ['fda-paid', 'fda-rest', 'fda-more-paid', 'fda-more-rest', 'alerts-index'] : ['fda', 'fda-more']),
       ...(c.lookParts ? ['looks', 'leaflets'] : ['extra']), 'hist', 'rules',
-      ...(c.recalls != null ? ['alerts'] : []), ...(c.usageYears ? ['usage', 'changes'] : []), ...(c.safety != null ? ['safety'] : []), ...(c.fdaAtc != null ? ['fda-atc'] : []), ...(c.summary ? ['summary'] : []), ...(c.market ? ['market'] : [])];
+      ...(c.recalls != null ? ['alerts'] : []), ...(c.usageYears ? ['usage', 'changes'] : []), ...(c.safety != null ? ['safety'] : []), ...(c.fdaAtc != null ? ['fda-atc'] : []), ...(c.summary ? ['summary'] : [])];
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { /* the browser decides */ }
     let done = 0; const failed = [];
     for (const n of names) {
@@ -269,7 +267,7 @@
   const fold = (s) => String(s || '').replace(FOLD_RE, (c) => VAR[c] || (c === '　' ? ' ' : String.fromCharCode(c.charCodeAt(0) - 0xfee0))).toLowerCase();
 
   RT.twDrugs = {
-    BASE, N, F, meta, nhi, nhiAll, fda, fdaAll, fdaMore, licText, hist, histAll: () => file('hist'), extra, leaflets, summary, market, fetchAll, offlineReady, rules, alertIndex, alerts, safety, fdaAtc, usage, changes, ruleDate, fold, VAR,
+    BASE, N, F, meta, nhi, nhiAll, fda, fdaAll, fdaMore, licText, hist, histAll: () => file('hist'), extra, leaflets, summary, fetchAll, offlineReady, rules, alertIndex, alerts, safety, fdaAtc, usage, changes, ruleDate, fold, VAR,
     /** 第一級…第四級管制藥品 (not 取消管制藥品註記, which marks a schedule that was lifted) */
     ctrlLevel: (v) => { const m = String(v || '').match(/^第(.)級管制藥品$/); return m ? '一二三四'.indexOf(m[1]) + 1 : 0; },
     /** NHI codes ending in G0 are the foil-packed (PTP) version of the same product; worked out from the data, not an NHIA definition */

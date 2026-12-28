@@ -26,7 +26,7 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;700&display=swap">
-<link rel="stylesheet" href="drugs.css?v=191bb25d">
+<link rel="stylesheet" href="drugs.css?v=e9b94e00">
 </head>
 <body>
 <header class="topbar">
@@ -43,7 +43,6 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
     <button type="button" role="tab" data-view="batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg><span data-en="Rx and lists">查處方</span></button>
     <button type="button" role="tab" data-view="card" title="整理正在吃的藥，存成圖片或 PDF" data-en-title="The medicines you take, as a picture or PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5h8M8 12.5h8M8 16.5h5"/></svg><span data-en="Med card">用藥卡</span><span class="n" id="nCard"></span></button>
     <button type="button" role="tab" data-view="news" title="本週異動、缺藥與回收、給付規定修訂" data-en-title="This week, shortages and recalls, rule revisions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span data-en="What's new">最新動態</span><span class="n" id="nAlerts" title="最近一週的異動" data-en-title="Changes in the latest week"></span></button>
-    <button type="button" role="tab" data-view="spend" title="健保藥費花在哪些藥、藥價十年來怎麼變" data-en-title="Where the NHI’s drug money goes, and ten years of prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-6M12 20V5M17 20V10"/></svg><span data-en="Spending">藥費報告</span></button>
   </nav>
   <div class="subv" id="newsBar" role="tablist" aria-label="最新動態" data-en-aria="Latest changes" hidden>
     <button type="button" role="tab" data-view="changes" data-en="This week">本週異動</button>
@@ -128,14 +127,13 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   <section id="vBatch" hidden></section>
   <section id="vPill" hidden></section>
   <section id="vCard" hidden></section>
-  <section id="vSpend" hidden></section>
   <dialog class="help" id="helpDlg" aria-labelledby="helpT"><div class="help-in">
     <h2><span id="helpT" data-en="How to use">使用說明</span><button type="button" class="small" id="helpClose" data-en="Close">關閉</button></h2>
     <h3 data-en="What each part does">每個功能一句話</h3>
     <dl>
       <dt data-en="Search">搜尋</dt><dd data-en="Type a name, ingredient, indication, NHI code, ATC or licence number; class names such as PPI, statin or PD-1, abbreviations (NTG, MMF) and brand names used abroad (Farxiga) work too, and a dosage form can follow (hypertension tablets). Everyday names of illnesses (shingles, gout) and control levels (schedule IV) work as well, as do a rule chapter (2.6.1), “orphan drugs”, a child’s word (children fever) and “cheapest” or “most expensive”. A full code opens the drug at once. When nothing reimbursed matches, every drug is searched; a misspelt name is corrected when the slip is clear, otherwise similar ones are suggested.">打藥名、成分、適應症、健保代號、ATC 或許可證字號；藥理分類、俗稱、縮寫和國外的商品名也可以，例如安眠藥、降血壓、PPI、NTG、Farxiga，後面可以加劑型，例如「糖尿病 針劑」。病名的俗稱（皮蛇、痛風）和管制級別（管四、一級管制）也可以，還有給付規定章節（2.6.1）、孤兒藥、兒童退燒藥，或加上「最便宜」「最貴」。給付中找不到時會自動找全部藥品，藥名打錯字時，很明顯的會改正，不確定的只列出相近的讓你選。完整代號會直接打開那個藥。</dd>
       <dt data-en="Filters">篩選</dt><dd data-en="Narrow by price, form, class, licence or alerts; what is in use shows under the search box.">依價格、劑型、分類、許可證或警示縮小範圍，套用中的條件會列在搜尋框下方。</dd>
-      <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list shows where each price stands in its price group, and on a wide screen the open drug stands beside it; the table compares many at once; cards show the pills. For one ingredient, choose the strength and form above the list first.">清單看每個價格在同組的高低，寬螢幕上點開的藥會排在清單旁邊；表格一次比較很多筆；圖卡看藥丸外觀。查一個成分時，先在清單上方選含量和劑型。</dd>
+      <dt data-en="Views">清單／表格／圖卡</dt><dd data-en="The list gathers one ingredient by strength and form and shows how far each price is above the lowest of its price group; on a wide screen the open drug stands beside it; the table compares many at once; cards show the pills. For one ingredient, choose the strength and form above the list first.">清單把同一個成分按含量和劑型排在一起，也寫出比同組最低價貴多少，寬螢幕上點開的藥會排在旁邊；表格一次比較很多筆；圖卡看藥丸外觀。查一個成分時，先在清單上方選含量和劑型。</dd>
       <dt data-en="A drug">打開一個藥</dt><dd data-en="“Key points” starts with what to look at before dispensing: control level, high-alert class, enteric or slow-release form, prior review, score line, similar names. “Same drug” lists other makers of the same ingredient, strength and form, those at the same price or less first. “Work out” turns a dose, or mg per kg, into tablets or millilitres. Then the NHI rules, price and usage, licence and looks. “Leaflet” opens the TFDA page with dosing, contraindications, interactions and side effects.">「重點」先列調劑前要看的：管制級別、高警訊類別、腸溶或緩釋、事前審查、刻痕、名稱相近的藥。「同成分」列同成分、同含量、同劑型的其他廠牌，價格相同或較低的在前。「計算」把每次劑量或每公斤劑量換成顆數或毫升數。另有給付規定、價格與用量、許可證與外觀。「看仿單」會開食藥署的仿單頁，有用法用量、禁忌、交互作用和副作用。</dd>
       <dt data-en="Watch">關注</dt><dd data-en="“Watch” on an open drug puts it on the first page; a price change, shortage, recall, delisting or revised rule shows there. Kept on this device only.">打開一個藥後按「關注」，它會列在首頁；調價、缺藥、回收、取消給付或給付規定修訂時，首頁會寫出來。只存在這台裝置。</dd>
       <dt data-en="Med card">用藥卡</dt><dd data-en="Put the medicines you take on one card. The dosing can be typed as a Sig (1# BID PC x28) or in Chinese; anything not understood is shown beside it. Drugs with the same ingredient or of the same kind are pointed out. When one of them has a recall, a shortage, a price change or is delisted, the first page says so. Kept on this device only.">把正在吃的藥整理成一張卡。用法可以打 1# BID PC x28，也可以打「早晚飯後各一顆」，看不懂的字會標出來。成分相同或同一類的藥會提醒。其中有藥被回收、缺藥、調價或取消給付時，打開首頁就會看到。只存在這台裝置。</dd>
@@ -144,7 +142,6 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
       <dt data-en="Pill finder">認藥丸</dt><dd data-en="Colour, shape, score line and the letters on the pill, either side first; 0 and O, or 1 and I, count as the same. With no match, it says which condition to drop.">依顏色、形狀、刻痕和藥上的字找藥。兩面的字先打哪一面都可以，0 和 O、1 和 I 分不清也找得到；找不到時會告訴你拿掉哪個條件就有。</dd>
       <dt data-en="Rx and lists">查處方</dt><dd data-en="Paste a prescription or a list, one drug per line (a Sig may follow): repeated ingredients, drugs of the same kind, controlled and high-alert drugs, shortages and rules come first, then one table to export. “Refill dates” works out when each supply of a refill prescription can be collected. SQL asks all of the data. It runs in your browser.">貼上一張處方或一串代號，每行一個藥，後面可以接用法：先列出重複的成分、同一類的藥、管制和高警訊藥、缺藥和給付規定，再給一張可以匯出的表。「領藥日」推算連續處方箋每一次可以領藥的日期。「SQL 查詢」可以問全部資料，每個欄位都有中文名稱和說明。都在你的瀏覽器裡執行。</dd>
       <dt data-en="What's new">最新動態</dt><dd data-en="This week's changes, shortages and recalls, and NHI rule revisions. The number on the tab is how many changes the latest week had. A drug in short supply shows whether the notice says it comes back or has ended, the alternatives the notice names and what else its price group has. The rules can be searched in full, with the latest revised passages shaded.">本週異動、缺藥與回收、給付規定修訂。標籤上的數字是最近一週的異動數。缺藥的品項會標出公告寫的恢復時間或停止供應，列出公告提到的替代藥，和同分組沒有缺藥公告的藥。給付規定可以搜全文，最近修訂的段落有底色。</dd>
-      <dt data-en="Spending">藥費報告</dt><dd data-en="Where the NHI's drug money goes: by year, use, ingredient, kind of drug and price. Choose a use, a route or a year and the words, charts and tables all follow; your choice is kept on this device.">健保藥費花在哪裡：依年份、用途、成分、藥品種類和價格看。選用途、給藥方式或年份，文字、圖和表格都會跟著換，選過的會記在這台裝置。</dd>
     </dl>
     <h3 data-en="Keys">快捷鍵</h3>
     <dl>
@@ -177,10 +174,10 @@ addEventListener('pagereveal',function(e){var v=e.viewTransition;if(v){v.ready.c
   </div>
 </main>
 
-<script src="../shared/common.js?v=20261228a"></script>
-<script src="../shared/twdrugs.js?v=2b30ac8f"></script>
-<script src="charts.js?v=aaae3604"></script>
-<script src="rx.js?v=85dd623b"></script>
-<script src="drugs.js?v=a6af9723"></script>
+<script src="../shared/common.js?v=20261229a"></script>
+<script src="../shared/twdrugs.js?v=4bddef3e"></script>
+<script src="charts.js?v=4ab519a7"></script>
+<script src="rx.js?v=93077358"></script>
+<script src="drugs.js?v=72225f5a"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 /* ---------- reading the lists ---------- */
 // swallowed forms whose coat or matrix does something: from the form as filed, or from the name when the form field only says 膜衣錠
 const RX_ORAL = /錠|膠囊|丸|顆粒|散劑|內服|口服/, RX_NOT = /注射|植入|陰道|外用|貼|膠布|眼|耳|鼻|吸入|栓|透析|輸注|用粉|用顆粒|用液/;
-const RX_EC = /腸溶|\bENTERIC\b|GASTRO-?RESIST|\bE\.\s?C\.(?=\s|$)/i, RX_SR = /持續|緩釋|長效|徐放|控釋|持效|\b(?:RETARD|SLOW|SUSTAINED|EXTENDED|PROLONGED|CONTROLLED|MODIFIED|DELAYED)\b|CONTINUS|\bS\.R\./i;
+const RX_EC = /腸溶|腸衣錠|\bENTERIC\b|GASTRO[- ]?RESIST|\bE\.\s?(?:F\.\s?)?C\.(?=\s|$)/i, RX_SR = /持續|緩釋|長效|徐放|控釋|持效|\b(?:RETARD|SLOW|SUSTAINED|EXTENDED|PROLONGED|CONTROLLED|MODIFIED|DELAYED)\b|CONTINUS|\bS\.R\./i;
 function rxRel(form, name) {
   const f = String(form || ''); if (!RX_ORAL.test(f) || RX_NOT.test(f)) return '';
   const t = f + ' ' + (name || ''); return RX_EC.test(t) ? 'ec' : RX_SR.test(t) ? 'sr' : '';
@@ -84,11 +84,13 @@ function rxNotes(r, f) {
   if (lv && lv < 4) care.push([T(`第${'一二三'[lv - 1]}級管制`, `Schedule ${lv}`), T(`憑管制藥品專用處方箋調劑，領受人要憑身分證明簽名領受${lv < 3 ? '；專用處方箋調劑一次為限，不能開連續處方箋' : ''}。`, `Dispensed on the special controlled-drug prescription only; the person collecting it signs with proof of identity.${lv < 3 ? ' That prescription is filled once, and no refill prescription may be written.' : ''}`) + ' ' + rxA(rxLaw('L0030010', 10), '管制藥品管理條例第 10 條', 'Controlled Drugs Act, Art. 10')]);
   const ha = rxHA(atc, form, ing); if (ha) care.push([T('高警訊類別', 'High-alert class'), T(`${ha[1]}。參考 ISMP 類別，以自己醫院的清單為準。`, `${ha[2][0].toUpperCase() + ha[2].slice(1)}. After the ISMP classes; your hospital’s own list counts.`)]);
   if (rel) care.push([rel === 'ec' ? T('腸溶', 'Enteric') : T('緩釋', 'Slow release'), rel === 'ec' ? T('到腸道才釋放。剝半、磨粉或管灌前，先看仿單。', 'Released in the intestine. Check the leaflet before it is split, crushed or given by tube.') : T('靠劑型慢慢釋放。剝半、磨粉或管灌前，先看仿單。', 'The form releases it slowly. Check the leaflet before it is split, crushed or given by tube.')]);
+  const ppi = solid && !rel && /^A02BC0[1-7]/.test(atc || '');
+  if (ppi) care.push([T('可能是腸溶', 'Likely enteric'), T('名稱沒有寫，但這類成分怕胃酸，通常做成腸溶顆粒或腸溶膜衣。剝半、磨粉或管灌前，先看仿單。', 'The name does not say so, but acid destroys this kind of drug, so it usually comes as enteric granules or with an enteric coat. Check the leaflet before it is split, crushed or given by tube.')]);
   if (chem) care.push([T('抗腫瘤藥', 'Antineoplastic'), T('拆包、剝半或磨粉前，先看仿單和院內的處理規定。', 'Check the leaflet and your handling rules before it is repacked, split or crushed.')]);
   if (safetyD && f && safetyD.rmp.has(f[F.licence])) care.push([T('風險管理計畫', 'Risk plan'), T('食藥署要求執行風險管理計畫，使用前後有指定的衛教或監測。', 'The TFDA requires a risk management plan: set teaching or monitoring around its use.')]);
   if (r && r[N.ruleChapters]) {
     const cs = r[N.ruleChapters].split(',').filter(Boolean), pre = rulesD ? cs.some((c) => /事前審查/.test((rulesD.files || {})[ruleFile(r, c)] || '')) : false;
-    (pre ? care : note).push([pre ? T('事前審查', 'Prior review') : T('給付規定', 'NHI rules'), `${pre ? T('規定內文提到事前審查，看清楚適用哪個適應症。', 'The rule text mentions prior review; see which indication it is for.') : T('給付有條件。', 'Paid for under conditions.')} <button type="button" class="lnk" data-tab="rules">${T(`看第 ${esc(cs.slice(0, 2).join('、'))} 章${cs.length > 2 ? ` 等 ${cs.length} 章` : ''}`, `Chapter ${esc(cs.slice(0, 2).join(', '))}${cs.length > 2 ? ` +${cs.length - 2}` : ''}`)}</button>`]);
+    (pre ? care : note).push([pre ? T('事前審查', 'Prior review') : T('給付規定', 'NHI rules'), `${pre ? T('規定內文提到事前審查，看清楚適用哪個適應症。', 'The rule text mentions prior review; see which indication it is for.') : T('有條件，', 'Under conditions: ')}<button type="button" class="lnk" data-tab="rules">${T(`看第 ${esc(cs.slice(0, 2).join('、'))} 章${cs.length > 2 ? ` 等 ${cs.length} 章` : ''}`, `Chapter ${esc(cs.slice(0, 2).join(', '))}${cs.length > 2 ? ` +${cs.length - 2}` : ''}`)}</button>`]);
   }
   if (solid && /錠/.test(form)) {
     const s = rxScore(f); if (s) note.push([T('刻痕', 'Score line'), s === 'none' ? T('外觀資料寫沒有刻痕。', 'The appearance record says there is none.') : T(`${s === 'cross' ? '十字刻痕' : '一條刻痕'}。能不能剝半，以仿單為準。`, `${s === 'cross' ? 'A cross' : 'One line'}. Whether it may be split is for the leaflet to say.`)]);
@@ -97,11 +99,12 @@ function rxNotes(r, f) {
   const al = r ? rxAlike(r) : []; if (al.length) care.push([T('名稱相近', 'Similar name'), T('只差一個字，成分不同：', 'One character apart, another ingredient: ') + al.map((x) => `<button type="button" class="lnk" data-go="${esc(x.r[N.code])}">${esc(x.c)}</button>（${esc(rxCap(baseName(x.r[N.ingredient])))}）`).join(T('、', ', '))]);
   // looked for, and nothing on record
   if (f && !lv) ok.push(T('不是管制藥', 'not a controlled drug'));
-  if (solid && !rel) ok.push(T('不是緩釋或腸溶', 'not slow-release or enteric'));
+  if (solid && !rel && !ppi) ok.push(T('名稱和劑型沒有寫緩釋或腸溶', 'neither name nor form says slow-release or enteric'));
   if (r && !r[N.ruleChapters]) ok.push(T('沒有給付規定', 'no NHI rule'));
-  if (f && alertIdx && !isShort(f)) { const rc = lastRecall(f), old = !rc || rc[0] < yearsAgo(2); ok.push(old ? T('沒有缺藥公告，近兩年沒有回收', 'no shortage notice, no recall in two years') : T('沒有缺藥公告', 'no shortage notice')); }
+  if (f && alertIdx && !isShort(f)) { const rc = lastRecall(f), old = !rc || rc[0] < yearsAgo(2); ok.push(old ? T('沒有缺藥公告，近兩年沒有回收', 'no shortage notice, no recall in two years') + (rc ? T(`（<button type="button" class="lnk" data-rcold>${esc(rc[0].slice(0, 7))} 回收過</button>）`, ` (<button type="button" class="lnk" data-rcold>recalled in ${esc(rc[0].slice(0, 7))}</button>)`) : '') : T('沒有缺藥公告', 'no shortage notice')); }
   return { care, note, ok };
 }
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-rcold]'), d = b && b.closest('.detail').querySelector('.rc-old'); if (!d) return; e.stopPropagation(); d.open = true; d.scrollIntoView({ block: 'center', behavior: motionOK() ? 'smooth' : 'auto' }); }, true);
 const rxCap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 function rxBox(r, f) {
   if (!r && !f) return '';
@@ -113,7 +116,7 @@ function rxBox(r, f) {
 // under the name: what is in it, in which form, and what it looks like
 function rxIdent(ing, form, f) {
   const l = looksOf(f)[0], C = {}; let look = '';
-  if (l && extraD) { extraD.lookCols.forEach((c, i) => (C[c] = i)); const mk = [l[C.mark1], l[C.mark2]].filter(Boolean); look = [l[C.colour], l[C.shape], l[C.size] ? l[C.size] + ' mm' : ''].filter(Boolean).map(esc).join('　') + (mk.length ? `　${T('標記', 'imprint')} <b>${mk.map(esc).join(' / ')}</b>` : ''); }
+  if (l && extraD) { extraD.lookCols.forEach((c, i) => (C[c] = i)); const mk = [lkV(l, C.mark1), lkV(l, C.mark2)].filter(Boolean); look = [lkV(l, C.colour), lkV(l, C.shape), lkV(l, C.size) ? lkV(l, C.size) + ' mm' : '', /錠/.test(form) || !lkV(l, C.score) ? '' : /^無/.test(lkV(l, C.score)) ? T('無刻痕', 'no score line') : T(lkV(l, C.score) + '刻痕', 'scored')].filter(Boolean).map(esc).join('　') + (mk.length ? `　${T('標記', 'imprint')} <b>${mk.map(esc).join(' / ')}</b>` : ''); }
   return `<p class="d-ing"><b>${esc(ingTidy(ing))}</b>${form ? ` <span>${esc(fmN(form))}</span>` : ''}</p>${look ? `<p class="d-look">${look}</p>` : ''}`;
 }
 
@@ -135,31 +138,30 @@ function rxSame(r) {
 }
 const rxSameN = (r) => (r[N.group] ? rxSame(r).all.length : 0);
 function rxSameLi(x, r) {
-  const y = x.r, d = r[N.price] > 0 ? y[N.price] - r[N.price] : null;
-  return `<li><button type="button" data-go="${esc(y[N.code])}">${thumbHTML(y)}<span class="sn">${nmHTML(y[N.zh], y[N.en], esc)}${sizeTag(y)}${pkgTag(y)}${alertTags(x.f)}</span><span class="sm">${clsDot(y[N.class])}<span>${esc(fmN(y[N.form]))}</span>${x.n ? `<span>${T('用量', 'claims')} <span class="n">${fmtN(x.n)}</span></span>` : ''}</span><span class="sp">$${fmtP(y[N.price])}${d == null ? '' : `<small class="${d < 0 ? 'lo' : ''}">${d === 0 ? T('同價', 'same') : (d < 0 ? '−' : '+') + '$' + fmtP(+Math.abs(d).toFixed(2))}</small>`}</span></button></li>`;
+  const y = x.r, d = r[N.price] > 0 ? +(y[N.price] - r[N.price]).toFixed(2) : 0;
+  return `<li><button type="button" data-go="${esc(y[N.code])}">${thumbHTML(y)}<span class="sn">${nmHTML(y[N.zh], y[N.en], esc)}${sizeOf(y) === sizeOf(r) ? '' : sizeTag(y)}${TW.isFoil(y[N.code]) === TW.isFoil(r[N.code]) ? '' : pkgTag(y) || `<span class="tag">${T('一般包裝', 'Standard pack')}</span>`}${alertTags(x.f)}</span><span class="sm">${clsDot(y[N.class])}${y[N.form] === r[N.form] ? '' : `<span>${esc(fmN(y[N.form]))}</span>`}${x.n ? `<span>${T('用量', 'claims')} <span class="n">${fmtN(x.n)}</span></span>` : ''}</span><span class="sp">$${fmtP(y[N.price])}${d ? `<small class="${d < 0 ? 'lo' : ''}">${d < 0 ? '−' : '+'}$${fmtP(Math.abs(d))}</small>` : ''}</span></button></li>`;
 }
 function rxSameTab(r) {
   const s = rxSame(r), list = (a, n) => `<ul class="same rxs">${a.slice(0, n).map((x) => rxSameLi(x, r)).join('')}</ul>${a.length > n ? `<details class="kd2"><summary>${T(`再看 ${a.length - n} 種`, `${a.length - n} more`)}</summary><ul class="same rxs">${a.slice(n).map((x) => rxSameLi(x, r)).join('')}</ul></details>` : ''}`;
-  const paid = r[N.price] > 0, short = isShort(licOf(r)), law = rxA(rxLaw('L0060009', 26), '醫療辦法第 26 條', 'Art. 26');
+  const paid = r[N.price] > 0, law = rxA(rxLaw('L0060009', 26), '醫療辦法第 26 條', 'Art. 26'), cnt = (a, more = '') => ` <small>${T(`${mnum(a.length)} 種`, mnum(a.length))}${more}</small>`;
   let h = '';
   if (!s.all.length) h += bx(T('同成分、同含量、同劑型', 'Same ingredient, strength and form'), '', T('給付中的只有這一項', 'This is the only one reimbursed'));
   else {
-    h += bx(paid ? T('同成分、同劑型，價格相同或較低', 'Same ingredient and form, at this price or less') : T('同成分、同劑型，給付中的', 'Same ingredient and form, reimbursed'), (s.le.length ? list(s.le, 6) : `<p class="hint">${T('沒有價格相同或較低的。', 'None at this price or less.')}</p>`)
-      + `<p class="note">${T(`處方沒有註明不可替代時，藥師可以用同成分、同劑型、同含量，價格相同或較低的其他廠牌替代，並告知病人（${law}）。這裡依公開資料列出，沒有缺藥公告也不代表有貨，能不能換由藥師判斷。`, `When the prescription does not forbid it, a pharmacist may give another maker’s product of the same ingredient, form and strength at the same price or less, and tells the patient (${law}). Listed from public data; no shortage notice does not mean it is in stock, and the pharmacist decides.`)}</p>`,
-    paid ? T(`有 ${mnum(s.le.length)} 種${short ? '，其中有缺藥公告的已標示' : ''}`, `${mnum(s.le.length)} product${s.le.length === 1 ? '' : 's'}`) : T(`有 ${mnum(s.le.length)} 種`, mnum(s.le.length)));
-    if (s.gt.length) h += bx(T('同成分、同劑型，價格較高', 'Same ingredient and form, dearer'), list(s.gt, 3), T(`有 ${mnum(s.gt.length)} 種，替代要先聯絡醫師`, `${mnum(s.gt.length)}; the prescriber has to be asked`));
-    if (s.other.length) h += bx(T('同一個價格分組，劑型不同', 'Same price group, another form'), list(s.other, 3), T(`有 ${mnum(s.other.length)} 種`, mnum(s.other.length)));
+    h += bx((paid ? T('同成分、同含量、同劑型，價格相同或較低', 'Same ingredient, strength and form, at this price or less') : T('同成分、同含量、同劑型，給付中的', 'Same ingredient, strength and form, reimbursed')) + (s.le.length ? cnt(s.le) : ''), (s.le.length ? list(s.le, 6) : `<p class="hint">${T('沒有價格相同或較低的。', 'None at this price or less.')}</p>`)
+      + `<p class="note">${T(`處方沒有註明不可替代時，藥師可以換成這些，並告知病人（${law}）。沒有缺藥公告不代表有貨，能不能換由藥師判斷。`, `When the prescription does not forbid it, a pharmacist may give one of these instead and tells the patient (${law}). No shortage notice does not mean it is in stock, and the pharmacist decides.`)}</p>`);
+    if (s.gt.length) h += bx(T('同上，價格較高', 'The same, dearer') + cnt(s.gt, T('，替代要先聯絡醫師', '; the prescriber has to be asked')), list(s.gt, 3));
+    if (s.other.length) h += bx(T('同一個價格分組，劑型不同', 'Same price group, another form') + cnt(s.other), list(s.other, 3));
   }
-  h += rxOthers(r);
-  return h + (r[N.group] ? groupBars(r) : '') + (s.all.length ? `<div class="acts"><button type="button" data-act="group">${T('在清單裡看同分組', 'See the group as a list')} <span class="n">${nhiD.rows.filter((x) => x[N.group] === r[N.group]).length}</span></button></div>` : '');
+  return h + (r[N.group] ? groupBars(r) : '') + rxOthers(r);
 }
 // the other strengths and forms of the same ingredient: one button each
 function rxOthers(r) {
   const key = ingKey(r[N.ingredient], '+'), gs = new Map(); if (!key) return '';
   nhiD.rows.forEach((x) => { if (!(x[N.price] > 0) || !x[N.group] || x[N.group] === r[N.group] || ingKey(x[N.ingredient], '+') !== key) return; const a = gs.get(x[N.group]); if (a) a.push(x); else gs.set(x[N.group], [x]); });
-  if (!gs.size) return '';
+  const all = `<div class="acts"><button type="button" data-act="ing">${T('成分全貌', 'Ingredient overview')}</button></div>`;
+  if (!gs.size) return all;
   const l = [...gs.entries()].map(([g, a]) => { const s = rxStr(a[0][N.ingredient]), ps = a.map((x) => x[N.price]); return { g, n: a.length, lo: Math.min(...ps), hi: Math.max(...ps), t: s ? s.text : ingTidy(g.split(',').pop().trim()), fam: rxFamR(a[0]), v: s ? s.v : 0 }; }).sort((a, b) => (a.fam.k < b.fam.k ? -1 : a.fam.k > b.fam.k ? 1 : a.v - b.v));
-  return bx(T('同成分的其他含量與劑型', 'Other strengths and forms'), `<div class="rxo">${l.slice(0, 16).map((x) => `<button type="button" data-chipgroup="${esc(x.g)}"><b>${esc(x.t)}</b><span>${T(x.fam.zh, x.fam.en)}</span><span class="n">${T(`${x.n} 項`, `${x.n}`)}　$${fmtP(x.lo)}${x.hi > x.lo ? '–' + fmtP(x.hi) : ''}</span></button>`).join('')}</div>`);
+  return bx(T('同成分的其他含量與劑型', 'Other strengths and forms'), `<div class="rxo">${l.slice(0, 16).map((x) => `<button type="button" data-chipgroup="${esc(x.g)}"><b>${esc(x.t)}</b><span>${T(x.fam.zh, x.fam.en)}</span><span class="n">${T(`${x.n} 項`, `${x.n}`)}　$${fmtP(x.lo)}${x.hi > x.lo ? '–' + fmtP(x.hi) : ''}</span></button>`).join('')}</div>${all}`);
 }
 
 /* ---------- from the dose to what is counted out ----------
@@ -173,6 +175,7 @@ function rxCalcKind(r) {
   const c = costKind(r), size = String(r[N.strength] || '').match(/^\s*([\d.]+)\s*ML\b/i);
   return { s, liq: s.per === 'mL', ml: size ? parseFloat(size[1]) : 0, w: c && c.w ? c.w : /注射|輸注/.test(r[N.form]) ? CU.inj : CU.one };
 }
+const rxCosts = (r) => { const k = rxCalcKind(r), c = r[N.price] > 0 ? costKind(r) : null; return !!k && !k.liq && !!c && c.k === 'day'; };
 function rxCalcHTML(r) {
   const k = rxCalcKind(r);
   if (!k) return '';
@@ -205,7 +208,8 @@ function rxCalcOut(r, k, e) {
       [...fit].slice(0, 3).forEach(([t, [c, g]]) => say.push(`<button type="button" class="lnk" data-chipgroup="${esc(g)}">${T(`${esc(t)} 的剛好 ${c} ${k.w[0]}`, `${esc(t)}: exactly ${c}`)}</button>`));
     }
   }
-  return `<p class="cost-sum">${main}</p>${say.length ? `<p class="rc-say">${say.join(' ')}</p>` : ''}<p class="note">${T('只換算你填的數字，不提供建議劑量。', 'Only converts what you enter; no dose is suggested.')}</p>`;
+  const c = tot && rxCosts(r) ? costSay(r, tot, rxN(days, 0)) : null;
+  return `<p class="cost-sum">${main}</p>${say.length ? `<p class="rc-say">${say.join(' ')}</p>` : ''}${c ? `<p class="cost-sum">${c.say}</p>${c.more}` : ''}<p class="note">${T('只換算你填的數字，不提供建議劑量。', 'Only converts what you enter; no dose is suggested.')}${c ? T('費用是支付價乘數量，不含藥事服務費、診察費與部分負擔。', ' The cost is the NHI price times the quantity, without dispensing or consultation fees and co-payment.') : ''}</p>`;
 }
 function rxCalcSet(box, key, v) {
   const r = nhiD.byCode.get(box.dataset.calc); if (!r) return; const id = rxCalcId(r), k = rxCalcKind(r); if (!k) return;
@@ -222,7 +226,8 @@ const rxBase = (r) => (mcIngKeys(r[N.ingredient])[0] || '').toLowerCase();
 function rxPick(rows) {
   if (!tokens().length || S.byGroup || rows.length < 6 || chips.some((c) => c.k === 'group')) return null;
   const cnt = new Map(); rows.forEach((r) => { if (rxOne(r)) { const k = rxBase(r); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); } });
-  let key = '', n = 0; const q = rxQ(); cnt.forEach((v, k) => { if (q.split(/[^a-z]+/).includes(k)) v += 1e6; if (v > n) { n = v; key = k; } });   // the one that was typed, else the most common if (!key) return null;
+  let key = '', n = 0; const q = rxQ(); cnt.forEach((v, k) => { if (q.split(/[^a-z]+/).includes(k)) v += 1e6; if (v > n) { n = v; key = k; } });   // the one that was typed, else the most common
+  if (!key) return null;
   const has = (r) => mcIngKeys(r[N.ingredient]).includes(key.toUpperCase()); if (rows.filter(has).length < rows.length * 0.4) return null;
   const at = (r) => { if (!rxOne(r)) return has(r) ? 'mix' : 'x|'; const b = rxBase(r); if (b !== key) return 'x|' + b; const s = rxStr(r[N.ingredient]); return rxFamR(r).k + '|' + (s ? s.text : ''); };
   const m = new Map(); let ing = '';
@@ -235,17 +240,20 @@ function rxPick(rows) {
   return { key, ing, at, opts };
 }
 const rxLab = (o) => (o.z === 1 ? [T('複方', 'Combinations'), ''] : o.z === 2 ? [rxCap(o.k.slice(2)) || T('其他', 'Other'), ''] : [o.t || T('含量不一', 'Other'), T(o.fam.zh, o.fam.en)]);
-function rxPickHTML(p, side) {
-  if (!p) return ''; const on = rxSel.q === rxQ() ? rxSel.k : '', MAX = 8, cut = !rxAll && p.opts.length > MAX + 1 && p.opts.findIndex((o) => o.k === on) < MAX, l = cut ? p.opts.slice(0, MAX) : p.opts;
-  return `<div class="rxp" role="group" aria-label="${T('先選含量和劑型', 'Choose the strength and form')}">${l.map((o, i) => { const [a, b] = rxLab(o); return `<button type="button" data-pick="${esc(o.k)}" aria-pressed="${o.k === on}"${(l.some((x) => x.k === on) ? o.k === on : !i) ? '' : ' tabindex="-1"'}><b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}<i class="n">${o.n}</i></button>`; }).join('')}${cut ? `<button type="button" class="more" data-pickall tabindex="-1">${T(`再 ${p.opts.length - MAX} 種`, `${p.opts.length - MAX} more`)}</button>` : ''}${!side && p.ing ? `<button type="button" class="more" data-ingov="${esc(p.ing)}" tabindex="-1">${T('成分全貌', 'Ingredient overview')}</button>` : ''}</div>`;
+function rxPickHTML(p) {
+  if (!p) return ''; const on = rxSel.q === rxQ() ? rxSel.k : '', MAX = 8; if (rxGrp && !on && p.opts.reduce((a, o) => a + o.n, 0) <= 20) return '';
+  const cut = !rxAll && p.opts.length > MAX + 1 && p.opts.findIndex((o) => o.k === on) < MAX, l = cut ? p.opts.slice(0, MAX) : p.opts;
+  return `<div class="rxp" role="group" aria-label="${T('先選含量和劑型', 'Choose the strength and form')}">${l.map((o, i) => { const [a, b] = rxLab(o); return `<button type="button" data-pick="${esc(o.k)}" aria-pressed="${o.k === on}"${(l.some((x) => x.k === on) ? o.k === on : !i) ? '' : ' tabindex="-1"'}><b>${esc(a)}</b>${b ? `<span>${esc(b.replace('slow-release', 'SR').replace('enteric', 'EC'))}</span>` : ''}<i class="n">${o.n}</i></button>`; }).join('')}${cut ? `<button type="button" class="more" data-pickall tabindex="-1">${T(`再 ${p.opts.length - MAX} 種`, `${p.opts.length - MAX} more`)}</button>` : ''}</div>`;
 }
-// the same choices as a table with their prices, beside the list on a wide screen
-function rxPickTable(p) {
-  if (!p) return ''; const MAX = 12, cut = p.opts.length - MAX, on = rxSel.q === rxQ() ? rxSel.k : '';
-  return `<section class="ing-sum"><div class="is-h"><b>${esc(rxCap(p.key))}</b><span>${T('依含量和劑型', 'By strength and form')}</span>${p.ing ? `<button type="button" class="small" data-ingov="${esc(p.ing)}">${T('成分全貌', 'Ingredient overview')}</button>` : ''}</div>
-    <table><thead><tr><th>${T('含量與劑型', 'Strength and form')}</th><th class="n">${T('品項', 'Items')}</th><th class="n">${T('支付價', 'Price')}</th><th class="n">${T('原廠', 'Originator')}</th></tr></thead><tbody>
-    ${p.opts.slice(0, MAX).map((o) => { const [a, b] = rxLab(o); return `<tr${o.k === on ? ' class="on"' : ''}><td><button type="button" class="lnk" data-pick="${esc(o.k)}" aria-pressed="${o.k === on}">${esc(a)}${b ? ` ${esc(b)}` : ''}</button></td><td class="n">${o.np < o.n ? `${o.np}/${o.n}` : o.n}</td><td class="n">${o.np ? `$${fmtP(o.lo)}${o.hi > o.lo ? '–' + fmtP(o.hi) : ''}` : `<span class="hint">${T('已取消', 'delisted')}</span>`}</td><td class="n">${o.orig ? '$' + fmtP(o.orig) : '—'}</td></tr>`; }).join('')}
-    </tbody></table>${cut > 0 ? `<p class="hint">${T(`另有 ${cut} 種，看成分全貌。`, `${cut} more in the ingredient overview.`)}</p>` : ''}</section>`;
+/* A list of one ingredient is gathered under its strengths and forms, in the order of the choices above it. The heading says what the drugs
+   under it share, so each row is left with what tells it apart: the name, the class, the code, the price. The ingredient stands in it too
+   when the search did not name it (gout, a brand). */
+let rxGrp = null, rxIng = '', rxNamed = false;
+const rxOrder = (p, rows) => { const at = new Map(p.opts.map((o) => [o.k, []])); rows.forEach((r) => at.get(p.at(r)).push(r)); return [...at.values()].flat(); };
+const rxShared = (r) => { if (!rxGrp) return false; const k = rxGrp.at(r); return k !== 'mix' && k[0] !== 'x'; };
+function rxHead(k) {
+  const o = rxGrp.opts.find((x) => x.k === k), [a, b] = rxLab(o);
+  return `<li class="grp-h by-st"><span class="gn">${rxNamed || o.z ? '' : esc(rxCap(rxGrp.key)) + ' '}${esc(a)}${b ? ` ${esc(b)}` : ''}</span><span class="gm">${T(`${o.n} 項`, `${o.n} item${o.n > 1 ? 's' : ''}`)}</span><span class="gm">${o.np && o.hi === o.lo ? '' : o.np ? `<b>$${fmtP(o.lo)}${o.hi > o.lo ? '–' + fmtP(o.hi) : ''}</b>` : T('都已取消給付', 'all delisted')}</span></li>`;
 }
 function rxPickSet(k) { const same = rxSel.q === rxQ() && rxSel.k === k; rxSel = { q: rxQ(), k: same ? '' : k }; shown = 50; if (!phone()) { open.clear(); openLic.clear(); sync(); } render(); }
 

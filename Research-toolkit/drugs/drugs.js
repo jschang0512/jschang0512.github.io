@@ -46,6 +46,7 @@ const licPast = (f) => !!f && !f[F.status] && !!f[F.validUntil] && f[F.validUnti
 const licWord = (f) => f[F.status] || (licPast(f) ? '效期已過' : '有效');
 const PAST_SAY = () => T('登記的有效日期已過，公開資料沒有註銷的紀錄；是否已展延，請查食藥署。', 'The registered date has passed and no cancellation is on record; check with the TFDA whether it was renewed.');
 const licTag = (f) => (f[F.status] ? `<span class="tag off">${T('許可證', 'Licence ')}${esc(f[F.status])}</span>` : licPast(f) ? `<span class="tag late" title="${PAST_SAY()}">${T('許可證效期已過', 'Licence past its date')}</span>` : `<span class="tag ok">${T('許可證有效', 'Licence valid')}</span>`);
+const licOdd = (f) => (f && (f[F.status] || licPast(f)) ? licTag(f) : '');
 const licNote = (f) => (f[F.status] ? `（${f[F.status]}）` : licPast(f) ? T(`（有效日期 ${f[F.validUntil]} 已過）`, ` (date passed ${f[F.validUntil]})`) : '');
 function licOf(r) { return fdaD && r[N.licId] ? fdaD.byLicId.get(r[N.licId]) || null : null; }
 // the same product in another pack: same first eight characters of the NHI code (…00 and …G0)
@@ -789,6 +790,11 @@ function passes(r) {
   return true;
 }
 
+// the other pack stands in for this one only when it is in the same list: a delisted foil pack must not hide a reimbursed standard one
+function behindTwin(r, scope, pack) {
+  if (pack === 'both' || !(pack === 'foil' ? hasFoilTwin(r) : hasCanTwin(r))) return false;
+  return scope === 'every' || (nhiD.byCode.get(r[N.code].slice(0, 8) + (pack === 'foil' ? 'G0' : '00'))[N.price] > 0) === (scope === 'paid');
+}
 function search(scope = S.scope) {
   const toks = tokens(), terms = plan(toks);
   const H = haystack();
@@ -802,8 +808,6 @@ function search(scope = S.scope) {
   // a product sold in both a foil pack (…G0) and a standard pack (…00) is listed once, in the pack chosen above the results
   const pack = A().pkg || mine ? 'both' : S.pack || 'foil';
   let packHidden = 0;
-  // the other pack stands in for this one only when it is in the same list: a delisted foil pack must not hide a reimbursed standard one
-  const twinListed = (r) => { if (scope === 'every') return true; const t = nhiD.byCode.get(r[N.code].slice(0, 8) + (pack === 'foil' ? 'G0' : '00')); return (t[N.price] > 0) === (scope === 'paid'); };
   for (let i = 0, n = toks.length ? Math.min(H.length, nhiD.rows.length) : nhiD.rows.length; i < n; i++) {
     const r = nhiD.rows[i];
     if (scope === 'lic') break;
@@ -852,7 +856,7 @@ function search(scope = S.scope) {
       score += 1;
     }
     if (!ok) continue;
-    if (pack !== 'both' && (pack === 'foil' ? hasFoilTwin(r) : hasCanTwin(r)) && twinListed(r) && !toks.includes(r[N.code].toLowerCase())) { packHidden++; continue; }
+    if (behindTwin(r, scope, pack) && !toks.includes(r[N.code].toLowerCase())) { packHidden++; continue; }
     if (viaInd) indHits.add(r[N.code]);
     out.push({ r, i, latInd, viaInd, score: score + (r[N.price] > 0 ? 5 : 0) });
   }
@@ -1024,19 +1028,19 @@ function stripHTML(g) {
   return `<span class="gs" title="${tip}"><span class="gs-t" role="img" aria-label="${tip}">${[...new Set(g.ps)].map((v) => `<i style="left:${pos(v)}"></i>`).join('')}<i class="me${g.low ? ' lo' : ''}" style="left:${pos(g.p)}"></i></span><span class="gs-e"><span>$${fmtP(g.lo)}</span><span>${T(`同組 ${g.n} 項`, `${g.n} in group`)}</span><span>$${fmtP(g.hi)}</span></span></span>`;
 }
 const relTag = (form, name) => { const k = rxRel(form, name); return k ? `<span class="tag rel">${k === 'ec' ? T('腸溶', 'Enteric') : T('緩釋', 'Slow release')}</span>` : ''; };
-const rareTags = (r, f) => [pkgTag(r), relTag(r[N.form], r[N.zh] + ' ' + r[N.en]), ctrlTag(f), alertTags(f), nextTag(r), f && f[F.status] ? `<span class="tag off">${T('許可證', 'Licence ')}${esc(f[F.status])}</span>` : ''].join('');
+const rareTags = (r, f, sh) => [pkgTag(r), sh ? '' : relTag(r[N.form], r[N.zh] + ' ' + r[N.en]), ctrlTag(f), alertTags(f), nextTag(r), f && f[F.status] ? `<span class="tag off">${T('許可證', 'Licence ')}${esc(f[F.status])}</span>` : ''].join('');
 const isOpenRow = (id) => open.has(id);
 function rowHTML(r) {
   if (S.rview === 'table') return rowTblHTML(r);
   if (S.rview === 'cards') return rowCardHTML(r);
-  const f = licOf(r), id = r[N.code], g = grpInfo(r), tags = sizeTag(r) + rareTags(r, f), atc = r[N.atc] && (qType() === 'atc' || chips.some((c) => c.k === 'atc'));
+  const f = licOf(r), id = r[N.code], g = grpInfo(r), sh = rxShared(r), tags = sizeTag(r) + rareTags(r, f, sh), said = sh && rxNamed, atc = r[N.atc] && (qType() === 'atc' || chips.some((c) => c.k === 'atc'));
   const price = r[N.price] > 0
-    ? `<b>$${fmtP(r[N.price])}</b>${g ? `<span class="gp${g.low ? ' lo' : ''}">${g.p > g.lo ? T(`比最低 ${g.label}`, `${g.label} vs low`) : g.label}</span>${g.hi > g.lo ? stripHTML(g) : ''}` : ''}`
+    ? `<b>$${fmtP(r[N.price])}</b>${g && g.hi > g.lo ? `<span class="gp${g.low ? ' lo' : ''}">${g.p > g.lo ? T(`比最低 ${g.label}`, `${g.label} vs low`) : g.label}</span>` : ''}`
     : `<span class="tag off">${T('已取消給付', 'Delisted')}</span>${r[N.lastPaidPrice] ? `<small>${T('最後', 'last')} $${fmtP(r[N.lastPaidPrice])}</small>` : ''}`;
   return `<li data-code="${esc(id)}"${isOpenRow(id) ? ' class="open"' : ''}><button type="button" class="row" aria-expanded="${isOpenRow(id)}" aria-controls="d-${esc(id)}">
     ${thumbHTML(r)}
-    <span class="main"><span class="nm">${nmHTML(r[N.zh], r[N.en])}${tags ? ` <span class="tags">${tags}</span>` : ''}</span>${r[N.zh] ? `<span class="en">${hl(enTidy(r[N.en]))}</span>` : ''}
-      <span class="meta"><span class="ln">${ingLine(r[N.ingredient])}${r[N.form] ? `<span class="fm">${esc(fmN(r[N.form]))}</span>` : ''}</span><span class="ln">${clsRow(r[N.class])}<span class="cd">${hl(id)}</span>${atc ? `<span>ATC ${hl(r[N.atc])}</span>` : ''}</span></span>
+    <span class="main"><span class="nm">${nmHTML(r[N.zh], r[N.en])}${tags ? ` <span class="tags">${tags}</span>` : ''}</span>${r[N.zh] && !said ? `<span class="en">${hl(enTidy(r[N.en]))}</span>` : ''}
+      <span class="meta">${sh ? '' : `<span class="ln">${ingLine(r[N.ingredient])}${r[N.form] ? `<span class="fm">${esc(fmN(r[N.form]))}</span>` : ''}</span>`}<span class="ln">${clsRow(r[N.class])}<span class="cd">${hl(id)}</span>${atc ? `<span>ATC ${hl(r[N.atc])}</span>` : ''}</span></span>
       ${indHits.has(id) ? `<span class="ind-hit"><b>${T('適應症', 'Indication')}</b> ${indSnippet(indText(f), tokens())}</span>` : ''}</span>
     <span class="pr">${price}</span>
   </button>${paneHTML(isOpenRow(id), () => detailHTML(r))}</li>`;
@@ -1060,11 +1064,13 @@ function tblHeadHTML() {
   const pr = S.sort === 'pa' ? ' ↑' : S.sort === 'pd' ? ' ↓' : '';
   return `<li class="th"><span>${T('名稱', 'Name')}</span><span><button type="button" class="th-b" data-sorth="code">${T('健保代號', 'NHI code')}${S.sort === 'code' ? ' ↑' : ''}</button></span><span>${T('分類', 'Class')}</span><span>${T('成分', 'Ingredient')}</span><span>${T('劑型', 'Form')}</span><span class="c-pr"><button type="button" class="th-b" data-sorth="price">${T('支付價', 'Price')}${pr}</button></span><span>${scale && scale.log ? T('（對數刻度）', '(log scale)') : ''}</span></li>`;
 }
+// a pill's looks as filed, once each: "白;;;白" is one colour, "白;;;紅" two
+const lkV = (l, i) => [...new Set(String(l[i] || '').split(';;;').map((x) => x.trim()).filter(Boolean))].join('、');
 // cards: the photo large, with what the pill looks like
 function looksLine(f) {
   const l = looksOf(f)[0]; if (!l || !extraD) return '';
   const C = {}; extraD.lookCols.forEach((c, i) => (C[c] = i));
-  return [l[C.colour], l[C.shape], l[C.size] ? l[C.size] + ' mm' : '', l[C.score] ? T('有刻痕', 'scored') : '', [l[C.mark1], l[C.mark2]].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
+  return [lkV(l, C.colour), lkV(l, C.shape), lkV(l, C.size) ? lkV(l, C.size) + ' mm' : '', lkV(l, C.score) && !/^無/.test(lkV(l, C.score)) ? T('有刻痕', 'scored') : '', [lkV(l, C.mark1), lkV(l, C.mark2)].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
 }
 function rowCardHTML(r) {
   const id = r[N.code], f = licOf(r), src = photoOf(r), lk = looksLine(f);
@@ -1129,7 +1135,7 @@ const bx = (title, inner, say = '', key = '') => `<section class="bx"><h3>${titl
 const kv = (rows) => `<dl class="kv">${rows.filter((x) => x && x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 function ruleFile(r, c) { const files = r[N.ruleFiles] ? r[N.ruleFiles].split(',') : []; return files.find((x) => x.startsWith(c + '_')) || ''; }
 function zoomBtn(src, cap, inner) { return `<button type="button" class="zoom" data-photo="${esc(src)}" data-cap="${esc(cap)}" aria-label="${T('放大照片', 'Enlarge photo')}" title="${T('點一下放大', 'Click to enlarge')}">${inner}</button>`; }
-const TABS = [['sum', '重點', 'Key points'], ['same', '同成分', 'Same drug'], ['rules', '給付規定', 'NHI rules'], ['calc', '計算', 'Work out'], ['price', '價格與用量', 'Price and usage'], ['lic', '許可證與外觀', 'Licence and looks']];
+const TABS = [['sum', '重點', 'Key points'], ['same', '同成分', 'Same drug'], ['rules', '規定', 'NHI rules'], ['calc', '計算', 'Work out'], ['price', '價格', 'Price']];
 const tabsOf = (r) => { const n = rxSameN(r); return TABS.filter(([k]) => (k !== 'rules' || r[N.ruleChapters]) && (k !== 'calc' || rxCalcKind(r) || (r[N.price] > 0 && costKind(r)))).map((t) => (t[0] === 'same' && n ? [t[0], `${t[1]} <i class="n">${n}</i>`, `${t[2]} <i class="n">${n}</i>`] : t)); };
 const ICO = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
@@ -1157,6 +1163,7 @@ const nextTag = (r) => { const t = nextText(r); return t ? `<span class="tag nxt
 const pageOf = (id, tabs) => { let k = tabOf.get(id) || 'sum'; if (k === 'use') k = 'price'; return tabs.some((t) => t[0] === k) ? k : 'sum'; };
 const tabsHTML = (tabs, on, html) => `<div class="tabs" role="tablist">${tabs.map(([k, zh, en]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === on}">${T(zh, en)}</button>`).join('')}</div>
     <div class="tabp" role="tabpanel" data-panel="${on}">${html}</div>`;
+const onePage = (html) => `<div class="tabp solo" data-panel="sum">${html}</div>`;   // a licence without an NHI code has one page and no bar
 function kpiHTML(r) {
   const g = grpInfo(r), later = nextTag(r);
   const price = r[N.price] > 0 ? `<span class="kk">${notYet(r) ? T('公告的支付價', 'Announced') : T('健保支付價', 'NHI price')}</span><span class="kv">$${fmtP(r[N.price])}</span><span class="ks">${notYet(r) ? T(`${esc(r[N.priceSince])} 才生效`, `from ${esc(r[N.priceSince])}`) : T(`${esc(r[N.priceSince] || '—')} 起`, `since ${esc(r[N.priceSince] || '—')}`)}</span>`
@@ -1195,16 +1202,13 @@ const toolsHTML = (f, main, more) => `<div class="d-tools">${f ? leafRow(f) : ''
 function detailHTML(r) {
   const f = licOf(r), id = r[N.code];
   const photo = photoOf(r);
-  const statusTags = [
-    r[N.price] > 0 ? `<span class="tag ok">${T('給付中', 'Reimbursed')}</span>` : `<span class="tag off">${T('已取消給付', 'Delisted')}</span>`,
-    clsTag(r[N.class]), sizeTag(r), ctrlTag(f), pkgTag(r), alertTags(f), rmpTag(f),
-    f ? licTag(f) : '',
-  ].join('');
+  // that it is paid for, and that its licence is valid, is the ordinary case: the price and the pages say so. A shortage or a recall has its own line below
+  const statusTags = [clsTag(r[N.class]), sizeTag(r), ctrlTag(f), pkgTag(r), rmpTag(f), licOdd(f)].join('');
   const tabs = tabsOf(r);
   return `<div class="detail" id="d-${esc(id)}" data-code="${esc(id)}">
     <div class="d-back"><button type="button" data-act="close">← ${T('返回', 'Back')}</button><span>${esc(nmR(r))}</span></div>
     ${toolsHTML(f, labBtn('watch', 'watch', '關注：有調價、缺藥、回收或給付規定修訂時，在首頁告訴你', 'Watch: price changes, shortages, recalls and revised rules show on the first page', '關注', 'Watch', ` aria-pressed="${watched(id)}"`) + labBtn('mcard', 'mcard', '加入用藥卡（可存成圖片或 PDF）', 'Add to the medication card (save it as a picture or PDF)', '用藥卡', 'Med card', ` aria-pressed="${mcHas(id)}"`) + labBtn('cmp', 'cmp', '加入比較（最多 4 個）', 'Add to compare (up to 4)', '比較', 'Compare', ` aria-pressed="${(S.cmp || []).includes(id)}"`),
-      moreBtn('copy', 'copy', '複製摘要', 'Copy the summary') + moreBtn('link', 'link', '複製連結', 'Copy the link') + moreBtn('codelist', 'list', '加入代碼清單', 'Add to the code list'))}
+      moreBtn('copy', 'copy', '複製摘要', 'Copy the summary') + moreBtn('link', 'link', '複製連結', 'Copy the link'))}
     <div class="d-top"><div class="d-head">
       <div class="d-pic${photo ? '' : ' noimg'}">${photo ? zoomBtn(photo, nmR(r), `<img src="${esc(photo)}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" decoding="async">`) : formIcon(r[N.form])}</div>
       <div class="d-title"><h2>${nmHTML(r[N.zh], r[N.en], esc)}</h2>${r[N.zh] ? `<div class="en">${esc(enTidy(r[N.en]))}</div>` : ''}${rxIdent(r[N.ingredient], r[N.form], f)}<div class="tags"><span class="cd">${esc(id)}</span>${statusTags}</div></div>
@@ -1214,71 +1218,91 @@ function detailHTML(r) {
     ${tabsHTML(tabs, pageOf(id, tabs), tabHTML(r, pageOf(id, tabs)))}
   </div>`;
 }
+/* the facts of a drug in one box, two columns where there is room: how it is listed, and its licence with who holds and makes it.
+   Each is said once: what the name, the tags, the price or the box above already say is left out, and so is the ordinary (a valid licence) */
+const factsHTML = (a, b, more = '') => `<section class="bx facts"><h3>${T('基本資料', 'Facts')}</h3><div class="f2">${kv(a)}${kv(b)}</div>${more}</section>`;
+// one name for the vendor, the applicant and the plant when they are the same company; a character the NHI file lost ("?") still counts as the same
+const coKey = (s) => TW.fold(String(s || '')).replace(/[\s()（）.,，・·"“”]/g, ''), coRe = (s) => new RegExp('^' + coKey(s).replace(/[*+^${}|[\]\\\/-]/g, '\\$&').replace(/[?？]/g, '.'));
+const coSame = (a, b) => !coKey(a) || !coKey(b) || coRe(a).test(coKey(b)) || coRe(b).test(coKey(a));
+function whoRows(r, f) {
+  const own = f ? f[F.applicant] : '', who = r ? r[N.vendor] : own, plant = f && f[F.maker] ? f[F.maker] : r ? r[N.maker] : '', at = f && f[F.maker] && f[F.country] ? ` <span class="mu">${esc(countryName(f[F.country]))}</span>` : '', lab = r ? T('藥商', 'Vendor') : T('申請商', 'Applicant');
+  const rows = who && plant && coRe(who).test(coKey(plant)) ? [[T('廠商', 'Maker'), esc(plant) + at]] : [[lab, esc(who)], [T('製造廠', 'Manufacturer'), plant ? esc(plant) + at : '']];
+  if (r && own && !coSame(who, own)) rows.push([T('申請商', 'Applicant'), esc(own)]);
+  if (r && f && r[N.maker] && !coSame(r[N.maker], plant)) rows.push([T('健保登錄的廠', 'Plant in the NHI list'), esc(r[N.maker])]);
+  return rows;
+}
+// the licence's ingredients, each once; only where they say something the name above does not (another salt, another name)
+const ingAbc = (s) => ING_SYN.reduce((t, [a, b]) => t.replace(a, b), String(s || '').toUpperCase());
+const licIngs = (f, r) => (!r || ingKey(r[N.ingredient], '+') === ingKey(f[F.ingredients], ';') || (ingAbc(f[F.ingredients]).match(/[A-Z]{3,}/g) || []).every((w) => ingAbc(r[N.ingredient]).replace(/[^A-Z]/g, '').includes(w)) ? '' : esc([...new Set(String(f[F.ingredients] || '').split(';').map((x) => ingTidy(x.trim())).filter(Boolean))].join(T('、', ', '))));
+// its files at the TFDA: their list is large, so it is fetched when it is asked for
+function docsHTML(f) {
+  if (!extraD) return '';
+  if (!extraD.leaflets) return `<button type="button" class="lnk" data-docs>${T('列出外盒、仿單和許可證檔案', 'List the carton, leaflet and licence files')}</button>`;
+  const lf = extraD.leaflets[f[F.licence]]; if (!lf) return '';
+  const link = (p, label) => `<a href="${esc(mcp(p))}" target="_blank" rel="noopener">${label} ↗</a>`, n = (a, i) => (a.length > 1 ? ' ' + (i + 1) : '');
+  return `<span class="ext">${lf[0].map((p, i) => link(p, /^exportpdf\//.test(p) ? T('許可證資料', 'Licence record') : T('仿單', 'Leaflet') + n(lf[0], i))).join('')}${lf[1].map((p, i) => link(p, T('外盒', 'Carton') + n(lf[1], i))).join('')}</span>`;
+}
+function licRows(f, r) {
+  const x = TW.licText(f), no = esc(f[F.licence]), day = (d) => `<span class="cd">${esc(d)}</span>`, issued = f[F.issued], until = f[F.validUntil];
+  return [[T('許可證', 'Licence'), f[F.licId] ? `<a href="${TW.licUrl(f[F.licId])}" target="_blank" rel="noopener" title="${T('食藥署藥品許可證查詢', 'TFDA licence lookup')}">${no} ↗</a>` : no],
+    ...(f[F.status] ? [[T('狀態', 'Status'), `<span class="tag off">${esc(f[F.status])}</span> ${day(f[F.cancelDate] || '')} ${esc(f[F.cancelReason] || '')}`], [T('發證日期', 'Issued'), issued ? day(issued) : '']]
+      : [[T('效期', 'Valid'), issued || until ? `${day(issued || '')} – ${day(until || '')}${licPast(f) ? ` <span class="tag late">${T('已過', 'passed')}</span><br><span class="mu">${PAST_SAY()}</span>` : ''}` : '']]),
+    [T('類別', 'Category'), r ? esc(catN(f[F.category])) : ''],
+    [T('管制', 'Controlled'), TW.ctrlLevel(f[F.controlled]) ? '' : esc(ctlN(f[F.controlled]))],
+    [T('主成分', 'Ingredients'), licIngs(f, r)],
+    [T('包裝', 'Package'), x ? esc(x.package.replace(/;;/g, '；')) : '']];
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-docs]'); if (!b) return;
+  e.stopPropagation(); b.disabled = true; b.textContent = T('載入中…', 'Loading…'); loadLeaflets();
+}, true);
+// recalls older than two years: the latest ones already stand under the name
+const oldRecalls = (f) => { const rc = recallsOf(f); return rc.length && rc[0][0] < yearsAgo(2) ? `<details class="bx rc-old"><summary><b>${T('回收紀錄', 'Recalls')}</b> <small>${T(`${rc.length} 次，最近 ${esc(rc[0][0].slice(0, 7))}`, `${rc.length}, latest ${esc(rc[0][0].slice(0, 7))}`)}</small></summary>${recallText(f)}</details>` : ''; };
+// how many the list will show: in the same scope, with the same filters, and a product in two packs once
+const inList = (t) => { const sc = S.scope === 'lic' ? 'every' : S.scope, pack = A().pkg ? 'both' : S.pack || 'foil'; return nhiD.rows.filter((x) => (sc === 'every' || (x[N.price] > 0) === (sc === 'paid')) && t(x) && passes(x) && !behindTwin(x, sc, pack)).length; };
+const seeN = (act, n) => (n > 1 ? ` <button type="button" class="lnk" data-act="${act}">${T(`看 ${n} 項`, `See ${n}`)}</button>` : '');
 function tabHTML(r, tab) {
   const f = licOf(r);
   if (tab === 'sum') {
-    const sibs = siblings(r);
-    const pkg = TW.isFoil(r[N.code]) ? T('鋁箔包裝（代號末兩碼 G0）', 'Foil pack (code ends in G0)') : hasFoilTwin(r) ? T('一般包裝（同品項另有 G0 鋁箔包裝）', 'Standard pack (a G0 foil pack also exists)') : '';
-    const nAtc = r[N.atc] ? nhiD.rows.filter((x) => x[N.atc] === r[N.atc]).length : 0;
-    const nAtc5 = r[N.atc] && r[N.atc].length > 5 ? nhiD.rows.filter((x) => x[N.atc].startsWith(r[N.atc].slice(0, 5))).length : 0;
-    const rules = r[N.ruleChapters] ? r[N.ruleChapters].split(',').filter(Boolean).map((c) => { const fl = ruleFile(r, c); return `<b>${esc(c)}</b>${fl ? ` <span class="hint" style="margin:0">${T('修訂', 'revised')} ${esc(TW.ruleDate(fl))}</span>` : ''}`; }).join('　') + ` <button type="button" class="small" data-tab="rules">${T('看全文', 'Full text')}</button>` : T('沒有特別給付規定', 'No specific rule');
-    const yrs = r[N.firstListed] ? Math.floor((Date.now() - new Date(r[N.firstListed])) / 3.156e10) : 0;
+    const sibs = siblings(r), foil = TW.isFoil(r[N.code]) || hasFoilTwin(r), atc = r[N.atc] || '';
     const ind = f && TW.licText(f) ? String(TW.licText(f).indication || '').trim() : null;
-    return `${kinHTML(f, r)}${rxBox(r, f)}${f && ind !== '' ? `<section class="d-ind"><h3>${T('適應症', 'Indication')}</h3>${ind ? indHTML(ind) : `<span class="hint">${T('載入中…', 'Loading…')}</span>`}</section>` : ''}
-    <div class="fgrps">
-      <section><h4>${T('這是什麼藥', 'What it is')}</h4>${kv([
-        [T('成分', 'Ingredient'), esc(ingTidy(r[N.ingredient]))],
-        [T('劑型', 'Form'), esc(fmN(r[N.form])) + (r[N.strength] ? ' · ' + esc(sizeOf(r) || ingTidy(r[N.strength])) : '') + (r[N.single] ? ' · ' + esc(RT.lang === 'en' ? { 單方: 'single ingredient', 複方: 'combination' }[r[N.single]] || r[N.single] : r[N.single]) : '')],
-        ['ATC', r[N.atc] ? `<span class="cd">${esc(r[N.atc])}</span>` : ''],
-        [T('外部資料', 'Elsewhere'), extLinks(r[N.ingredient], r[N.atc])],
-      ])}</section>
-      <section><h4>${T('健保', 'NHI')}</h4>${kv([
-        [T('首次收載', 'First listed'), esc(r[N.firstListed]) + (yrs >= 1 ? ` <span class="hint" style="margin:0">（${T(`${yrs} 年`, `${yrs} yr`)}）</span>` : '')],
-        [T('藥品分類', 'Class'), clsDot(r[N.class])],
-        [T('分類分組', 'Price group'), r[N.group] ? esc(grpTidy(r[N.group])) : ''],
-        [T('給付規定', 'NHI rules'), rules],
-        [T('包裝', 'Pack'), pkg ? esc(pkg) : ''],
+    return `${rxBox(r, f)}${kinHTML(f, r)}${f && ind !== '' ? `<section class="d-ind"><h3>${T('適應症', 'Indication')}</h3>${ind ? indHTML(ind) : `<span class="hint">${T('載入中…', 'Loading…')}</span>`}</section>` : ''}
+    ${factsHTML([
+        ...(f ? licRows(f, r) : []),
+        ...(f ? [] : [[T('許可證', 'Licence'), `<span class="mu">${fdaD ? T('找不到對應的許可證資料', 'No matching licence record') : T('載入中…', 'Loading…')}</span>`]]),
+        ...whoRows(r, f),
+      ], [
+        ['ATC', atc ? `<span class="cd">${esc(atc)}</span>${seeN('atc', inList((x) => x[N.atc] === atc))}` : ''],
+        [T('同類', 'Class'), atc.length > 5 ? `<span class="cd">${esc(atc.slice(0, 5))}</span>${seeN('atc5', inList((x) => x[N.atc].startsWith(atc.slice(0, 5))))}` : ''],
+        [T('首次收載', 'First listed'), r[N.firstListed] ? `<span class="cd">${esc(r[N.firstListed])}</span>` : ''],
         [T('其他包裝', 'Other pack'), sibs.length ? `<span class="sib">${sibs.map((s) => `<button type="button" data-go="${esc(s[N.code])}">${esc(s[N.code])} ${s[N.price] > 0 ? '$' + fmtP(s[N.price]) : T('已取消給付', 'delisted')}</button>`).join('')}</span>` : ''],
-      ])}</section>
-      <section><h4>${T('廠商與許可證', 'Makers and licence')}</h4>${kv([
-        [T('藥商', 'Vendor'), esc(r[N.vendor])],
-        [T('製造廠', 'Manufacturer'), esc(r[N.maker])],
-        f ? [T('許可證', 'Licence'), `${esc(f[F.licence])}${f[F.status] ? ` <span class="tag off">${esc(f[F.status])}</span>` : (f[F.validUntil] ? ` <span class="hint" style="margin:0">${licPast(f) ? T(`有效日期 ${esc(f[F.validUntil])} 已過`, `date passed ${esc(f[F.validUntil])}`) : T(`有效至 ${esc(f[F.validUntil])}`, `valid to ${esc(f[F.validUntil])}`)}</span>` : '')} <button type="button" class="small" data-tab="lic">${T('詳細', 'Details')}</button>`] : null,
-      ])}</section>
-    </div>
-    ${pkg ? `<p class="note">${T('G0 與 00 的對應是依健保資料推得（G0 品項為鋁箔包裝，支付價適用較高的最低價），以健保署公告為準。', 'The G0 / 00 pairing is worked out from the NHI data (G0 items are foil packs with a higher price floor); the NHIA’s own notices take precedence.')}</p>` : ''}
-    <div class="acts">
-      ${r[N.atc] ? `<button type="button" data-act="atc">${T('同 ATC 藥品', 'Same ATC')} ${esc(r[N.atc])} <span class="n">${nAtc}</span></button>` : ''}
-      <button type="button" data-act="ing">${T('成分全貌', 'Ingredient overview')}</button>
-      ${nAtc5 ? `<button type="button" data-act="atc5">${T('同藥理分類', 'Same class')} ${esc(r[N.atc].slice(0, 5))} <span class="n">${nAtc5}</span></button>` : ''}
-    </div>`;
+        [T('檔案', 'Files'), f ? docsHTML(f) : ''],
+        [T('其他網站', 'Elsewhere'), extLinks(r[N.ingredient], atc)],
+      ], foil ? `<p class="note">${T('代號末兩碼 G0 是鋁箔包裝，適用較高的最低價；和 00 的對應依健保資料推得，以健保署公告為準。', 'Codes ending in G0 are foil packs with a higher price floor. Their pairing with 00 is worked out from the NHI data; the NHIA’s notices take precedence.')}</p>` : '')}${f ? oldRecalls(f) : ''}`;
   }
   if (tab === 'same') return rxSameTab(r);
-  if (tab === 'calc') return rxCalcHTML(r) + costHTML(r) + dddHTML(r);
+  if (tab === 'calc') return rxCalcHTML(r) + (rxCosts(r) ? '' : costHTML(r));
   if (tab === 'price') return bx(T('價格歷程', 'Price history'), '<div class="tl" data-tl></div>', r[N.price] > 0 ? T(`現在的支付價是 ${mnum('$' + fmtP(r[N.price]))}`, `The price now is ${mnum('$' + fmtP(r[N.price]))}`) : T('已取消給付', 'No longer reimbursed'), 'price') + `<div data-usage>${bx(USE_T(), `<p class="hint">${T('載入中…', 'Loading…')}</p>`)}</div>`;
-  if (tab === 'rules') {
-    const cs = r[N.ruleChapters].split(',').filter(Boolean), fl = ruleFile(r, cs[0]);
-    return `<h3 class="st">${T(`給付要符合第 ${mnum(esc(cs.slice(0, 2).join('、')))} ${cs.length > 2 ? `等 ${mnum(cs.length)} 章` : '章'}的條件${fl ? `，${mnum(esc(TW.ruleDate(fl)))} 修訂` : ''}`, `Reimbursed under chapter ${mnum(esc(cs.slice(0, 2).join(', ')))}${cs.length > 2 ? ` and ${mnum(cs.length - 2)} more` : ''}${fl ? `, revised ${mnum(esc(TW.ruleDate(fl)))}` : ''}`)}</h3><div data-rulebox><p class="hint">${T('載入給付規定…', 'Loading the rules…')}</p></div>
-      <div class="links">${cs.map((c) => { const l = ruleFile(r, c); return l ? `<a href="${TW.ruleUrl(l)}" target="_blank" rel="noopener">${T('給付規定', 'Rules')} ${esc(c)} PDF ↗</a>` : ''; }).join('')}</div>`;
-  }
-  if (tab === 'lic') return licSec(r, f);
+  if (tab === 'rules') return `<div data-rulebox><p class="hint">${T('載入給付規定…', 'Loading the rules…')}</p></div>`;
   return '';
 }
 // every reimbursed item in the same NHI price group, gathered by price: one row per price, this item's price marked
 const USE_T = () => T('每年的醫令量', 'Claims per year');
+const grpLine = (r) => `<p class="grp-l"><span>${esc(grpTidy(r[N.group]))}</span>${seeN('group', inList((x) => x[N.group] === r[N.group]))}</p>`;
 function groupBars(r) {
   const items = nhiD.rows.filter((x) => x[N.group] === r[N.group] && x[N.price] > 0).sort((a, b) => a[N.price] - b[N.price] || (a[N.zh] || a[N.en]).localeCompare(b[N.zh] || b[N.en]));
   const n = items.length, title = T('同分組比價', 'Price group');
-  if (n < 2) return n && items[0] === r ? bx(title, '', T('同分組只有這一項', 'The only item in its price group')) : '';
+  if (n < 2) return bx(title, grpLine(r), n && items[0] === r ? T('同分組只有這一項', 'The only item in its price group') : '');
   // foil packs (G0) have a higher price floor, so this item is ranked only among its own kind of pack
   const foil = TW.isFoil(r[N.code]), kin = items.filter((x) => TW.isFoil(x[N.code]) === foil), anyFoil = items.some((x) => TW.isFoil(x[N.code])), mixed = anyFoil && kin.length < n;
   const below = kin.filter((x) => r[N.price] > 0 && x[N.price] < r[N.price]).length, tied = kin.filter((x) => x !== r && x[N.price] === r[N.price]).length, who = mixed ? T(foil ? '鋁箔包裝' : '一般包裝', foil ? 'foil packs' : 'standard packs') : '';
-  const say = !(r[N.price] > 0) ? T(`同分組還有 ${mnum(n)} 項給付中`, `${mnum(n)} others in the price group are reimbursed`)
-    : below ? T(`同分組${who} ${mnum(kin.length)} 項裡，有 ${mnum(below)} 項比這個便宜`, `Of ${mnum(kin.length)} ${who || 'items'} in the price group, ${mnum(below)} cost less`)
-      : T(`在同分組${who} ${mnum(kin.length)} 項裡是最低價${tied ? `，另外 ${mnum(tied)} 項同價` : ''}`, `The lowest price of ${mnum(kin.length)} ${who || 'items'} in the group${tied ? `, shared with ${mnum(tied)} more` : ''}`);
+  const say = !(r[N.price] > 0) ? T(`還有 ${mnum(n)} 項給付中`, `${mnum(n)} others in the price group are reimbursed`)
+    : below ? T(`${who ? who + ' ' : ''}${mnum(kin.length)} 項裡，有 ${mnum(below)} 項比這個便宜`, `Of ${mnum(kin.length)} ${who || 'items'} in the price group, ${mnum(below)} cost less`)
+      : T(`在${who || ''} ${mnum(kin.length)} 項裡是最低價${tied ? `，另外 ${mnum(tied)} 項同價` : ''}`, `The lowest price of ${mnum(kin.length)} ${who || 'items'} in the group${tied ? `, shared with ${mnum(tied)} more` : ''}`);
+  if (items[0][N.price] === items[n - 1][N.price]) return bx(title, grpLine(r), T(`${mnum(n)} 項都是 ${mnum('$' + fmtP(items[0][N.price]))}`, `All ${mnum(n)} are ${mnum('$' + fmtP(items[0][N.price]))}`));
   const tiers = []; items.forEach((x) => { const t = tiers[tiers.length - 1], q = { cls: clsC(clsOf(x)), me: x === r, sq: TW.isFoil(x[N.code]), tip: `${nmR(x)}<br>${clsLab(clsOf(x))}${TW.isFoil(x[N.code]) ? T('，鋁箔包裝', ', foil pack') : ''}<br>$${fmtP(x[N.price])}`, data: `data-go="${esc(x[N.code])}"` }; if (t && t.p === x[N.price]) t.xs.push(q); else tiers.push({ p: x[N.price], xs: [q] }); });
   tiers.forEach((t) => t.xs.sort((a, b) => b.me - a.me || (a.cls < b.cls ? 1 : -1)));
-  return bx(title, VZ.hold({ name: T('同分組每一項的支付價', 'The price of every item in the group'), sub: esc(grpTidy(r[N.group])), legend: [...clsLegend(new Set(items.map(clsOf))), ...(r[N.price] > 0 ? [{ name: T('這個藥', 'This drug'), cls: 'ring' }] : []), ...(anyFoil ? [{ name: T('方點是鋁箔包裝', 'square: foil pack'), cls: 'foil' }] : [])], label: T(`同分組 ${n} 項，$${fmtP(items[0][N.price])} 到 $${fmtP(items[n - 1][N.price])}`, `${n} items, $${fmtP(items[0][N.price])} to $${fmtP(items[n - 1][N.price])}`),
+  return bx(title, grpLine(r) + VZ.hold({ fold: 'grp', name: T('同分組每一項的支付價', 'The price of every item in the group'), legend: [...clsLegend(new Set(items.map(clsOf))), ...(r[N.price] > 0 ? [{ name: T('這個藥', 'This drug'), cls: 'ring' }] : []), ...(anyFoil ? [{ name: T('方點是鋁箔包裝', 'square: foil pack'), cls: 'foil' }] : [])], label: T(`同分組 ${n} 項，$${fmtP(items[0][N.price])} 到 $${fmtP(items[n - 1][N.price])}`, `${n} items, $${fmtP(items[0][N.price])} to $${fmtP(items[n - 1][N.price])}`),
     pic: VZ.dots({ tiers, fmt: (p) => '$' + fmtP(p), me: r[N.price] > 0 ? r[N.price] : null }),
     table: { cap: T(`${mnum(n)} 項，由便宜到貴`, `${mnum(n)} items, cheapest first`), head: [T('品項', 'Item'), T('分類', 'Class'), ...(mixed ? [T('包裝', 'Pack')] : []), T('支付價', 'Price')], on: items.indexOf(r), cls: 'mix', rows: items.map((x) => [x === r ? `${esc(nmR(x))} (${T('這個藥', 'this drug')})` : press('data-go', x[N.code], esc(nmR(x))), `<span class="t">${esc(clsLab(clsOf(x)))}</span>`, ...(mixed ? [`<span class="t">${TW.isFoil(x[N.code]) ? T('鋁箔', 'Foil') : T('一般', 'Standard')}</span>`] : []), '$' + fmtP(x[N.price])]) } }), say);
 }
@@ -1286,41 +1310,6 @@ function groupBars(r) {
 // Cancelled licences and raw materials have none.
 const leafUrl = (f) => 'https://mcp.fda.gov.tw/im_detail_1/' + encodeURIComponent(f[F.licence]);
 const leafRow = (f) => (!f || f[F.status] || isRaw(f) ? '' : `<a class="leaf" href="${esc(leafUrl(f))}" target="_blank" rel="noopener" title="${T('用法用量、禁忌、交互作用、副作用', 'Dosing, contraindications, interactions, side effects')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 4.9 7.2 4.5 4 4.8v13.6c3.2-.3 6 .1 8 1.7 2-1.6 4.8-2 8-1.7V4.8c-3.2-.3-6 .1-8 1.7zM12 6.5v13.6"/></svg><b>${T('看仿單', 'Leaflet')}</b><i><span>${T('食藥署', 'TFDA, in Chinese')} </span>↗</i></a>`);
-function looksTab(r, f) {
-  if (!f) return `<p class="hint">${fdaD ? T('找不到對應的許可證資料。', 'No matching licence record.') : T('許可證資料載入中…', 'Loading licence data…')}</p>`;
-  if (!extraD) return `<p class="hint">${T('外觀資料載入中…', 'Loading appearance data…')}</p>`;
-  const looks = extraD.looks[f[F.licence]] || [], lf = extraD.leaflets ? extraD.leaflets[f[F.licence]] : null;
-  if (!extraD.leaflets) loadLeaflets();
-  const C = {}; extraD.lookCols.forEach((c, i) => (C[c] = i));
-  const part = looks.length ? looks.map((l) => {
-    const cap = [nmF(f), [l[C.shape], l[C.colour], l[C.size] ? l[C.size] + ' mm' : '', [l[C.mark1], l[C.mark2]].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')].join('\n');
-    return `<div class="looks"><figure>${l[C.photo] ? zoomBtn(pic(l[C.photo]), cap, `<img src="${esc(pic(l[C.photo]))}" alt="${esc(T('藥品外觀照片', 'Photo of the drug'))}" loading="lazy" decoding="async">`) : `<span>${T('沒有照片', 'No photo')}</span>`}</figure>${kv([
-      [T('形狀', 'Shape'), esc(l[C.shape])], [T('特殊劑型', 'Special form'), esc(l[C.special])], [T('顏色', 'Colour'), esc(l[C.colour])],
-      [T('氣味', 'Smell'), esc(l[C.smell])], [T('刻痕', 'Score line'), esc(l[C.score])], [T('尺寸', 'Size'), l[C.size] ? esc(l[C.size]) + ' mm' : ''],
-      [T('標註', 'Markings'), [l[C.mark1], l[C.mark2]].filter(Boolean).map(esc).join(' / ')],
-    ])}</div>`;
-  }).join('') : `<p class="hint" style="margin:0">${T('食藥署外觀資料集沒有這張許可證的外觀資料。', 'The TFDA appearance dataset has no entry for this licence.')}</p>`;
-  const link = (p, label) => `<a href="${esc(mcp(p))}" target="_blank" rel="noopener">${label} ↗</a>`;
-  const links = lf ? [...lf[0].map((p, i) => link(p, /^exportpdf\//.test(p) ? T('許可證資料', 'Licence record') : T('仿單', 'Leaflet') + (lf[0].length > 1 ? ' ' + (i + 1) : ''))), ...lf[1].map((p, i) => link(p, T('外盒', 'Carton') + (lf[1].length > 1 ? ' ' + (i + 1) : '')))].join('') : '';
-  return part + (links ? `<div class="links">${links}</div>` : '');
-}
-function licTab(f) {
-  const x = TW.licText(f), st = f[F.status] ? `<span class="tag off">${esc(f[F.status])}</span> ${esc(f[F.cancelDate])} ${esc(f[F.cancelReason])}` : licPast(f) ? `<span class="tag late">${T('效期已過', 'Past its date')}</span> ${esc(f[F.validUntil])}<br><span class="hint" style="margin:0">${PAST_SAY()}</span>` : `<span class="tag ok">${T('有效', 'Valid')}</span> ${T('至 ', 'until ')}${esc(f[F.validUntil] || '—')}`;
-  return bx(T('許可證', 'Licence'), kv([
-    [T('字號', 'Number'), esc(f[F.licence])],
-    [T('狀態', 'Status'), st],
-    [T('發證日期', 'Issued'), esc(f[F.issued])],
-    [T('類別', 'Category'), esc(catN(f[F.category]))],
-    [T('管制藥品', 'Controlled'), esc(ctlN(f[F.controlled]))],
-    f[F.licId] ? [T('食藥署查詢', 'TFDA record'), `<a href="${TW.licUrl(f[F.licId])}" target="_blank" rel="noopener">${T('藥品許可證查詢 ↗', 'Licence lookup ↗')}</a>`] : null,
-  ])) + bx(T('成分與廠商', 'Contents and makers'), kv([
-    [T('適應症', 'Indication'), x ? indHTML(x.indication) : T('載入中…', 'Loading…')],
-    [T('主成分', 'Ingredients'), esc(f[F.ingredients])],
-    [T('包裝', 'Package'), x ? esc(x.package.replace(/;;/g, '；')) : ''],
-    [T('申請商', 'Applicant'), esc(f[F.applicant])],
-    [T('製造廠', 'Manufacturer'), esc(f[F.maker]) + (f[F.country] ? ` (${esc(countryName(f[F.country]))})` : '')],
-  ]));
-}
 const licPhoto = (f) => { const looks = looksOf(f), i = extraD ? extraD.lookCols.indexOf('photo') : -1, l = i >= 0 ? looks.find((x) => x[i]) : null; return l ? pic(l[i]) : ''; };
 const licDomId = (f) => 'dl-' + String(f[F.licId] || f[F.licence]).replace(/[^\w-]/g, '_');
 // licences without an NHI code, the first 50; with "by group" on, gathered by the same ingredients and form,
@@ -1392,14 +1381,11 @@ function sameIngredient(f) {
     .sort((a, b) => (b[N.price] > 0) - (a[N.price] > 0) || sameForm(b) - sameForm(a) || a[N.price] - b[N.price]);
 }
 const licFirstIng = (f) => ingName(String(f[F.ingredients] || '').split(';')[0]);
-const LIC_TABS = [['sum', '概要', 'Overview'], ['lic', '許可證與外觀', 'Licence and looks']];
-const licSec = (r, f) => (f ? `<div class="fgrps">${bx(T('外觀與仿單', 'Looks and leaflet'), looksTab(r, f))}${licTab(f)}</div>` : looksTab(r, f));
 // a shortage, recalls and safety notices: short labels in one row; each opens in place
 const notesHTML = (f, ing, atc) => { const h = alertBanners(f) + safetyBanner(ing, atc); return h ? `<div class="notes">${h}</div>` : ''; };
 function licDetailHTML(f) {
   const no = f[F.licence], photo = licPhoto(f), name = nmF(f);
-  const tags = [`<span class="tag off">${T('無健保代號', 'No NHI code')}</span>`, f[F.category] ? `<span class="tag">${esc(catN(f[F.category]))}</span>` : '', ctrlTag(f), rmpTag(f),
-    licTag(f)].join('');
+  const tags = [`<span class="tag off">${T('無健保代號', 'No NHI code')}</span>`, f[F.category] ? `<span class="tag">${esc(catN(f[F.category]))}</span>` : '', ctrlTag(f), rmpTag(f), licOdd(f)].join('');
   return `<div class="detail" id="${licDomId(f)}" data-lic="${esc(no)}">
     <div class="d-back"><button type="button" data-act="close">← ${T('返回', 'Back')}</button><span>${esc(name)}</span></div>
     <div class="d-tools">${leafRow(f)}${labBtn('copy', 'copy', '複製摘要', 'Copy summary', '複製摘要', 'Summary')}${iconBtn('close', 'close', '收合', 'Close', ' x')}</div>
@@ -1408,11 +1394,10 @@ function licDetailHTML(f) {
       <div class="d-title"><h2>${nmHTML(f[F.zh], f[F.en], esc)}</h2>${f[F.zh] ? `<div class="en">${esc(enTidy(f[F.en]))}</div>` : ''}${rxIdent(String(f[F.ingredients] || '').replace(/;+/g, ' + '), f[F.form], f)}<div class="tags">${tags}</div></div>
     </div></div>
     ${notesHTML(f, f[F.ingredients], licAtc(f))}
-    ${tabsHTML(LIC_TABS, pageOf('L:' + no, LIC_TABS), licTabHTML(f, pageOf('L:' + no, LIC_TABS)))}
+    ${onePage(licPageHTML(f))}
   </div>`;
 }
-function licTabHTML(f, tab) {
-  if (tab === 'lic') return licSec(null, f);
+function licPageHTML(f) {
   const same = sameIngredient(f), paid = same.filter((r) => r[N.price] > 0).length, first = licFirstIng(f);
   const sameList = same.length ? `<ul class="same">${same.slice(0, 12).map((r) => `<li><button type="button" data-go="${esc(r[N.code])}">
       <span class="sn">${esc(nmR(r))}</span>
@@ -1420,33 +1405,18 @@ function licTabHTML(f, tab) {
       <span class="sp">${r[N.price] > 0 ? '$' + fmtP(r[N.price]) : `<small>${T('已取消給付', 'delisted')}</small>`}</span></button></li>`).join('')}</ul>
       ${same.length > 12 ? `<p class="same-more">${T(`另有 ${same.length - 12} 筆，用下面的「搜尋」看全部`, `${same.length - 12} more; use Search below to see them all`)}</p>` : ''}`
     : `<p class="hint" style="margin:0">${T('健保用藥品項裡沒有成分組合完全相同的品項。', 'No NHI item has exactly the same ingredients.')}</p>`;
-  return `${kinHTML(f)}${rxBox(null, f)}<p class="lic-why">${T('這張許可證沒有對應的健保代號（常見於指示藥、成藥、自費藥或疫苗），健保署就沒有它的支付價、價格歷程、醫令量與給付規定。下面是食藥署許可證資料。', 'This licence has no NHI code (common for OTC, self-paid drugs and vaccines), so the NHIA has no price, price history, claims or rules for it. Below is what the TFDA licence record holds.')}</p>
+  return `${rxBox(null, f)}${kinHTML(f)}<p class="lic-why">${T('沒有健保代號（常見於指示藥、成藥、自費藥或疫苗），所以沒有支付價、價格歷程、醫令量與給付規定。', 'No NHI code (common for OTC, self-paid drugs and vaccines), so no price, price history, claims or rules.')}</p>
     <section class="d-ind"><h3>${T('適應症', 'Indication')}</h3>${TW.licText(f) ? indHTML(TW.licText(f).indication) : `<span class="hint">${T('載入中…', 'Loading…')}</span>`}</section>
-    <div class="fgrps">
-      <section><h4>${T('這是什麼藥', 'What it is')}</h4>${kv([
-        [T('成分', 'Ingredients'), esc(ingTidy(String(f[F.ingredients] || '').replace(/;+/g, ' + ')))],
-        [T('劑型', 'Form'), esc(fmN(f[F.form]))],
-        ['ATC', licAtc(f) ? `<span class="cd">${esc(licAtc(f))}</span> <span class="hint" style="margin:0">${T('食藥署分類', 'TFDA')}</span>` : ''],
-        [T('類別', 'Category'), esc(catN(f[F.category]))],
-        [T('管制藥品', 'Controlled'), esc(ctlN(f[F.controlled]))],
-      ])}</section>
-      <section><h4>${T('廠商與許可證', 'Makers and licence')}</h4>${kv([
-        [T('許可證', 'Licence'), `<span class="cd">${esc(f[F.licence])}</span>`],
-        [T('有效期限', 'Valid until'), f[F.status] ? `${esc(f[F.status])} ${esc(f[F.cancelDate])}` : esc(f[F.validUntil]) + (licPast(f) ? ` <span class="tag late" title="${PAST_SAY()}">${T('已過', 'passed')}</span>` : '')],
-        [T('發證日期', 'Issued'), esc(f[F.issued])],
-        [T('申請商', 'Applicant'), esc(f[F.applicant])],
-        [T('製造廠', 'Manufacturer'), esc(f[F.maker]) + (f[F.country] ? ` (${esc(countryName(f[F.country]))})` : '')],
-      ])}</section>
-    </div>
+    ${factsHTML([...licRows(f), ...whoRows(null, f)], [
+        ['ATC', licAtc(f) ? `<span class="cd">${esc(licAtc(f))}</span> <span class="mu">${T('食藥署分類', 'TFDA')}</span>` : ''],
+        [T('檔案', 'Files'), docsHTML(f)],
+        [T('其他網站', 'Elsewhere'), extLinks(f[F.ingredients], licAtc(f))],
+      ])}
     <section class="bx"><h3>${T('同成分的健保品項', 'NHI items with the same ingredients')} <small>${same.length ? T(`${same.length} 筆，給付中 ${paid}`, `${same.length}, ${paid} reimbursed`) : ''}</small></h3>
     ${sameList}
-    <p class="note">${T('依成分名稱比對（去掉括號、含量與結晶水，鹽類寫法統一），成分組合要完全相同；劑型與含量可能不同，請點進去確認。', 'Matched on ingredient names (brackets, strengths and water of crystallisation removed, salt names unified); the set must be identical. Form and strength may differ, so open an item to check.')}</p></section>
-    <div class="acts">
-      ${first ? `<button type="button" data-act="licq">${T(`搜尋含 ${esc(first)} 的藥品`, `Search drugs with ${esc(first)}`)}</button>` : ''}
-      <button type="button" data-act="ing">${T('成分全貌', 'Ingredient overview')}</button>
-      <button type="button" data-act="copy">${T('複製摘要', 'Copy summary')}</button>
-      ${f[F.licId] ? `<a class="btn" href="${TW.licUrl(f[F.licId])}" target="_blank" rel="noopener">${T('食藥署查詢 ↗', 'TFDA record ↗')}</a>` : ''}
-    </div>`;
+    <p class="note">${T('依成分名稱比對，組合要完全相同；劑型與含量可能不同，點進去確認。', 'Matched on ingredient names; the set must be identical. Form and strength may differ, so open an item to check.')}</p>
+    <div class="acts">${first ? `<button type="button" data-act="licq">${T(`搜尋含 ${esc(first)} 的藥品`, `Search drugs with ${esc(first)}`)}</button>` : ''}
+      <button type="button" data-act="ing">${T('成分全貌', 'Ingredient overview')}</button></div></section>${oldRecalls(f)}`;
 }
 function licSummary(f) {
   return [`${f[F.zh] || ''} ${f[F.en] || ''}`.trim(), `${f[F.licence]}${licNote(f)} · ${T('無健保代號', 'no NHI code')}`,
@@ -1552,7 +1522,7 @@ async function fillRules(box, r) {
     const words = ruleMarks(r);
     box.innerHTML = chapters.map((c) => ruleBox(c, ruleFile(r, c), words)).join('') + `<p class="note">${T('全文由健保署 PDF 自動轉出，表格可能排版不完整；以 PDF 為準。', 'Text converted automatically from the NHIA PDFs; tables may lose their layout. The PDF is authoritative.')}</p>`;
   } catch (e) {
-    box.innerHTML = `<p class="hint">${T('暫時無法取得給付規定全文，請開下方的 PDF。', 'The full text is not available right now; open the PDF below.')}</p>`;
+    box.innerHTML = `<p class="hint">${T('暫時無法取得給付規定全文，請開 PDF。', 'The full text is not available right now; open the PDF.')}</p><div class="links">${chapters.map((c) => { const l = ruleFile(r, c); return l ? `<a href="${TW.ruleUrl(l)}" target="_blank" rel="noopener">${T('給付規定', 'Rules')} ${esc(c)} PDF ↗</a>` : ''; }).join('')}</div>`;
   }
 }
 
@@ -1573,8 +1543,8 @@ function statusHTML(total) {
   const mini = total ? `<span class="mini-cls" title="${esc(lg)}"><span class="mb" role="img" aria-label="${esc(T('藥品分類：', 'Classes: ') + lg)}">${segs.map((k) => `<i class="k-${CLS_KEY[k] || 'none'}" style="width:${((by[k] / total) * 100).toFixed(2)}%"></i>`).join('')}</span><span class="lg">${esc(lg)}</span></span>` : '';
   const vm = `<span class="vmode" role="group" aria-label="${T('顯示方式', 'View')}">${VMODES.map(([k, zh, en, ic]) => `<button type="button" data-rview="${k}" aria-pressed="${S.rview === k}" aria-label="${T(zh, en)}" title="${T(zh, en)}">${ic}<span>${T(zh, en)}</span></button>`).join('')}</span>`;
   const qt = qType();
-  return (qt ? `<span class="qtype">${T(...QTYPE[qt])}</span>` : '') + `<span class="n"><b>${total.toLocaleString()}</b> ${T('筆健保品項', 'NHI items')}${total && paid < total ? T(`（給付中 ${paid}）`, ` (${paid} reimbursed)`) : ''}${last.lic.length ? T(`、${last.lic.length} 張無健保代號的許可證`, `, ${last.lic.length} licences without an NHI code`) : ''}</span>`
-    + (!sc || paid < 2 ? '' : sc.lo === sc.hi ? `<span class="md">${T('都是', 'all at')} <b>$${fmtP(sc.med)}</b></span>` : `<span class="md">${T('中位數', 'median')} <b>$${fmtP(sc.med)}</b>（$${fmtP(sc.lo)}–$${fmtP(sc.hi)}）</span>`) + mini
+  return (qt ? `<span class="qtype">${T(...QTYPE[qt])}</span>` : '') + `<span class="n"><b>${total.toLocaleString()}</b> ${T('筆健保品項', 'NHI items')}${total && paid < total ? T(`（給付中 ${paid}）`, ` (${paid} reimbursed)`) : ''}${last.lic.length ? T(`、${last.lic.length} 張無健保代號的許可證`, `, ${last.lic.length} licences without an NHI code`) : ''}</span>${rxIng ? `<button type="button" class="lnk" data-ingov="${esc(rxIng)}">${T('成分全貌', 'Overview')}</button>` : ''}`
+    + (!sc || paid < 2 || rxGrp ? '' : sc.lo === sc.hi ? `<span class="md">${T('都是', 'all at')} <b>$${fmtP(sc.med)}</b></span>` : `<span class="md">${T('中位數', 'median')} <b>$${fmtP(sc.med)}</b>（$${fmtP(sc.lo)}–$${fmtP(sc.hi)}）</span>`) + mini
     + (last.packHidden ? `<span class="hint pk">${T(`另有 ${last.packHidden} 個${last.pack === 'foil' ? '一般包裝' : '鋁箔包裝'}代號已收起`, `${last.packHidden} ${last.pack === 'foil' ? 'standard-pack' : 'foil-pack'} codes folded away`)}</span>` : '')
     + (metaD ? `<span class="hint dt" title="${T('健保署與食藥署資料每週更新', 'NHIA and TFDA data, refreshed weekly')}">${T(`資料更新 ${esc(metaD.built)}`, `Data of ${esc(metaD.built)}`)}</span>` : '')
     + `<span class="spacer"></span>${total ? vm : ''}`
@@ -1632,22 +1602,7 @@ function homeHTML(wait) {
     <p class="home-stat">${wait ? T('正在載入健保藥品資料，第一次之後會更快。', 'Loading the NHI drug list; quicker after the first visit.') : T(`收錄 ${totalCodes().toLocaleString()} 個健保藥品代號（給付中 ${fmtCount()}）`, `${totalCodes().toLocaleString()} NHI drug codes (${fmtCount()} reimbursed)`)}${licTotal() && !wait ? T(`、${licTotal().toLocaleString()} 張許可證`, ` and ${licTotal().toLocaleString()} licences`) : ''}${metaD && !wait ? T(`，資料更新於 ${esc(metaD.built)}`, `; data of ${esc(metaD.built)}`) : ''}${wait ? '' : T('。', '.')}</p>
   </div>`;
 }
-/* ---------- the spending report, a page of its own (story.js) ----------
-   The script and its figures are fetched when the page is first opened; the built report is kept. */
-const STORY_V = 'e2e32dcd';
-let storyLang = '';
-const loadStory = () => loadStory.p || (loadStory.p = Promise.all([
-  window.DrugStory ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'story.js?v=' + STORY_V; s.onload = ok; s.onerror = no; document.head.append(s); }),
-  TW.market().catch(() => null).then((d) => d || fetch('market.json').then((r) => { if (!r.ok) throw new Error('market.json HTTP ' + r.status); return r.json(); })),
-]).catch((e) => { loadStory.p = null; throw e; }));
-function renderSpend() {
-  const v = $('vSpend'); if (storyLang === RT.lang) return;
-  if (!v.firstChild) v.innerHTML = `<div class="loading">${T('正在載入藥費報告…', 'Loading the spending report…')}</div>`;
-  loadStory().then(([, data]) => {
-    storyLang = RT.lang; const el = document.createElement('div'); el.className = 'story'; v.replaceChildren(el);
-    DrugStory.mount(el, { data, get: () => S.mk, set: (x) => { S.mk = x; save(); }, go: (q) => { Q = q; $('q').value = q; shown = 50; leaveSheet(); open.clear(); setView('search'); render(); window.scrollTo({ top: 0 }); } });
-  }, () => { v.innerHTML = `<p class="hint">${T('藥費報告沒有載入成功，重新整理再試一次。', 'The spending report did not load. Reload the page to try again.')}</p>`; });
-}
+delete S.mk; delete S.ddd;   // choices of the spending report and the DDD box, both removed
 /* ---------- the watch list ----------
    Codes with a star, on this device only. Their news stands on the first page with that of the medication card. */
 const WATCH_MAX = 200;
@@ -1861,6 +1816,10 @@ function draw() {
   }
   const pick = rxPick(last.rows);
   if (pick && rxSel.k && rxSel.q === rxQ()) { const sel = last.rows.filter((r) => pick.at(r) === rxSel.k); if (sel.length) last = { ...last, rows: sel, lic: [] }; else rxSel.k = ''; }
+  rxIng = pick ? pick.ing : '';
+  rxGrp = pick && S.sort === 'rel' && S.rview === 'list' && !ordOf() && !asked.some((p) => p.kid) ? pick : null;
+  rxNamed = !!rxGrp && hl(ingTidy(pick.ing)).includes('<mark>');
+  if (rxGrp) last = { ...last, rows: rxOrder(pick, last.rows) };
   scale = makeScale(last.about || last.rows);
   const total = last.rows.length;
   const idle = noAsk();
@@ -1878,13 +1837,14 @@ function draw() {
   const side = split() && (total > 0 || last.lic.length > 0), keepOpen = $('ov') ? $('ov').open : null;
   if (side && open.size + openLic.size > 1) { const k = [...open].pop(); open.clear(); if (k) { open.add(k); openLic.clear(); } else { const l = [...openLic].pop(); openLic.clear(); openLic.add(l); } }
   layout(side);
-  $('ovWrap').innerHTML = side ? `<div class="side">${rxPickTable(pick)}${overviewHTML(last.rows) || `<p class="ov-none">${T('點一個藥，內容會出現在這裡。', 'Choose a drug to see it here.')}</p>`}</div>` : overviewHTML(last.rows, !keepOpen);
+  $('ovWrap').innerHTML = side ? `<div class="side">${overviewHTML(last.rows) || `<p class="ov-none">${T('點一個藥，內容會出現在這裡。', 'Choose a drug to see it here.')}</p>`}</div>` : overviewHTML(last.rows, !keepOpen);
   if (keepOpen != null && $('ov')) $('ov').open = keepOpen;
   { const ct = $('ovWrap').querySelector('details.ctr[open]'); if (ct) drawClassTrend(ct); }
   // the list: plain, or gathered under one heading per price group (in the order the sort puts them)
   // a new search on a phone: what fits on the screen first, the rest once that is drawn
   const first = phone() && !side && !S.byGroup && S.rview !== 'table' && Q !== drawnQ && total > 14 && shown === 50 && !open.size && !openLic.size, run = ++drawN; drawnQ = Q;
   let listHTML = '', used = Math.min(shown, total);
+  const part = (a, b) => last.rows.slice(a, b).map((r, i) => (rxGrp && (!(a + i) || rxGrp.at(last.rows[a + i - 1]) !== rxGrp.at(r)) ? rxHead(rxGrp.at(r)) : '') + rowHTML(r)).join('');
   if (total && S.byGroup) {
     const gs = new Map();
     last.rows.forEach((r) => { const k = r[N.group] || '\u0000' + r[N.ingredient] + '|' + r[N.form]; const g = gs.get(k); if (g) g.push(r); else gs.set(k, [r]); });
@@ -1896,8 +1856,8 @@ function draw() {
       listHTML += `<li class="grp-h"><span class="gn">${esc(k[0] === '\u0000' ? ingTidy(name) : grpTidy(name))}</span><span class="gm">${T(`${rs.length} 項`, `${rs.length} items`)}${paidP.length ? T(` · 給付中 <b>${paidP.length}</b> · <b>$${fmtP(lo)}</b>${hi > lo ? ' – $' + fmtP(hi) : ''}`, ` · <b>${paidP.length}</b> reimbursed · <b>$${fmtP(lo)}</b>${hi > lo ? ' – $' + fmtP(hi) : ''}`) : T(' · 都已取消給付', ' · all delisted')}</span>${k[0] !== '\u0000' && !chips.some((c) => c.k === 'group') ? `<button type="button" class="small" data-chipgroup="${esc(k)}">${T('只看這組', 'Only this group')}</button>` : ''}</li>` + rs.map(rowHTML).join('');
       used += rs.length;
     }
-  } else if (total) listHTML = last.rows.slice(0, first ? 12 : shown).map(rowHTML).join('');
-  if (first) afterPaint(() => { const ul = run === drawN && document.querySelector('#out ul.res'); if (ul) ul.insertAdjacentHTML('beforeend', last.rows.slice(12, used).map(rowHTML).join('')); });
+  } else if (total) listHTML = part(0, first ? 12 : shown);
+  if (first) afterPaint(() => { const ul = run === drawN && document.querySelector('#out ul.res'); if (ul) ul.insertAdjacentHTML('beforeend', part(12, used)); });
   const ms = Math.round(performance.now() - t0);
   $('status').innerHTML = statusHTML(total);
   if (!total && !last.lic.length) {
@@ -1913,7 +1873,7 @@ function draw() {
   const ul = total ? `<ul class="${ulCls}">${S.rview === 'table' ? tblHeadHTML() : ''}${listHTML}</ul>` : '';
   // drawn again under a reader: the open drug stays where it was read
   const read = [...document.querySelectorAll('#out .detail')].filter((d) => d.scrollTop > 0).map((d) => [d.id, d, d.scrollTop]);
-  $('out').innerHTML = fixNote + rxPickHTML(pick, side) + (S.rview === 'table' && ul ? `<div class="tbl-wrap">${ul}</div>` : ul) +
+  $('out').innerHTML = fixNote + rxPickHTML(pick) + (S.rview === 'table' && ul ? `<div class="tbl-wrap">${ul}</div>` : ul) +
     (total > used ? `<div class="more"><button type="button" id="btnMore">${T(`再顯示 ${Math.min(100, total - used)} 筆`, `Show ${Math.min(100, total - used)} more`)}</button></div>` : '') +
     selfPay + (last.ind ? `<p class="ind-more"><button type="button" class="small" data-indmore>${T(`另有 ${last.ind} 筆只在適應症提到「${esc(Qfix || Q)}」`, `${last.ind} more only mention “${esc(Qfix || Q)}” in the indication`)}</button></p>` : '') +
     (last.lic.length ? `<section class="lic-sec"${S.scope === 'lic' ? ' data-only' : ''}><div class="lic-h"${S.scope === 'lic' ? ' hidden' : ''}><h2>${T('沒有健保代號的許可證', 'Licences without an NHI code')} <span class="n">${last.lic.length}</span></h2><p>${T('健保沒有收載，所以沒有健保價。多半是自費處方藥、指示藥或成藥；點開看許可證資料與同成分的健保品項。', 'Not on the NHI list, so there is no NHI price. Mostly self-paid prescription drugs, pharmacy medicines or general-sale products; open one for its licence record and the NHI items with the same ingredients.')}</p></div>${(() => { const ul = `<ul class="res${S.rview === 'table' ? ' tbl' : S.rview === 'cards' ? ' cards' : ''}">${S.rview === 'table' ? tblHeadHTML() : ''}${licListHTML(last.lic)}</ul>`; return S.rview === 'table' ? `<div class="tbl-wrap">${ul}</div>` : ul; })()}${last.lic.length > 50 ? `<p class="hint">${T(`只列前 50 張，請加關鍵字縮小範圍`, `Showing the first 50; add words to narrow it down`)}</p>` : ''}</section>` : '');
@@ -2042,8 +2002,6 @@ function closeLic(no, fromHistory) {
 async function licClick(e, li) {
   const f = fdaD && licIdx().byNo.get(li.dataset.lic); if (!f) return;
   const no = f[F.licence];
-  const tb = e.target.closest('[data-tab]');
-  if (tb) { tabOf.set('L:' + no, tb.dataset.tab); switchTab(li.querySelector('.detail'), tb.dataset.tab, licTabHTML(f, tb.dataset.tab)); return; }
   const act = e.target.closest('[data-act]');
   if (act) {
     const a = act.dataset.act;
@@ -2157,7 +2115,6 @@ $('out').addEventListener('click', async (e) => {
     else if (a === 'atc') setChip('atc', r[N.atc]);
     else if (a === 'atc5') setChip('atc', r[N.atc].slice(0, 5));
     else if (a === 'copy') { try { await navigator.clipboard.writeText(summary(r)); RT.toast(T('已複製', 'Copied')); } catch (x) { RT.toast(T('無法複製到剪貼簿', 'Could not copy'), 3000); } }
-    else if (a === 'codelist') toCodelist([nhiItem(r)]);
     else if (a === 'cmp') toggleCmp(r[N.code]);
     else if (a === 'mcard') mcToggle(r[N.code]);
     else if (a === 'watch') watchToggle(r[N.code]);
@@ -2237,7 +2194,6 @@ const CMP_ROWS = [
   [['藥品分類', 'Class'], (r) => clsDot(r[N.class]) || '—', (r) => r[N.class]],
   [['支付價', 'Price'], (r) => (r[N.price] > 0 ? `<b class="cmp-p">$${fmtP(r[N.price])}</b><small>${T('自 ', 'since ')}${esc(r[N.priceSince] || '')}</small>${nextText(r) ? `<small>${nextText(r)}</small>` : ''}` : `<span class="tag off">${T('已取消給付', 'Delisted')}</span>`), (r) => (r[N.price] > 0 ? r[N.price] : '已取消給付')],
   [['同組位置', 'In its group'], (r) => { const g = grpInfo(r); return g ? `<b>${g.label}</b>${stripHTML(g)}` : '—'; }, (r) => { const g = grpInfo(r); return g ? g.label.replace(/<[^>]+>/g, '') : ''; }],
-  [['每 DDD', 'Per DDD'], (r) => { const p = perDDD(r); return p ? `$${fmtP(+p.cost.toFixed(2))}` : '—'; }, (r) => { const p = perDDD(r); return p ? +p.cost.toFixed(2) : ''; }],
   [['醫令量', 'Claims'], (r) => `<span data-cmpuse="${esc(r[N.code])}">…</span>`, (r) => { const u = cmpUse(r); return u ? u.v : ''; }],
   [['給付規定', 'NHI rules'], (r) => esc(r[N.ruleChapters] ? r[N.ruleChapters].split(',').filter(Boolean).join('、') : T('無', 'none')), (r) => r[N.ruleChapters] || ''],
   [['首次收載', 'First listed'], (r) => esc(r[N.firstListed] || ''), (r) => r[N.firstListed] || ''],
@@ -2312,18 +2268,21 @@ function costHTML(r) {
     <div class="cost-in">${c.k === 'day' ? `<label>${T('一天用', 'Per day')} ${qty} ${w}</label><span>×</span><label>${days} ${T('天', 'days')}</label>` : `<label>${T('每', 'Every')} ${days} ${T('天用', 'days')}</label><label>${qty} ${w}</label>`}${one ? `<span class="hint">${one}</span>` : ''}</div>
     <div data-cost-out>${costOut(r)}</div></div>`;
 }
+const costMoney = (v) => '$' + (v > 0 && v < 10 ? fmtP(+v.toFixed(1)) : Math.round(v).toLocaleString());
+// what k units cost, what the cheapest of the price group would save, and the whole group in a folded table
+function costSay(r, k, span) {
+  const me = r[N.price] * k, key = grpKey(r), kin = r[N.group] ? nhiD.rows.filter((x) => x[N.price] > 0 && (x === r || grpKey(x) === key)).sort((a, b) => a[N.price] - b[N.price]) : [], lo = kin[0], flat = kin.every((x) => x[N.price] === r[N.price]);
+  const diff = (x) => { const dv = x[N.price] * k - me; return x === r ? '' : x[N.price] === r[N.price] ? T('同價', 'same') : (dv < 0 ? '−' : '+') + costMoney(Math.abs(dv)); };
+  return { say: T(`${span} 天約 <b>${costMoney(me)}</b>`, `<b>${costMoney(me)}</b> for ${span} days`) + (kin.length < 2 ? '' : flat ? T(`，同分組 ${kin.length} 項都一樣`, `, the same for all ${kin.length} in the price group`) : lo[N.price] < r[N.price] ? T(`，同組最低價少 <b>${costMoney(me - lo[N.price] * k)}</b>`, `; the group’s lowest price is <b>${costMoney(me - lo[N.price] * k)}</b> less`) : T('，已經是同組最低價', '; already the lowest in its group')),
+    more: kin.length < 2 || flat ? '' : `<div class="vz">${VZ.fold(VZ.table({ cap: T(`同分組各項 ${mnum(span)} 天的費用`, `Every item of the group for ${mnum(span)} days`), head: [T('品項', 'Item'), T('單價', 'Unit'), T(`${mnum(span)} 天`, `${mnum(span)} days`), T('差額', 'Difference')], on: kin.indexOf(r), rows: kin.map((x) => [x === r ? `${esc(nmR(x))} (${T('這個藥', 'this drug')})` : press('data-go', x[N.code], esc(nmR(x))), '$' + fmtP(x[N.price]), costMoney(x[N.price] * k), diff(x)]) }), T(`同分組各項 ${mnum(span)} 天的費用`, `Every item of the group for ${mnum(span)} days`), 'cost')}</div>` };
+}
 function costOut(r) {
   const c = costKind(r), [n0, d0] = (S.cost2 || {})[costId(r, c)] || [c.n || '', c.d], q = parseFloat(n0), d = Math.max(1, Math.round(parseFloat(d0) || c.d)), w = c.w && c.w[0];
   const note = `<p class="note">${c.k === 'amt' ? T(`這一項的支付價是每${/^[A-Z]/i.test(c.unit) ? ' ' : ''}${esc(c.unit)} 的價格，不是每支。`, `This item is priced per ${esc(c.unit)}, not per vial.`) : T(`支付價是每${w}的價格${c.k === 'last' ? `；多久用一${w}依醫囑和用量而定，請改成實際的天數` : ''}。`, `The price is for one ${c.w[1]}${c.k === 'last' ? '; how long one lasts depends on the prescription, so enter the real number of days' : ''}.`)}${T('不含藥事服務費、診察費與部分負擔，只供比較參考。', ' Dispensing fees, consultation fees and co-payment are not included; for comparison only.')}</p>`;
   if (!(q > 0)) return `<p class="cost-sum">${T('填入用量，就會算出費用。', 'Enter the amount to see the cost.')}</p>${note}`;
   const span = c.k === 'day' ? d : 30, k = c.k === 'day' ? q * d : (q * 30) / d, me = r[N.price] * k;
-  const key = grpKey(r), peers = r[N.group] ? nhiD.rows.filter((x) => x !== r && x[N.price] > 0 && grpKey(x) === key).sort((a, b) => a[N.price] - b[N.price]).slice(0, 6) : [];
-  const money = (v) => '$' + (v > 0 && v < 10 ? fmtP(+v.toFixed(1)) : Math.round(v).toLocaleString());
-  const row = (x, mine) => { const v = x[N.price] * k, dv = v - me, eq = x[N.price] === r[N.price]; return `<li${mine ? ' class="me"' : ''}><span class="cn">${mine ? `<b>${T('這個藥', 'This drug')}</b>` : `<button type="button" data-go="${esc(x[N.code])}">${esc(nmR(x))}</button>`}</span><span class="cu">$${fmtP(x[N.price])}</span><span class="cm">${money(v)}</span><span class="cd2${eq ? ' eq' : dv < 0 ? ' less' : ''}">${mine ? '' : eq ? T('同價', 'same') : (dv < 0 ? '−' : '+') + money(Math.abs(dv))}</span></li>`; };
-  const lo = peers[0];
-  return `<p class="cost-sum">${T(`${span} 天約 <b>${money(me)}</b>`, `<b>${money(me)}</b> for ${span} days`)}${c.k !== 'day' ? T(`，一年約 <b>${money((me * 365) / 30)}</b>`, `, <b>${money((me * 365) / 30)}</b> a year`) : ''}${lo && lo[N.price] < r[N.price] ? T(`；同組最低價約少 <b>${money(me - lo[N.price] * k)}</b>`, `; the group’s lowest price is about <b>${money(me - lo[N.price] * k)}</b> less`) : ''}</p>
-    ${peers.length ? `<ul class="cost-l"><li class="h"><span>${T('同分組', 'Same group')}</span><span>${T('單價', 'Unit')}</span><span>${T(`${span} 天`, `${span} days`)}</span><span>${T('差額', 'Difference')}</span></li>${[...peers, r].sort((a, b) => a[N.price] - b[N.price]).map((x) => row(x, x === r)).join('')}</ul>` : ''}
-    ${note}`;
+  const x = costSay(r, k, span);
+  return `<p class="cost-sum">${x.say}${c.k !== 'day' ? T(`；一年約 <b>${costMoney((me * 365) / 30)}</b>`, `; <b>${costMoney((me * 365) / 30)}</b> a year`) : ''}</p>${x.more}${note}`;
 }
 $('out').addEventListener('input', (e) => {
   const box = e.target.closest('.cost'); if (!box) return;
@@ -2386,43 +2345,6 @@ function safetyBanner(ingredients, atc) {
     <p class="note">${T('資料來源：食藥署「藥品安全資訊風險溝通資料」開放資料集，目前最新一則發布於 ', 'From the TFDA open dataset of drug safety communications; its newest notice is from ')}${esc(safetyD.comms[0] ? safetyD.comms[0][0] : '—')}${T('；比對依成分名稱與藥理分類，請以食藥署公告原文為準。', '; matched by ingredient name and drug class, so check the TFDA notice itself.')}</p></details>`;
 }
 
-/* ---------- DDD: the user's own WHO value per ATC code (the WHO list is not ours to publish) ---------- */
-const UNIT = { mg: ['mg', 1], g: ['mg', 1000], mcg: ['mg', 0.001], ug: ['mg', 0.001], 'μg': ['mg', 0.001], u: ['u', 1], iu: ['u', 1], mu: ['u', 1e6] };
-// the strength of one unit, when the item has one ingredient and a plain per-unit amount (not per mL)
-function unitStrength(r) {
-  const s = String(r[N.ingredient] || '');
-  if (/\+/.test(s)) return null;
-  const m = s.match(/([\d.]+)\s*(MG|G|MCG|UG|ΜG|IU|U|MU)\b(?!\s*\/)/i); if (!m) return null;
-  const u = UNIT[m[2].toLowerCase().replace('μ', 'μ')] || UNIT[m[2].toLowerCase()]; if (!u) return null;
-  return { v: parseFloat(m[1]) * u[1], base: u[0], text: m[0] };
-}
-const dddOf = (atc) => (S.ddd || {})[atc] || null;
-function perDDD(r) {
-  const d = dddOf(r[N.atc]), s = unitStrength(r); if (!d || !s || !(r[N.price] > 0)) return null;
-  const u = UNIT[d.u]; if (!u || u[0] !== s.base) return null;
-  const units = (d.v * u[1]) / s.v;           // units of this item in one DDD
-  return { units, cost: r[N.price] * units };
-}
-function dddHTML(r) {
-  if (!r[N.atc] || r[N.atc].length < 7) return '';
-  const d = dddOf(r[N.atc]) || { v: '', u: 'g' }, s = unitStrength(r), p = perDDD(r);
-  return `<div class="ddd bx" data-ddd="${esc(r[N.code])}"><h3>${T('每 DDD 費用', 'Cost per DDD')}</h3><div class="cost-in"><label>DDD <input type="number" data-dv min="0" step="any" inputmode="decimal" value="${esc(d.v)}" aria-label="${T('WHO 每日定義劑量', 'WHO defined daily dose')}"></label><select data-du aria-label="${T('單位', 'Unit')}">${['g', 'mg', 'mcg', 'U', 'MU'].map((u) => `<option value="${u.toLowerCase()}"${d.u === u.toLowerCase() ? ' selected' : ''}>${u}</option>`).join('')}</select>
-    <a href="https://atcddd.fhi.no/atc_ddd_index/?code=${encodeURIComponent(r[N.atc])}" target="_blank" rel="noopener">${T(`查 ${esc(r[N.atc])} 的 DDD ↗`, `Look up ${esc(r[N.atc])} ↗`)}</a></div>
-    <p class="cost-sum" data-dddout>${p ? T(`每 DDD 約 <b>$${fmtP(+p.cost.toFixed(2))}</b>（1 DDD = ${+p.units.toFixed(2)} 單位，每單位 ${esc(s.text)}）`, `About <b>$${fmtP(+p.cost.toFixed(2))}</b> per DDD (1 DDD = ${+p.units.toFixed(2)} units of ${esc(s.text)})`) : !s ? T('這個品項的含量不是單一成分的每單位劑量（例如每 mL），無法換算 DDD。', 'This item’s strength is not one ingredient per unit (it may be per mL), so it cannot be turned into DDDs.') : d.v ? T('DDD 的單位和含量的單位對不上（例如一個是 mg、一個是 U）。', 'The DDD unit does not match the strength unit (e.g. mg against U).') : T('輸入 WHO 公布的 DDD，就能算每 DDD 費用。', 'Enter the WHO DDD to get the cost per DDD.')}</p>
-    <p class="note">${T('WHO 的 ATC/DDD 表有著作權，網站不提供；請到 WHOCC 查詢後輸入，數值只存在這台裝置，同一個 ATC 碼的品項共用。', 'The WHO ATC/DDD index is copyrighted and not bundled; look the value up at the WHOCC and enter it. It stays on this device and is shared by every item with this ATC code.')}</p></div>`;
-}
-$('out').addEventListener('input', (e) => {
-  const box = e.target.closest('.ddd'); if (!box) return;
-  const r = nhiD.byCode.get(box.dataset.ddd); if (!r) return;
-  const v = parseFloat(box.querySelector('[data-dv]').value), u = box.querySelector('[data-du]').value;
-  S.ddd = { ...(S.ddd || {}) };
-  if (v > 0) S.ddd[r[N.atc]] = { v, u }; else delete S.ddd[r[N.atc]];
-  save();
-  const t = document.createElement('div'); t.innerHTML = dddHTML(r);
-  box.querySelector('[data-dddout]').innerHTML = t.querySelector('[data-dddout]').innerHTML;
-});
-$('out').addEventListener('change', (e) => { if (e.target.matches('.ddd [data-du]')) e.target.closest('.ddd').querySelector('[data-dv]').dispatchEvent(new Event('input', { bubbles: true })); });
-
 /* ---------- outside references for an ingredient ---------- */
 const SALT = /\b(HCL|HBR|HYDROCHLORIDE|HYDROBROMIDE|SODIUM|POTASSIUM|CALCIUM|MAGNESIUM|MALEATE|BESYLATE|BESILATE|MESYLATE|MESILATE|TARTRATE|BITARTRATE|SUCCINATE|FUMARATE|CITRATE|ACETATE|SULFATE|SULPHATE|PHOSPHATE|NITRATE|BROMIDE|CHLORIDE|DIHYDRATE|MONOHYDRATE|TRIHYDRATE|HEMIHYDRATE|ANHYDROUS|MEDOXOMIL|CILEXETIL|DIPROPIONATE|PROPIONATE|VALERATE|FUROATE)\b/g;
 const baseName = (ing) => ingName(String(ing || '').split(/[+;]/)[0]).replace(SALT, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -2461,7 +2383,7 @@ function ingHTML(key) {
   // strengths and forms: one line per price group
   const gs = new Map();
   rows.forEach((r) => { const g = r[N.group] || (r[N.ingredient] + ' · ' + r[N.form]); const a = gs.get(g) || []; a.push(r); gs.set(g, a); });
-  const grows = [...gs.entries()].map(([g, rs]) => { const p = rs.filter((r) => r[N.price] > 0), ps = p.map((r) => r[N.price]); const orig = p.filter((r) => r[N.class] === '研發廠').map((r) => r[N.price]); const dd = p.map(perDDD).filter(Boolean).map((x) => x.cost); return { g, items: rs, n: rs.length, np: p.length, lo: ps.length ? Math.min(...ps) : 0, hi: ps.length ? Math.max(...ps) : 0, orig: orig.length ? Math.min(...orig) : 0, ddd: dd.length ? Math.min(...dd) : 0, r: (p[0] || rs[0]) }; })
+  const grows = [...gs.entries()].map(([g, rs]) => { const p = rs.filter((r) => r[N.price] > 0), ps = p.map((r) => r[N.price]); const orig = p.filter((r) => r[N.class] === '研發廠').map((r) => r[N.price]); return { g, items: rs, n: rs.length, np: p.length, lo: ps.length ? Math.min(...ps) : 0, hi: ps.length ? Math.max(...ps) : 0, orig: orig.length ? Math.min(...orig) : 0, r: (p[0] || rs[0]) }; })
     .sort((a, b) => b.np - a.np || a.lo - b.lo);
   const byLic = new Map();
   rows.forEach((r) => { const f = licOf(r); if (!f || byLic.has(f[F.licence]) || !(isShort(f) || lastRecall(f))) return; byLic.set(f[F.licence], { r, f, sh: isShort(f), rc: lastRecall(f) }); });
@@ -2470,7 +2392,6 @@ function ingHTML(key) {
   return `<div class="ing-h"><h2>${esc(ingTidy(name))}</h2>${extLinks(rows[0][N.ingredient], rows[0][N.atc])}</div>
     <div class="kpis">${k(T('健保品項', 'NHI items'), rows.length, T(`給付中 ${paid.length}`, `${paid.length} reimbursed`))}${k(T('藥商', 'Vendors'), vendors, T('給付中品項', 'of reimbursed items'))}${k(T('原廠／學名藥', 'Originator / generic'), `${by['研發廠'] || 0} / ${(by['BA/BE學名藥'] || 0) + (by['一般學名藥'] || 0)}`, `BA/BE ${by['BA/BE學名藥'] || 0} · ${T('一般', 'generic')} ${by['一般學名藥'] || 0}${by['生物製劑'] ? ` · ${T('生物', 'bio')} ${by['生物製劑']}` : ''}`)}${k(T('無健保代號的許可證', 'Licences without NHI code'), lic, T('自費或指示藥', 'self-paid or OTC'))}</div>
     ${priceDotsHTML(grows)}
-    ${grows.some((x) => x.ddd) ? '' : `<p class="note">${T('「每 DDD」需要先在任一品項的「價格與費用」分頁輸入這個 ATC 碼的 DDD。', '“Per DDD” needs the DDD for this ATC code, entered once under Price and cost on any item.')}</p>`}
     ${shareHTML4(rows)}
     ${alerts.length ? `<h3 class="sec">${T('缺藥與回收', 'Shortages and recalls')} <small>${T(`${alerts.length} 張許可證`, `${alerts.length} licences`)}</small></h3><ul class="ing-l">${alerts.slice(0, 15).map(({ r, sh, rc }) => `<li><button type="button" class="lnk" data-ingq="${esc(r[N.code])}">${esc(nmR(r))}</button> ${sh ? (noAlt(f2(r)) ? `<span class="tag noalt">${T('缺藥・無替代', 'Short, no alternative')}</span>` : `<span class="tag short">${T('缺藥中', 'Short')}</span>`) : ''}${rc ? `<span class="tag recall">${T('最近回收', 'Last recall')} ${esc(rc[0])}</span>` : ''}</li>`).join('')}</ul>${alerts.length > 15 ? `<p class="note">${T(`另有 ${alerts.length - 15} 張許可證有回收紀錄`, `${alerts.length - 15} more licences with a recall`)}</p>` : ''}` : ''}
     ${cs.length ? `<h3 class="sec">${T('食藥署安全資訊', 'TFDA safety notices')} <small>${cs.length}</small></h3><ul class="ing-l">${cs.map((c) => `<li><span class="d">${esc(c[0])}</span> ${esc(c[1])}${c[5] ? `<details><summary>${T('食藥署說明', 'TFDA advice')}</summary><p>${esc(c[5])}</p></details>` : ''}</li>`).join('')}</ul>` : ''}
@@ -2793,13 +2714,15 @@ function alertTags(f) {
   const rc = lastRecall(f);
   return (isShort(f) ? (noAlt(f) ? `<span class="tag noalt">${T('缺藥・無替代', 'Short, no alternative')}</span>` : `<span class="tag short">${T('缺藥中', 'Short supply')}</span>`) : '') + (rc && rc[0] >= yearsAgo(2) ? `<span class="tag recall">${T('近兩年回收', 'Recalled')} ${esc(rc[0].slice(0, 7))}</span>` : '');
 }
+// every recall of a licence, the latest first. One of the last two years stands above the pages too
+const recallText = (f) => recallsOf(f).map((x) => `<p class="rc-p"><b>${esc(x[0])} · ${GRADE(x[1])}</b>\n${T('批號', 'Batches')}：${esc(x[2] || '—')}\n${T('原因', 'Reason')}：${esc(x[3])}\n<small>${esc(x[4])}</small></p>`).join('');
 function alertBanners(f) {
   if (!f || !alertsD) return '';
   const s = shortOf(f), rc = recallsOf(f), back = alertsD.recovered[f[F.licence]];
   let h = '';
   if (s) h += `<details class="banner short${s[3] === 0 ? ' noalt' : ''}"><summary><b>${T('缺藥中', 'In short supply')}</b>${supplyTag(s[2])}${s[3] === 0 ? `<span class="alt no">${T('沒有替代藥品', 'no alternative')}</span>` : ''}<span>${T('公告 ', 'notice ')}${esc(s[0])}</span></summary>${altLabel(s) ? `<p>${altLabel(s)}</p>` : ''}<p>${esc(s[2])}</p></details>`;
   else if (back) h += `<div class="banner ok"><b>${T('已恢復供應', 'Back in supply')}</b><span>${esc(back[0])} · ${esc(firstLine(back[2]))}</span></div>`;
-  if (rc.length) h += `<details class="banner recall"><summary><b>${T(`回收紀錄 ${rc.length} 次`, `${rc.length} recall${rc.length > 1 ? 's' : ''}`)}</b><span>${T('最近 ', 'latest ')}${esc(rc[0][0].slice(0, 7))}</span></summary>${rc.map((x) => `<p><b>${esc(x[0])} · ${GRADE(x[1])}</b>\n${T('批號', 'Batches')}：${esc(x[2] || '—')}\n${T('原因', 'Reason')}：${esc(x[3])}\n<small>${esc(x[4])}</small></p>`).join('')}</details>`;
+  if (rc.length && rc[0][0] >= yearsAgo(2)) h += `<details class="banner recall"><summary><b>${T(`回收紀錄 ${rc.length} 次`, `${rc.length} recall${rc.length > 1 ? 's' : ''}`)}</b><span>${T('最近 ', 'latest ')}${esc(rc[0][0].slice(0, 7))}</span></summary>${recallText(f)}</details>`;
   return h;
 }
 /* ---------- a drug in short supply: what else there is ----------
@@ -2885,11 +2808,11 @@ async function drawUsage(box, r) {
   // the same ATC code: this item's share of all claims for that ingredient
   const peers = r[N.atc] ? nhiD.rows.filter((x) => x[N.atc] === r[N.atc]).map((x) => usageD.q[x[N.code]]).filter(Boolean) : [];
   const atc = ys.map((_, i) => sumOf(peers.map((p) => (p[i] || [0])[0] || 0))), v = ys.map((_, i) => mine[i] || [0, 0]), li = ys.map((y, i) => (y.partial ? -1 : i)).filter((i) => i >= 0).pop() ?? ys.length - 1, sh = (i) => (atc[i] ? VZ.pct(v[i][0] / atc[i]) : '—');
-  const say = T(`${mnum(ys[li].year)} 年健保用了 ${mnum(fmtN(v[li][0]))}${atc[li] ? `，占同成分的 ${mnum(sh(li))}` : ''}`, `${mnum(fmtN(v[li][0]))} claimed in ${mnum(ys[li].year)}${atc[li] ? `, ${mnum(sh(li))} of the substance` : ''}`);
-  box.innerHTML = bx(USE_T(), VZ.hold({ name: USE_T(), legend: [{ name: T('男性', 'Men'), cls: 'c4' }, { name: T('女性', 'Women'), cls: 'c2' }], label: ys.map((y, i) => `${y.year} ${v[i][0].toLocaleString()}`).join(T('，', ', ')),
+  const say = atc[li] ? T(`${mnum(ys[li].year)} 年占同成分的 ${mnum(sh(li))}`, `${mnum(sh(li))} of the substance in ${mnum(ys[li].year)}`) : T(`${mnum(ys[li].year)} 年健保用了 ${mnum(fmtN(v[li][0]))}`, `${mnum(fmtN(v[li][0]))} claimed in ${mnum(ys[li].year)}`);
+  box.innerHTML = bx(USE_T(), VZ.hold({ fold: 'use', name: USE_T(), legend: [{ name: T('男性', 'Men'), cls: 'c4' }, { name: T('女性', 'Women'), cls: 'c2' }], label: ys.map((y, i) => `${y.year} ${v[i][0].toLocaleString()}`).join(T('，', ', ')),
     pic: VZ.bars({ xs: ys.map(yearLab), parts: v.map(([t, m]) => [m, Math.max(0, t - m)]), keys: ['c4', 'c2'], soft: ys.map((y) => y.partial), fmt: (n) => fmtN(Math.round(n)), tips: ys.map((y, i) => `${yearLab(y)}<br>${v[i][0].toLocaleString()}<br>${T('男性', 'Men')} ${v[i][0] ? VZ.pct(v[i][1] / v[i][0], 0) : '—'}`) }),
     table: { cap: T('醫令量，依品項自己的單位（錠、支、瓶…）', 'Claims in the item’s own unit (tablet, vial, bottle…)'), head: [T('年', 'Year'), T('醫令量', 'Claims'), T('男性', 'Men'), T('女性', 'Women'), ...(r[N.atc] ? [T('占同 ATC', 'Share of ATC')] : [])], on: li, rows: ys.map((y, i) => { const [t, m] = v[i]; return [mnum(yearLab(y)), t.toLocaleString(), t ? VZ.pct(m / t, 0) : '—', t ? VZ.pct(Math.max(0, t - m) / t, 0) : '—', ...(r[N.atc] ? [sh(i)] : [])]; }) },
-    note: `${partNote(ys)}${T(`含包裹支付。「占同 ATC」是所有 ${esc(r[N.atc])} 健保代號裡的比例，劑型和含量的單位不同，只看大概。資料來源：健保署「健保藥品使用量」。`, ` Bundled payments included. “Share of ATC” is this code’s part of every NHI code with ATC ${esc(r[N.atc])}; units differ between forms, so read it as a rough guide. Source: NHIA drug usage data.`)}` }), say) + shareHTML(r);
+    note: `${partNote(ys)}${T(`含包裹支付。占比是和所有 ${esc(r[N.atc])} 代號比，單位不同，只看大概。來源：健保署「健保藥品使用量」。`, ` Bundled payments included. The share is of every code with ATC ${esc(r[N.atc])}; units differ, so it is a rough guide. Source: NHIA drug usage data.`)}` }), say) + shareHTML(r);
 }
 
 
@@ -2991,9 +2914,9 @@ async function drawTimeline(box, r) {
       ${groups.map(mark).join('')}
     </svg>
     <div class="legend">${kinds.map((k) => `<span>${tlKey(k)}${T(TL_KIND[k][0], TL_KIND[k][1])} <b>${ev.filter((e) => e.kind === k).length}</b></span>`).join('')}</div>
-    <div class="vz"><div class="vz-t" tabindex="0" role="region" aria-label="${T('價格與事件：資料表', 'Price and events: data table')}">${VZ.table({ cap: T(`${mnum(ev.length)} 個事件，最近的在前`, `${mnum(ev.length)} events, latest first`), head: [T('日期', 'Date'), T('事件', 'Event'), T('內容', 'Details')], cls: 'ev', rows: latest.map((e) => [mnum(esc(e.date)), T(...TL_KIND[e.kind]), esc(e.label).replace(/(\$[\d.,]+|[+−-]?[\d.]+%)/g, mnum)]) })}</div></div>`;
+    <div class="vz">${VZ.fold(VZ.table({ cap: T(`${mnum(ev.length)} 個事件，最近的在前`, `${mnum(ev.length)} events, latest first`), head: [T('日期', 'Date'), T('事件', 'Event'), T('內容', 'Details')], cls: 'ev', rows: latest.map((e) => [mnum(esc(e.date)), T(...TL_KIND[e.kind]), esc(e.label).replace(/(\$[\d.,]+|[+−-]?[\d.]+%)/g, mnum)]) }), T(`${mnum(ev.length)} 個事件，最近的在前`, `${mnum(ev.length)} events, latest first`), 'tl')}</div>`;
   // the sentence over the chart: from the first price to the one now
-  const first = pts.find((x) => x.price > 0), lastP = pts[pts.length - 1], nCh = pts.filter((x, i) => i && x.price > 0 && pts[i - 1].price > 0 && x.price !== pts[i - 1].price).length, head = box.closest('.tabp') && box.closest('.tabp').querySelector('[data-say="price"]');
+  const first = pts.find((x) => x.price > 0), lastP = pts[pts.length - 1], nCh = pts.filter((x) => x.price > 0).filter((x, i, a) => i && x.price !== a[i - 1].price).length, head = box.closest('.tabp') && box.closest('.tabp').querySelector('[data-say="price"]');
   if (head && first) { const a = mnum('$' + fmtP(first.price)), y0 = mnum(first.date.slice(0, 4)), now = lastP.price > 0 ? lastP.price : 0, ch = now ? Math.round(((now - first.price) / first.price) * 100) : 0;
     head.innerHTML = !now ? T(`${mnum(esc(lastP.date))} 取消給付，之前是 ${mnum('$' + fmtP(r[N.lastPaidPrice] || first.price))}`, `Delisted on ${mnum(esc(lastP.date))}; it was ${mnum('$' + fmtP(r[N.lastPaidPrice] || first.price))}`) : !nCh ? T(`從 ${y0} 年到現在都是 ${a}`, `${a} ever since ${y0}`) : T(`從 ${y0} 年的 ${a} 到現在的 ${mnum('$' + fmtP(now))}${ch ? `，${ch < 0 ? '便宜' : '貴'}了 ${mnum(Math.abs(ch) + '%')}` : ''}，調過 ${mnum(nCh)} 次價`, `From ${a} in ${y0} to ${mnum('$' + fmtP(now))} now${ch ? `, ${mnum(Math.abs(ch) + '%')} ${ch < 0 ? 'less' : 'more'}` : ''}, over ${mnum(nCh)} change${nCh > 1 ? 's' : ''}`); }
   if (!box._ro) { box._ro = new ResizeObserver(() => { const w = Math.max(280, Math.round(box.clientWidth || 0)); if (box.clientWidth && w !== box._w) { box._w = w; drawTimeline(box, r); } }); box._ro.observe(box); } box._w = W;
@@ -3059,10 +2982,10 @@ function shareHTML(r) {
   // this drug at the foot of each column in the darkest step, then the others by size, the rest together
   const mine = list.find((p) => p.k === me), top = list.filter((p) => p !== mine).slice(0, 5), rest = list.filter((p) => p !== mine && !top.includes(p));
   const segs = [...(mine ? [{ ...mine, cls: 'c5' }] : []), ...top.map((p, i) => ({ ...p, cls: i % 2 ? 'c2' : 'c3' })), ...(rest.length ? [{ name: T(`其他 ${rest.length} 項`, `${rest.length} others`), y: ys.map((_, i) => sumOf(rest.map((p) => p.y[i]))), cls: 'c0' }] : [])], at = mine ? list.indexOf(mine) : -1;
-  return bx(T('同分組各品項的占比', 'Shares within the price group'), VZ.hold({ name: T('同分組各品項的占比', 'Shares within the price group'), sub: esc(grpTidy(r[N.group])), legend: [...(mine ? [{ name: T('這個藥', 'This drug'), cls: 'c5' }] : []), { name: T('用量前幾名', 'The largest others'), cls: 'c3' }, ...(rest.length ? [{ name: segs[segs.length - 1].name, cls: 'c0' }] : [])], label: T('同分組各品項每年的占比，數字在下面的表格', 'Yearly shares within the price group; the figures are in the table below'),
+  return bx(T('同分組各品項的占比', 'Shares within the price group'), VZ.hold({ fold: 'share', name: T('同分組各品項的占比', 'Shares within the price group'), legend: [...(mine ? [{ name: T('這個藥', 'This drug'), cls: 'c5' }] : []), { name: T('用量前幾名', 'The largest others'), cls: 'c3' }, ...(rest.length ? [{ name: segs[segs.length - 1].name, cls: 'c0' }] : [])], label: T('同分組各品項每年的占比，數字在下面的表格', 'Yearly shares within the price group; the figures are in the table below'),
     pic: VZ.stack({ xs: ys.map(yearLab), v: ys.map((_, i) => segs.map((p) => sh(p, i))), keys: segs, on: li, soft: ys.map((y) => y.partial) }),
     table: { cap: T(`依 ${mnum(ys[li].year)} 年的用量排列`, `By claims in ${mnum(ys[li].year)}`), head: [T('品項', 'Item'), ...ys.map((y) => mnum(yearLab(y)))], on: at, rows: list.map((p) => [p === mine ? `${esc(p.name)} (${T('這個藥', 'this drug')})` : press('data-go', p.code, esc(p.name)), ...ys.map((_, i) => (p.y[i] ? VZ.pct(sh(p, i)) : '—'))]) },
-    note: T('同分組是同成分、同含量、同劑型，單位一致，占比可以直接比。00 與 G0 包裝合併計算。', 'A price group is one ingredient at one strength and form, so the shares compare directly. The 00 and G0 packs of a product count together.') }), mine ? T(`${mnum(ys[li].year)} 年在同分組占 ${mnum(VZ.pct(sh(mine, li)))}，${mnum(list.length)} 個品項裡排第 ${mnum(at + 1)}`, `${mnum(VZ.pct(sh(mine, li)))} of the price group in ${mnum(ys[li].year)}, number ${mnum(at + 1)} of ${mnum(list.length)}`) : T('同分組各品項的用量', 'Claims within the price group'));
+    note: T('單位一致，占比可以直接比。00 與 G0 包裝合併計算。', 'One unit throughout, so the shares compare directly. The 00 and G0 packs of a product count together.') }), mine ? T(`${mnum(ys[li].year)} 年占 ${mnum(VZ.pct(sh(mine, li)))}，${mnum(list.length)} 個品項裡排第 ${mnum(at + 1)}`, `${mnum(VZ.pct(sh(mine, li)))} in ${mnum(ys[li].year)}, number ${mnum(at + 1)} of ${mnum(list.length)}`) : T('同分組各品項的用量', 'Claims within the price group'));
 }
 
 /* ---------- C. new shortages, recoveries or recalls per month ---------- */
@@ -3127,7 +3050,7 @@ async function drawClassTrend(det) {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ['search', 'changes', 'alerts', 'rules', 'pill', 'batch', 'card', 'spend'];
+const VIEWS = ['search', 'changes', 'alerts', 'rules', 'pill', 'batch', 'card'];
 const NEWS = ['changes', 'alerts', 'rules'];
 function setView(v, quiet) {
   if (v === 'news') v = NEWS.includes(S.newsSub) ? S.newsSub : 'changes';
@@ -3141,8 +3064,8 @@ function setView(v, quiet) {
   const tabBar = $('views'), on = tabBar.querySelector('[aria-selected="true"]'); if (on) tabBar.scrollLeft = on.offsetLeft - (tabBar.clientWidth - on.offsetWidth) / 2;
   $('newsBar').hidden = !NEWS.includes(v);
   $('newsBar').querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
-  $('vSearch').hidden = v !== 'search'; $('vChanges').hidden = v !== 'changes'; $('vAlerts').hidden = v !== 'alerts'; $('vRules').hidden = v !== 'rules'; $('vBatch').hidden = v !== 'batch'; $('vPill').hidden = v !== 'pill'; $('vCard').hidden = v !== 'card'; $('vSpend').hidden = v !== 'spend';
-  if (v === 'changes') renderChanges(); else if (v === 'alerts') renderAlerts(); else if (v === 'rules') renderRulesView(); else if (v === 'batch') renderBatch(); else if (v === 'pill') renderPill(); else if (v === 'card') renderCard(); else if (v === 'spend') renderSpend();
+  $('vSearch').hidden = v !== 'search'; $('vChanges').hidden = v !== 'changes'; $('vAlerts').hidden = v !== 'alerts'; $('vRules').hidden = v !== 'rules'; $('vBatch').hidden = v !== 'batch'; $('vPill').hidden = v !== 'pill'; $('vCard').hidden = v !== 'card';
+  if (v === 'changes') renderChanges(); else if (v === 'alerts') renderAlerts(); else if (v === 'rules') renderRulesView(); else if (v === 'batch') renderBatch(); else if (v === 'pill') renderPill(); else if (v === 'card') renderCard();
   if (!quiet) sync();
 }
 $('views').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) { leaveSheet(); setView(b.dataset.view); window.scrollTo({ top: 0 }); } });
@@ -5314,7 +5237,7 @@ function drawPill() {
   }
   const card = (it) => {
     const l = it.l, C = it.C, ph = l[C.photo], r = it.rs[0];
-    const lk = [l[C.colour], l[C.shape], l[C.size] ? l[C.size] + ' mm' : '', l[C.score] && !/^無/.test(l[C.score]) ? T('刻痕 ', 'score ') + l[C.score] : '', [l[C.mark1], l[C.mark2]].filter(Boolean).join(' / ')].filter(Boolean).join(' · ').replace(/;;;/g, '/');
+    const lk = [lkV(l, C.colour), lkV(l, C.shape), lkV(l, C.size) ? lkV(l, C.size) + ' mm' : '', lkV(l, C.score) && !/^無/.test(lkV(l, C.score)) ? T('刻痕 ', 'score ') + lkV(l, C.score) : '', [lkV(l, C.mark1), lkV(l, C.mark2)].filter(Boolean).join(' / ')].filter(Boolean).join(' · ').replace(/;;;/g, '/');
     const go = r ? `data-pgo="${esc(r[N.code])}"` : `data-plic="${esc(it.no)}"`;
     return `<li><button type="button" class="row c" ${go}>
       <span class="card-ph${ph ? '' : ' noimg'}">${ph ? `<img src="${esc(pic(ph))}" alt="" loading="lazy" decoding="async">` : `${formIcon(it.f[F.form])}<small>${T('沒有照片', 'No photo')}</small>`}</span>
@@ -5337,6 +5260,13 @@ async function goLic(no) {
   sync(); render(); window.scrollTo({ top: 0 });
   const li = licLi(no); if (li && !openLic.has(no)) openLicRow(li);
   sheetGone();
+}
+
+// two columns on a wide window, the second going on where the first ends; one under the other elsewhere
+function halves(xs, html, w = () => 1) {
+  const tot = sumOf(xs.map(w)); let a = 0, i = 0; while (i < xs.length && (!i || a + w(xs[i]) / 2 <= tot / 2)) a += w(xs[i++]);
+  const p = [xs.slice(0, i), xs.slice(i)].filter((x) => x.length).map((x) => `<div>${x.map(html).join('')}</div>`);
+  return p.length ? `<div class="two">${p.join('')}</div>` : '';
 }
 
 /* this week */
@@ -5379,7 +5309,7 @@ async function renderChanges() {
     <div class="cards">${CARDS.filter(([k]) => (w[k] || []).length).map(([k, zh, en]) => `<button type="button" data-wsec="${k}" aria-pressed="${sec === k}"><b>${(w[k] || []).length}</b><span>${T(zh, en)}</span></button>`).join('')}</div>
     ${CARDS.some(([k]) => !(w[k] || []).length) ? `<p class="hint wk0">${T('沒有變動：', 'No change: ')}${CARDS.filter(([k]) => !(w[k] || []).length).map(([, zh, en]) => T(zh, en)).join(T('、', ', '))}</p>` : ''}
     ${moves.length > 9 ? moveFig(bins, moves.length) : ''}
-    ${(sec === 'all' ? CARDS.map((c) => c[0]) : [sec]).map(list).join('') || `<p class="hint">${T('這一類本週沒有異動。', 'Nothing in this group this week.')}</p>`}${actCard()}`;
+    ${halves((sec === 'all' ? CARDS.map((c) => c[0]) : [sec]).filter((k) => (w[k] || []).length), list, (k) => w[k].length * (/Short|resolved|Recalls/.test(k) ? 2.4 : 1) + 1) || `<p class="hint">${T('這一類本週沒有異動。', 'Nothing in this group this week.')}</p>`}${actCard()}`;
   drawActivity();
 }
 function moveFig(bins, n) {
@@ -5530,8 +5460,8 @@ function drawRules() {
   ruleShown = Math.max(ruleShown, 40);
   const a = now.slice(0, ruleShown), b = old.slice(0, Math.max(0, ruleShown - a.length)), left = now.length + old.length - a.length - b.length, span = R_SPAN[months] ? T(...R_SPAN[months]) : '';
   box.innerHTML = `<p class="al-n"><span aria-live="polite">${q ? T(`<b>${f.hits.length}</b> 章符合`, `<b>${f.hits.length}</b> matching chapter${f.hits.length === 1 ? '' : 's'}`) + (old.length && !now.length ? T(`，${span}都沒有修訂`, `, none revised in ${span}`) : '') : T(`<b>${now.length}</b> 章`, `<b>${now.length}</b> chapters`)}</span></p>${
-    now.length && old.length ? `<h3 class="sec">${T(`${span}修訂的`, `Revised in ${span}`)} <small>${now.length}</small></h3>` : ''}${a.map(row).join('')}${
-    b.length && !now.length ? b.map(row).join('') : b.length ? `<h3 class="sec">${T('更早修訂的', 'Revised before that')} <small>${old.length}</small></h3>${b.map(row).join('')}` : ''}${
+    now.length && old.length ? `<h3 class="sec">${T(`${span}修訂的`, `Revised in ${span}`)} <small>${now.length}</small></h3>` : ''}${halves(a, row)}${
+    b.length && !now.length ? halves(b, row) : b.length ? `<h3 class="sec">${T('更早修訂的', 'Revised before that')} <small>${old.length}</small></h3>${halves(b, row)}` : ''}${
     left > 0 ? `<button type="button" class="al-more" data-rmore>${T(`再顯示 ${Math.min(60, left)} 章`, `Show ${Math.min(60, left)} more`)}</button>` : ''}${
     !f.hits.length ? `<div class="empty-state">${T(`給付規定裡沒有「${esc(q)}」。試試英文成分名、疾病或章節編號。`, `The rules do not mention “${esc(q)}”. Try the ingredient, a disease or a chapter number.`)}</div>` : !now.length && !q ? `<p class="hint">${T('這段期間沒有修訂。', 'No revisions in this period.')}</p>` : ''}`;
   box._re = f.words;
@@ -5744,10 +5674,10 @@ function priceDotsHTML(grows) {
   const gs = grows.filter((x) => x.np >= 1), nm = (x) => grpTidy(x.g).split(' · ').slice(1).join(' · ') || grpTidy(x.g), paid = gs.flatMap((x) => x.items.filter((r) => r[N.price] > 0)), anyFoil = paid.some((r) => TW.isFoil(r[N.code]));
   // how much dearer the originator is than the middle generic of the same strength
   const ratio = (x) => { const g = x.items.filter((r) => r[N.price] > 0 && /學名藥/.test(r[N.class])).map((r) => r[N.price]).sort((a, b) => a - b); return x.orig && g.length ? (x.orig / midOf(g)).toFixed(1) + T(' 倍', '×') : '—'; };
-  const hasDDD = grows.some((x) => x.ddd), rows = gs.slice(0, 16).map((x) => ({ name: nm(x), xs: x.items.filter((r) => r[N.price] > 0).sort((a, b) => CLS_ORDER.indexOf(clsOf(a)) - CLS_ORDER.indexOf(clsOf(b))).map((r) => ({ p: r[N.price], cls: clsC(clsOf(r)), sq: TW.isFoil(r[N.code]), data: `data-ingdot="${esc(r[N.code])}"`, tip: `${nmS(r)}<br>${r[N.vendor] || ''}<br>$${fmtP(r[N.price])}` })) }));
+  const rows = gs.slice(0, 16).map((x) => ({ name: nm(x), xs: x.items.filter((r) => r[N.price] > 0).sort((a, b) => CLS_ORDER.indexOf(clsOf(a)) - CLS_ORDER.indexOf(clsOf(b))).map((r) => ({ p: r[N.price], cls: clsC(clsOf(r)), sq: TW.isFoil(r[N.code]), data: `data-ingdot="${esc(r[N.code])}"`, tip: `${nmS(r)}<br>${r[N.vendor] || ''}<br>$${fmtP(r[N.price])}` })) }));
   const spec = { title: T('每一項的支付價', 'The price of every item'), sub: T('一列是一種含量與劑型，點一個點打開那個品項', 'one row per strength and form; press a dot to open the item'), legend: [...clsLegend(new Set(paid.map(clsOf))), ...(anyFoil ? [{ name: T('方點是鋁箔包裝', 'square: foil pack'), cls: 'foil' }] : [])], label: T(`${gs.length} 種含量與劑型的支付價，數字在下面的表格`, `Prices of ${gs.length} strengths and forms; the figures are in the table below`),
     pic: rows.length ? VZ.strips({ rows, fmt: (p) => '$' + fmtP(p).replace(/\.00$/, '') }) : null,
-    table: { cap: T(`${mnum(grows.length)} 種含量與劑型`, `${mnum(grows.length)} strengths and forms`), head: [T('分類分組', 'Price group'), T('給付中', 'Paid'), T('支付價', 'Price'), T('原廠', 'Originator'), T('原廠對學名藥', 'vs generics'), ...(hasDDD ? [T('每 DDD', 'Per DDD')] : [])], rows: grows.map((x) => [`<button type="button" data-inggrp="${esc(x.r[N.group] || '')}" data-ingq="${esc(x.r[N.code])}">${esc(grpTidy(x.g))}</button>`, `${x.np}/${x.n}`, x.np ? `$${fmtP(x.lo)}${x.hi > x.lo ? '–$' + fmtP(x.hi) : ''}` : '—', x.orig ? '$' + fmtP(x.orig) : '—', ratio(x), ...(hasDDD ? [x.ddd ? '$' + fmtP(+x.ddd.toFixed(2)) : '—'] : [])]) } };
+    table: { cap: T(`${mnum(grows.length)} 種含量與劑型`, `${mnum(grows.length)} strengths and forms`), head: [T('分類分組', 'Price group'), T('給付中', 'Paid'), T('支付價', 'Price'), T('原廠', 'Originator'), T('原廠對學名藥', 'vs generics')], rows: grows.map((x) => [`<button type="button" data-inggrp="${esc(x.r[N.group] || '')}" data-ingq="${esc(x.r[N.code])}">${esc(grpTidy(x.g))}</button>`, `${x.np}/${x.n}`, x.np ? `$${fmtP(x.lo)}${x.hi > x.lo ? '–$' + fmtP(x.hi) : ''}` : '—', x.orig ? '$' + fmtP(x.orig) : '—', ratio(x)]) } };
   return rows.length ? VZ.hold(spec) : `<div class="vz"><div class="vz-t">${VZ.table(spec.table)}</div></div>`;
 }
 

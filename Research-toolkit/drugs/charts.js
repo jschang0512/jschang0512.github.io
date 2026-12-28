@@ -144,15 +144,22 @@ var VZ = (() => {
 
   /* ---------- the frame ---------- */
   // spec: {id, title (or name, when the box around it shows it), sub, legend: [{name, cls, line}], label, pic, table, note, cls}
+  // a table just too tall is shown whole; one that scrolls can be reached with the keyboard
+  const roomy = (t, name) => { const over = t.scrollHeight - t.clientHeight; if (over > 1 && over < 72) t.style.maxHeight = 'none'; else if (over > 1) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', T('資料表', 'Data table') + (name ? T('：', ': ') + name : '')); } };
+  // inside an open drug and beside the list the figures are folded under their chart: the chart is read first. Which ones stay open is kept
+  const kept = () => (typeof S === 'object' && S && Array.isArray(S.figs) ? S.figs : []);
+  const fold = (html, cap, key) => `<details class="vz-f" data-fig="${key}"${kept().includes(key) ? ' open' : ''}><summary><b>${T('看數字', 'Figures')}</b><span>${cap}</span></summary><div class="vz-t">${html}</div></details>`;
+  document.addEventListener('click', (e) => { const s = e.target.closest && e.target.closest('.vz-f > summary'); if (!s) return; const d = s.parentElement, k = d.dataset.fig, on = !d.open; S.figs = [...kept().filter((x) => x !== k), ...(on ? [k] : [])]; save(); });
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('.vz-f[open]')) roomy(d.querySelector('.vz-t'), d.querySelector('summary span').textContent); }, true);
   const hold = (spec) => { const k = 'v' + ++seq; specs.set(k, spec); return `<figure class="vz ${spec.cls || ''}" data-vz="${k}"></figure>`; };
   const heightOf = (p, W) => (typeof p.h === 'function' ? p.h(W) : p.h);
   function paint(el, v) { const s = el._vz, W = Math.round(el.clientWidth); if (!s || W < 40) return; const H = Math.round(heightOf(s.pic, W)); s.svg.setAttribute('viewBox', `0 0 ${W} ${H}`); s.svg.setAttribute('width', W); s.svg.setAttribute('height', H); s.svg.innerHTML = s.pic.draw(v || s.pic.nums, W, H); s.W = W; }
   function fill(el) {
     const s = specs.get(el.dataset.vz); if (!s || el._vz) return; specs.delete(el.dataset.vz);
-    el.innerHTML = `${s.title || s.legend ? `<figcaption>${s.title ? `<b>${s.title}</b>` : ''}${s.sub ? `<small>${s.sub}</small>` : ''}${s.legend ? `<span class="vz-lg">${s.legend.map((k) => `<span class="${k.cls}${k.line ? ' line' : ''}">${esc(k.name)}</span>`).join('')}</span>` : ''}</figcaption>` : ''}<svg role="img" aria-label="${esc(String(s.label || '').replace(/<[^>]*>/g, ''))}"></svg>${s.table ? `<div class="vz-t">${table(s.table)}</div>` : ''}${s.note ? `<p class="note">${s.note}</p>` : ''}`;
+    el.innerHTML = `${s.title || s.legend ? `<figcaption>${s.title ? `<b>${s.title}</b>` : ''}${s.sub ? `<small>${s.sub}</small>` : ''}${s.legend ? `<span class="vz-lg">${s.legend.map((k) => `<span class="${k.cls}${k.line ? ' line' : ''}">${esc(k.name)}</span>`).join('')}</span>` : ''}</figcaption>` : ''}<svg role="img" aria-label="${esc(String(s.label || '').replace(/<[^>]*>/g, ''))}"></svg>${s.table ? (el.closest('.detail, #ov') ? fold(table(s.table), s.table.cap, s.fold || s.id || 'x') : `<div class="vz-t">${table(s.table)}</div>`) : ''}${s.note ? `<p class="note">${s.note}</p>` : ''}`;
     el._vz = { ...s, svg: el.querySelector('svg') }; const t = el.querySelector('.vz-t'), to = s.pic.nums, from = s.id ? was.get(s.id) : null; if (s.id) was.set(s.id, to);
     seen.observe(el);
-    if (t) requestAnimationFrame(() => { const over = t.scrollHeight - t.clientHeight; if (over > 1 && over < 72) t.style.maxHeight = 'none'; else if (over > 1) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', T('資料表', 'Data table') + (s.title || s.name ? T('：', ': ') + String(s.title || s.name).replace(/<[^>]*>/g, '') : '')); } });
+    if (t) requestAnimationFrame(() => roomy(t, String(s.title || s.name || '').replace(/<[^>]*>/g, '')));
     if (!from || !to || from.length !== to.length || calm.matches || document.hidden || !from.some((x, i) => x !== to[i])) { paint(el); return; }
     const t0 = performance.now(), run = (now) => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / 360), e = 1 - (1 - k) ** 3; paint(el, k < 1 ? to.map((x, i) => (from[i] || 0) + ((x || 0) - (from[i] || 0)) * e) : to); if (k < 1) requestAnimationFrame(run); };
     paint(el, from); requestAnimationFrame(run); setTimeout(() => { if (el.isConnected) paint(el); }, 600);
@@ -172,5 +179,5 @@ var VZ = (() => {
   document.addEventListener('pointermove', tip, { passive: true }); document.addEventListener('pointerdown', tip, { passive: true });
   addEventListener('scroll', () => { if (tipEl) tipEl.hidden = true; }, { passive: true, capture: true });
 
-  return { esc, hold, bars, hbars, stack, steps, dots, rows, heat, strips, table, ticks, txt, rect, hit, line, col, wide, cut, pct, f1 };
+  return { esc, hold, fold, bars, hbars, stack, steps, dots, rows, heat, strips, table, ticks, txt, rect, hit, line, col, wide, cut, pct, f1 };
 })();

@@ -68,11 +68,11 @@ await test('start page shows the four tasks', async () => {
   ok(await p.locator('#out .task').count() === 4, 'expected four task buttons');
   return p;
 });
-await test('search lists results with a price-group strip', async () => {
+await test('search lists results, each with its price against the lowest of its group', async () => {
   const p = await open('?view=search');
   await type(p, 'metformin');
   ok(await p.locator('#out li[data-code]').count() > 10, 'too few results');
-  ok(await p.locator('#out .gs-t').count() > 0, 'no price-group strip');
+  ok(await p.locator('#out .row .gp').count() > 0, 'no price against the group');
   ok(/筆健保品項|NHI items/.test(await p.locator('#status').innerText()), 'no summary line');
   return p;
 });
@@ -91,7 +91,7 @@ await test('an indication finds drugs', async () => {
 });
 await test('everyday words: a class name or a Chinese ingredient name finds its drugs, and can be taken word for word', async () => {
   const page = await open();
-  const ings = () => page.$$eval('#out ul.res > li .meta', (a) => a.map((x) => x.textContent.toUpperCase()));
+  const ings = () => page.evaluate(() => { let h = ''; return [...document.querySelectorAll('#out ul.res > li')].flatMap((li) => { if (li.matches('.by-st')) { h = li.textContent; return []; } const m = li.querySelector('.meta'); return m ? [(m.querySelector('.igs, .ln .fm') ? '' : h + ' ') + m.textContent] : []; }).map((x) => x.toUpperCase()); });
   await type(page, '痛風藥');   // M04: colchicine is the one in the fixture
   let a = await ings();
   ok(a.length > 1 && a.every((x) => /COLCHICINE/.test(x)), 'gout drugs: ' + a.slice(0, 3).join(' | '));
@@ -246,7 +246,7 @@ await test('a full NHI code opens the drug with its key numbers and chart', asyn
   await type(p, 'AC57265100');
   await p.waitForSelector('#out .detail .kpis', { timeout: 10000 });
   ok(await p.locator('#out .detail .kpis .kv').count() === 1 && await p.locator('#out .detail .kpis .kg').count() === 1, 'the price tile is not whole');
-  ok((await p.$$eval('#out .detail .tabs [data-tab]', (a) => a.map((x) => x.dataset.tab).filter((x) => x !== 'rules').join())) === 'sum,same,calc,price,lic', 'the pages of a drug');
+  ok((await p.$$eval('#out .detail .tabs [data-tab]', (a) => a.map((x) => x.dataset.tab).filter((x) => x !== 'rules').join())) === 'sum,same,calc,price', 'the pages of a drug');
   // one page at a time, the price page with its chart and the same figures in a table
   ok(await p.locator('#out .detail .tabp').count() === 1 && await p.locator('#out .detail .tabp[data-panel="sum"]').count() === 1, 'more than one page is open');
   await p.click('#out .detail .tabs [data-tab="price"]');
@@ -255,38 +255,27 @@ await test('a full NHI code opens the drug with its key numbers and chart', asyn
   ok(await p.locator('#out .detail .tl table tbody tr').count() > 0, 'no table under the timeline');
   return p;
 });
-await test('cost per month and per DDD', async () => {
+await test('what a quantity costs: with the dose for tablets, on its own for what lasts a while; the per-DDD box is gone', async () => {
   const p = await open('?q=AC57265100&code=AC57265100');
   await p.waitForSelector('#out .detail', { timeout: 10000 });
   await p.click('#out .detail [data-tab="calc"]');
-  await p.fill('#out .cost [data-cq]', '2');
-  ok(/\$\d/.test(await p.locator('#out .bx:has([data-cq]) .cost-sum').first().innerText()), 'no monthly cost');
-  await p.fill('#out .ddd [data-dv]', '2');
-  ok(/DDD/.test(await p.locator('#out [data-dddout]').innerText()) && /\$\d/.test(await p.locator('#out [data-dddout]').innerText()), 'no cost per DDD');
+  await p.fill('#out .rxc [data-rc="n"]', '2'); await p.fill('#out .rxc [data-rc="days"]', '30');
+  const v = await p.evaluate(() => ({ say: document.querySelector('#out .rxc [data-rcout]').innerText, price: nhiD.byCode.get('AC57265100')[N.price], boxes: document.querySelectorAll('#out .detail .bx').length, ddd: document.querySelectorAll('[data-ddd]').length }));
+  ok(v.say.replace(/,/g, '').includes('30 天約 $' + Math.round(v.price * 60)) && v.boxes === 1 && !v.ddd, 'the cost beside the dose: ' + JSON.stringify(v));
+  const w = await p.evaluate(() => { const r = nhiD.byCode.get('AC57265100').slice(); r[N.form] = '軟膏劑'; r[N.strength] = '15 GM'; return [rxCosts(r), /data-cq/.test(tabHTML(r, 'calc'))]; }); ok(!w[0] && w[1], 'a drug that lasts a while has no cost box');
   return p;
 });
 await test('ingredient overview', async () => {
   const p = await open('?q=AC57265100&code=AC57265100');
-  await p.waitForSelector('#out .detail [data-act="ing"]', { timeout: 10000 });
+  await p.waitForSelector('#out .detail .tabs', { timeout: 10000 }); await p.click('#out .detail [data-tab="same"]');
   await p.click('#out .detail [data-act="ing"]');
   await p.waitForSelector('#ingBody table tbody tr', { timeout: 15000 });
   ok(await p.evaluate(() => document.getElementById('ingDlg').open), 'dialog not open');
   return p;
 });
-await test('spending report: a page of its own, a table under each chart, and the choices are remembered', async () => {
-  const p = await open('');
-  ok(!(await p.locator('#out .story').count()), 'the report is on the first page');
-  await p.click('#views [data-view="spend"]');
-  await p.waitForSelector('#vSpend .sy-ch svg text', { timeout: 15000 });
-  ok(await p.locator('#vSearch').isHidden() && /view=spend/.test(p.url()), 'not a page of its own');
-  const all = await p.evaluate(() => [...document.querySelectorAll('#vSpend .sy-ch')].map((c) => [c.querySelector('svg').childElementCount > 0, c.querySelectorAll('.vz-t tbody tr').length]));
-  ok(all.length === 5 && all.every(([s, n]) => s && n > 1), 'a chart without a table: ' + JSON.stringify(all));
-  const cap = () => p.locator('#vSpend [data-ch="years"] .vz-t').innerText(), before = await cap();
-  await p.click('#vSpend [data-f="r"] > button'); await p.click('#vSpend #sy-r label:has([value="i"])');
-  await p.waitForTimeout(700);
-  ok(await cap() !== before, 'the table did not follow the filter');
-  await p.reload(); await p.waitForSelector('#vSpend .sy-ch svg text', { timeout: 15000 });
-  ok(await p.locator('#vSpend #sy-r [value="i"]').isChecked(), 'the choice was forgotten');
+await test('the spending report is gone: no button, and an old link to it opens the search', async () => {
+  const p = await open('?view=spend');
+  ok(await p.locator('#vSearch').isVisible() && !(await p.locator('[data-view="spend"]').count()) && await p.locator('#views [data-view]').count() === 5, 'something of it is left');
   return p;
 });
 await test('safety notice on colchicine', async () => {
@@ -740,7 +729,7 @@ await test('names are shown with the maker apart and ordinary letters, and copie
 await test('an open drug: every page is boxed, and the cost question follows the form', async () => {
   const p = await open('?q=AC57265100&code=AC57265100');
   await p.waitForSelector('#out .detail .tabs', { timeout: 10000 });
-  for (const t of ['same', 'calc', 'price', 'lic']) {
+  for (const t of ['same', 'calc', 'price', 'sum']) {
     const b = p.locator(`#out .detail [data-tab="${t}"]`); if (!await b.count()) continue;
     await b.click(); await p.waitForSelector('#out .detail .bx > h3', { timeout: 8000 });
     ok(await p.evaluate(() => [...document.querySelectorAll('#out .detail .bx')].filter((x) => x.offsetParent).every((x) => x.querySelector('h3') && getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)')), t + ': a block without a heading or a frame');
@@ -962,7 +951,60 @@ await test('one ingredient: the strength and form are chosen first, and a price 
   const pick = await p.$$eval('.rxp [data-pick]', (b) => b.map((x) => x.textContent)), i = pick.findIndex((x) => /^500 mg.*緩釋/.test(x)); ok(i >= 0 && pick.some((x) => /複方/.test(x)), 'the choices: ' + pick.join(' / '));
   await p.locator('.rxp [data-pick]').nth(i).click(); await p.waitForTimeout(400); const b = await at(); ok(b[0] > 3 && b[0] < a[0] && b[2], 'after choosing: ' + b.join());
   await p.locator('.rxp [aria-pressed="true"]').click(); await p.waitForTimeout(400); ok((await at())[0] === a[0], 'pressing it again does not bring all back');
-  const line = await p.evaluate(() => { const r = document.querySelector('#out li[data-code] .row'), s = r.querySelector('.igs'); return [s.textContent, s.scrollWidth <= s.clientWidth + 1]; }); ok(/mg/.test(line[0]) && line[1], 'the strength in the list: ' + line.join());
+  const line = await p.evaluate(() => { const s = document.querySelector('#out .by-st .gn'); return [s.textContent, s.scrollWidth <= s.clientWidth + 1]; }); ok(/mg/.test(line[0]) && line[1], 'the strength in the list: ' + line.join());
+  return p;
+});
+await test('one ingredient: gathered under strength and form, each fact written once, and an order that was asked for is kept', async () => {
+  const p = await open('?view=search'); await type(p, 'metformin');
+  const v = await p.evaluate(() => { const li = [...document.querySelectorAll('#out ul.res > li')], h = li.filter((x) => x.matches('.by-st')).map((x) => x.querySelector('.gn').textContent), one = li.filter((x) => x.dataset.code && rxShared(nhiD.byCode.get(x.dataset.code))); return { h, uniq: new Set(h).size, rows: one.length, rep: one.filter((x) => x.querySelector('.meta .fm, .meta .igs')).length, same: /同組同價/.test(document.querySelector('#out').innerText), marked: h.some((x) => /metformin/i.test(x)) }; });
+  ok(v.h.length > 1 && v.uniq === v.h.length && v.rows > 10 && v.rep === 0 && !v.same && !v.marked, 'the headings: ' + JSON.stringify(v));
+  await type(p, '痛風藥'); ok(/Colchicine 0\.5 mg/.test(await p.locator('#out .by-st .gn').first().textContent()), 'an ingredient that was not typed is not named: ' + await p.locator('#out .by-st .gn').first().textContent());
+  await type(p, 'metformin 最便宜'); const pr = await p.evaluate(() => [document.querySelectorAll('#out .by-st').length, last.rows.map((r) => r[N.price])]); ok(pr[0] === 0 && pr[1].every((x, i, a) => !i || a[i - 1] <= x), 'cheapest first: ' + pr[1].slice(0, 8).join());
+  return p;
+});
+await test('an open drug: the figures under a chart are folded and stay as they were left, and normal states are not tagged', async () => {
+  const p = await open('?q=A036349100&code=A036349100'); await p.waitForSelector('.detail .tabs');
+  ok((await p.$$eval('.detail .tabs [data-tab]', (b) => b.map((x) => x.textContent.replace(/[\s\d]/g, '')))).join() === '重點,同成分,規定,計算,價格', 'the pages');
+  ok(!/給付中|許可證有效/.test(await p.innerText('.detail .d-title')), 'a normal state is tagged: ' + await p.innerText('.detail .d-title'));
+  await p.click('.detail [data-tab="price"]'); await p.waitForSelector('.detail .vz-f'); ok(await p.locator('.detail .vz-f[open]').count() === 0 && await p.locator('.detail .vz-f table').count() > 0, 'the figures are not folded');
+  const k = await p.locator('.detail .vz-f').first().getAttribute('data-fig'); await p.locator('.detail .vz-f > summary').first().click(); await p.waitForTimeout(150);
+  await p.click('.detail .tabs [data-tab="same"]'); await p.click('.detail [data-tab="price"]'); await p.waitForSelector('.detail .vz-f'); ok(await p.locator(`.detail .vz-f[data-fig="${k}"][open]`).count() === 1, 'the open figures were not remembered');
+  return p;
+});
+await test('an open drug says each fact once: the licence with the key points, the way to the group in its own box, no code-list entry', async () => {
+  const p = await open('?q=A036349100&code=A036349100'); await p.waitForSelector('.detail .facts');
+  const v = await p.evaluate(() => { const r = nhiD.byCode.get('A036349100'), f = licOf(r), t = document.querySelector('.detail .facts').innerText, n = (s, x) => s.split(x).length - 1; return { lic: n(t, f[F.licence]), until: n(t, f[F.validUntil]), issued: n(t, f[F.issued]), atc: n(t, r[N.atc] + '\n') + n(t, r[N.atc] + ' '), dt: [...document.querySelectorAll('.detail .facts dt')].map((x) => x.textContent), more: document.querySelector('.d-more').textContent }; });
+  ok(v.lic === 1 && v.until === 1 && v.issued === 1 && v.atc === 1 && new Set(v.dt).size === v.dt.length && v.dt.length >= 8 && !/代碼清單/.test(v.more), JSON.stringify(v));
+  const n = +(await p.locator('.detail .facts [data-act="atc"]').innerText()).replace(/\D/g, ''); await p.locator('.detail .facts [data-act="atc"]').click(); await p.waitForTimeout(500); const rows = await p.evaluate(() => last.rows.length); ok(n > 1 && rows === n, 'the count and the list differ: ' + n + ' / ' + rows);
+  return p;
+});
+await test('makers: one line when the vendor, the applicant and the plant are the same, more only where they differ', async () => {
+  const p = await open('?view=search'); await p.waitForFunction(() => typeof whoRows === 'function' && nhiD && fdaD);
+  const v = await p.evaluate(() => { const r = nhiD.rows.find((x) => licOf(x)).slice(), f = licOf(r).slice(), at = (a, b, c, d) => { r[N.vendor] = a; r[N.maker] = b; f[F.applicant] = c; f[F.maker] = d; f[F.country] = 'TW'; return whoRows(r, f).map((x) => x[0] + ':' + x[1].replace(/<[^>]*>/g, '')).join('/'); };
+    return [at('甲藥廠股份有限公司', '甲藥廠股份有限公司二廠', '甲藥廠股份有限公司', '甲藥廠股份有限公司二廠'), at('台灣?乙製藥', '台灣?乙製藥', '台灣塩乙製藥', '台灣塩乙製藥'), at('丙公司', '丁廠', '戊公司', '己廠')]; });
+  ok(!v[0].includes('/') && /^廠商/.test(v[0]) && !v[1].includes('/') && v[2].split('/').length === 4 && ['丙公司', '丁廠', '戊公司', '己廠'].every((x) => v[2].includes(x)), JSON.stringify(v));
+  return p;
+});
+await test('what is new uses a wide window: the pages reach the right edge, the rules in two columns, one on a phone', async () => {
+  const p = await open('?view=rules'); await p.setViewportSize({ width: 1900, height: 900 }); await p.waitForSelector('#rmonths', { state: 'attached' }); await p.evaluate(() => { S.rmonths = 'all'; drawRules(); }); await p.waitForSelector('#rvList .rv');
+  const at = () => p.evaluate(() => { const v = document.querySelector('#vRules').getBoundingClientRect(), c = [...document.querySelectorAll('#rvList .two > div')].map((x) => Math.round(x.getBoundingClientRect().left)); return { right: innerWidth - v.right, cols: new Set(c).size, blocks: c.length, over: document.documentElement.scrollWidth > innerWidth + 1 }; });
+  const a = await at(); ok(a.right < 60 && a.cols === a.blocks && !a.over, 'wide: ' + JSON.stringify(a)); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); const b = await at(); ok(b.cols === 1 && !b.over, 'narrow: ' + JSON.stringify(b));
+  return p;
+});
+await test('on a phone an open drug can be swiped to its end', async () => {
+  const p = await open('?q=A036349100&code=A036349100', true); await p.waitForSelector('.detail .facts'); await p.waitForTimeout(400);
+  const at = () => p.evaluate(() => { const d = document.querySelector('.detail'); return { top: d.scrollTop, room: d.scrollHeight - d.clientHeight, how: getComputedStyle(d).overflowY }; });
+  const a = await at(), s = await p.context().newCDPSession(p); const finger = (type, y) => s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 180, y }] });
+  await finger('touchStart', 700); for (let i = 1; i <= 8; i++) { await finger('touchMove', 700 - i * 50); await p.waitForTimeout(16); } await finger('touchEnd'); await p.waitForTimeout(400); const b = await at();
+  ok(a.room > 40 && a.top === 0 && b.top > 30, 'a swipe does not move it: ' + JSON.stringify([a, b]));
+  return p;
+});
+await test('enteric and slow-release words, and acid-sensitive drugs whose name says nothing', async () => {
+  const p = await open('?view=search'); await p.waitForFunction(() => typeof rxRel === 'function' && nhiD);
+  const v = await p.evaluate(() => { const at = (form, zh, en, atc) => { const r = nhiD.byCode.get('A036349100').slice(); r[N.form] = form; r[N.zh] = zh; r[N.en] = en; r[N.atc] = atc; const n = rxNotes(r, licOf(r)); return [rxRel(form, zh + ' ' + en), n.care.map((x) => x[0]).join('/'), n.ok.join('/')]; };
+    return { efc: at('膜衣錠', '某腸衣錠50毫克', 'X E.F.C. TABLET 50MG', 'M01AB05'), gr: at('錠劑', '某錠40毫克', 'X 40mg Gastro Resistant Tablets', 'A02BC05'), ppi: at('錠劑', '某錠40公絲', 'X TABLETS 40MG', 'A02BC05'), pcab: at('膜衣錠', '某膜衣錠20毫克', 'X F.C. Tablets 20mg', 'A02BC08'), gut: at('膜衣錠', '某腸安膜衣錠', 'X F.C. TABLETS', 'A03AA04') }; });
+  ok(v.efc[0] === 'ec' && v.gr[0] === 'ec' && /可能是腸溶/.test(v.ppi[1]) && !/腸溶/.test(v.ppi[2]) && !v.pcab[0] && !/腸溶/.test(v.pcab[1]) && !v.gut[0], JSON.stringify(v));
+  ok(!/不是緩釋/.test(v.gut[2]) && /沒有寫緩釋或腸溶/.test(v.gut[2]), 'claims more than the lists say: ' + v.gut[2]);
   return p;
 });
 await test('from a dose to tablets or millilitres, by weight too, with a word where a tablet should not be split', async () => {
