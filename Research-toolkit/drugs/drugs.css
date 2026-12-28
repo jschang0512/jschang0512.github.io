@@ -745,6 +745,17 @@
   .mc-sec h3 small { margin-left: 4px; font-weight: 600; color: var(--muted); }
   .mc-sec .ghost { border-color: transparent; background: none; color: var(--muted); }
   .mc-sec .ghost:hover { color: var(--text); border-color: var(--border); }
+  .mc-ed > .mc-ver:first-child { margin: 0 0 14px; } .mc-ed > .mc-ver:first-child .scope button { padding: 9px 18px; font-size: 14px; }
+  .mc-sum.blank { color: var(--danger, #c2410c); font-weight: 600; }
+  .mc-ask { font-size: 12.5px; font-weight: 600; color: var(--danger, #c2410c); }
+  .mc-pk.pub .mc-chip span, .mc-sigrow + .mc-sigzh + .mc-pk.pub .mc-chip span { font-family: inherit; font-size: 13px; padding: 4px 11px; } .mc-pk.pub .mc-rl, .mc-pan .mc-q .mc-rl { width: 4.6em; }
+  .mc-chip input:disabled + span { opacity: .45; cursor: not-allowed; }
+  .mc-tls:empty { display: none; } .mc-tls .mc-qr { gap: 6px; }
+  .mc-tl { padding: 4px 11px; border: 1px dashed var(--border); border-radius: 999px; background: var(--panel); color: var(--text); font-size: 12.5px; cursor: pointer; } .mc-tl:hover { border-color: var(--accent); } .mc-tl[aria-pressed="true"] { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--accent); font-weight: 600; }
+  /* what is still open, over the buttons that save the card */
+  .mc-chk { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; } .mc-chk:empty { display: none; }
+  @media (max-width: 760px) { .mc-chk { order: -1; grid-column: 1 / -1; width: 100%; margin-left: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .mc-out .mc-chk button { flex: none; white-space: nowrap; } }
+  .mc-ck { padding: 7px 14px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--danger, #c2410c) 12%, var(--panel)); color: var(--danger, #c2410c); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; } .mc-ck:hover { background: color-mix(in srgb, var(--danger, #c2410c) 20%, var(--panel)); }
   .mc-lbl { margin: 10px 0 2px; font-size: 12px; color: var(--muted); }
   /* adding from the card */
   .mc-add .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -832,14 +843,12 @@
   .mc-b > .mc-pic, .mc-b > .c-info { align-self: center; }
   .mc-b > .mc-br { align-self: stretch; }
   .mc-bs + .mc-bs { margin-top: 8px; padding-top: 7px; border-top: 1px solid #e5e7eb; }
-  .mc-b > .mc-bx { grid-column: 2 / -1; margin-top: 8px; padding-top: 7px; border-top: 1px solid #e5e7eb; }
   .mc-bs h4 { margin: 0 0 2px; color: #6b7280; font-size: 11px; font-weight: 700; }
   .c-use b { display: block; font-size: 14px; line-height: 1.4; } .c-use span { display: block; }
   .c-info { min-width: 0; overflow-wrap: anywhere; }
   /* narrow: the same order as the phone picture, one part under the other */
   @container (max-width: 520px) {
     .mc-b { grid-template-columns: 60px minmax(0, 1fr); column-gap: 12px; }
-    .mc-b > .mc-bx { grid-column: 1 / -1; }
     .mc-br { grid-column: 1 / -1; border-left: 0; padding-left: 0; margin-top: 10px; padding-top: 8px; border-top: 1px solid #e5e7eb; }
   }
   .mcard .mc-pic { width: 64px; height: 64px; flex: none; border-radius: 8px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -868,7 +877,23 @@
   .c-use .tl { font-weight: 700; color: #374151; font-size: 12.5px; margin-top: 3px; }
   .c-use .sb { color: #6b7280; font-size: 11.5px; margin-top: 3px; }
   .mcard.pro .c-use b { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13.5px; letter-spacing: -.01em; }
-  .mcard.pub .c-use b { font-size: 15.5px; } .mcard.pub .c-use span { font-size: 14.5px; } .mcard.pub .c-eff p { font-size: 13.5px; }
+  /* the person's card: read at arm's length, often by older eyes */
+  .mcard.pub .c-info b { font-size: 17px; } .mcard.pub .c-use b { font-size: 17px; } .mcard.pub .c-use span { font-size: 14.5px; } .mcard.pub .c-eff p { font-size: 14px; }
+  .mcard.pub .mc-inf li { padding-left: 0; font-size: 13px; } .mcard.pub .mc-inf li::before { content: none; }
+  .mcard.pub .mc-inf li.pu { color: #111827; font-size: 14.5px; font-weight: 700; } .mcard .mc-inf li.pu.ask, .mc-ls small.pu.ask, .bd-r .lk.ask { color: #9a3412; }
+  .mcard.pro .c-info b { font-size: 14.5px; } .mc-inf li.en { color: #111827; font-weight: 700; }
+  /* what must be seen beside the dosing, and a dosing nobody filled in */
+  .mcard .c-use .al { display: block; width: fit-content; margin-top: 5px; padding: 2px 8px; border-radius: 5px; background: #fee2e2; color: #b91c1c; font-size: 13px; font-weight: 700; line-height: 1.45; }
+  .mcard.pub .c-use .al { font-size: 13.5px; } .mcard .c-use b.blank { color: #b91c1c; font-family: inherit; letter-spacing: 0; }
+  /* the clinician's marks: high-alert, controlled, slow release … */
+  .mc-fl { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; } .mc-fl li { padding: 1px 7px; border-radius: 4px; background: #fff1e6; color: #9a3412; font-size: 11.5px; font-weight: 700; line-height: 1.5; }
+  /* lines to write on by hand */
+  .mc-fill { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 14px; font-size: 13px; font-weight: 700; color: #374151; } .mc-fill span { display: flex; flex: 1 1 150px; align-items: flex-end; gap: 8px; white-space: nowrap; } .mc-fill i { flex: 1 1 auto; min-width: 60px; height: 1.5em; border-bottom: 1px solid #6b7280; }
+  /* what to take when, over the whole card */
+  .mc-tm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 14px; border: 1.5px solid #6b7280; border-radius: 10px; overflow: hidden; break-inside: avoid; }
+  .mc-tm h4 { margin: 0; padding: 5px 10px; background: #f3f4f6; font-size: 14px; font-weight: 700; } .mc-tm > div + div { border-left: 1px solid #d1d5db; } .mc-tm > .tm-r { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #d1d5db; }
+  .mc-tm ul { margin: 0; padding: 7px 10px 9px; list-style: none; } .mc-tm li { display: flex; align-items: baseline; font-size: 13.5px; font-weight: 700; line-height: 1.4; } .mc-tm li + li { margin-top: 4px; } .mc-tm li > span:last-child { min-width: 0; overflow-wrap: anywhere; } .mc-tm em { font-style: normal; font-weight: 400; } .mc-tm p { margin: 0; padding: 7px 10px; color: #9ca3af; } .mc-tm .no { flex: none; }
+  .tm-r ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; } .tm-r li + li { margin-top: 0; }
   .mc-ver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 4px; }
   .mc-tpl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
   .mc-tpl select { width: auto; }
@@ -885,7 +910,7 @@
   .mc-ls .l-nm small.ind { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .mc-ls .se { display: block; color: #9a3412; font-size: 11.5px; margin-top: 3px; }
   .mc-ls .l-q b { display: block; font-size: 13px; } .mc-ls .l-q span { display: block; font-size: 12px; color: #374151; }
-  .mcard.pub .mc-ls .c-use b { font-size: 14px; }
+  .mcard.pub .mc-ls .l-nm b, .mcard.pub .mc-ls .c-use b { font-size: 15px; } .mcard.pub .mc-ls small { font-size: 12px; } .mcard.pub .mc-ls small.pu { color: #111827; font-size: 13.5px; font-weight: 700; } .mcard.pub .mc-ls small.pu.ask { color: #9a3412; } .mcard.pub .mc-ls .se { font-size: 12.5px; } .mc-ls small.en { color: #374151; font-weight: 700; }
   .mc-ls small.cd { font-size: 10.5px; }
   @container (max-width: 520px) {
     .mc-ls thead { display: none; }
@@ -902,8 +927,8 @@
   .mc-bd header { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bd); color: var(--bdi); padding: 6px 12px; }
   .mc-bd header b { font-size: 14.5px; min-width: 0; } .mc-bd header em { font-style: normal; font-size: 12px; font-weight: 700; white-space: nowrap; }
   .mc-bd header .no { background: var(--bdi); color: var(--bd); }
-  .bd-body { display: flex; align-items: center; gap: 12px; padding: 10px 12px 6px; } .bd-r { min-width: 0; flex: 1 1 auto; }
-  .bd-r .lk { display: block; color: #6b7280; font-size: 11.5px; } .bd-r .c-use { margin-top: 4px; } .bd-r .c-use h4 { margin: 0 0 1px; color: #6b7280; font-size: 11px; font-weight: 700; }
+  .bd-body { display: flex; align-items: center; gap: 12px; padding: 10px 12px 6px; } .bd-r { min-width: 0; flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 4px 14px; } .bd-i { align-self: center; min-width: 0; overflow-wrap: anywhere; }
+  .bd-r .lk { display: block; color: #6b7280; font-size: 11.5px; } .bd-r .c-use { padding-left: 14px; border-left: 1px solid #e5e7eb; } .bd-r .c-use h4 { margin: 0 0 1px; color: #6b7280; font-size: 11px; font-weight: 700; }
   .mc-bd > .c-eff { margin: 6px 12px 10px; padding-top: 6px; border-top: 1px solid #e5e7eb; }
   .mc-fit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; font-size: 13px; color: var(--muted); }
   .mc-ver .hint { margin: 0; font-size: 12px; color: var(--muted); }
@@ -919,13 +944,14 @@
   .mc-note { color: #6b7280; font-size: 11px; line-height: 1.5; }
   .mc-note p { margin: 0; }
   .mc-note .mn { color: #111827; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+  .mc-note .ms { margin-bottom: 4px; color: #374151; font-size: 12px; }
   .mc-note .mk { margin-top: 4px; font-size: 10.5px; font-weight: 700; color: #9ca3af; }
   /* the closing note, with the QR code that opens the card on another phone */
   .mc-foot { display: flex; align-items: flex-start; gap: 16px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #d1d5db; }
   .mc-foot .mc-note { flex: 1 1 auto; }
   .mc-qrc { flex: none; margin: 0; width: 100px; padding: 4px; border: 1px solid #d1d5db; border-radius: 8px; text-align: center; background: #fff; }
   .mc-qrc svg { display: block; width: 90px; height: 90px; margin: 0 auto; }
-  @container (max-width: 520px) { .mc-qrc { width: 84px; } .mc-qrc svg { width: 74px; height: 74px; } .mc-top b { font-size: 20px; } .mc-foot { gap: 10px; } }
+  @container (max-width: 520px) { .bd-r { grid-template-columns: minmax(0, 1fr); } .bd-r .c-use { padding-left: 0; border-left: 0; } .mc-tm { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mc-tm > .tm-c:nth-child(3) { border-left: 0; } .mc-tm > .tm-c:nth-child(n+3) { border-top: 1px solid #d1d5db; } .tm-r ul { grid-template-columns: minmax(0, 1fr); } .mc-tm > .tm-r { border-top: 1px solid #d1d5db; } .mc-qrc { width: 84px; } .mc-qrc svg { width: 74px; height: 74px; } .mc-top b { font-size: 20px; } .mc-foot { gap: 10px; } }
   .mc-qrc figcaption { color: #6b7280; font-size: 10.5px; font-weight: 700; margin-top: 2px; }
   .mc-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--panel); }
   .mc-in .batch-acts { margin: 0; }
@@ -945,12 +971,15 @@
     #mcPrint .c-use span { font-size: 11pt; } #mcPrint .c-use .tl { font-size: 10pt; } #mcPrint .c-use .nt { font-size: 9.5pt; }
     #mcPrint .c-eff p { font-size: 10pt; }
     #mcPrint .pro .c-use b { font-size: 11pt; } #mcPrint .c-use .sb { font-size: 9pt; }
-    #mcPrint .pub .c-use b { font-size: 13pt; } #mcPrint .pub .c-use span { font-size: 12pt; } #mcPrint .pub .c-eff p { font-size: 11pt; }
+    #mcPrint .pub .c-info b, #mcPrint .pub .c-use b { font-size: 14pt; } #mcPrint .pub .c-use span { font-size: 12pt; } #mcPrint .pub .c-use .al { font-size: 11.5pt; } #mcPrint .pub .c-eff p { font-size: 11pt; } #mcPrint .pub .mc-inf li { font-size: 10.5pt; } #mcPrint .pub .mc-inf li.pu { font-size: 12pt; }
+    #mcPrint .mc-tm h4 { font-size: 11.5pt; } #mcPrint .mc-tm li { font-size: 11.5pt; } #mcPrint .mc-fill { font-size: 10.5pt; } #mcPrint .mc-note .ms { font-size: 9.5pt; } #mcPrint .mc-fl li { font-size: 9pt; }
+    #mcPrint .mc-bl { gap: 5px; } #mcPrint .bd-body { padding: 6px 10px 5px; } #mcPrint .mc-bd header { padding-block: 3px; } #mcPrint .mc-bd > .c-eff { margin: 3px 10px 6px; padding-top: 4px; } #mcPrint .mc-b { padding: 6px 10px; } #mcPrint .mc-inf li, #mcPrint .mc-b b, #mcPrint .c-use span, #mcPrint .mc-ls b, #mcPrint .mc-ls small, #mcPrint .mc-tm li { line-height: 1.3; } #mcPrint .mc-ls td { padding: 4px 7px; } #mcPrint .mc-bs + .mc-bs { margin-top: 5px; padding-top: 4px; } #mcPrint .c-use .al { margin-top: 3px; padding-block: 1px; }
+    #mcPrint .mc-tm { margin-bottom: 8px; } #mcPrint .mc-tm h4 { padding-block: 2px; } #mcPrint .mc-tm ul { padding-block: 4px 5px; } #mcPrint .mc-tm li + li { margin-top: 2px; } #mcPrint .tm-r li + li { margin-top: 0; } #mcPrint .mc-fill { margin-bottom: 9px; } #mcPrint .mc-fl { margin-top: 3px; }
     #mcPrint .mc-top { break-after: avoid; } #mcPrint .mc-foot { break-inside: avoid; } #mcPrint .mc-ls thead { display: table-header-group; }
-    #mcPrint .mc-note { font-size: 8.5pt; } #mcPrint .mc-ls .l-nm b { font-size: 11pt; } #mcPrint .mc-ls th { font-size: 9pt; } #mcPrint .mc-bd header b { font-size: 11.5pt; } #mcPrint .mc-qrc, #mcPrint .mc-qrc svg { width: 26mm; } #mcPrint .mc-qrc svg { height: 26mm; } #mcPrint .mc-qrc figcaption { font-size: 8pt; }
+    #mcPrint .mc-note { font-size: 8.5pt; } #mcPrint .mc-ls .l-nm b { font-size: 11pt; } #mcPrint .pub .mc-ls .l-nm b, #mcPrint .pub .mc-ls .c-use b { font-size: 12pt; } #mcPrint .pub .mc-ls small { font-size: 9.5pt; } #mcPrint .pub .mc-ls small.pu { font-size: 10.5pt; } #mcPrint .mc-ls th { font-size: 9pt; } #mcPrint .mc-bd header b { font-size: 11.5pt; } #mcPrint .mc-qrc, #mcPrint .mc-qrc svg { width: 26mm; } #mcPrint .mc-qrc svg { height: 26mm; } #mcPrint .mc-qrc figcaption { font-size: 8pt; }
     #mcPrint .mc-more { display: none; }
     #mcPrint .c-eff .ind.clamp { -webkit-line-clamp: 4; }
-    #mcPrint .c-info b { font-size: 12pt; } #mcPrint .mc-inf li { font-size: 9.5pt; } #mcPrint .mc-inf li.ing { font-size: 10pt; } #mcPrint .mc-inf li.cd { font-size: 8.5pt; } #mcPrint .c-info .dup, #mcPrint .c-info .same { font-size: 9pt; }
+    #mcPrint .pro .c-info b { font-size: 12pt; } #mcPrint .pro .mc-inf li { font-size: 9.5pt; } #mcPrint .mc-inf li.ing { font-size: 10pt; } #mcPrint .mc-inf li.cd { font-size: 8.5pt; } #mcPrint .c-info .dup, #mcPrint .c-info .same { font-size: 9pt; }
   }
 
   /* batch lookup: long result groups fold to three rows; on phones each input becomes a card */

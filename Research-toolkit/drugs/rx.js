@@ -77,17 +77,27 @@ function rxAlike(r) {
 }
 const rxLaw = (p, n) => `https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=${p}&flno=${n}`;
 const rxA = (url, zh, en) => `<a href="${url}" target="_blank" rel="noopener">${T(zh, en)} ↗</a>`;
+// what the two lists say about one drug, once, for the box below and for the clinician's medication card
+function rxFacts(r, f) {
+  const form = r ? r[N.form] : f[F.form], name = r ? r[N.zh] + ' ' + r[N.en] : f[F.zh] + ' ' + f[F.en], ing = r ? r[N.ingredient] : f[F.ingredients], atc = (r ? r[N.atc] : licAtc(f)) || '';
+  const lv = f ? +TW.ctrlLevel(f[F.controlled]) : 0, rel = rxRel(form, name), oral = RX_ORAL.test(form) && !RX_NOT.test(form), solid = oral && /錠|膠囊|丸/.test(form);
+  // proton pump inhibitors: acid destroys them, so a tablet or capsule of one is usually enteric even when the name does not say so
+  return { form, name, ing, atc, lv, rel, oral, solid, chem: /^L01/.test(atc) && oral, ha: rxHA(atc, form, ing), ppi: solid && !rel && /^A02BC0[1-7]/.test(atc), rmp: !!(safetyD && f && safetyD.rmp.has(f[F.licence])) };
+}
+// the same facts as short marks: what to check about a drug, not its price rules
+function rxFlags(r, f) {
+  const x = rxFacts(r, f);
+  return [x.ha && T(`高警訊：${x.ha[1]}`, `High-alert: ${x.ha[2]}`), x.lv && T(`第${'一二三四'[x.lv - 1]}級管制`, `Schedule ${x.lv}`), x.rel && (x.rel === 'ec' ? T('腸溶', 'Enteric') : T('緩釋', 'Slow release')), x.ppi && T('可能是腸溶', 'Likely enteric'), x.chem && !/抗腫瘤/.test((x.ha || [])[1] || '') && T('抗腫瘤藥', 'Antineoplastic'), x.rmp && T('風險管理計畫', 'Risk plan')].filter(Boolean);
+}
 /* the lines of the box: [tone, short name, text]. care: something to act on; note: good to know. ok: looked for and not there */
 function rxNotes(r, f) {
-  const form = r ? r[N.form] : f[F.form], name = r ? r[N.zh] + ' ' + r[N.en] : f[F.zh] + ' ' + f[F.en], ing = r ? r[N.ingredient] : f[F.ingredients], atc = r ? r[N.atc] : licAtc(f);
-  const care = [], note = [], ok = [], lv = f ? +TW.ctrlLevel(f[F.controlled]) : 0, rel = rxRel(form, name), oral = RX_ORAL.test(form) && !RX_NOT.test(form), solid = oral && /錠|膠囊|丸/.test(form), chem = /^L01/.test(atc || '') && oral;
+  const { form, ing, atc, lv, rel, solid, chem, ha, ppi, rmp } = rxFacts(r, f), care = [], note = [], ok = [];
   if (lv && lv < 4) care.push([T(`第${'一二三'[lv - 1]}級管制`, `Schedule ${lv}`), T(`憑管制藥品專用處方箋調劑，領受人要憑身分證明簽名領受${lv < 3 ? '；專用處方箋調劑一次為限，不能開連續處方箋' : ''}。`, `Dispensed on the special controlled-drug prescription only; the person collecting it signs with proof of identity.${lv < 3 ? ' That prescription is filled once, and no refill prescription may be written.' : ''}`) + ' ' + rxA(rxLaw('L0030010', 10), '管制藥品管理條例第 10 條', 'Controlled Drugs Act, Art. 10')]);
-  const ha = rxHA(atc, form, ing); if (ha) care.push([T('高警訊類別', 'High-alert class'), T(`${ha[1]}。參考 ISMP 類別，以自己醫院的清單為準。`, `${ha[2][0].toUpperCase() + ha[2].slice(1)}. After the ISMP classes; your hospital’s own list counts.`)]);
+  if (ha) care.push([T('高警訊類別', 'High-alert class'), T(`${ha[1]}。參考 ISMP 類別，以自己醫院的清單為準。`, `${ha[2][0].toUpperCase() + ha[2].slice(1)}. After the ISMP classes; your hospital’s own list counts.`)]);
   if (rel) care.push([rel === 'ec' ? T('腸溶', 'Enteric') : T('緩釋', 'Slow release'), rel === 'ec' ? T('到腸道才釋放。剝半、磨粉或管灌前，先看仿單。', 'Released in the intestine. Check the leaflet before it is split, crushed or given by tube.') : T('靠劑型慢慢釋放。剝半、磨粉或管灌前，先看仿單。', 'The form releases it slowly. Check the leaflet before it is split, crushed or given by tube.')]);
-  const ppi = solid && !rel && /^A02BC0[1-7]/.test(atc || '');
   if (ppi) care.push([T('可能是腸溶', 'Likely enteric'), T('名稱沒有寫，但這類成分怕胃酸，通常做成腸溶顆粒或腸溶膜衣。剝半、磨粉或管灌前，先看仿單。', 'The name does not say so, but acid destroys this kind of drug, so it usually comes as enteric granules or with an enteric coat. Check the leaflet before it is split, crushed or given by tube.')]);
   if (chem) care.push([T('抗腫瘤藥', 'Antineoplastic'), T('拆包、剝半或磨粉前，先看仿單和院內的處理規定。', 'Check the leaflet and your handling rules before it is repacked, split or crushed.')]);
-  if (safetyD && f && safetyD.rmp.has(f[F.licence])) care.push([T('風險管理計畫', 'Risk plan'), T('食藥署要求執行風險管理計畫，使用前後有指定的衛教或監測。', 'The TFDA requires a risk management plan: set teaching or monitoring around its use.')]);
+  if (rmp) care.push([T('風險管理計畫', 'Risk plan'), T('食藥署要求執行風險管理計畫，使用前後有指定的衛教或監測。', 'The TFDA requires a risk management plan: set teaching or monitoring around its use.')]);
   if (r && r[N.ruleChapters]) {
     const cs = r[N.ruleChapters].split(',').filter(Boolean), pre = rulesD ? cs.some((c) => /事前審查/.test((rulesD.files || {})[ruleFile(r, c)] || '')) : false;
     (pre ? care : note).push([pre ? T('事前審查', 'Prior review') : T('給付規定', 'NHI rules'), `${pre ? T('規定內文提到事前審查，看清楚適用哪個適應症。', 'The rule text mentions prior review; see which indication it is for.') : T('有條件，', 'Under conditions: ')}<button type="button" class="lnk" data-tab="rules">${T(`看第 ${esc(cs.slice(0, 2).join('、'))} 章${cs.length > 2 ? ` 等 ${cs.length} 章` : ''}`, `Chapter ${esc(cs.slice(0, 2).join(', '))}${cs.length > 2 ? ` +${cs.length - 2}` : ''}`)}</button>`]);
@@ -118,6 +128,57 @@ function rxIdent(ing, form, f) {
   const l = looksOf(f)[0], C = {}; let look = '';
   if (l && extraD) { extraD.lookCols.forEach((c, i) => (C[c] = i)); const mk = [lkV(l, C.mark1), lkV(l, C.mark2)].filter(Boolean); look = [lkV(l, C.colour), lkV(l, C.shape), lkV(l, C.size) ? lkV(l, C.size) + ' mm' : '', /錠/.test(form) || !lkV(l, C.score) ? '' : /^無/.test(lkV(l, C.score)) ? T('無刻痕', 'no score line') : T(lkV(l, C.score) + '刻痕', 'scored')].filter(Boolean).map(esc).join('　') + (mk.length ? `　${T('標記', 'imprint')} <b>${mk.map(esc).join(' / ')}</b>` : ''); }
   return `<p class="d-ing"><b>${esc(ingTidy(ing))}</b>${form ? ` <span>${esc(fmN(form))}</span>` : ''}</p>${look ? `<p class="d-look">${look}</p>` : ''}`;
+}
+
+/* ---------- the medication card: what a drug is for, in plain words, and what people are often told about it ----------
+   Purposes go by ATC class, never by the licence text, which lists every approved use (methotrexate: leukaemia, for a person who takes it for
+   their joints). [codes, fill it in?, purposes]: 1 when one use covers nearly everyone, so the card may say it unasked; 0 when the class is
+   used for several things, or for something a person may not want printed (cancer, HIV, psychiatry): then it is offered and somebody picks.
+   The first line that fits counts, so the exceptions stand before their class. */
+const RX_PU = { 腸胃絞痛: 'Stomach cramps', 減少胃酸: 'Less stomach acid', 中和胃酸: 'Antacid', 保護胃黏膜: 'Protects the stomach', 緩解胃痛: 'Stomach pain', 消脹氣: 'Bloating', '幫助腸胃蠕動、止吐': 'Helps the stomach empty, nausea', 止吐: 'Nausea', 幫助膽汁流動: 'Bile flow', 保護肝臟: 'Liver', 降血氨: 'Lowers blood ammonia',
+  '口腔破洞、發炎': 'Mouth sores', 口腔或腸道黴菌感染: 'Thrush', 腸道感染: 'Bowel infection', 止瀉: 'Diarrhoea', 腸道發炎: 'Bowel inflammation', 調整腸道菌: 'Gut bacteria', 幫助消化: 'Digestion', 減重: 'Weight', '補充維生素 D': 'Vitamin D', 補充維生素: 'Vitamins', 補充鈣質: 'Calcium', 補充鉀: 'Potassium', 補充鋅: 'Zinc', 補充鎂: 'Magnesium', 補充鐵: 'Iron', 補充葉酸: 'Folic acid', '補充維生素 B12': 'Vitamin B12', 改善貧血: 'Anaemia',
+  預防血栓: 'Prevents clots', 預防和治療血栓: 'Prevents and treats clots', 改善腿部血液循環: 'Circulation in the legs', 促進血液循環: 'Circulation', 止血: 'Bleeding', 肺動脈高壓: 'Pulmonary hypertension', 心臟衰竭: 'Heart failure', 心律不整: 'Heart rhythm', 心絞痛: 'Angina', 減慢心跳: 'Slows the heart rate', '利尿、消水腫': 'Water tablet, swelling', 保護腎臟: 'Protects the kidneys', 攝護腺肥大: 'Enlarged prostate', 預防腦血管痙攣: 'Prevents spasm of brain vessels', 痔瘡: 'Haemorrhoids', '消腫、散瘀血': 'Swelling and bruises', 靜脈循環: 'Veins', 預防偏頭痛: 'Prevents migraine', 手抖: 'Tremor',
+  皮膚黴菌感染: 'Fungal skin infection', '皮膚、指甲黴菌感染': 'Fungal skin or nail infection', 滋潤皮膚: 'Dry skin', 幫助傷口癒合: 'Wound healing', 止癢: 'Itching', 乾癬: 'Psoriasis', 皮膚細菌感染: 'Skin infection', 皰疹: 'Herpes', '皮膚發炎、癢': 'Skin inflammation, itching', 皮膚消毒: 'Antiseptic', 青春痘: 'Acne', 異位性皮膚炎: 'Eczema', 生髮: 'Hair growth', 陰道感染: 'Vaginal infection', 降低泌乳激素: 'Lowers prolactin', 幫助子宮收縮: 'Womb contraction', 避孕: 'Contraception', 調整月經: 'Periods', 補充雌激素: 'Oestrogen', 補充黃體素: 'Progestogen', 更年期症狀: 'Menopause', 幫助排卵: 'Ovulation', 補充男性荷爾蒙: 'Testosterone',
+  預防尿路結石: 'Prevents kidney stones', 膀胱過動: 'Overactive bladder', 緩解排尿疼痛: 'Painful urination', 勃起功能障礙: 'Erections', 幫助排尿: 'Passing urine', 夜尿: 'Bed-wetting, night urine', 尿崩症: 'Diabetes insipidus', 減輕發炎或過敏: 'Inflammation or allergy', 補充甲狀腺素: 'Thyroid hormone', 甲狀腺亢進: 'Overactive thyroid', 副甲狀腺亢進: 'Overactive parathyroid', 細菌或寄生蟲感染: 'Bacteria or parasites', 結核病: 'Tuberculosis', 預防結核病發病: 'Prevents tuberculosis', 矯正低血鈉: 'Low sodium', 黴菌感染: 'Fungal infection', 抗病毒: 'Antiviral', 流感: 'Influenza', '抗病毒（B 型肝炎）': 'Antiviral (hepatitis B)', '抗病毒（C 型肝炎）': 'Antiviral (hepatitis C)',
+  抗腫瘤: 'Cancer treatment', 荷爾蒙治療: 'Hormone treatment', 類風濕性關節炎: 'Rheumatoid arthritis', 免疫疾病: 'Immune disease', 預防器官排斥: 'Prevents rejection', 增加白血球: 'White blood cells', 增加食慾: 'Appetite', 瘧疾: 'Malaria', 消炎止痛: 'Pain and inflammation', 退燒止痛: 'Fever and pain', 外用消炎止痛: 'Pain, used on the skin', 放鬆肌肉: 'Relaxes muscles', 消腫: 'Swelling', 骨質疏鬆: 'Osteoporosis', 癌症骨轉移: 'Cancer in the bones', 神經痛: 'Nerve pain', 癲癇: 'Epilepsy', 穩定情緒: 'Steadies mood', 偏頭痛: 'Migraine', 巴金森症: 'Parkinson’s disease', '藥物引起的手抖、僵硬': 'Shaking or stiffness from other drugs', 腿部不寧: 'Restless legs', 精神症狀: 'Psychiatric symptoms', 緩解焦慮: 'Anxiety', 改善情緒: 'Mood', 提升專注力: 'Attention', 嗜睡症: 'Narcolepsy', 記憶力退化: 'Memory', 改善腦部功能: 'Brain function', '頭暈、眩暈': 'Dizziness', '止暈、暈車': 'Travel sickness, dizziness', 戒菸: 'Stopping smoking', 戒酒: 'Stopping alcohol', 驅蟲: 'Worms',
+  '鼻過敏、鼻塞': 'Hay fever, blocked nose', 鼻塞: 'Blocked nose', 喉嚨痛: 'Sore throat', '打開氣管、幫助呼吸': 'Opens the airways', 控制氣喘: 'Controls asthma', 化痰: 'Loosens phlegm', 止咳: 'Cough', 止咳化痰: 'Cough and phlegm', 感冒症狀: 'Cold symptoms', 眼睛感染: 'Eye infection', 眼睛發炎: 'Eye inflammation', '眼睛發炎、感染': 'Eye inflammation and infection', '降眼壓（青光眼）': 'Eye pressure (glaucoma)', 控制近視: 'Slows short sight', 散瞳: 'Widens the pupil', '眼睛過敏、癢': 'Itchy eyes', '滋潤眼睛、乾眼': 'Dry eyes', '耳朵感染、發炎': 'Ear infection', 排除過多的鐵: 'Removes iron', 降血鉀: 'Lowers potassium', 降血磷: 'Lowers phosphate' };
+const RX_FOR = [
+  [/^A01AC/, 1, '口腔破洞、發炎'], [/^A02AA0[24]|^A06AD02/, 0, '便秘', '中和胃酸'], [/^A02A/, 1, '中和胃酸'], [/^A02B[ACD]/, 1, '減少胃酸'], [/^A02BB/, 0, '保護胃黏膜'], [/^A02BX02/, 1, '保護胃黏膜'], [/^A02X/, 1, '緩解胃痛'], [/^A03AX13/, 1, '消脹氣'], [/^A03BA01/, 0, '腸胃絞痛'], [/^A03[ABCD]/, 1, '腸胃絞痛'], [/^A03FA/, 1, '幫助腸胃蠕動、止吐'], [/^A04/, 1, '止吐'],
+  [/^A05AA/, 1, '幫助膽汁流動'], [/^A05BA/, 1, '保護肝臟'], [/^A06AD1[12]/, 0, '便秘', '降血氨'], [/^A06/, 1, '便秘'], [/^A07AA02/, 1, '口腔或腸道黴菌感染'], [/^A07A/, 1, '腸道感染'], [/^A07[BD]/, 1, '止瀉'], [/^A07EC01/, 0, '腸道發炎', '類風濕性關節炎'], [/^A07E/, 1, '腸道發炎'], [/^A07FA/, 1, '調整腸道菌'], [/^A08/, 0, '減重'], [/^A09/, 1, '幫助消化'],
+  [/^A10BK/, 0, '降血糖', '心臟衰竭', '保護腎臟'], [/^A10BJ/, 0, '降血糖', '減重'], [/^A10/, 1, '降血糖'], [/^A11CC/, 1, '補充維生素 D'], [/^A11/, 1, '補充維生素'], [/^A12A/, 1, '補充鈣質'], [/^A12B/, 1, '補充鉀'], [/^A12CB/, 1, '補充鋅'], [/^A12CC/, 0, '補充鎂', '便秘'],
+  [/^B01AC(11|21|27)/, 1, '肺動脈高壓'], [/^B01AC23/, 1, '改善腿部血液循環'], [/^B01AC/, 1, '預防血栓'], [/^B01A[ABEF]|^B01AX05/, 1, '預防和治療血栓'], [/^B02/, 1, '止血'], [/^B03A/, 1, '補充鐵'], [/^B03BA/, 1, '補充維生素 B12'], [/^B03BB/, 1, '補充葉酸'], [/^B03X/, 1, '改善貧血'],
+  [/^C01AA/, 0, '心臟衰竭', '心律不整'], [/^C01B/, 1, '心律不整'], [/^C01D/, 1, '心絞痛'], [/^C01EB17/, 0, '減慢心跳', '心臟衰竭', '心絞痛'], [/^C02CA/, 0, '降血壓', '攝護腺肥大'], [/^C02KX/, 1, '肺動脈高壓'], [/^C02DC/, 0, '降血壓', '生髮'], [/^C02/, 1, '降血壓'], [/^C03BA11/, 1, '降血壓'], [/^C03CA/, 1, '利尿、消水腫'], [/^C03DA/, 0, '利尿、消水腫', '心臟衰竭', '降血壓'], [/^C03XA/, 0, '矯正低血鈉', '保護腎臟'], [/^C03/, 0, '降血壓', '利尿、消水腫'], [/^C04/, 1, '促進血液循環'], [/^C05A/, 1, '痔瘡'], [/^C05B/, 1, '消腫、散瘀血'], [/^C05C/, 1, '靜脈循環'],
+  [/^C07AA05/, 0, '降血壓', '心律不整', '預防偏頭痛', '手抖'], [/^C07/, 0, '降血壓', '心律不整', '心絞痛', '心臟衰竭'], [/^C08CA06/, 1, '預防腦血管痙攣'], [/^C08C/, 1, '降血壓', '心絞痛'], [/^C08/, 0, '降血壓', '心絞痛', '心律不整'], [/^C09DX04/, 1, '心臟衰竭', '降血壓'], [/^C09/, 1, '降血壓', '心臟衰竭', '保護腎臟'], [/^C10/, 1, '降血脂'],
+  [/^D01B/, 1, '皮膚、指甲黴菌感染'], [/^D01/, 1, '皮膚黴菌感染'], [/^D02/, 1, '滋潤皮膚'], [/^D03/, 1, '幫助傷口癒合'], [/^D04/, 1, '止癢'], [/^D05/, 1, '乾癬'], [/^D06BB0[36]/, 1, '皰疹'], [/^D06B[BX]/, 0], [/^D06/, 1, '皮膚細菌感染'], [/^D07/, 1, '皮膚發炎、癢'], [/^D08/, 1, '皮膚消毒'], [/^D10/, 1, '青春痘'], [/^D11AH/, 1, '異位性皮膚炎'], [/^D11AX01/, 1, '生髮'],
+  [/^G01/, 1, '陰道感染'], [/^G02CB/, 0, '降低泌乳激素', '巴金森症'], [/^G02AB/, 1, '幫助子宮收縮'], [/^G03A/, 0, '避孕', '調整月經'], [/^G03B/, 0, '補充男性荷爾蒙'], [/^G03C/, 0, '補充雌激素', '更年期症狀'], [/^G03D/, 0, '調整月經', '補充黃體素'], [/^G03F/, 0, '更年期症狀', '調整月經'], [/^G03GB/, 0, '幫助排卵'], [/^G04BC/, 1, '預防尿路結石'], [/^G04BD/, 1, '膀胱過動'], [/^G04BE/, 0, '勃起功能障礙', '攝護腺肥大', '肺動脈高壓'], [/^G04BX06/, 1, '緩解排尿疼痛'], [/^G04CA03/, 0, '攝護腺肥大', '降血壓'], [/^G04C/, 1, '攝護腺肥大'],
+  [/^H01BA02/, 0, '夜尿', '尿崩症'], [/^H02/, 1, '減輕發炎或過敏'], [/^H03A/, 1, '補充甲狀腺素'], [/^H03B/, 1, '甲狀腺亢進'], [/^H05BX/, 1, '副甲狀腺亢進'], [/^J01XD|^P01AB/, 1, '細菌或寄生蟲感染'], [/^J01/, 1, '抗生素'], [/^J02/, 1, '黴菌感染'], [/^J04A/, 0, '結核病', '預防結核病發病', '抗生素'], [/^J05AH/, 1, '流感'], [/^J05AF(08|1[01])/, 0, '抗病毒（B 型肝炎）', '抗病毒'], [/^J05AP/, 0, '抗病毒（C 型肝炎）', '抗病毒'], [/^J05AB/, 1, '抗病毒'], [/^J05/, 0, '抗病毒', '抗病毒（B 型肝炎）'],
+  [/^L04AX03|^L01BA01/, 0, '類風濕性關節炎', '乾癬', '免疫疾病', '抗腫瘤'], [/^L02AB/, 0, '增加食慾', '荷爾蒙治療'], [/^L02/, 0, '荷爾蒙治療', '抗腫瘤'], [/^L03AA/, 1, '增加白血球'], [/^L04AD|^L04AA06|^L04AX01/, 0, '預防器官排斥', '免疫疾病'], [/^L04/, 0, '免疫疾病', '類風濕性關節炎', '乾癬', '腸道發炎'], [/^L/, 0, '抗腫瘤'],
+  [/^M01AE01/, 1, '消炎止痛', '退燒'], [/^M01/, 1, '消炎止痛'], [/^M02/, 1, '外用消炎止痛'], [/^M03B/, 1, '放鬆肌肉'], [/^M04/, 1, '痛風'], [/^M05B(A08|X04)/, 0, '骨質疏鬆', '癌症骨轉移'], [/^M05B[AB]|^M05BX0[36]/, 1, '骨質疏鬆'], [/^M09AB/, 1, '消腫'],
+  [/^N02BF/, 0, '神經痛', '癲癇'], [/^N02B[AE]/, 1, '退燒止痛', '止痛', '退燒'], [/^N02C/, 1, '偏頭痛'], [/^N02/, 1, '止痛'], [/^N03AF01/, 0, '癲癇', '神經痛', '穩定情緒'], [/^N03AG/, 0, '癲癇', '穩定情緒', '預防偏頭痛'], [/^N03AX09/, 0, '癲癇', '穩定情緒'], [/^N03AX11/, 0, '癲癇', '預防偏頭痛'], [/^N03AX1[26]/, 0, '神經痛', '癲癇'], [/^N03AE/, 0, '癲癇', '緩解焦慮', '助眠'], [/^N03AF02/, 0, '癲癇', '神經痛', '穩定情緒'], [/^N03/, 0, '癲癇'],
+  [/^N04A/, 0, '巴金森症', '藥物引起的手抖、僵硬'], [/^N04BB/, 0, '巴金森症', '流感'], [/^N04BC/, 0, '巴金森症', '腿部不寧'], [/^N04/, 1, '巴金森症'], [/^N05AB04/, 0, '止吐', '頭暈、眩暈', '精神症狀'], [/^N05A/, 0, '穩定情緒', '精神症狀', '助眠'], [/^N05B/, 0, '緩解焦慮', '助眠', '放鬆肌肉'], [/^N05C/, 1, '助眠'], [/^N06A/, 0, '改善情緒', '緩解焦慮', '神經痛', '助眠'], [/^N06BA/, 0, '提升專注力', '嗜睡症'], [/^N06BX/, 0, '改善腦部功能'], [/^N06DX02/, 1, '促進血液循環'], [/^N06D/, 0, '記憶力退化'],
+  [/^N07AB/, 1, '幫助排尿'], [/^N07BA/, 1, '戒菸'], [/^N07BB/, 0, '戒酒'], [/^N07CA03/, 0, '預防偏頭痛', '頭暈、眩暈'], [/^N07CA/, 1, '頭暈、眩暈'], [/^P01BA02/, 0, '免疫疾病', '類風濕性關節炎', '瘧疾'], [/^P01B/, 0, '瘧疾'], [/^P02/, 1, '驅蟲'],
+  [/^R01A[CD]/, 1, '鼻過敏、鼻塞'], [/^R01/, 1, '鼻塞'], [/^R02/, 1, '喉嚨痛'], [/^R03BA|^R03DX/, 1, '控制氣喘'], [/^R03DC/, 0, '控制氣喘', '鼻過敏、鼻塞'], [/^R03/, 1, '打開氣管、幫助呼吸'], [/^R05C/, 1, '化痰'], [/^R05D/, 1, '止咳'], [/^R05F/, 1, '止咳化痰'], [/^R05X/, 1, '感冒症狀'], [/^R06AA(11|52)|^R06AE05/, 1, '止暈、暈車'], [/^R06AA02|^R06AD02/, 0, '過敏', '止暈、暈車', '助眠'], [/^R06AX02/, 0, '過敏', '增加食慾'], [/^R06/, 1, '過敏'],
+  [/^S01EC01/, 0, '降眼壓（青光眼）', '利尿、消水腫'], [/^S01A/, 1, '眼睛感染'], [/^S01B/, 1, '眼睛發炎'], [/^S01C/, 1, '眼睛發炎、感染'], [/^S01E/, 1, '降眼壓（青光眼）'], [/^S01F/, 0, '控制近視', '散瞳'], [/^S01G/, 1, '眼睛過敏、癢'], [/^S01XA(18|20)/, 1, '滋潤眼睛、乾眼'], [/^S0[23]/, 1, '耳朵感染、發炎'], [/^V03AC/, 1, '排除過多的鐵'], [/^V03AE01/, 1, '降血鉀'], [/^V03AE/, 1, '降血磷'],
+];
+// { auto: the purpose the card may fill in, or '', opts: the ones to offer }
+function rxFor(atc) { const x = RX_FOR.find((a) => a[0].test(String(atc || ''))); return x ? { auto: x[1] ? x[2] : '', opts: x.slice(2) } : { auto: '', opts: [] }; }
+/* Things people are often told, offered as buttons in the editor beside the drugs they belong to. Nothing here is printed until somebody presses
+   it. [codes, zh, en] */
+const RX_TELL = [
+  [/^N05|^N06A|^N03|^N02A|^N02BF|^M03B|^R06A[ABDE]|^R06AX02|^R05DA04|^N07CA/, '可能想睡或頭暈，先不要開車', 'May cause drowsiness; do not drive'], [/^N05|^N03|^N02A|^N02BF|^N02BE|^J01XD01|^P01AB|^M03B|^A10BA/, '不要喝酒', 'No alcohol'],
+  [/^C08CA0[25]|^C08D|^C10AA0[15]|^C10B[AX]0[2-9]|^L04AD/, '不要配葡萄柚或柚子', 'No grapefruit or pomelo'], [/^C02|^C03|^C07|^C08|^C09|^C01DA|^G04CA|^G04BE/, '起身慢一點，避免頭暈跌倒', 'Stand up slowly to avoid a fall'], [/^A10A|^A10BB|^A10BX0[238]|^A10BD(0[1246])/, '注意低血糖，隨身帶糖', 'Watch for low blood sugar; carry sugar'],
+  [/^J01(?!XD)|^J02|^J04/, '照天數吃完，不要自己停', 'Finish the course'], [/^H02|^C07|^N03|^N06A|^L04|^B01A|^C01B|^H03/, '不要自己停藥', 'Do not stop it on your own'], [/^B01A|^M01A/, '黑便或流血不止要就醫', 'Get help for black stools or bleeding that does not stop'], [/^B01A/, '看牙或開刀前告訴醫師', 'Tell the dentist or surgeon'],
+  [/^R03BA|^R03AK|^R03AL(0[89]|1[0-2])/, '用完要漱口', 'Rinse your mouth after use'], [/^M05BA|^M05BB/, '配一大杯水，30 分鐘內不要躺下', 'With a full glass of water; stay upright for 30 minutes'], [/^J01AA|^J01MA|^M05BA|^M05BB|^H03AA/, '和牛奶、鈣片、制酸劑隔開吃', 'Keep apart from milk, calcium and antacids'], [/^J01AA|^J01MA|^D10AD|^C01BD01|^C03AA|^D05/, '避免曬太陽', 'Stay out of strong sun'], [/^M04A|^J01E|^A10BK|^A06AD/, '多喝水', 'Drink plenty of water'],
+  [/^C10AA|^C10B|^C10AB/, '肌肉痠痛無力要告訴醫師', 'Tell your doctor about muscle pain or weakness'], [/^S01/, '開封當天記下日期，過了說明寫的期限就丟掉', 'Write down the day you open it and discard it in time'], [/^M01A|^B01AC06|^H02AB|^A10BA/, '飯後吃比較不傷胃', 'Easier on the stomach after food'],
+];
+const rxTell = (atc) => RX_TELL.filter((a) => a[0].test(String(atc || ''))).map((a) => T(a[1], a[2]));
+// methotrexate by mouth is, for nearly everyone, once a week; taken every day by mistake it can kill
+const rxWeekly = (r) => /^L04AX03|^L01BA01/.test(r[N.atc] || '') && rxFacts(r, null).oral;
+// what one dose holds, for a drug of one ingredient whose strength is per tablet, capsule or pack (or per mL, given in mL): { v, u } or null
+function rxMg(r, qty, unit) {
+  const s = rxStr(r[N.ingredient]); if (!s || !/^(mg|mcg|g)$/.test(s.u) || !(qty > 0) || !rxFacts(r, null).oral) return null;
+  if (unit === 'mL' ? s.per !== 'mL' : s.per || !/^[顆粒包]$/.test(unit)) return null;
+  return { v: s.v * qty, u: s.u };
 }
 
 /* ---------- the same ingredient, strength and form from other makers ----------

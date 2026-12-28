@@ -372,28 +372,29 @@ await test('batch filters and the medication card', async () => {
   await p.fill('#mcSig-0', '1 QDAM + 2 QDPM PC x7');
   await p.fill('[data-mcf="pu"][data-i="0"]', '降血壓');
   await p.fill('[data-mcse="0"]', '可能頭暈');
-  const use = await p.locator('#mcard .mc-b:first-child .c-use').innerText(), eff = await p.locator('#mcard .mc-b:first-child .c-eff').innerText();
+  const use = await p.locator('#mcard .mc-b:first-child .c-use').innerText(), eff = await p.locator('#mcard .mc-b:first-child .c-eff').innerText(), pu = await p.locator('#mcard .mc-b:first-child .mc-inf li.pu').innerText();
   // the person's card is the Sig in words: 1 tab QDAM + 2 tab QDPM PC x 7d
   ok(/每天早上 1 \S+、晚上 2 \S+（飯後）/.test(use) && !/BID|QDAM/.test(use) && /共 7 天/.test(use), 'the how-to-take column is wrong: ' + use);
-  ok(/【用途】降血壓/.test(eff) && /【注意】可能頭暈/.test(eff), 'purpose or side effects did not reach the card: ' + eff);
+  ok(pu.trim() === '用途：降血壓' && /【注意】可能頭暈/.test(eff), 'purpose or side effects did not reach the card: ' + pu + eff);
   ok(/每天早上 1 \S+、晚上 2 \S+（飯後）/.test(await p.locator('#vCard .mc-list li[data-i="0"] .mc-sum').innerText()), 'the summary line did not follow');
   // the clinicians' card writes the same dosing as a Sig
   await p.click('[data-mcver="pro"]');
   await p.waitForSelector('#mcard.pro');
   const sig = await p.locator('#mcard .mc-b:first-child .c-use b.sig').innerText();
   ok(/QDAM \+ 2 \w+ QDPM PC x 7d$/.test(sig.trim()), 'the Sig is wrong: ' + sig);
-  // one block per drug: English brand name first, then the Chinese one and the generic with its salt
-  ok(await p.locator('#mcard .mc-b:first-child .mc-inf li.ing').count() === 1, 'no ingredient point on the clinicians\' card');
+  // one block per drug: the ingredient and strength first, then the English and the Chinese brand name
+  ok(/\d ?(mg|MG)/.test(await p.locator('#mcard .mc-b:first-child .c-info > b').innerText()) && await p.locator('#mcard .mc-b:first-child .mc-inf li.en').count() === 1, 'the ingredient does not lead on the clinicians\' card');
   ok(await p.locator('#mcard .mc-b:first-child .mc-inf li.zh').count() === 1, 'the Chinese name is not under the English one');
   ok(/^Sig$/.test((await p.locator('#mcard .mc-b:first-child .c-use h4').innerText()).trim()), 'the Sig heading is not English');
-  await p.click('[data-mcver="pub"]');
-  await p.waitForSelector('#mcard.pub');
   // a pick rewrites the Sig
   await p.check('[data-mcfq="Q8H"][data-i="0"]', { force: true });
-  await p.waitForFunction(() => /每 8 小時/.test(document.querySelector('#mcard .mc-b:first-child .c-use')?.innerText || ''));
+  await p.waitForFunction(() => /Q8H/.test(document.querySelector('#mcard .mc-b:first-child .c-use')?.innerText || ''));
   ok(/^\S+ \S+ PO Q8H PC x 7d$/.test(await p.inputValue('#mcSig-0')), 'the pick did not rewrite the Sig: ' + await p.inputValue('#mcSig-0'));
+  await p.click('[data-mcver="pub"]');
+  await p.waitForSelector('#mcard.pub');
+  ok(/每 8 小時/.test(await p.locator('#mcard .mc-b:first-child .c-use').innerText()), 'the pick did not reach the person\'s card');
   await p.click('[data-mcopen="1"]');
-  await p.check('[data-mcfq="PRN"][data-i="1"]', { force: true });
+  await p.check('[data-mcprn][data-i="1"]', { force: true });
   await p.waitForSelector('[data-mcp="pi"][data-i="1"]');
   await p.fill('[data-mcp="pi"][data-i="1"]', '6');
   ok(/間隔至少 6 小時/.test(await p.locator('#mcard').innerText()), 'as-needed with an interval did not reach the card');
@@ -405,7 +406,7 @@ await test('batch filters and the medication card', async () => {
     const sg = (o) => { const u = { ...b, ...o }; return mcSig(u, mcSlots(u)); };
     return [sg({ sl: { m: '1', b: '1' } }), sg({ sl: { e: '1' } }), sg({ sl: { m: '1', n: '1', e: '1', b: '1' } }), sg({ sl: { m: '1', b: '2' } }), sg({ fm: 'week', wd: ['1', '4'], sl: { m: '1' } }), mcDefUnit('鼻用懸液劑')];
   });
-  ok(sigs[0] === '1 tab PO QDAM PC & HS x 7d' && sigs[1] === '1 tab PO QDPM PC x 7d' && sigs[2] === '1 tab PO TID PC & HS x 7d' && sigs[3] === 'PO 1 tab QDAM PC + 2 tab HS x 7d' && sigs[4] === '1 tab PO QDAM PC, Mon/Thu (BIW) x 7d' && sigs[5] === '噴', 'Sig: ' + sigs.join(' | '));
+  ok(sigs[0] === '1 tab PO QDAM PC & HS x 7d' && sigs[1] === '1 tab PO QDPM PC x 7d' && sigs[2] === '1 tab PO TID PC & HS x 7d' && sigs[3] === 'PO 1 tab QDAM PC + 2 tab HS x 7d' && sigs[4] === '1 tab PO BIW (Mon/Thu) AM PC x 7d' && sigs[5] === '噴', 'Sig: ' + sigs.join(' | '));
   // typed Sigs, the way they are written on prescriptions
   const typed = await p.evaluate(() => ['1# BID PC x28', '0.5 tab QD', 'Q6H PRN max 4', '1 gtt OU QID', '1 PO HS + 2 QAM', '1 tab QD fasting'].map((t) => { const it = { rt: '口服', un: '顆', n: '1', ...mcParseSig(t).p }, u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)); }));
   ok(typed.join(' | ') === '1 tab PO BID PC x 28d | 1/2 tab PO QD | 1 tab PO Q6H PRN (max 4/day) | 1 gtt OU QID | PO 2 tab QDAM + 1 tab HS | 1 tab PO QD fasting', 'typed Sigs: ' + typed.join(' | '));
@@ -425,7 +426,7 @@ await test('batch filters and the medication card', async () => {
   // the card travels in a link and comes back the same; a Sig after a code in Batch lookup stays with it
   const trip = await p.evaluate(async () => {
     const link = await mcLink(), back = await mcUnpack(link.split('#mc=')[1]);
-    const strip = (xs) => JSON.stringify(xs.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== '' && v != null).sort())));
+    const strip = (xs) => JSON.stringify(xs.map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== '' && v != null && !(typeof v === 'object' && !Object.keys(v).length)).sort())));
     mc().tpl = 'list'; const styled = (await mcUnpack((await mcLink()).split('#mc=')[1])).tpl; mc().tpl = 'std';
     return [strip(back.items) === strip(mc().items) && styled === 'list', batchItems('BC22890100 1# BID PC x28\nAC58401100\t1 tab QD 28\nA, B').map((x) => x.s).join('|'), batchMatch('BC22890100 立普妥').sig || 'none'];
   });
@@ -475,8 +476,38 @@ await test('medication card: adding from the card, the three styles and the page
   });
   ok(foot[0] !== foot[1] && !/製表|Made /.test(foot[0]) && /台灣藥品速查|Taiwan drug lookup/.test(foot[0]), 'card footer: ' + JSON.stringify(foot));
   // a long card in the framed style suggests the compact list, and the button switches to it
-  const fit = await p.evaluate(() => [mcLong(6), mcLong(7), (mc().tpl = 'list', mcLong(40)), (mc().tpl = 'std', true)]);
+  const fit = await p.evaluate(() => [mcLong(5), mcLong(6), (mc().tpl = 'list', mcLong(40)), (mc().tpl = 'std', true)]);
   ok(JSON.stringify(fit) === '[false,true,false,true]', 'page hint: ' + JSON.stringify(fit));
+  return p;
+});
+
+await test('medication card: nothing is guessed, and what is open is said', async () => {
+  const p = await open('?view=card');
+  await p.waitForSelector('#mcAddQ', { timeout: 15000 });
+  const r = await p.evaluate(async () => {
+    await loadAll(); await loadExtra(); const pick = (atc, form) => nhiD.rows.find((x) => x[N.atc] === atc && form.test(x[N.form] || '')), a = pick('C08CA01', /錠/) || nhiD.rows.find((x) => /錠/.test(x[N.form])), out = {};
+    const say = (t, form = '錠劑') => { const it = { rt: '口服', un: mcDefUnit(form), n: '1', ...mcParseSig(t, form).p }, u = mcUseOf(it, form), st = mcSlots(u), w = mcSigWords(u, st); return [w.main, mcLimit(u), mcSig(u, st)].filter(Boolean).join('/'); };
+    out.say = ['1# HS PRN', '1# TID PRN', '6# QW', '1# QW1', '1# BIW', '1# QOD'].map((t) => say(t)); out.cap = say('1# BID', '膠囊劑');
+    out.blank = (() => { const u = mcUseOf({ c: 'x', rt: '口服', un: '顆', n: '1' }, '錠劑'); return mcBlank(u, mcSlots(u)); })();
+    mc().items = []; mc().date = ''; mc().ver = 'pub'; mcAdd([a[N.code]]); out.date = mc().date === todayISO(); save(); mcOpen = -1; await renderCard();
+    out.use = document.querySelector('#mcard .c-use').innerText; out.chk = document.querySelector('#vCard .mc-chk').innerText;
+    // a tablet of methotrexate every day, then once a week without its day, then on Mondays
+    const row = (it) => mcRow({ c: a[N.code], rt: '口服', un: '顆', n: '6', ...it }), keep = a[N.atc]; a[N.atc] = 'L04AX03';
+    out.mtx = row({ fm: 'day', sl: { m: '6' } }).al.join(); out.wk = row(mcParseSig('6# QW', '錠劑').p).al.join(); out.mon = row(mcParseSig('6# QW1', '錠劑').p).al.join(); out.ask = row({}).ask; a[N.atc] = keep;
+    out.auto = [rxFor('A10BA02').auto, rxFor('L04AX03').auto, rxFor('N06AB06').auto, rxFor('J04AC01').auto];
+    out.again = ['6# QW1 AM', '6 tab PO QW (Mon) AM', '1# BIW HS', '1# W135 AM PC', 'PO QW (Wed) 1 tab AM + 2 tab HS', '1# HS PRN', '1# TIDPC PRN', '1# Q8H PRN'].map((t) => { const one = (x) => { const it = { rt: '口服', un: '顆', n: '1', ...mcParseSig(x, '錠劑').p }, u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)); }, a = one(t); return [a, one(a)]; });
+    out.miss = RX_FOR.flatMap((x) => x.slice(2)).filter((v) => !RX_PU[v] && !MC_PURPOSE.some((m) => m[0] === v));
+    // over the card: what has a time stands under it, the rest under Other
+    mc().items = [{ c: a[N.code], rt: '口服', un: '顆', n: '1', fm: 'day', sl: { m: '1' } }, { c: a[N.code], rt: '口服', un: '顆', n: '1' }]; await renderCard(); out.tm = [...document.querySelectorAll('#mcard .mc-tm > div')].map((d) => d.querySelectorAll('li').length).join();
+    return out;
+  });
+  ok(r.say.join(' | ') === '需要時，睡前 1 顆/1 tab PO HS PRN | 需要時，每次 1 顆/每天最多 3 次/1 tab PO TID PRN | 每週 1 次，每次 6 顆/6 tab PO QW | 每週一，每次 1 顆/1 tab PO QW (Mon) | 每週 2 次，每次 1 顆/1 tab PO BIW | 隔天 1 次，每次 1 顆/1 tab PO QOD', 'the words: ' + r.say.join(' | '));
+  ok(/粒/.test(r.cap) && /cap/.test(r.cap), 'a capsule: ' + r.cap);
+  ok(r.blank && /用法還沒填，請照藥袋/.test(r.use) && /還沒填/.test(r.chk) && r.date, 'a drug without dosing: ' + JSON.stringify([r.blank, r.use, r.chk, r.date]));
+  ok(/多半一週只吃一次/.test(r.mtx) && /星期＿＿/.test(r.wk) && /不要每天吃/.test(r.wk) && !/星期＿＿|多半/.test(r.mon) && r.ask, 'weekly: ' + JSON.stringify([r.mtx, r.wk, r.mon, r.ask]));
+  ok(r.auto.join() === '降血糖,,,' && !r.miss.length, 'purposes: ' + JSON.stringify([r.auto, r.miss]));
+  ok(r.again.every(([a, b]) => a === b) && !r.again.slice(0, 5).some(([a]) => /QD/.test(a)) && r.again[0][0] === '6 tab PO QW (Mon) AM', 'read back: ' + JSON.stringify(r.again));
+  ok(r.tm === '1,0,0,0,1', 'the timetable: ' + r.tm);
   return p;
 });
 
@@ -485,16 +516,17 @@ await test('phone: the card editor folds rare picks behind More, and the compact
   await p.waitForSelector('#mcAddQ', { timeout: 15000 });
   await p.evaluate(async () => { mc().items = [{ c: 'AC57265100' }]; save(); await renderCard(); });
   await p.click('[data-mcopen="0"]');
-  await p.waitForSelector('[data-mcmo="fq"]');
-  const seen = () => p.evaluate(() => [...document.querySelectorAll('#vCard [data-mcrow="fq"] label.mc-chip')].filter((e) => e.offsetParent).length);
+  await p.waitForSelector('[data-mcmo="fp"]');
+  const seen = () => p.evaluate(() => [...document.querySelectorAll('#vCard [data-mcrow="fp"] label.mc-chip')].filter((e) => e.offsetParent).length);
   const before = await seen();
-  await p.click('[data-mcmo="fq"]');
+  await p.click('[data-mcmo="fp"]');
   const after = await seen();
-  ok(before < after && after === await p.evaluate(() => MC_FQ.length), `More: ${before} then ${after}`);
+  // the person's card picks times of day on a row of their own; here is every other frequency, and "only when needed"
+  ok(before < after && after === await p.evaluate(() => MC_FQ.filter((a) => a[2].fm !== 'day').length + 1), `More: ${before} then ${after}`);
   // a rare pick, once chosen, stays in sight with the row folded again
   await p.check('[data-mcfq="Q8H"][data-i="0"]', { force: true });
-  await p.waitForFunction(() => /Q8H/.test(document.getElementById('mcSig-0')?.value || ''));
-  await p.click('[data-mcmo="fq"]');
+  await p.waitForFunction(() => /每 8 小時/.test(document.getElementById('mcSigZh-0')?.innerText || ''));
+  await p.click('[data-mcmo="fp"]');
   ok(await p.evaluate(() => !!document.querySelector('[data-mcfq="Q8H"][data-i="0"]').closest('label').offsetParent), 'the chosen rare pick was hidden');
   // the compact list on a narrow card: no header row, one block per drug
   await p.evaluate(async () => { mc().tpl = 'list'; save(); await renderCard(); });
@@ -777,7 +809,7 @@ await test('medication card: Chinese dosing is read, what is not understood is s
     const read = (t) => { const o = mcParseSig(t), it = { rt: '口服', un: '顆', n: '1', ...o.p }, u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)) + (o.bad.length ? ' BAD' : ''); };
     return ['早晚飯後各一顆', '早1顆晚2顆', '每週一三五 1顆', '睡前半顆', '三餐飯前1顆', 'TIDPC', '1# QN', '需要時吃1顆 最多4次', '一天1-2次 每次一顆', '每天三次 每次一顆 配果汁', '30顆 早晚各一顆'].map(read);
   });
-  ok(s.join(' | ') === '1 tab PO BID PC | PO 1 tab QDAM + 2 tab QDPM | 1 tab PO QDAM, Mon/Wed/Fri (TIW) | 1/2 tab PO HS | 1 tab PO TID AC | 1 tab PO TID PC | 1 tab PO QDPM | 1 tab PO PRN (max 4/day) | 1 tab PO BAD | 1 tab PO TID BAD | 1 tab PO BID BAD', 'readings: ' + s.join(' | '));
+  ok(s.join(' | ') === '1 tab PO BID PC | PO 1 tab QDAM + 2 tab QDPM | 1 tab PO TIW (Mon/Wed/Fri) | 1/2 tab PO HS | 1 tab PO TID AC | 1 tab PO TID PC | 1 tab PO QDPM | 1 tab PO PRN (max 4/day) | 1 tab PO BAD | 1 tab PO TID BAD | 1 tab PO BID BAD', 'readings: ' + s.join(' | '));
   const k = await p.evaluate(() => { const f = (a, i) => mcKinds(a, mcIngKeys(i)).map((x) => x.key).join(); return [f('C09AA02', 'ENALAPRIL MALEATE 5 MG'), f('C09CA03', 'VALSARTAN 80 MG'), f('C10BA05', 'ATORVASTATIN 10 MG;EZETIMIBE 10 MG'), f('C10AA05', 'ATORVASTATIN 10 MG'), f('M02AA15', 'DICLOFENAC 10 MG'), f('N02BE01', 'ACETAMINOPHEN 500 MG'), f('A10BX02', 'REPAGLINIDE 1 MG'), f('C03CA01', 'FUROSEMIDE 40 MG')]; });
   ok(k[0] === k[1] && k[0] && k[2].includes(k[3]) && k[3] && k[4] === 'M02AA' && !k[5] && !k[6] && k[7] === 'C03CA', 'kinds: ' + k.join(' | '));
   // two motion-sickness drugs of the same kind but not the same ingredient
