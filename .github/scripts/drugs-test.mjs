@@ -36,6 +36,8 @@ async function open(path = '', mobile = false, locale = LOCALE, { swap = {}, siz
   page.on('dialog', (d) => d.accept());
   await page.goto(URL0 + path, { waitUntil: 'load', timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#out .home, #out ul.res, #out .detail, #out .empty-state, #vPill .pill-f, #vBatch .batch, #vAlerts > *, #vChanges > *'), null, { timeout: 20000 }).catch(() => {});
+  // the start page is drawn before its data: wait for them too, or a slow machine tests a page that is still empty
+  await page.waitForFunction(() => nhiD || !document.querySelector('#out .home'), null, { timeout: 20000 }).catch(() => {});
   return page;
 }
 const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
