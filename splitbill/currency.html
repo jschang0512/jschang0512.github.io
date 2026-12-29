@@ -30,21 +30,21 @@
 <script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
 <link rel="stylesheet" href="theme.min.css?v=ea17a01938">
 <link rel="stylesheet" href="shared.min.css?v=feb2aadf46">
-<link rel="stylesheet" href="currency.min.css?v=4d5f466246">
+<link rel="stylesheet" href="currency.min.css?v=8ee89cec1b">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c2ee49eea0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="saved-data.min.js?v=446cc6a8e4"></script>
-<script src="i18n.min.js?v=1150f2a147"></script>
-<script src="i18n-zh/currency.min.js?v=a91b79c117"></script>
+<script src="i18n.min.js?v=f321daffee"></script>
+<script src="i18n-zh/currency.min.js?v=60152687ca"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
 <script src="category-words.min.js?v=48553136b1"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=15beca45c4"></script>
+<script src="version.min.js?v=57abf4a5f8"></script>
 <script src="notif-text.min.js?v=5a650d9c57"></script>
 <script src="shared-ui.min.js?v=36c2c97b4f"></script>
 <script src="paipai.min.js?v=c3baf75894"></script>
-<script src="add-form.min.js?v=cc88641b25"></script>
+<script src="add-form.min.js?v=d1f3a187f8"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.min.js?v=d6b3d8447d" defer></script>
 <script>
@@ -291,6 +291,7 @@ if("serviceWorker" in navigator){
             <div class="history-multi-chips" id="historyMultiChips">
               <button type="button" class="multi-chip" data-quick="involved" data-i18n="currency.histMine">與我相關</button>
             </div>
+            <button type="button" class="multi-chip hist-log-btn" id="histLogBtn"><span class="sb-ico" style="--ico:var(--ico-clock)" aria-hidden="true"></span><span data-i18n="lh.title">修改紀錄</span></button>
           </div>
 
           <!-- 📊 篩選即時統計資訊列 -->
@@ -962,6 +963,6 @@ window.renderNavLinks = function(){
 };
 window.renderNavLinks();
 </script>
-<script src="app.min.js?v=d11553dccf"></script>
+<script src="app.min.js?v=303ffa922e"></script>
 </body>
 </html>

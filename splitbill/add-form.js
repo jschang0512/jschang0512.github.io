@@ -703,7 +703,7 @@
       const payload = { from_member: st.rFrom, to_member: st.rTo, amount, note: st.rNote.trim() || null, payment_date: st.rDate || today(), created_by: me.id, currency: st.cur };
       st.busy = true; go.disabled = true; go.textContent = t("summary.savingEllipsis");
       if(st.editRepay){
-        // 跟幣別頁舊表單一樣：記帳者換成改的人（資料庫只讓記帳者或當事人改）
+        // 送出的 created_by 是改的人，但資料庫會留住原本的記帳者，誰改的另外記在修改紀錄（v1072）
         const id = st.editRepay.record.id;
         try {
           const { error } = await sb.from("repayments").update(payload).eq("id", id);

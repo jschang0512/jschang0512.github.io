@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1072",
+    date: "2026-12-29",
+    "zh-Hant": ["支出和還款有修改紀錄了：打開明細看得到誰在什麼時候改了什麼，改之前和改之後都寫出來", "紀錄頁右上角的「修改紀錄」列出整個群組改過和刪掉的帳，刪掉的可以復原，留言也會一起回來", "別人改了你記的帳，記帳者還是你，不會換人", "修正：刪除別人記的帳之後按「復原」，會救不回來"],
+    ja: ["支出と返済に編集履歴がつきました。詳細を開くと、誰がいつ何を変えたか、変更前と変更後がわかります", "記録ページ右上の「編集履歴」に、グループで編集・削除した記録が並びます。削除したものはコメントごと元に戻せます", "ほかの人が編集しても、記録者は最初に記録した人のままです", "修正：ほかの人が記録したものを削除したあと、「元に戻す」が失敗していました"],
+    en: ["Expenses and repayments now keep an edit history: open one to see who changed what and when, before and after", "Edit history, at the top right of the records page, lists everything your group edited or deleted. Deleted items can be restored, comments included", "When someone edits an item you added, it still says you added it", "Fixed: Undo failed after deleting an item that someone else had added"]
+  },
+  {
     version: "1069",
     date: "2026-12-20",
     "zh-Hant": ["節日裝飾從前兩天就開始，到後一天才收起來；新年和春節的日子不變", "標題下面的倒數只留跨年，其他節日直接是問候"],

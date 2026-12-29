@@ -2501,7 +2501,8 @@
   }
 
   // ---------- 復原刪除：直接刪除（不是延遲後才真的執行），跳出可復原的
-  // toast；按「復原」才把暫存的完整資料重新寫回去。故意不用「倒數完才
+  // toast；按「復原」由資料庫從修改紀錄放回原樣（restore_ledger_rows，連留言和原本的記帳者；
+  // 以前是從這裡重新新增，別人記的帳會被規則擋下、救不回來）。故意不用「倒數完才
   // 真的刪除」的做法——如果使用者在倒數期間就切頁或關分頁，計時器會被
   // 中斷、刪除永遠不會發生，資料庫反而卡在「應刪未刪」的曖昧狀態；先
   // 刪除、復原時用暫存資料重新 insert 回去，不管使用者何時離開，資料庫
@@ -2516,11 +2517,34 @@
     if(error){ await sbAlert(t("currency.deleteFailed") + sbErrText(error), t("settings.errorTitle")); await refreshFn(); return; }
     await refreshFn();
     showToast(t("currency.deletedToastTitle"), label || "", t("currency.undoLabel"), async ()=>{
-      const { error: restoreErr } = await sb.from(table).insert(list);
+      const { error: restoreErr } = await sb.rpc("restore_ledger_rows", { p_kind: table === "expenses" ? "expense" : "repayment", p_ids: ids });
       if(restoreErr){ await sbAlert(t("currency.undoFailed") + sbErrText(restoreErr), t("settings.errorTitle")); return; }
       await refreshFn();
     });
   }
+
+  // ---------- 修改紀錄（v1072）：打開明細或按「修改紀錄」時才載入 ----------
+  let lhReady = null;
+  const ledgerHistory = () => lhReady || (lhReady = import("./" + sbAsset("ledger-history.js")).then(m => m.setupLedgerHistory({
+    sb, t, esc: escapeHtml, formatAmt, currency: CURRENCY,
+    nameOf: id => memberById[id], myId: () => myMember && myMember.id, groupId: () => myMember && myMember.group_id,
+    symbolOf: code => { const c = (typeof CURRENCIES !== "undefined" ? CURRENCIES : []).find(x => x.code === code); return c ? c.symbol : code === CURRENCY ? SYM : code + " "; },
+    split: splitExpenseTitleAndNote, cleanNote: cleanXcurText, timeText: cmtTimeText, icon: sbIcon,
+    catMeta: (title, note, cat) => window.getCategoryMeta ? window.getCategoryMeta(title, note, cat) : null,
+    avatar: (id, name) => renderAvatarHTML({ id, name }, "avatar-sm"),
+    exists: (kind, id) => (kind === "expense" ? cachedExpenses : cachedRepayments).some(x => x.id === id),
+    open: (kind, id) => {
+      if(kind === "expense"){ const e = cachedExpenses.find(x => x.id === id); if(e) showExpenseDebtDetail(e); return; }
+      const u = groupRepayments(cachedRepayments).find(x => x.items.some(r => r.id === id)); if(u) showRepayDetail(u);
+    },
+    refresh: refreshExpenses, toast: (title, body) => showToast(title, body), errText: sbErrText,
+    alert: msg => sbAlert(msg, t("settings.errorTitle"))
+  })).catch(err => { lhReady = null; throw err; }));
+  const mountLedgerHistory = (host, kind, ids, row) => ledgerHistory().then(h => h.mountRow(host, kind, ids, row)).catch(() => { if(host) host.remove(); });
+  document.getElementById("histLogBtn")?.addEventListener("click", () => {
+    ledgerHistory().then(h => h.openSheet()).catch(() => sbAlert(t("lh.loadFailed"), t("settings.errorTitle")));
+  });
+  const editedTag = r => r.edited_at ? `<span class="exp-edited">${sbIcon("pencil")}${escapeHtml(t("lh.edited"))}</span>` : "";
 
   let expenseById = {};
   let lastFilteredExpenses = [];
@@ -2558,7 +2582,7 @@
       const whoAv = whoIds.slice(0, WMAX).map(id => `<span class="exp-av${payIds.has(id) ? " is-payer" : ""}${shareIds.has(id) ? "" : " no-share"}${hitName(id) ? " is-hit" : ""}">${renderAvatarHTML({ id, name: memberById[id] }, "avatar-xs")}</span>`).join("")
         + (whoIds.length > WMAX ? `<span class="exp-av-more">+${whoIds.length - WMAX}</span>` : "");
       const tm = formatTime(e.created_at, e.expense_date);
-      const whoHtml = `<span class="exp-who" title="${escapeHtml(plainWho)}"><span class="exp-avs" aria-hidden="true">${whoAv}</span><span class="exp-who-by">${t("currency.recordedBy", { name: highlightSearchMatch(memberById[e.created_by] || "?", searchKw) })}${tm ? " " + tm : ""}</span><span class="exp-sr">${escapeHtml(plainWho)}</span></span>`;
+      const whoHtml = `<span class="exp-who" title="${escapeHtml(plainWho)}"><span class="exp-avs" aria-hidden="true">${whoAv}</span><span class="exp-who-by">${t("currency.recordedBy", { name: highlightSearchMatch(memberById[e.created_by] || "?", searchKw) })}${tm ? " " + tm : ""}</span>${editedTag(e)}<span class="exp-sr">${escapeHtml(plainWho)}</span></span>`;
       // C：這筆對你的影響（你付的 − 你的份）
       const myPaidE = (e.payers || []).filter(p => p.member_id === myId).reduce((a, p) => a + (Number(p.amount) || 0), 0);
       const myShareE = (e.shares || []).filter(x => x.member_id === myId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
@@ -2615,7 +2639,7 @@
         <div class="exp-cat-badge" style="background:color-mix(in srgb, #40C057 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></div>
         <div class="exp-main">
           <div class="exp-desc">${t("currency.repayFromTo", {from: highlightSearchMatch(memberById[r.from_member] || "?", searchKw), to: highlightSearchMatch(memberById[r.to_member] || "?", searchKw)})}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}${rc.pill}</div>
-          <div class="exp-meta">${t("currency.recordTimePrefix")}${r.payment_date}${formatTime(r.created_at, r.payment_date) ? " " + formatTime(r.created_at, r.payment_date) : ""}（${highlightSearchMatch(memberById[r.created_by] || "?", searchKw)}）${cleanNote ? " ・ " + highlightSearchMatch(cleanNote, searchKw) : ""}</div>
+          <div class="exp-meta">${t("currency.recordTimePrefix")}${r.payment_date}${formatTime(r.created_at, r.payment_date) ? " " + formatTime(r.created_at, r.payment_date) : ""}（${highlightSearchMatch(memberById[r.created_by] || "?", searchKw)}）${editedTag(r)}${cleanNote ? " ・ " + highlightSearchMatch(cleanNote, searchKw) : ""}</div>
         </div>
         <div class="exp-right">
           <div class="exp-amt">${SYM}${highlightSearchMatch(fmtList(r.amount), searchKw)}${conversionHint(r.amount)}</div>
@@ -2811,6 +2835,7 @@
           ${note ? row(t("af.noteTitle"), escapeHtml(note)) : ""}
           ${isXcur ? row(t("currency.xcurBadge"), escapeHtml(t("currency.convertedToTwd"))) : ""}
         </div>
+        <section class="lh" id="rdHistory"></section>
         ${rc.acts}
         ${canEdit ? `<div class="rd-acts">
           ${isXcur ? (xcurId ? `<button type="button" class="btn secondary" data-rd="rate">${escapeHtml(t("currency.editRateBtn"))}</button>` : "") + `<button type="button" class="btn secondary rd-danger" data-rd="restore">${escapeHtml(t("currency.restoreXcur"))}</button>`
@@ -2820,6 +2845,7 @@
     const opener = document.activeElement;
     document.body.appendChild(m);
     m.classList.add("show");
+    mountLedgerHistory(m.querySelector("#rdHistory"), "repayment", u.items.map(r => r.id), a);
     const close = () => {
       m.classList.remove("show");
       setTimeout(() => m.remove(), 200);
@@ -5390,7 +5416,8 @@ function showExpenseDebtDetail(e){
   try{ aiDataForDetail = extractAiReceiptData(e, memberRows || MEMBERS || []); }catch(err){ aiDataForDetail = null; }
   const xdCtx = { flowItems, matrixHtml, cleanBodyText, aiData: aiDataForDetail };
   body.innerHTML = expDetailBodyHTML(e, xdCtx)
-    + `<section class="exp-cmt" id="expCmtSection" aria-label="${escapeHtml(t("cmt.title"))}"></section>`;
+    + `<section class="lh" id="xdHistory"></section><section class="exp-cmt" id="expCmtSection" aria-label="${escapeHtml(t("cmt.title"))}"></section>`;
+  mountLedgerHistory(body.querySelector("#xdHistory"), "expense", [e.id], e);
   renderExpenseComments(e, body.querySelector("#expCmtSection"), !!window.__sbCmtFocus);
   window.__sbCmtFocus = false;
 

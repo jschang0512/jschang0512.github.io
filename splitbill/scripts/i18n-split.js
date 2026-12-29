@@ -21,6 +21,8 @@ const path = require("path");
 // 幾乎不用翻譯的頁面：不參加「每一頁都用到」的判斷，不然核心會變小，其他頁都要多下載
 const LIGHT = ["group-money"];
 const ON_DEMAND = ["ai-receipt.js", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
+// 只有某一頁會載入的：version.js 的檔案清單每頁都有，提到它不算那一頁用到，要那一頁自己的程式提到才算
+const PAGE_ONLY = ["ledger-history.js"];
 const DICT_START = '  "zh-Hant": {\n';
 const DICT_END = "\n  }\n};";
 const lf = (f) => fs.readFileSync(f, "utf8").replace(/\r\n/g, "\n");
@@ -48,7 +50,7 @@ function filesFor(html, sbDir){
   while(queue.length){
     const f = queue.shift(), text = lf(f), dir = path.dirname(f);
     for(const m of text.matchAll(/src="([^":?#]+\.js)(?:\?[^"]*)?"/g)) add(path.resolve(dir, m[1]));
-    for(const m of text.matchAll(/["'`]((?:\.\.\/)*[\w./-]*?[\w-]+(?:\.min)?\.js)["'`?]/g)){ add(path.resolve(dir, m[1])); add(path.join(sbDir, path.basename(m[1]))); }
+    for(const m of text.matchAll(/["'`]((?:\.\.\/)*[\w./-]*?[\w-]+(?:\.min)?\.js)["'`?]/g)){ if(path.basename(f) === "version.js" && PAGE_ONLY.includes(m[1])) continue; add(path.resolve(dir, m[1])); add(path.join(sbDir, path.basename(m[1]))); }
   }
   return [...files];
 }

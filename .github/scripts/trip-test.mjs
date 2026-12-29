@@ -2262,6 +2262,58 @@ await test('Splitbill: an old expense and repayment open in the same Add form; c
   });
 });
 
+await test('Splitbill: edits and deletions are listed with before and after, and a deleted item is put back by the database', async () => {
+  const D = dayAhead(-1), eq = (ids, n) => ids.map((m) => ({ member_id: m, amount: n })), at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const ex = { id: 'x1', group_id: 'g1', amount: 900, description: '燒肉', note: null, expense_date: D, created_at: D + 'T12:00:00Z', created_by: 'm1', currency: 'TWD', category: 'food', payers: eq(['m1'], 900), shares: eq(['m1', 'm2', 'm3'], 300), edited_at: at(1) };
+  const old = { ...ex, description: '晚餐', amount: 600, payers: eq(['m2'], 600), shares: eq(['m1', 'm2'], 300), edited_at: null };
+  const plain = { ...ex, id: 'x2', description: '計程車', edited_at: null }, gone = { ...ex, id: 'gone', description: '飲料', created_by: 'm2' };
+  const other = { ...gone, id: 'theirs', description: '別人的', payers: eq(['m2'], 90), shares: eq(['m2', 'm3'], 45) }, xc = { ...gone, id: 'xc', description: '轉入 [xcur:11111111-1111-4111-8111-111111111111]' };
+  const off = (id, f, t) => ({ id, group_id: 'g1', from_member: f, to_member: t, amount: 200, note: null, payment_date: D, created_by: 'm2', currency: 'TWD', offset_group: 'og' });
+  const rp = { id: 'r1', group_id: 'g1', from_member: 'm2', to_member: 'm1', amount: 500, note: null, payment_date: D, created_at: D + 'T13:00:00Z', created_by: 'm1', currency: 'TWD', confirm_status: 'confirmed' };
+  for (const mobile of [true, false]) {
+    const server = pollServer(), rows = [ex, plain], calls = [], T = at(30), H = (id, kind, row_id, op, actor, before, after, when) => ({ id, kind, row_id, op, actor, before, after, at: when });
+    let broken = false;
+    const hist = [H(9, 'expense', 'x1', 'edit', 'm2', old, ex, at(1)), H(8, 'expense', 'gone', 'delete', 'm3', gone, null, at(2)), H(7, 'expense', 'theirs', 'delete', 'm3', other, null, at(3)), H(6, 'expense', 'xc', 'delete', 'm1', xc, null, at(4)),
+      H(5, 'repayment', 'o2', 'delete', 'm2', off('o2', 'm1', 'm2'), null, T), H(4, 'repayment', 'o1', 'delete', 'm2', off('o1', 'm2', 'm1'), null, T)];
+    const table = (list) => (u) => { const c = u.searchParams.get('currency'); return c && c !== 'eq.TWD' ? [] : list; };
+    server.rest = { expenses: table(rows), repayments: table([rp]), notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], category_learning: () => [], receipts: () => [],
+      ledger_history: (u) => { if (broken) return null; const q = u.searchParams, ids = (q.get('row_id') || '').replace(/^in\.\(|\)$/g, ''), op = q.get('op'); calls.push(u.search); return hist.filter((h) => (!ids || ids.split(',').includes(h.row_id)) && (!op || (op === 'eq.edit') === (h.op === 'edit'))); } };
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, server, { signedIn: true }), back = [];
+    await p.route(/\/rpc\/restore_ledger_rows/, (r) => { if (r.request().method() === 'OPTIONS') return r.fallback(); const b = r.request().postDataJSON(); back.push(b); const h = hist.find((x) => x.row_id === b.p_ids[0]); if (h) { rows.push(h.before); hist.unshift(H(20 + back.length, h.kind, h.row_id, 'restore', 'm1', null, h.before, at(0))); } return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '1' }); });
+    const text = (q) => p.$eval(q, (e) => e.innerText.replace(/\s+/g, ' ').trim());
+    try {
+      await p.waitForFunction(() => { const t = document.querySelector('.app-tab[data-tab="history"]'); if (window.memberRows) t.click(); return t.classList.contains('active'); }, null, { timeout: 15000, polling: 300 });
+      await p.waitForSelector('#expenseHistory .exp-item[data-id="x1"]', { timeout: 15000 });
+      ok(await p.$$eval('.exp-edited', (l) => l.map((e) => e.closest('.exp-item').dataset.id + e.textContent).join()) === 'x1改過', 'only the edited item says so');
+      // the detail: one line that opens to what changed, ending with who added it
+      await p.click('#expenseHistory .exp-item[data-id="x1"]', { position: { x: 8, y: 8 } }); await p.waitForSelector('#xdHistory .lh-car', { timeout: 8000 });
+      ok(/^修改紀錄 改過 1 次，最後是/.test(await text('#xdHistory .lh-sum')) && await p.$eval('#xdHistory .lh-list', (e) => e.hidden), 'the line: ' + await text('#xdHistory .lh-sum'));
+      await p.click('#xdHistory .lh-sum');
+      const d = await text('#xdHistory .lh-list'), names = await p.evaluate(() => ['m1', 'm2', 'm3'].map((i) => window.memberRows.find((m) => m.id === i)).map((m) => m.nickname || m.name));
+      ok(d.includes('項目 晚餐→燒肉') && d.includes('金額 NT$600→NT$900') && d.includes('付款人 ' + names[1] + '→' + names[0]) && d.includes('分攤 ' + names[2] + ' 加入，NT$300') && d.includes(names[0] + ' 新增'), 'what changed: ' + d);
+      await p.click('#expDebtModalCloseBtn'); await p.waitForTimeout(300);
+      // an item nobody touched, and a repayment
+      await p.click('#expenseHistory .exp-item[data-id="x2"]', { position: { x: 8, y: 8 } }); await p.waitForFunction(() => /沒有紀錄/.test(document.querySelector('#xdHistory')?.innerText || ''), null, { timeout: 8000 });
+      await p.click('#expDebtModalCloseBtn'); await p.waitForTimeout(300);
+      // the list: an offset pair is one entry; only what I had a part in, and no currency move, can be put back
+      await p.click('#histLogBtn'); await p.waitForSelector('#ledgerHistoryModal .lh-i', { timeout: 8000 });
+      const list = await p.$$eval('#ledgerHistoryModal .lh-i', (l) => l.map((e) => e.dataset.h + (e.querySelector('.lh-back') ? '+' : '') + (e.querySelector('.lh-open') ? 'o' : '')).join());
+      ok(list === '9o,8+,7,6,5+', 'the list: ' + list);
+      ok(calls.some((q) => /currencies=cs\./.test(decodeURIComponent(q)) && /group_id=eq\.g1/.test(q)), 'asked for this currency only: ' + calls.at(-1));
+      const fit = await p.evaluate(() => { const c = document.querySelector('.lh-card').getBoundingClientRect(); return c.top >= 0 && c.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }); ok(fit, 'the window fits the screen');
+      await p.click('#ledgerHistoryModal [data-h="8"] .lh-back'); await p.waitForFunction(() => document.querySelector('#ledgerHistoryModal .lh-i.is-restore'), null, { timeout: 8000 });
+      ok(back.length === 1 && back[0].p_kind === 'expense' && back[0].p_ids.join() === 'gone' && !await p.$('#ledgerHistoryModal [data-h="8"] .lh-back'), 'put back once: ' + JSON.stringify(back));
+      await p.click('#ledgerHistoryModal [data-lh="edit"]'); await p.waitForFunction(() => document.querySelectorAll('#ledgerHistoryModal .lh-i').length === 1, null, { timeout: 8000 });
+      await p.click('#ledgerHistoryModal .lh-open'); await p.waitForSelector('#expenseDebtModal.show', { timeout: 8000 }); ok(!await p.$('#ledgerHistoryModal.show'), 'one window at a time');
+      // deleting and then 復原 on the message: asks the database, does not add a new row
+      await p.click('#expDebtModalDeleteBtn'); await p.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^復原( \(|$)/.test(b.textContent.trim()) && b.checkVisibility()), null, { timeout: 8000 });
+      await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^復原( \(|$)/.test(b.textContent.trim()) && b.checkVisibility()).click()); await p.waitForTimeout(400);
+      ok(back.length === 2 && back[1].p_ids.join() === 'x1', 'undo: ' + JSON.stringify(back));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
 await test('Splitbill: the item name is the first field of the Add form and has to be filled in', async () => {
   for (const mobile of [true, false]) {
     const server = pollServer(), posts = [];

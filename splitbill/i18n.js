@@ -2692,6 +2692,42 @@ const I18N = {
     "summary.balGet": "該收",
     "summary.openCurrency": "打開{cur}頁",
     "currency.histMine": "與我相關",
+    "lh.title": "修改紀錄",
+    "lh.none": "沒有紀錄",
+    "lh.count": "改過 {n} 次，最後是{name} {time}",
+    "lh.lastRestore": "{name} {time}復原",
+    "lh.edited": "改過",
+    "lh.system": "系統",
+    "lh.didAdd": "{who} 新增",
+    "lh.didEdit": "{who} 改了",
+    "lh.didDelete": "{who} 刪除了",
+    "lh.didRestore": "{who} 復原了",
+    "lh.item": "項目",
+    "lh.amount": "金額",
+    "lh.from": "誰還的",
+    "lh.to": "還給誰",
+    "lh.blank": "（空白）",
+    "lh.each": "每人",
+    "lh.joined": "加入，{amt}",
+    "lh.left": "拿掉",
+    "lh.itemsChanged": "品項內容有調整",
+    "lh.calcChanged": "分攤的算法有調整，每個人的金額不變",
+    "lh.offset": "{a} ↔ {b} 互相抵銷",
+    "lh.paidBy": "{name} 付",
+    "lh.kindEdit": "修改",
+    "lh.kindDelete": "刪除",
+    "lh.more": "看更早的",
+    "lh.empty": "還沒有人改過或刪過",
+    "lh.emptyDelete": "還沒有刪掉的帳",
+    "lh.since": "2026 年 12 月 29 日以前改的沒有留下紀錄",
+    "lh.lineEdit": "{who} 改了 {what}",
+    "lh.lineDelete": "{who} 刪除了 {what}",
+    "lh.lineRestore": "{who} 復原了 {what}",
+    "lh.other": "其他細節有調整",
+    "lh.loadFailed": "讀不到修改紀錄，請確認網路後再試一次",
+    "lh.restore": "復原",
+    "lh.restored": "已復原",
+    "lh.restoreGone": "這筆已經復原過了，請重新整理看看",
     "af.editExpense": "編輯支出",
     "af.editRepay": "編輯還款",
     "af.saveEdit": "儲存修改",
@@ -2732,7 +2768,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "32b2e3b2bd", "ja": "58c0fccef1"};
+const SB_LANG_V = {"en": "b7c841034e", "ja": "b98eed771a"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;
