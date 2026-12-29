@@ -29,22 +29,22 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
 <link rel="stylesheet" href="theme.min.css?v=ea17a01938">
-<link rel="stylesheet" href="shared.min.css?v=feb2aadf46">
-<link rel="stylesheet" href="currency.min.css?v=8ee89cec1b">
+<link rel="stylesheet" href="shared.min.css?v=526e846176">
+<link rel="stylesheet" href="currency.min.css?v=ad879060c0">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c2ee49eea0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="saved-data.min.js?v=446cc6a8e4"></script>
-<script src="i18n.min.js?v=f321daffee"></script>
-<script src="i18n-zh/currency.min.js?v=60152687ca"></script>
+<script src="i18n.min.js?v=befab52ca7"></script>
+<script src="i18n-zh/currency.min.js?v=31fd8817b5"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
 <script src="category-words.min.js?v=48553136b1"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=57abf4a5f8"></script>
-<script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=36c2c97b4f"></script>
+<script src="version.min.js?v=c13b260233"></script>
+<script src="notif-text.min.js?v=d59eeef112"></script>
+<script src="shared-ui.min.js?v=90e3f88cc6"></script>
 <script src="paipai.min.js?v=c3baf75894"></script>
-<script src="add-form.min.js?v=d1f3a187f8"></script>
+<script src="add-form.min.js?v=a6f33d25f6"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
 <script src="app-banner.min.js?v=d6b3d8447d" defer></script>
 <script>
@@ -418,9 +418,13 @@ if("serviceWorker" in navigator){
       <div class="history-multi-chips" id="filterQuickChips">
         <button type="button" class="multi-chip" data-quick="payer_me" data-i18n="currency.quickPayerMe">我代墊的</button>
         <button type="button" class="multi-chip" data-quick="addons" data-i18n="currency.quickAddons">有個人自付</button>
-        <button type="button" class="multi-chip" data-quick="recurring" data-i18n="currency.recurringBadge">週期性支出</button>
+        <button type="button" class="multi-chip" data-quick="recurring" data-i18n="currency.recurringBadge">固定支出</button>
         <button type="button" class="multi-chip" data-quick="asking" data-i18n="cmt.askFilter">有疑問</button>
       </div>
+
+      <!-- 「誰」只問一次（v1073），支出和還款一起篩 -->
+      <label id="filterWhoLabel" data-i18n="currency.whoFilterLabel">誰（可以選好幾個人）</label>
+      <div id="filterWho" role="group" aria-labelledby="filterWhoLabel"></div>
 
       <div id="filterExpenseFields">
         <label data-i18n="currency.amountRangeLabel">金額區間</label>
@@ -438,19 +442,6 @@ if("serviceWorker" in navigator){
 
         <label data-i18n="currency.categoryMultiLabel">支出類別（可多選）</label>
         <div class="sb-multi-select" id="filterCategoryDropdown"></div>
-
-        <label data-i18n="currency.payerMultiLabel">誰付的（可多選）</label>
-        <div class="sb-multi-select" id="filterPayerDropdown"></div>
-
-        <label data-i18n="currency.involvedMultiLabel">應付人（可多選）</label>
-        <div class="sb-multi-select" id="filterInvolvedDropdown"></div>
-      </div>
-      <div id="filterRepayFields">
-        <label data-i18n="currency.repayFromMultiLabel">誰還錢（可多選）</label>
-        <div class="sb-multi-select" id="filterRepayFromDropdown"></div>
-
-        <label data-i18n="currency.repayToMultiLabel">誰收錢（可多選）</label>
-        <div class="sb-multi-select" id="filterRepayToDropdown"></div>
       </div>
 
       <button type="button" class="btn secondary filter-gallery-btn" id="receiptGalleryOpenBtn"><span class="sb-ico" style="--ico:var(--ico-image)" aria-hidden="true"></span><span data-i18n="currency.receiptGalleryBtn">收據牆</span></button>
@@ -522,11 +513,11 @@ if("serviceWorker" in navigator){
   </div>
 </div>
 
-<!-- 🔁 週期性支出：編輯自動產生的那一筆時，先問「只改這一筆」還是「這筆以後都改」 -->
+<!-- 🔁 固定支出：編輯自動產生的那一筆時，先問「只改這一筆」還是「這筆以後都改」 -->
 <div class="calc-modal" id="recurringEditScopeModal">
   <div class="calc-card card recurring-edit-scope-card">
     <div class="calc-header">
-      <div class="avatar-modal-title" data-i18n="currency.recurringEditScopeTitle">這是週期性支出的其中一筆</div>
+      <div class="avatar-modal-title" data-i18n="currency.recurringEditScopeTitle">這是固定支出的其中一筆</div>
       <button type="button" class="calc-close" id="recurringEditScopeCloseBtn">✕</button>
     </div>
     <p class="recurring-edit-scope-body" id="recurringEditScopeBody"></p>
@@ -841,6 +832,7 @@ if("serviceWorker" in navigator){
             <input type="time" id="aiExpenseTime" class="ai-input-custom ai-meta-input">
           </div>
         </div>
+        <p class="af-odd" id="aiDateOdd" role="status" hidden></p>
       </div>
       </div>
 
@@ -963,6 +955,6 @@ window.renderNavLinks = function(){
 };
 window.renderNavLinks();
 </script>
-<script src="app.min.js?v=303ffa922e"></script>
+<script src="app.min.js?v=e586ecadd3"></script>
 </body>
 </html>

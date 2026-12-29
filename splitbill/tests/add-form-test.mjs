@@ -53,3 +53,31 @@ test("share notes split back into base, own items and fee", () => {
   c = calc("平分12.5+稅額1.25", 13.75);
   assert.equal(c.base, 12.5); assert.equal(c.tax, 1.25);
 });
+
+// 有小數的幣別：每個人的份加起來要剛好等於總額（10.50 三個人分以前會變成 11）
+test("cents add up to the total", async () => {
+  const { computeEqualSplitShares, computeRatioSplitShares } = await import(new URL("../expense-form-shared.js", import.meta.url));
+  const sum = (r) => Math.round([].concat(r.shares || r).reduce((a, x) => a + x.amount, 0) * 100) / 100;
+  for(const total of [10.5, 10, 0.05, 99.99]) for(const ids of [["a", "b"], ["a", "b", "c"]]){
+    const r = computeEqualSplitShares({ subtotal: total, taxAmount: 0, taxSplitMode: "ratio", participantIds: ids, payerIds: ["a"], addonAmounts: {}, addonCalcs: {}, taxLabel: "稅額", decimals: 2 });
+    assert.equal(sum(r), total, total + " / " + ids.length);
+  }
+  const w = computeRatioSplitShares({ subtotal: 10.5, taxAmount: 0, taxSplitMode: "ratio", rows: [{ member_id: "a", weight: 1 }, { member_id: "b", weight: 2 }], payerIds: ["a"], addonAmounts: {}, addonCalcs: {}, taxLabel: "稅額", decimals: 2 });
+  assert.equal(sum(w), 10.5);
+  // 整數幣別照舊：零頭給付錢的人
+  const i = computeEqualSplitShares({ subtotal: 100, taxAmount: 0, taxSplitMode: "ratio", participantIds: ["a", "b", "c"], payerIds: ["a"], addonAmounts: {}, addonCalcs: {}, taxLabel: "稅額" });
+  assert.equal(sum(i), 100); assert.ok([].concat(i.shares || i).every(x => Number.isInteger(x.amount)));
+});
+
+// 抵銷只通知一次：資料庫存的中文要跟 notif-text.js 一樣（v1073）
+test("an offset has its own words in three languages", () => {
+  const src = readFileSync(new URL("../notif-text.js", import.meta.url), "utf8"), c = { self: {}, window: {}, console };
+  vm.createContext(c); vm.runInContext(src, c);
+  const f = c.self.splitbillNotifText || c.window.splitbillNotifText || c.splitbillNotifText;
+  const p = { role: "offset", actor: "阿明", other: "阿明", amount: 300, currency: "TWD" };
+  const zh = f("repayments_insert", p, "zh-Hant");
+  assert.equal(zh.title, "阿明抵銷了一筆帳"); assert.equal(zh.body, "你和阿明互欠的部分各少 NT$300，不用轉帳");
+  for(const l of ["ja", "en"]){ const x = f("repayments_insert", p, l); assert.ok(!/[{}?]/.test(x.title + x.body) && x.title !== zh.title && x.body.includes("300"), l); }
+  const sql = readFileSync(new URL("../scripts/2026-12-recurring-daily.sql", import.meta.url), "utf8");
+  assert.ok(sql.includes("抵銷了一筆帳") && sql.includes("互欠的部分各少") && sql.includes("，不用轉帳"));
+});

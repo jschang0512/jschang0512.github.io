@@ -1,6 +1,6 @@
-// 固定收支頁：固定支出範本的列表、明細、填金額和建立／編輯表單。
-// 到期自動記帳在 app.js 的 generateDueRecurringExpenses；下一期日期、漲價、
-// 照比例分錢這些規則在 shared-ui.js 的 sbRecur*，兩邊共用同一份。
+// 固定支出頁：固定支出範本的列表、明細、填金額和建立／編輯表單。
+// 到期由資料庫每天自己記（scripts/2026-12-recurring-daily.sql 的 _sb_record_due）；下一期日期、漲價、
+// 照比例分錢這些規則在 shared-ui.js 的 sbRecur*，資料庫那份要跟它一致。
 (function(){
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   window.sb = sb;
@@ -59,8 +59,7 @@
     return days < 0 ? t("recurring.waitFill") : days > 30 ? iso : t("recurring.fillDue", { when: whenText(iso) });
   }
   const memberObj = id => memberRows.find(m => m.id === id) || { id, name: memberById[id] || "?" };
-  // 一年 52 週、每年一次，換算成每月大約多少，才加得起來
-  const perMonth = tmpl => tmpl.interval_unit === "weekly" ? 52 / 12 : tmpl.interval_unit === "yearly" ? 1 / 12 : 1;
+  const perMonth = sbRecurPerMonth;
   const isEnded = tmpl => (tmpl.total_count && (tmpl.generated_count || 0) >= tmpl.total_count)
     || (tmpl.end_date && tmpl.next_due_date > tmpl.end_date);
   const needsFill = tmpl => tmpl.active && tmpl.variable_amount && tmpl.next_due_date <= todayIso() && !isEnded(tmpl);

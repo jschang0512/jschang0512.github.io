@@ -820,7 +820,7 @@ renderNavLinks();
 
 
   // 去年的今天：找以前同月同日、我有參與的帳，年份越近越優先，同一天挑最多人一起的那筆。
-  // 自動產生的週期性支出（房租之類）和跨幣別轉移不算回憶，跳過。關掉後當天不再出現。
+  // 自動產生的固定支出（房租之類）和跨幣別轉移不算回憶，跳過。關掉後當天不再出現。
   function renderOnThisDay(){
     const box = document.getElementById("onThisDay");
     if(!box || !myMember) return;
@@ -873,7 +873,7 @@ renderNavLinks();
     entry.classList.remove("hidden");
   }
 
-  // 🔁 週期性支出總覽：純粹用 recurring_expenses 現有資料算出來（依幣別加總金額、
+  // 🔁 固定支出總覽：純粹用 recurring_expenses 現有資料算出來（依幣別加總金額、
   // 列出最近幾筆快到期的），不用等自動記錄真的跑過才看得到。資料表可能還沒建
   // （使用者尚未執行 scripts/recurring_expenses.sql）就整張卡藏起來，不影響其他功能。
   // 到期日用相對天數講（今天／明天／X 天後），比原始日期直覺；超過一週就
@@ -908,6 +908,10 @@ renderNavLinks();
     });
     (myRecurring || []).filter(x => !x.variable_amount && x.next_due_date === today).forEach(x => {
       rows.push(row("recurring.html?show=" + encodeURIComponent(x.id), "repeat", x.description || "", t("summary.todayAutoRecord", { amount: money(x.currency, sbRecurAmount(x)) }), t("summary.todayView"), false));
+    });
+    // 每天 00:05 資料庫會自己記（v1073），白天打開看到的多半是已經記好的
+    (myRecurring || []).filter(x => !x.variable_amount && x.last_generated_date === today).forEach(x => {
+      rows.push(row("recurring.html?show=" + encodeURIComponent(x.id), "repeat", x.description || "", t("summary.todayAutoDone", { amount: money(x.currency, x.amount) }), t("summary.todayView"), false));
     });
     // 今天的活動、今天截止報名：在群組首頁的「活動與投票」
     // 別人替我記的還款，等我確認收到（資料庫還沒有這個欄位時查不到，略過）
@@ -985,14 +989,14 @@ renderNavLinks();
       .eq("active", true));
     sbPlace.free("recurringOverviewCard");
     if(error){
-      console.warn("讀取週期性支出總覽失敗（可能尚未建立 recurring_expenses 資料表）：", error);
+      console.warn("讀取固定支出總覽失敗（可能尚未建立 recurring_expenses 資料表）：", error);
       card.classList.add("hidden");
       renderTodayCard([]);
       return;
     }
 
-    // 標題是「我的週期性支出」，只算「我自己有份」的範本（我是付款人或分攤人
-    // 之一）——不是這個群組全部的週期性支出，跟別人設的、與我無關的範本不該
+    // 標題是「我的固定支出」，只算「我自己有份」的範本（我是付款人或分攤人
+    // 之一）——不是這個群組全部的固定支出，跟別人設的、與我無關的範本不該
     // 混在一起算給我看。
     const data = (allData || []).filter(tmpl =>
       (tmpl.payers || []).some(p => p.member_id === myMember.id) ||
@@ -1007,26 +1011,18 @@ renderNavLinks();
 
     const todayStr = sbIsoDay(new Date());
 
-    // 只有 1 筆範本時，「依幣別加總」這格會跟下面「即將到期」那唯一一列的
-    // 金額完全重複，沒有加值，索性不顯示，直接看那一列就好；2 筆以上（不管
-    // 同不同幣別）加總才有意義，看得出來每期固定要準備多少錢。
+    // 每個月我要負擔多少：只算我的份，每週、每年的換算成一個月，跟固定支出頁最上面那個數字一樣。
+    // 只有一筆的話跟下面那一列重複，不寫
     if(totalsEl){
-      if(data.length > 1){
-        const totalsByCurrency = {};
-        data.forEach(tmpl => {
-          totalsByCurrency[tmpl.currency] = (totalsByCurrency[tmpl.currency] || 0) + Number(tmpl.amount);
-        });
-        totalsEl.innerHTML = Object.keys(totalsByCurrency).map(code => {
-          const curObj = CURRENCIES.find(c => c.code === code);
-          const sym = curObj ? curObj.symbol : code;
-          return `<div class="recurring-overview-total-row">
-            <span>${curObj ? escapeHtml(curObj.label) : code}</span>
-            <span class="recurring-overview-total-amt">${sym}${formatAmt(totalsByCurrency[code])}</span>
+      const mineBy = {};
+      data.forEach(tmpl => { const v = sbRecurMine(tmpl, myMember.id) * sbRecurPerMonth(tmpl); if(v > 0) mineBy[tmpl.currency] = (mineBy[tmpl.currency] || 0) + v; });
+      totalsEl.innerHTML = data.length < 2 ? "" : Object.keys(mineBy).map(code => {
+        const curObj = CURRENCIES.find(c => c.code === code);
+        return `<div class="recurring-overview-total-row">
+            <span>${escapeHtml(t("summary.recurringMine"))}</span>
+            <span class="recurring-overview-total-amt">${curObj ? curObj.symbol : code + " "}${formatAmt(roundToCurrency(mineBy[code], code))}</span>
           </div>`;
-        }).join("");
-      } else {
-        totalsEl.innerHTML = "";
-      }
+      }).join("");
     }
 
     if(upcomingEl){
@@ -1037,6 +1033,11 @@ renderNavLinks();
         .filter(tmpl => tmpl.next_due_date >= todayStr)
         .sort((a, b) => a.next_due_date < b.next_due_date ? -1 : 1)
         .slice(0, 3);
+      // 有我的份就寫我的份；我只是先付錢的人就寫整筆
+      const mineTxt = (tmpl, sym) => {
+        const mine = sbRecurMine(tmpl, myMember.id), amt = (tmpl.variable_amount ? t("recurring.about") : "") + sym + formatAmt(mine > 0 ? mine : tmpl.amount);
+        return escapeHtml(mine > 0 ? t("recurring.myShare", { amount: amt }) : amt);
+      };
       // 等人填金額的那幾筆放在上面「今天」卡片，這裡只列即將到期
       if(upcoming.length){
         upcomingEl.innerHTML = (upcoming.length ? `<div class="recurring-overview-upcoming-label">${t("summary.recurringUpcomingLabel")}</div>` : "") +
@@ -1045,7 +1046,7 @@ renderNavLinks();
             const sym = curObj ? curObj.symbol : tmpl.currency;
             return `<div class="recurring-overview-upcoming-row">
               <span class="recurring-overview-upcoming-desc"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span> ${escapeHtml(tmpl.description || "")}</span>
-              <span class="recurring-overview-upcoming-meta">${tmpl.variable_amount ? escapeHtml(t("recurring.about")) : ""}${sym}${formatAmt(tmpl.amount)} · ${formatRelativeDueDate(tmpl.next_due_date, todayStr)}</span>
+              <span class="recurring-overview-upcoming-meta">${mineTxt(tmpl, sym)} · ${formatRelativeDueDate(tmpl.next_due_date, todayStr)}</span>
             </div>`;
           }).join("");
       } else {

@@ -485,6 +485,14 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
     const aiPayerMultiList = document.getElementById("aiPayerMultiList");
     const aiPayerSumCheck = document.getElementById("aiPayerSumCheck");
     const aiExpenseDate = document.getElementById("aiExpenseDate");
+    // 收據上的日期常被讀錯年份（看成好幾年前）：日期不對勁就在欄位下面提醒，存的時候再問一次
+    const aiDateOdd = document.getElementById("aiDateOdd");
+    const oddDate = () => {
+      const d = aiExpenseDate ? aiExpenseDate.value : "";
+      return editingAiExpenseOriginal && editingAiExpenseOriginal.expense_date === d ? "" : window.sbOddDate(d);
+    };
+    const syncDateOdd = () => { if(aiDateOdd){ const x = oddDate(); aiDateOdd.textContent = x; aiDateOdd.hidden = !x; } };
+    if(aiExpenseDate) ["input", "change"].forEach(ev => aiExpenseDate.addEventListener(ev, syncDateOdd));
     const aiExpenseTime = document.getElementById("aiExpenseTime");
     const aiBreakdownContent = document.getElementById("aiBreakdownContent");
     const aiDirectSaveBtn = document.getElementById("aiReceiptDirectSaveBtn");
@@ -605,6 +613,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
 
         if(aiExpenseDate){
           aiExpenseDate.value = (expense && expense.expense_date) || (aiData && aiData.date) || "";
+          syncDateOdd();
         }
         if(aiExpenseTime){
           aiExpenseTime.value = (aiData && aiData.time) || (expense && deps.formatTime(expense.created_at, expense.expense_date)) || "";
@@ -1465,6 +1474,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
               aiExpenseDate.value = `${yyyy}-${mm}-${dd}`;
             }
           }
+          syncDateOdd();
           if(aiExpenseTime){
             if(parsed.time && /^\d{1,2}:\d{2}$/.test(parsed.time)){
               aiExpenseTime.value = parsed.time.padStart(5, '0');
@@ -1609,6 +1619,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
         const mm = String(now.getMonth() + 1).padStart(2, '0');
         const dd = String(now.getDate()).padStart(2, '0');
         aiExpenseDate.value = `${yyyy}-${mm}-${dd}`;
+        syncDateOdd();
       }
       if(aiExpenseTime && !aiExpenseTime.value){
         const now = new Date();
@@ -2439,6 +2450,8 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
 
         // 3. 組合金額組成明細文字與完整狀態結構
         const expenseDate = (aiExpenseDate && aiExpenseDate.value) || sbIsoDay(new Date());
+        const odd = oddDate();
+        if(odd && !(await sbConfirm(odd, t("af.date")))) return;
         const breakdownSummary = generateBreakdownSummary(memberCalcMap, subtotal, netExtraFees, finalTotal);
         const aiReceiptMeta = {
           storeName,

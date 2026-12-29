@@ -1,7 +1,6 @@
 // 自動產生（splitbill/scripts/stamp-assets.js），不要手改：group/index.html 用到、i18n.min.js 裡沒有的中文字串。
 // 要改字串請改 splitbill/i18n.js，再重跑 stamp-assets.js。
 Object.assign(I18N["zh-Hant"], {
-  "app.title": "帳務系統",
   "shared.switchGroupTitle": "切換群組",
   "shared.switchGroupFailed": "切換失敗：{error}",
   "net.down": "目前連不上",
@@ -66,7 +65,7 @@ Object.assign(I18N["zh-Hant"], {
   "shared.unreadNotifAlertOne": "有 1 則未讀新通知",
   "shared.deleteNotifTitle": "刪除這則通知",
   "summary.recapCardTitle": "你的 {year} 年度回顧",
-  "recurring.title": "固定收支",
+  "recurring.title": "固定支出",
   "events.addShort": "開活動",
   "events.youreIn": "已報名",
   "events.add": "開新活動",

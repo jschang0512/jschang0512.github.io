@@ -110,6 +110,7 @@
       paidMore: "你先付 {paid}，別人欠你 {diff}", paidLess: "你先付 {paid}，還要付 {diff}", paidEven: "你先付 {paid}",
       repNew: "{actor}記了一筆還款", repEdit: "{actor}修改了一筆還款",
       repTo: "{from}還你 {amount}", repFrom: "你還給{to} {amount}", repWas: "（原本 {old}）",
+      offNew: "{actor}抵銷了一筆帳", offBody: "你和{other}互欠的部分各少 {amount}，不用轉帳",
       remind: "還款提醒", remindBody: "{creditor}提醒你結清 {amount}",
       eventNew: "{actor}開了新活動", eventBody: "{desc}・{date}",
       recurSoon: "明天會自動記錄「{desc}」", recurNeed: "{desc}該填金額了", recurNeedBody: "這期金額不固定，點開填好就會記帳",
@@ -133,6 +134,7 @@
       paidMore: "{paid} を立て替え、{diff} を受け取る予定", paidLess: "{paid} を立て替え、あと {diff} を支払い", paidEven: "{paid} を立て替え",
       repNew: "{actor}さんが返済を記録しました", repEdit: "{actor}さんが返済を修正しました",
       repTo: "{from}さんから {amount} の返済", repFrom: "{to}さんに {amount} を返済", repWas: "（変更前 {old}）",
+      offNew: "{actor}さんが貸し借りを相殺しました", offBody: "あなたと{other}さんの貸し借りがそれぞれ {amount} 減りました。送金は不要です",
       remind: "返済リマインド", remindBody: "{creditor}さんから {amount} の精算リマインドが届きました",
       eventNew: "{actor}さんがイベントを作成しました", eventBody: "{desc}・{date}",
       recurSoon: "明日「{desc}」を自動記録します", recurNeed: "{desc}の金額を入力してください", recurNeedBody: "今回の金額は毎回変わります。入力すると記録されます",
@@ -156,6 +158,7 @@
       paidMore: "You paid {paid}; others owe you {diff}", paidLess: "You paid {paid}; you still owe {diff}", paidEven: "You paid {paid}",
       repNew: "{actor} recorded a repayment", repEdit: "{actor} edited a repayment",
       repTo: "{from} paid you {amount}", repFrom: "You paid {to} {amount}", repWas: " (was {old})",
+      offNew: "{actor} offset what you both owed", offBody: "You and {other} each owe {amount} less. No transfer needed",
       remind: "Repayment reminder", remindBody: "{creditor} asked you to settle {amount}",
       eventNew: "{actor} created an event", eventBody: "{desc} · {date}",
       recurSoon: "\"{desc}\" will be recorded tomorrow", recurNeed: "Time to enter the amount for {desc}", recurNeedBody: "This one changes each period. Enter it and it gets recorded",
@@ -177,7 +180,7 @@
     const cur = p.currency;
     const round = (v) => ZERO_DECIMALS.includes(cur) ? Math.round(v) : Math.round(v * 100) / 100;
     const vals = {
-      actor: p.actor || L.someone, desc: p.desc || L.item, from: p.from || "?", to: p.to || "?",
+      actor: p.actor || L.someone, desc: p.desc || L.item, from: p.from || "?", to: p.to || "?", other: p.other || "?",
       creditor: p.creditor || L.someone, payee: p.payee || "", date: p.date || "",
       amount: money(p.amount, cur), old: p.old_amount != null ? money(p.old_amount, cur) : "",
       share: money(round(p.share || 0), cur), paid: money(round(p.paid || 0), cur),
@@ -211,6 +214,8 @@
         return { title: f(L.recur), body: join(vals.amount, mine()) };
       case "repayments_insert":
       case "repayments_update": {
+        // 互相抵銷是方向相反的兩筆還款，資料庫只通知一次（v1073）
+        if(p.role === "offset") return { title: f(L.offNew), body: f(L.offBody) };
         const body = f(p.role === "from" ? L.repFrom : L.repTo) + (kind === "repayments_update" && p.old_amount != null ? f(L.repWas) : "");
         return { title: f(kind === "repayments_insert" ? L.repNew : L.repEdit), body };
       }

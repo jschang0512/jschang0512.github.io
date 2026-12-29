@@ -13,6 +13,10 @@ import { chromium } from 'playwright';
 const BASE = (process.env.BASE || 'http://localhost:8765').replace(/\/$/, '');
 const TRIPS = (process.env.TRIPS || 'fukuoka,niigata').split(',');
 const browser = await chromium.launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
+// The database's live updates use a web socket, which ctx.route does not catch: answer it here, so that no test
+// ever opens a connection to the real server.
+const newContext = browser.newContext.bind(browser);
+browser.newContext = async (o) => { const c = await newContext(o); await c.routeWebSocket((u) => !u.href.replace(/^ws/, 'http').startsWith(BASE), () => {}); return c; };
 let failed = 0;
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 
@@ -2342,6 +2346,128 @@ await test('Splitbill: the item name is the first field of the Add form and has 
       await p.fill('.af-amt-in', '300'); await p.click('.af-go');
       await p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
       ok(posts.length === 1 && posts[0].description === '晚餐' && posts[0].amount === 300, 'saved: ' + JSON.stringify(posts));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('Splitbill: tap the faces to choose who shares, one tap for people who often share; own items keep their names; an odd date is asked about once', async () => {
+  const D = dayAhead(-3), row = (id, ids) => ({ id, group_id: 'g1', amount: 600, description: '午餐', note: null, expense_date: D, created_at: D + 'T12:00:00Z', created_by: 'm1', currency: 'TWD', category: 'food', payers: [{ member_id: 'm1', amount: 600 }], shares: ids.map((m) => ({ member_id: m, amount: 600 / ids.length })) });
+  const rows = [row('a', ['m1', 'm2']), row('b', ['m2', 'm1']), row('c', ['m1', 'm2', 'm3']), row('d', ['m1', 'm3'])];
+  for (const mobile of [true, false]) {
+    const server = pollServer(), posts = [];
+    server.rest = { expenses: (u, body) => { if (body) { const b = Array.isArray(body) ? body[0] : body; posts.push(b); return { id: 'new', ...b }; } const c = u.searchParams.get('currency'); return c && c !== 'eq.TWD' ? [] : rows; }, repayments: () => [], notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], category_learning: () => [], receipts: () => [] };
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, server, { signedIn: true });
+    const open = async () => { await p.evaluate(() => window.sbAddForm.open({ currency: 'TWD' })); await p.waitForSelector('.af-backdrop.open .af-whos', { timeout: 8000 }); await p.waitForTimeout(300); };
+    const on = () => p.$$eval('.af-whos .af-pills .af-pill', (l) => l.map((e) => +e.classList.contains('on')).join(''));
+    const closed = () => p.waitForFunction(() => !document.querySelector('.af-backdrop.open'), null, { timeout: 8000 });
+    try {
+      await p.waitForFunction(() => window.memberRows && window.sbAddForm, null, { timeout: 15000 });
+      await open();
+      await p.fill('.af-desc', '居酒屋'); await p.fill('.af-amt-in', '900');
+      ok(await on() === '111', 'everyone to begin with: ' + await on());
+      // only the pair that shared twice is offered; "everyone" has its own button
+      await p.waitForSelector('.af-combo', { timeout: 8000 });
+      ok(await p.$$eval('.af-combo', (l) => l.map((e) => e.dataset.combo).join('|')) === 'm1,m2', 'the group on offer: ' + await p.$$eval('.af-combo', (l) => l.map((e) => e.dataset.combo).join('|')));
+      await p.click('.af-combo'); ok(await on() === '110' && /450/.test(await p.textContent('.af-whos-h')), 'one tap: ' + await on() + await p.textContent('.af-whos-h'));
+      await p.click('.af-whos .af-pill >> nth=2'); ok(await on() === '111' && await p.$('.af-combo:not(.on)'), 'a face adds the person: ' + await on());
+      // an item only one person had, by name
+      await p.click('.af-body .af-more'); await p.click('[data-act="own-add"]');
+      await p.fill('[data-own="0"] .af-it-name', '生啤酒'); await p.fill('[data-own="0"] .af-it-amt', '150'); await p.click('[data-own="0"] [data-who="m2"]'); await p.waitForTimeout(200);
+      // a date eight years back: said under the field, and the first press asks instead of saving
+      await p.click('.af-chip[data-panel="date"]');
+      await p.evaluate(() => { const d = document.querySelector('.af-date'); d.value = '2018-08-10'; d.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
+      ok(/2018/.test(await p.textContent('.af-body .af-odd')) && /2018/.test(await p.textContent('.af-chip[data-panel="date"]')), 'the date is not remarked on');
+      await p.click('.af-go'); await p.waitForTimeout(400); ok(!posts.length && await p.textContent('.af-go') === '日期沒錯，記這天', 'saved without asking: ' + await p.textContent('.af-go'));
+      await p.click('.af-go'); await closed();
+      const s = posts[0], me = (m) => s.shares.find((x) => x.member_id === m);
+      ok(posts.length === 1 && s.expense_date === '2018-08-10' && s.amount === 900 && me('m1').amount === 250 && me('m2').amount === 400 && me('m3').amount === 250, 'saved: ' + JSON.stringify(posts));
+      ok(me('m2').own && me('m2').own[0].name === '生啤酒' && me('m2').own[0].amount === 150 && !me('m1').own, 'the name is lost: ' + JSON.stringify(s.shares));
+      // yesterday is not odd
+      await p.evaluate(() => document.querySelector('.sb-record-overlay')?.remove()); await open(); await p.fill('.af-desc', '早餐'); await p.fill('.af-amt-in', '90');
+      await p.click('.af-chip[data-panel="date"]'); await p.evaluate((d) => { const e = document.querySelector('.af-date'); e.value = d; e.dispatchEvent(new Event('change', { bubbles: true })); }, dayAhead(-1)); await p.click('.af-go'); await closed();
+      ok(posts.length === 2, 'yesterday was asked about');
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('Splitbill receipts: a date read from a receipt that is years off is said under the field and asked about before saving', async () => {
+  const D = dayAhead(-1), eq = (ids, n) => ids.map((m) => ({ member_id: m, amount: n })), meta = { storeName: '麵店', currencyCode: 'TWD', subtotal: 300, date: D, payerMode: 'single', payers: eq(['m1'], 300), items: [{ id: 'i1', name: '拉麵', price: 300, qty: 1, claimedMemberIds: ['m1', 'm2'], memberQty: {}, qtyMode: false }] };
+  const ex = { id: 'x1', group_id: 'g1', amount: 300, description: '麵店', note: '明細\n<!--AI_RECEIPT_DATA:' + encodeURIComponent(JSON.stringify(meta)) + '-->', expense_date: D, created_at: D + 'T12:00:00Z', created_by: 'm1', currency: 'TWD', category: 'food', payers: eq(['m1'], 300), shares: eq(['m1', 'm2'], 150) };
+  const server = pollServer(), writes = [];
+  server.rest = { expenses: (u, body) => { if (body) { writes.push(body); return []; } const c = u.searchParams.get('currency'); return c && c !== 'eq.TWD' ? [] : [ex]; }, repayments: () => [], notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], category_learning: () => [], receipts: () => [], ledger_history: () => [] };
+  const p = await openStubbed('/splitbill/currency.html?c=TWD', true, server, { signedIn: true });
+  const setDate = (d) => p.evaluate((v) => { const e = document.getElementById('aiExpenseDate'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); return document.getElementById('aiDateOdd').hidden ? '' : document.getElementById('aiDateOdd').textContent; }, d);
+  const dialog = () => p.evaluate(() => { const d = [...document.querySelectorAll('.sb-dialog-modal')].find((e) => e.checkVisibility()); return d ? d.innerText : ''; });
+  try {
+    await p.waitForFunction(() => { const t = document.querySelector('.app-tab[data-tab="history"]'); if (window.memberRows) t.click(); return t.classList.contains('active'); }, null, { timeout: 15000, polling: 300 });
+    await p.click('#expenseHistory .exp-item[data-id="x1"]', { position: { x: 8, y: 8 } }); await p.click('#expDebtModalEditBtn');
+    await p.waitForFunction((d) => document.getElementById('aiExpenseDate')?.value === d, D, { timeout: 10000 });
+    ok(await setDate(D) === '' && /2018/.test(await setDate('2018-08-10')), 'the line under the date');
+    await p.evaluate(() => document.getElementById('aiReceiptDirectSaveBtn').click()); await p.waitForFunction(() => [...document.querySelectorAll('.sb-dialog-modal')].some((e) => e.checkVisibility()), null, { timeout: 8000 });
+    ok(/2018\/8\/10/.test(await dialog()) && !writes.length, 'asked before saving: ' + await dialog());
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('Splitbill records: own items by name in the detail, one filter for who, the year on old dates, short repayment rows', async () => {
+  const D = dayAhead(-1), Y = (new Date().getFullYear() - 2) + '-01-08', eq = (ids, n) => ids.map((m) => ({ member_id: m, amount: n }));
+  const E = (id, o) => ({ id, group_id: 'g1', amount: 900, description: id, note: null, expense_date: D, created_at: D + 'T12:00:00Z', created_by: 'm1', currency: 'TWD', category: 'food', payers: eq(['m1'], 900), shares: eq(['m1', 'm2', 'm3'], 300), ...o });
+  const rows = [E('izakaya', { shares: [{ member_id: 'm1', amount: 250, calc: '平分250' }, { member_id: 'm2', amount: 400, calc: '平分250+自付150', own: [{ i: 0, name: '生啤酒', amount: 150 }] }, { member_id: 'm3', amount: 250, calc: '平分250' }] }),
+    E('taxi', { payers: eq(['m2'], 900), shares: eq(['m1', 'm3'], 450) }), E('old', { expense_date: Y, created_at: Y + 'T12:00:00Z', payers: eq(['m3'], 900), shares: eq(['m1', 'm3'], 450) })];
+  const R = (id, o) => ({ id, group_id: 'g1', from_member: 'm2', to_member: 'm1', amount: 500, note: null, payment_date: D, created_at: D + 'T13:00:00Z', created_by: 'm2', currency: 'TWD', confirm_status: 'pending', ...o });
+  const reps = [R('r1'), R('r2', { from_member: 'm3', note: '匯到台新', confirm_status: 'confirmed', confirmed_at: D + 'T14:00:00Z' })];
+  for (const mobile of [true, false]) {
+    const server = pollServer(), table = (l) => (u) => { const c = u.searchParams.get('currency'); return c && c !== 'eq.TWD' ? [] : l; };
+    server.rest = { expenses: table(rows), repayments: table(reps), notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], category_learning: () => [], receipts: () => [], ledger_history: () => [] };
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', mobile, server, { signedIn: true });
+    const shown = () => p.$$eval('#expenseHistory .exp-item', (l) => l.map((e) => e.dataset.id || e.dataset.rid.trim()).sort().join());
+    try {
+      await p.waitForFunction(() => { const t = document.querySelector('.app-tab[data-tab="history"]'); if (window.memberRows) t.click(); return t.classList.contains('active'); }, null, { timeout: 15000, polling: 300 });
+      await p.waitForSelector('#expenseHistory .exp-item[data-id="izakaya"]', { timeout: 15000 });
+      const heads = await p.$$eval('.exp-date-group-title', (l) => l.map((e) => e.innerText));
+      ok(heads.at(-1).includes(Y.slice(0, 4)) && !heads[0].includes(D.slice(0, 4)), 'the year: ' + heads);
+      // repayments: no date again, no made-up title for a missing note; waiting ones say so, confirmed ones have a tick
+      const rep = await p.evaluate(() => ['r1', 'r2'].map((i) => { const e = document.querySelector('.exp-item[data-rid="' + i + '"]'); return e.innerText.replace(/\s+/g, ' ') + (e.querySelector('.rc-ok') ? '✓' : '') + ' ' + [...e.querySelectorAll('.exp-meta > *')].length; }));
+      ok(!/支出項目|\d-\d\d/.test(rep.join()) && /等你確認/.test(rep[0]) && / 1$/.test(rep[0]) && /匯到台新/.test(rep[1]) && /✓ 2$/.test(rep[1]), 'the rows: ' + JSON.stringify(rep));
+      // the detail names what somebody had alone, and nothing shows below its buttons
+      await p.click('#expenseHistory .exp-item[data-id="izakaya"]', { position: { x: 8, y: 8 } }); await p.waitForSelector('#expenseDebtModal.show .ed-acts', { timeout: 8000 }); await p.waitForTimeout(500);
+      const det = await p.evaluate(() => { const c = document.querySelector('#expenseDebtModal .calc-card'), a = c.querySelector('.ed-acts'), B = (e) => e.getBoundingClientRect(); c.scrollTop = 40; const mid = (b) => { const r = document.createRange(); r.selectNodeContents(b); const t = B(r), q = B(b); return Math.abs((t.top + t.bottom) - (q.top + q.bottom)); }; return { txt: c.innerText, gap: B(c).bottom - B(a).bottom, off: Math.max(...[...a.querySelectorAll('button')].filter((b) => b.offsetWidth).map(mid)) }; });
+      ok(/生啤酒 150/.test(det.txt) && !/個人項目 150/.test(det.txt), 'the item name: ' + det.txt.replace(/\s+/g, ' ').slice(0, 300));
+      ok(det.gap < 1.6 && det.off <= 2, 'the buttons: ' + det.gap + ' ' + det.off);
+      await p.click('#expDebtModalCloseBtn'); await p.waitForTimeout(300);
+      // one "who" filter: anyone with a part, only who paid, only who owes
+      await p.click('#historyFilterOpenBtn'); await p.waitForSelector('#filterWho [data-who="m2"]', { timeout: 8000 }); ok(await p.$$eval('#filterWho [data-who]', (l) => l.length) === 3, 'three people to choose');
+      await p.click('#filterWho [data-who="m2"]'); await p.waitForTimeout(400); const any = await shown();
+      await p.click('#filterWho [data-role="paid"]'); await p.waitForTimeout(400); const paid = await shown();
+      await p.click('#filterWho [data-role="owes"]'); await p.waitForTimeout(400); const owes = await shown();
+      ok(any === 'izakaya,r1,taxi' && paid === 'r1,taxi' && owes === 'izakaya', 'who: ' + [any, paid, owes].join(' / '));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  }
+});
+
+await test('Splitbill fixed costs: the database records them, the app only asks; the home card shows my share, and messages come before the long month card on a computer', async () => {
+  const T = dayAhead(0), F = (id, o) => ({ id, group_id: 'g1', description: id, category: 'general', amount: 9000, currency: 'TWD', payers: [{ member_id: 'm1', amount: 9000 }], shares: ['m1', 'm2', 'm3'].map((m) => ({ member_id: m, amount: 3000 })), interval_unit: 'monthly', interval_day: 1, next_due_date: dayAhead(3), active: true, created_by: 'm1', schedule_rev: 1, generated_count: 0, ...o });
+  const rec = [F('房租'), F('打掃', { amount: 1200, interval_unit: 'weekly', shares: [{ member_id: 'm1', amount: 300 }, { member_id: 'm2', amount: 900 }] }), F('網路費', { amount: 900, shares: [{ member_id: 'm2', amount: 900 }], payers: [{ member_id: 'm1', amount: 900 }], last_generated_date: T, next_due_date: dayAhead(20) })];
+  const made = { id: 'auto1', group_id: 'g1', amount: 900, description: '網路費', note: '[recurring:網路費]', expense_date: T, created_at: new Date().toISOString(), created_by: 'm1', currency: 'TWD', category: 'general', payers: [{ member_id: 'm1', amount: 900 }], shares: [{ member_id: 'm2', amount: 900 }] };
+  for (const mobile of [true, false]) {
+    const server = pollServer(), posts = []; let asked = 0;
+    server.rpc = { ...server.rpc, record_due_recurring: () => { asked++; return []; } };
+    server.rest = { expenses: (u, body) => { if (body) { posts.push(body); return []; } const c = u.searchParams.get('currency'); return c && c !== 'eq.TWD' ? [] : [made]; }, repayments: () => [], notifications: () => [], expense_comments: () => [], recurring_expenses: (u, body) => { if (body) posts.push(body); return rec; }, feedback: () => [], category_learning: () => [], receipts: () => [] };
+    const p = await openStubbed('/splitbill/summary.html', mobile, server, { signedIn: true });
+    try {
+      await p.waitForFunction(() => document.querySelector('#recurringOverviewCard')?.checkVisibility() && /房租/.test(document.querySelector('#recurringOverviewCard').innerText), null, { timeout: 15000 });
+      const card = (await p.textContent('#recurringOverviewCard')).replace(/\s+/g, ' ');
+      // 3,000 a month and 300 a week (52 weeks / 12): 4,300 of mine, not the 14,200 the group pays
+      ok(/我的固定支出/.test(card) && /4,300/.test(card) && /你 NT\$3,000/.test(card) && !/9,000/.test(card), 'the card: ' + card);
+      ok(/網路費/.test(await p.textContent('#todayCard')) && /今天已自動記錄/.test(await p.textContent('#todayCard')), 'today: ' + await p.textContent('#todayCard'));
+      const at = await p.evaluate(() => Object.fromEntries([['bal', '#balanceCard'], ['month', '#hdMonthCard'], ['fix', '#recurringOverviewCard'], ['msg', '#feedbackCard']].map(([k, q]) => { const r = document.querySelector(q).getBoundingClientRect(); return [k, [Math.round(r.left), Math.round(r.top + scrollY)]]; })));
+      ok(mobile ? at.bal[1] < at.month[1] && at.month[1] < at.fix[1] && at.fix[1] < at.msg[1] : at.fix[0] === at.bal[0] && at.msg[0] === at.bal[0] && at.month[0] > at.bal[0] && at.fix[1] < at.msg[1], 'the order: ' + JSON.stringify(at));
+      await p.goto(BASE + '/splitbill/currency.html?c=TWD', { waitUntil: 'load' });
+      await p.waitForFunction(() => /網路費/.test(document.querySelector('#recurringAutoBanner')?.innerText || ''), null, { timeout: 15000 });
+      ok(asked >= 1 && !posts.length, 'the app wrote it itself: ' + asked + JSON.stringify(posts));
       ok(!p.errs.length, p.errs.join('; '));
     } finally { await p.context().close(); }
   }

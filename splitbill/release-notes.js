@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1073",
+    date: "2026-12-30",
+    "zh-Hant": ["記一筆：誰要分直接點頭像，常一起分的人一鍵選好", "個人自付的品項在支出明細看得到名稱了（這版之後記的才有）", "日期差太多會先問一次，收據讀到的日期也會", "固定支出每天凌晨自動記，不用有人打開 App；首頁改成只算你要負擔的部分", "紀錄：不是今年的日期會寫出年份，還款列變短；篩選的「誰」合成一個", "互相抵銷只通知一次；電腦版首頁左邊補上固定支出和群組留言", "修正：還款沒寫備註卻顯示「支出項目」、美金這類有小數的幣別平分後加起來不對"],
+    ja: ["記録するとき、割り勘する人をアイコンで選べます。よく一緒に割り勘する組み合わせはワンタップです", "個人の項目の名前が支出の詳細に出ます（このバージョン以降に記録したもの）", "日付が離れすぎていると、保存前に一度確認します。レシートから読み取った日付も同じです", "固定費は毎日自動で記録されます。だれもアプリを開かなくても大丈夫です。ホームには自分の負担分だけを表示します", "記録：今年以外の日付には年を表示し、返済の行を短くしました。フィルターの「メンバー」は1つにまとめました", "相殺の通知は1回だけになりました。パソコンのホームは左側に固定費とメッセージが並びます", "修正：メモのない返済に「支出項目」と出ていた問題、米ドルなど小数のある通貨の均等割りで合計が合わない問題"],
+    en: ["Adding an expense: tap the faces to choose who shares it. People who often share are one tap", "Own items show their names in the expense details, for anything added from this version on", "A date that looks far off is asked about once before saving, including dates read from receipts", "Fixed costs are recorded every night even if nobody opens the app. The home page counts only your share", "Records: dates from other years show the year, repayment rows are shorter, and the filters now have a single Who", "Offsetting sends one notification instead of two. On a computer, fixed costs and messages fill the left side of the home page", "Fixed: repayments without a note showed a made-up title, and equal splits in currencies with cents did not add up"]
+  },
+  {
     version: "1072",
     date: "2026-12-29",
     "zh-Hant": ["支出和還款有修改紀錄了：打開明細看得到誰在什麼時候改了什麼，改之前和改之後都寫出來", "紀錄頁右上角的「修改紀錄」列出整個群組改過和刪掉的帳，刪掉的可以復原，留言也會一起回來", "別人改了你記的帳，記帳者還是你，不會換人", "修正：刪除別人記的帳之後按「復原」，會救不回來"],

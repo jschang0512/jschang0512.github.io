@@ -5210,6 +5210,19 @@ html body .af-pill:not(:has(.avatar, img, .avatar-xs)){ padding-left:12px; }
 html body .af-pill.on{ border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 12%, var(--card)); color:var(--primary-text); }
 html body .af-pill:not(.on) :is(.avatar, .avatar-xs){ opacity:.55; filter:grayscale(.6); }
 html body .af-pills-sm .af-pill{ min-height:30px; font-size:13px; }
+/* 誰要分（第一層）：頭像直接點，下面一列是常一起分的組合 */
+html body .af-whos{ padding:2px 0 12px; }
+html body .af-whos-h{ display:flex; align-items:baseline; gap:8px; margin-bottom:8px; font-size:14px; }
+html body .af-whos-h span{ color:var(--ink-soft); font-size:13px; font-variant-numeric:tabular-nums; }
+html body .af-whos-h .af-link{ margin:0 0 0 auto; }
+html body .af-combos:empty{ display:none; }
+html body .af-combos{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+html body .af-combos small{ margin-right:2px; font-size:12px; color:var(--ink-soft); }
+html body .af-combo{ min-height:32px; max-width:100%; padding:0 12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px dashed color-mix(in srgb, var(--ink-soft) 55%, transparent); border-radius:999px; background:none; color:var(--ink); font:600 13px/1.2 var(--font-ui); cursor:pointer; }
+html body .af-combo.on{ border-style:solid; border-color:var(--btn-primary); background:color-mix(in srgb, var(--btn-primary) 12%, var(--card)); color:var(--primary-text); }
+html body .af-odd{ margin:0 0 12px; padding:8px 12px; border-radius:10px; background:color-mix(in srgb, #C77700 12%, var(--card)); color:var(--ink); font-size:13px; font-weight:600; }
+html body .af-odd[hidden]{ display:none; }
+html body .af-msg.odd{ color:var(--ink); font-weight:600; }
 html body .af-datefield input{ height:36px; padding:0 10px; border:1px solid var(--card-border); border-radius:999px; background:var(--card); color:var(--ink); font:600 14px/1 var(--font-ui); }
 html body .af-tg{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; padding:3px; margin-bottom:10px; border-radius:10px; background:color-mix(in srgb, var(--ink) 7%, transparent); }
 html body .af-tg button{ min-height:34px; border:0; border-radius:8px; background:none; color:var(--ink-soft); font:600 13px/1.2 var(--font-ui); cursor:pointer; padding:0 4px; }

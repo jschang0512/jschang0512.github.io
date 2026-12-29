@@ -31,22 +31,22 @@
 <link rel="preconnect" href="https://ofevarwtqzvzrvhbanmf.supabase.co" crossorigin>
 <script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
 <link rel="stylesheet" href="theme.min.css?v=ea17a01938">
-<link rel="stylesheet" href="shared.min.css?v=feb2aadf46">
-<link rel="stylesheet" href="summary.min.css?v=a866c604ce">
+<link rel="stylesheet" href="shared.min.css?v=526e846176">
+<link rel="stylesheet" href="summary.min.css?v=853af31b38">
 <script src="error-log.min.js?v=e46092abb3"></script>
 <script src="holiday.min.js?v=c2ee49eea0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="saved-data.min.js?v=446cc6a8e4"></script>
-<script src="i18n.min.js?v=f321daffee"></script>
-<script src="i18n-zh/summary.min.js?v=225b9023cb"></script>
+<script src="i18n.min.js?v=befab52ca7"></script>
+<script src="i18n-zh/summary.min.js?v=889b415ee6"></script>
 <script src="currencies.min.js?v=4ca46fcd83"></script>
 <script src="category-words.min.js?v=48553136b1"></script>
 <script src="motion.min.js?v=282adb3e12"></script>
-<script src="version.min.js?v=57abf4a5f8"></script>
-<script src="notif-text.min.js?v=5a650d9c57"></script>
-<script src="shared-ui.min.js?v=36c2c97b4f"></script>
+<script src="version.min.js?v=c13b260233"></script>
+<script src="notif-text.min.js?v=d59eeef112"></script>
+<script src="shared-ui.min.js?v=90e3f88cc6"></script>
 <script src="paipai.min.js?v=c3baf75894"></script>
-<script src="add-form.min.js?v=d1f3a187f8"></script>
+<script src="add-form.min.js?v=a6f33d25f6"></script>
 <script src="home-dash.min.js?v=6ca9e95b43"></script>
 <script src="claim.min.js?v=b2e0764764"></script>
 <script src="theme.min.js?v=6f5359e1ee" defer></script>
@@ -172,7 +172,8 @@ if("serviceWorker" in navigator){
     <!-- 未讀通知橫幅（shared-ui.js 的 renderUnreadAlert 會放進來），首頁最上面 -->
     <div id="homeAlertSlot"></div>
 
-    <!-- 電腦版分成兩欄：左邊「今天、全組淨額」，右邊「這個月、留言」；手機上照順序排成一欄 -->
+    <!-- 電腦版分成兩欄：左邊「今天、全組淨額、固定支出、留言」，右邊「這個月」（最長的一塊）；
+         手機上排成一欄，「這個月」接在全組淨額下面（summary.css 的 order） -->
     <div class="sb-home-cols">
     <div class="sb-home-main">
     <!-- 今天：待辦（要填金額、今天自動記、今天的活動）＋最後一行「一年前的今天」 -->
@@ -191,9 +192,9 @@ if("serviceWorker" in navigator){
         <button type="button" class="on-this-day-close" id="onThisDayClose" data-i18n-title="common.close" title="關閉" aria-label="關閉">✕</button>
       </div>
     </section>
-    <!-- 固定收支：緊接在今日待辦下面（活動在 v1022 搬到群組首頁） -->
+    <!-- 固定支出：緊接在今日待辦下面（活動在 v1022 搬到群組首頁） -->
     <nav class="home-tools" data-i18n-title="summary.toolsLabel">
-      <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定收支</span></a>
+      <a href="recurring.html"><span class="sb-ico" style="--ico:var(--ico-repeat)" aria-hidden="true"></span><span data-i18n="recurring.title">固定支出</span></a>
       <a href="settings.html"><span class="sb-ico" style="--ico:var(--ico-gear)" aria-hidden="true"></span><span data-i18n="nav.splitbillSettings">分帳設定</span></a>
     </nav>
 
@@ -210,21 +211,16 @@ if("serviceWorker" in navigator){
         <a class="btn secondary bal-open" id="balanceOpen" hidden></a>
       </div>
 
-    </div><!-- /sb-home-main -->
-    <div class="sb-home-side">
-      <!-- 這個月：花費、錢花去哪、每個月花費，日曆和累積收起來（home-dash.js） -->
-      <div class="card hidden" id="hdMonthCard"><h2 id="hdMonthTitle"></h2><div id="hdMonth"></div></div>
-
-    <!-- 🔁 本月週期性支出總覽：純粹用 recurring_expenses 現有資料算出來，不用等
+    <!-- 🔁 本月我的固定支出：純粹用 recurring_expenses 現有資料算出來，不用等
          自動記錄跑過才看得到，一打開總覽就知道每個月固定要繳多少、最近哪幾筆快到期 -->
     <div class="card hidden" id="recurringOverviewCard">
-      <h2 data-i18n="summary.recurringOverviewTitle">週期性支出總覽</h2>
+      <h2 data-i18n="summary.recurringOverviewTitle">我的固定支出</h2>
       <div id="recurringOverviewTotals" class="recurring-overview-totals"></div>
       <div id="recurringOverviewUpcoming" class="recurring-overview-upcoming"></div>
     </div>
 
     <!-- 3. 群組留言：只有同一個群組的人看得到，只能刪自己寫的 -->
-        <div class="card">
+        <div class="card" id="feedbackCard">
           <h2 data-i18n="summary.feedbackTitle">群組留言</h2>
           <textarea id="feedbackInput" data-i18n-placeholder="summary.feedbackPlaceholder" placeholder="想跟這個群組的大家說什麼都可以打在這裡…" rows="3"></textarea>
           <button class="btn secondary small" id="feedbackSubmitBtn" data-i18n="summary.feedbackSubmit">送出</button>
@@ -238,6 +234,10 @@ if("serviceWorker" in navigator){
             <div id="feedbackList"></div>
           </div>
         </div>
+    </div><!-- /sb-home-main -->
+    <div class="sb-home-side">
+      <!-- 這個月：花費、錢花去哪、每個月花費，日曆和累積收起來（home-dash.js） -->
+      <div class="card hidden" id="hdMonthCard"><h2 id="hdMonthTitle"></h2><div id="hdMonth"></div></div>
     </div><!-- /sb-home-side -->
     </div><!-- /sb-home-cols -->
     <script>sbFirstPaint(["emailReminderCard", "homeAlertSlot", "todayCard", "balanceCard", "hdMonthCard", "recurringOverviewCard"]);</script>
@@ -270,6 +270,6 @@ if("serviceWorker" in navigator){
 </div>
 
 <script>document.getElementById("appFooter").textContent = "菘. v" + APP_VERSION;</script>
-<script src="summary.min.js?v=759e522dde"></script>
+<script src="summary.min.js?v=e1ac35e116"></script>
 </body>
 </html>

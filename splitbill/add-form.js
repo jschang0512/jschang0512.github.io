@@ -16,7 +16,10 @@
 // 編輯舊的紀錄（v1053）也用這個面板：
 //   open({ currency, edit: { record, title, note, meta, cat, lockCurrency } })   支出
 //   open({ currency, mode: "repay", editRepay: { record, lockCurrency } })       還款
-// 編輯時從每人份額的算式（「平分300+自付200+服務費50」…）把服務費、個人自付、怎麼分還原回來；
+// 「不是大家一起的」每一項的品名和金額，存在那個人那份的 own 裡（v1073）：
+//   shares: [{ member_id, amount, calc, own: [{ i, name, amount, total?, expr? }] }]
+//   i 是第幾項（同一項好幾個人分的話 i 一樣，total 是整項的價錢）
+// 編輯時從每人份額的算式（「平分300+自付200+服務費50」…）和 own 把服務費、個人自付、怎麼分還原回來；
 // 會影響分攤的東西都沒動的話，存回去的就是原本那份 payers／shares（零頭不會換人）。
 // 存好之後發出 document 事件 "sb-record-saved"（detail: { kind, currency, record, edited }），各頁自己重抓。
 // ============================================================
@@ -159,18 +162,36 @@
     }
     return { total, fee, subtotal: Math.max(0, roundTo(total - fee, st.cur)), amtExpr: a.expr, bad: Number.isNaN(a.v) };
   }
-  function ownAddons(){
-    const items = {}, parts = {};
-    st.own.forEach(row => {
+  function ownLines(){
+    const U = Math.pow(10, decimalsOf(st.cur)), out = [];
+    st.own.forEach((row, i) => {
       const p = parseAmt(row.raw), who = members.filter(m => row.who.includes(m.id)).map(m => m.id);
       if(!(p.v > 0) || !who.length) return;
-      const price = p.v, n = who.length, base = Math.floor(price / n), rem = Math.round(price - base * n);
+      const n = who.length, price = Math.round(p.v * U), base = Math.floor(price / n), rem = price - base * n;
       who.forEach((id, idx) => {
-        const amt = n === 1 ? price : base + (idx < rem ? 1 : 0);
-        if(amt <= 0) return;
-        items[id] = (items[id] || 0) + amt;
-        (parts[id] = parts[id] || []).push(n === 1 && p.expr ? "(" + p.expr + ")" : String(amt));
+        const amt = (base + (idx < rem ? 1 : 0)) / U;
+        if(amt > 0) out.push({ i, id, n, amt, price: price / U, expr: p.expr, name: row.name.trim() });
       });
+    });
+    return out;
+  }
+  // 品名（和同一項有幾個人分）跟著每個人的份額一起存；沒寫品名又只有一個人的，算式裡已經有了
+  function withOwn(shares){
+    const own = {};
+    if(st.splitMode !== "custom") ownLines().forEach(x => {
+      if(!x.name && x.n < 2) return;
+      const o = { i: x.i, name: x.name, amount: x.amt };
+      if(x.n > 1) o.total = x.price;
+      if(x.expr) o.expr = x.expr;
+      (own[x.id] = own[x.id] || []).push(o);
+    });
+    return shares.map(s => { const o = Object.assign({}, s); delete o.own; if(own[s.member_id]) o.own = own[s.member_id]; return o; });
+  }
+  function ownAddons(){
+    const items = {}, parts = {};
+    ownLines().forEach(x => {
+      items[x.id] = roundTo((items[x.id] || 0) + x.amt, st.cur);
+      (parts[x.id] = parts[x.id] || []).push(x.n === 1 && x.expr ? "(" + x.expr + ")" : String(x.amt));
     });
     // 算式只在真的有 + − × ÷ 的時候才寫進明細（例如「自付180[120+60]」）
     const calcs = {};
@@ -212,7 +233,7 @@
     }
     if(!FS) return res;
     const own = ownAddons();
-    const common = { subtotal: tt.subtotal, taxAmount: tt.fee, taxSplitMode: st.feeSplit, taxLabel: feeLabel() };
+    const common = { subtotal: tt.subtotal, taxAmount: tt.fee, taxSplitMode: st.feeSplit, taxLabel: feeLabel(), decimals: decimalsOf(st.cur) };
     const key = JSON.stringify([st.splitMode, tt, payers.map(p => p.member_id), orderedParts(), own, st.custom, st.ratio, st.feeSplit, st.fee, st.cur]);
     if(sharesCache.key === key){ res.shares = sharesCache.shares; return res; }
     let shares = null;
@@ -252,7 +273,23 @@
     const y = new Date(); y.setDate(y.getDate() - 1);
     if(typeof sbIsoDay === "function" && d === sbIsoDay(y)) return t("af.yesterday");
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || "");
-    return m ? Number(m[2]) + "/" + Number(m[3]) : d;
+    return m ? (Number(m[1]) === y.getFullYear() ? "" : m[1] + "/") + Number(m[2]) + "/" + Number(m[3]) : d;
+  }
+  // 日期看起來不對就提醒一句（在卡片下面）；按儲存時再問一次，確定就照記。改舊紀錄時原本的日期不問
+  const theDate = () => st.mode === "repay" ? st.rDate : st.date;
+  function oddDate(){
+    const d = theDate(), old = st.edit ? st.edit.record.expense_date : st.editRepay ? st.editRepay.record.payment_date : null;
+    return d === old || typeof sbOddDate !== "function" ? "" : sbOddDate(d);
+  }
+  const oddLine = () => { const x = oddDate(); return `<p class="af-odd" role="status"${x ? "" : " hidden"}>${esc(x)}</p>`; };
+  function askDate(){
+    const x = oddDate();
+    if(!x || st.dateOk === theDate()) return false;
+    st.dateOk = theDate();
+    const msg = root.querySelector(".af-msg");
+    msg.textContent = x; msg.className = "af-msg odd";
+    root.querySelector(".af-go").textContent = t("af.dateYes");
+    return true;
   }
   function payerChip(){
     if(st.payerMode === "multi"){ const n = members.filter(m => parseAmt(st.payerAmts[m.id]).v > 0).length; return t("af.payerMany", { n: n || "?" }); }
@@ -329,12 +366,62 @@
         <button type="button" class="af-chip" data-panel="date" aria-expanded="${st.panel === "date"}"><small>${esc(t("af.date"))}</small><b>${esc(dateLabel(st.date))}</b></button>
       </div>
       <div class="af-panel" ${st.panel ? "" : "hidden"}>${st.panel ? renderPanel(st.panel) : ""}</div>
+      ${oddLine()}
+      ${st.splitMode === "custom" ? "" : renderWho()}
       ${st.extra ? "" : (moreSummary() ? `<button type="button" class="af-sum"><span>${esc(moreSummary())}</span><em>${esc(t("af.edit"))} ›</em></button>` : "")}
       <div class="af-more-row">
         <button type="button" class="af-more" aria-expanded="${st.extra}">${st.extra ? "－ " + esc(t("af.less")) : "＋ " + esc(t("af.more"))}</button>
         ${st.edit ? "" : `<button type="button" class="af-cam">${ICO.cam}<span>${esc(t("af.camera"))}</span></button>`}
       </div>
       ${st.extra ? renderExtra() : ""}`;
+  }
+
+  // 誰要分：直接點頭像；下面是這個群組最常一起分的幾種組合，點一下就選好
+  function renderWho(){
+    const all = st.parts.size === members.length;
+    return `<section class="af-whos" aria-label="${esc(t("af.whoTitle"))}">
+      <div class="af-whos-h"><b>${esc(t("af.whoTitle"))}</b><span data-out="whoEach"></span><button type="button" class="af-link" data-act="${all ? "none" : "all"}">${esc(all ? t("af.selectNone") : t("af.selectAll"))}</button></div>
+      <div class="af-pills">${members.map(m => memberPill(m, st.parts.has(m.id), "part")).join("")}</div>
+      <div class="af-combos">${combosHTML()}</div>
+    </section>`;
+  }
+  let comboRows = null, comboGroup = null;
+  // 最近半年的支出裡，同一組人一起分過兩次以上的；自己記的比較算數。全部人一起的有「全選」，不用列
+  function combos(){
+    const src = (window.allGroupExpenses && window.allGroupExpenses.length ? window.allGroupExpenses : comboRows) || [];
+    const here = new Set(members.map(m => m.id)), me = meId(), seen = {};
+    const from = new Date(); from.setDate(from.getDate() - 183);
+    const since = typeof sbIsoDay === "function" ? sbIsoDay(from) : "";
+    src.forEach(e => {
+      if(String(e.expense_date || "") < since) return;
+      const ids = [...new Set((e.shares || []).filter(s => Number(s.amount) > 0).map(s => s.member_id))];
+      if(!ids.length || ids.length >= members.length || !ids.every(id => here.has(id))) return;
+      const key = ids.sort().join(","), c = seen[key] = seen[key] || { ids, n: 0, w: 0 };
+      c.n++; c.w += e.created_by === me ? 2 : 1;
+    });
+    return Object.values(seen).filter(c => c.n > 1).sort((a, b) => b.w - a.w).slice(0, 4);
+  }
+  function combosHTML(){
+    const list = combos(), sep = typeof getLang === "function" && getLang() === "en" ? ", " : "、";
+    if(!list.length) return "";
+    const order = members.map(m => m.id), me = meId();
+    return `<small>${esc(t("af.comboTitle"))}</small>${list.map(c => {
+      const ids = order.filter(id => c.ids.includes(id)).sort((a, b) => (b === me) - (a === me));
+      const on = ids.length === st.parts.size && ids.every(id => st.parts.has(id));
+      const label = ids.length === 1 && ids[0] === me ? t("af.comboMe") : ids.slice(0, 3).map(nameOrYou).join(sep) + (ids.length > 3 ? " +" + (ids.length - 3) : "");
+      return `<button type="button" class="af-combo${on ? " on" : ""}" data-combo="${esc(ids.join(","))}" aria-pressed="${on}" title="${esc(ids.map(nameOrYou).join(sep))}">${esc(label)}</button>`;
+    }).join("")}`;
+  }
+  // 這頁沒有整個群組的支出（活動頁、設定頁…）就抓最近的來算
+  async function loadCombos(){
+    const gid = window.myMember && window.myMember.group_id;
+    if(!gid || !window.sb || (window.allGroupExpenses && window.allGroupExpenses.length) || (comboRows && comboGroup === gid)) return;
+    try {
+      const { data } = await window.sb.from("expenses").select("shares, created_by, expense_date").eq("group_id", gid).order("created_at", { ascending: false }).limit(150);
+      comboRows = data || []; comboGroup = gid;
+    } catch(e){ return; }
+    const box = root && root.querySelector(".af-combos");
+    if(box) box.innerHTML = combosHTML();
   }
 
   function memberPill(m, on, kind){
@@ -359,13 +446,10 @@
       if(st.splitMode === "custom"){
         return seg + `<div class="af-rows">${members.map(m => `<label class="af-row">${avatar(m)}<span>${esc(m.id === meId() ? t("af.me") : m.name)}</span>${numInput("data-custom", m.id, st.custom[m.id])}</label>`).join("")}</div><p class="af-check" data-check="custom"></p>`;
       }
-      const all = st.parts.size === members.length;
-      const pills = `<div class="af-pills">${members.map(m => memberPill(m, st.parts.has(m.id), "part")).join("")}</div>
-        <button type="button" class="af-link" data-act="${all ? "none" : "all"}">${esc(all ? t("af.selectNone") : t("af.selectAll"))}</button>`;
       if(st.splitMode === "ratio"){
-        return seg + pills + `<p class="af-tip">${esc(t("af.ratioTip"))}</p><div class="af-rows">${members.filter(m => st.parts.has(m.id)).map(m => `<label class="af-row">${avatar(m)}<span>${esc(m.id === meId() ? t("af.me") : m.name)}</span>${numInput("data-ratio", m.id, st.ratio[m.id] == null ? "1" : st.ratio[m.id], "1")}<small>${esc(t("af.ratioUnit"))}</small></label>`).join("")}</div>`;
+        return seg + `<p class="af-tip">${esc(t("af.ratioTip"))}</p><div class="af-rows">${members.filter(m => st.parts.has(m.id)).map(m => `<label class="af-row">${avatar(m)}<span>${esc(m.id === meId() ? t("af.me") : m.name)}</span>${numInput("data-ratio", m.id, st.ratio[m.id] == null ? "1" : st.ratio[m.id], "1")}<small>${esc(t("af.ratioUnit"))}</small></label>`).join("")}</div>`;
       }
-      return seg + pills;
+      return seg + `<p class="af-tip">${esc(t("af.splitEqualTip"))}</p>`;
     }
     if(p === "date"){
       const y = new Date(); y.setDate(y.getDate() - 1);
@@ -444,7 +528,8 @@
       <div class="af-chips af-chips-2">
         <label class="af-chip af-chip-field"><small>${esc(t("af.date"))}</small><input type="date" data-k="rDate" value="${esc(st.rDate)}" max="${today()}"></label>
         <label class="af-chip af-chip-field"><small>${esc(t("af.noteTitle"))}</small><input data-k="rNote" maxlength="200" autocomplete="off" placeholder="${esc(t("af.optional"))}" value="${esc(st.rNote)}"></label>
-      </div>`;
+      </div>
+      ${oddLine()}`;
   }
 
   function render(focusSel){
@@ -476,6 +561,11 @@
     const chips = root.querySelectorAll(".af-chip b");
     if(chips[0]) chips[0].textContent = payerChip();
     if(chips[1]) chips[1].textContent = splitChip();
+    const we = root.querySelector('[data-out="whoEach"]');
+    if(we){
+      const a = (r.shares || []).map(x => Number(x.amount)), same = a.length > 1 && spread(a) <= Math.pow(10, -decimalsOf(st.cur)) * 1.01;
+      we.textContent = same ? t(spread(a) > 0 ? "af.whoAbout" : "af.whoEach", { amount: money(Math.max(...a), st.cur) }) : "";
+    }
     const fee = root.querySelector('[data-out="fee"]');
     if(fee) fee.textContent = "＝ " + money(r.tt.fee, st.cur);
     const tip = root.querySelector('[data-out="feeTip"]');
@@ -616,7 +706,7 @@
   function onChange(e){
     const el = e.target;
     if(el.matches(".af-date")){ if(el.value){ st.date = el.value; st.dirty = true; st.panel = null; render(); } return; }
-    if(el.dataset.k === "rFrom" || el.dataset.k === "rTo" || el.dataset.k === "rDate"){ st[el.dataset.k] = el.value; st.dirty = true; if(el.dataset.k !== "rDate") render(); }
+    if(el.dataset.k === "rFrom" || el.dataset.k === "rTo" || el.dataset.k === "rDate"){ st[el.dataset.k] = el.value; st.dirty = true; if(el.dataset.k !== "rDate") render(); else { const o = root.querySelector(".af-odd"), x = oddDate(); if(o){ o.textContent = x; o.hidden = !x; } refresh(); } }
   }
   function updateCatChip(){
     const b = root.querySelector(".af-cat");
@@ -645,6 +735,7 @@
     if(b.dataset.panel){ st.panel = st.panel === b.dataset.panel ? null : b.dataset.panel; render(); return; }
     if(b.dataset.payer){ st.payer = b.dataset.payer; st.dirty = true; render(); return; }
     if(b.dataset.part){ const id = b.dataset.part; if(st.parts.has(id)) st.parts.delete(id); else st.parts.add(id); st.dirty = true; render(); return; }
+    if(b.dataset.combo){ st.parts = new Set(b.dataset.combo.split(",").filter(id => members.some(m => m.id === id))); st.dirty = true; render(); return; }
     if(b.dataset.who){ const i = Number(b.closest("[data-own]").dataset.own), id = b.dataset.who, w = st.own[i].who; const k = w.indexOf(id); if(k >= 0) w.splice(k, 1); else w.push(id); st.dirty = true; render(); return; }
     if(b.dataset.date){ st.date = b.dataset.date; st.dirty = true; st.panel = null; render(); return; }
     if(b.dataset.split){ st.splitMode = b.dataset.split; st.dirty = true; render(); return; }
@@ -660,8 +751,8 @@
     if(act === "draft-clear"){ startOver(); return; }
     if(act === "payer-multi"){ st.payerMode = "multi"; render('[data-pay]'); return; }
     if(act === "payer-single"){ st.payerMode = "single"; render(); return; }
-    if(act === "all"){ st.parts = new Set(members.map(m => m.id)); render(); return; }
-    if(act === "none"){ st.parts = new Set(); render(); return; }
+    if(act === "all"){ st.parts = new Set(members.map(m => m.id)); st.dirty = true; render(); return; }
+    if(act === "none"){ st.parts = new Set(); st.dirty = true; render(); return; }
     if(act === "own-add"){ st.own.push({ name: "", raw: "", who: [] }); render('[data-own="' + (st.own.length - 1) + '"] .af-it-name'); return; }
     if(act === "own-del"){ st.own.splice(Number(b.closest("[data-own]").dataset.own), 1); render(); return; }
     if(b.matches(".af-more")){ st.extra = !st.extra; render(); return; }
@@ -699,6 +790,7 @@
       const p = parseAmt(st.rAmt);
       if(!(p.v > 0)){ showError(t("af.errAmount")); return; }
       if(!st.rFrom || !st.rTo || st.rFrom === st.rTo){ showError(t("af.errSame")); return; }
+      if(askDate()) return;
       const amount = roundTo(p.v, st.cur);
       const payload = { from_member: st.rFrom, to_member: st.rTo, amount, note: st.rNote.trim() || null, payment_date: st.rDate || today(), created_by: me.id, currency: st.cur };
       st.busy = true; go.disabled = true; go.textContent = t("summary.savingEllipsis");
@@ -745,13 +837,14 @@
     if(r.error || !r.shares){ showError(r.error || t("af.errAmount"), r.tt.total > 0 ? null : ".af-amt-in"); return; }
     const sum = r.shares.reduce((s, x) => s + Number(x.amount || 0), 0);
     if(!near(sum, r.tt.total)){ showError(t("af.eachOff", { sum: money(sum, st.cur), diff: money(roundTo(r.tt.total - sum, st.cur), st.cur) })); return; }
+    if(askDate()) return;
     const desc = st.desc.trim(), note = st.note.trim(), cur = st.cur;
-    // 編輯：原本描述裡藏的標記（週期性支出、跨幣別…）要黏回去，不然會弄丟
+    // 編輯：原本描述裡藏的標記（固定支出、跨幣別…）要黏回去，不然會弄丟
     const meta = st.edit && st.edit.meta ? " " + st.edit.meta : "";
     const row = {
       amount: r.tt.total, description: desc + meta, note: note || null,
       expense_date: st.date || today(), created_by: me.id,
-      payers: r.payers, shares: r.shares, currency: cur, category: st.cat || "general"
+      payers: r.payers, shares: withOwn(r.shares), currency: cur, category: st.cat || "general"
     };
     st.busy = true; go.disabled = true; go.textContent = t("summary.savingEllipsis");
     if(st.edit){
@@ -947,8 +1040,15 @@
       const taxed = ps.filter(p => p.tax > 0), based = ps.filter(p => p.kind !== "addonOnly");
       st.feeSplit = taxed.length > 1 && spread(taxed.map(p => p.tax)) <= unit * 1.01 && spread(based.map(p => p.base + p.add)) > unit * 1.01 ? "equal" : "ratio";
     }
-    // 個人自付：一人一列
-    const own = ps.filter(p => p.add > 0).map(p => ({ name: "", raw: isExpr(p.addCalc) ? p.addCalc : String(p.add), who: [p.id] }));
+    // 個人自付：有存品名的一項一列（好幾個人分的合回同一列），以前記的沒有品名，一人一列
+    const byItem = {}, plainOwn = [];
+    ps.filter(p => p.add > 0).forEach(p => {
+      const s = (e.shares || []).find(x => x.member_id === p.id) || {}, items = Array.isArray(s.own) ? s.own : [];
+      items.forEach(o => { const row = byItem[o.i] = byItem[o.i] || { name: o.name || "", raw: isExpr(o.expr) ? o.expr : String(o.total || o.amount), who: [] }; row.who.push(p.id); });
+      const rest = roundTo(p.add - items.reduce((a, o) => a + (Number(o.amount) || 0), 0), cur);
+      if(rest > 0) plainOwn.push({ name: "", raw: !items.length && isExpr(p.addCalc) ? p.addCalc : String(rest), who: [p.id] });
+    });
+    const own = Object.keys(byItem).sort((a, b) => a - b).map(k => byItem[k]).concat(plainOwn);
     const ratio = ps.filter(p => p.kind === "ratio");
     const based = ps.filter(p => p.kind !== "addonOnly");
     if(ratio.length){
@@ -1067,6 +1167,7 @@
     try { FS = FS || await import("./" + sbAsset("expense-form-shared.js")); } catch(e){}
     loadLearned();
     if(!root) return;
+    loadCombos();
     if(st.edit){
       const e = st.edit.record;
       st.orig = { key: editKey(), payers: e.payers || [], shares: e.shares || [] };
@@ -1078,5 +1179,5 @@
     // 手機上直接跳出鍵盤（點 ＋ 本身就是使用者手勢，焦點可以直接給）
     if(st.mode === "expense" && matchMedia("(pointer: coarse)").matches){ const a = root.querySelector(firstField()); if(a) a.focus({ preventScroll: true }); }
   }
-  window.sbAddForm = { open, close: () => close(true), isOpen: () => !!root, _parseAmt: parseAmt, _parseShareCalc: parseShareCalc };
+  window.sbAddForm = { open, close: () => close(true), isOpen: () => !!root, _parseAmt: parseAmt, _parseShareCalc: parseShareCalc, _dateLabel: dateLabel };
 })();

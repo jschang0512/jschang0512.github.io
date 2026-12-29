@@ -1858,7 +1858,7 @@ function sbEnablePullToRefresh(refresh){
 }
 window.sbEnablePullToRefresh = sbEnablePullToRefresh;
 
-// ---------- 固定支出共用：固定收支頁跟幣別頁的自動記帳都用這幾個，規則只寫一份 ----------
+// ---------- 固定支出共用：固定支出頁跟幣別頁的自動記帳都用這幾個，規則只寫一份 ----------
 function sbIsoDay(dt){
   return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 }
@@ -1889,6 +1889,12 @@ function sbRecurAmount(tmpl){
   return tmpl.next_amount && tmpl.next_amount_from && tmpl.next_amount_from <= tmpl.next_due_date
     ? Number(tmpl.next_amount) : Number(tmpl.amount);
 }
+// 一年 52 週、每年一次，換算成每月大約多少，才加得起來
+const sbRecurPerMonth = tmpl => tmpl.interval_unit === "weekly" ? 52 / 12 : tmpl.interval_unit === "yearly" ? 1 / 12 : 1;
+// 這筆固定支出我要負擔多少（一期）；沒有我的份是 0
+const sbRecurMine = (tmpl, memberId) => Number(((tmpl.shares || []).find(s => s.member_id === memberId) || {}).amount) || 0;
+window.sbRecurPerMonth = sbRecurPerMonth;
+window.sbRecurMine = sbRecurMine;
 // 依權重分錢，捨入的零頭給小數部分最大的人，總和一定等於 total
 function sbSplitByWeights(total, weights, currency){
   const c = (typeof CURRENCIES !== "undefined" ? CURRENCIES : []).find(x => x.code === currency);
@@ -1939,6 +1945,17 @@ function sbRecurAdvance(tmpl, { generated, amount, todayIso }){
   }
   return upd;
 }
+// 記帳日期看起來不對（在未來、或是三個月以前）：回傳一句提醒，正常就是空字串。只提醒，不擋
+function sbOddDate(iso){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if(!m) return "";
+  const today = sbIsoDay(new Date()), date = Number(m[1]) + "/" + Number(m[2]) + "/" + Number(m[3]);
+  if(iso > today) return t("af.dateFuture", { date });
+  const days = Math.round((new Date(today + "T00:00:00") - new Date(iso + "T00:00:00")) / 86400000);
+  if(days <= 92) return "";
+  return days >= 365 ? t("af.dateOldY", { date, n: Math.floor(days / 365.25) || 1 }) : t("af.dateOldM", { date, n: Math.round(days / 30.4) });
+}
+window.sbOddDate = sbOddDate;
 window.sbIsoDay = sbIsoDay;
 window.sbRecurNextDate = sbRecurNextDate;
 window.sbRecurFirstDate = sbRecurFirstDate;
@@ -2173,7 +2190,7 @@ document.addEventListener("click", e => {
 
 // ============================================================
 // 電腦版左側選單（2026-11）：寬度 ≥ 1100px 時出現，取代上方「首頁／臺幣／日幣」
-// 那排膠囊和首頁的「固定收支／活動」按鈕，一眼看到所有地方。手機、平板不出現，
+// 那排膠囊和首頁的「固定支出／活動」按鈕，一眼看到所有地方。手機、平板不出現，
 // 照舊用底部導覽列和上方膠囊。幣別清單跟上方膠囊同一份（設定裡勾選顯示的幣別）。
 // ============================================================
 (function initSideNav(){
@@ -2188,7 +2205,7 @@ document.addEventListener("click", e => {
 
   // 頭像、名字、群組切換：有這組的頁面（首頁、幣別、設定）在電腦版把它整組搬進選單，
   // 縮回平板／手機寬度時搬回原位（搬的是同一組元素，群組切換照常能用）。
-  // 固定收支、活動頁沒有這組，就用上次在別頁看到的頭像、名字、群組畫一份靜態的。
+  // 固定支出、活動頁沒有這組，就用上次在別頁看到的頭像、名字、群組畫一份靜態的。
   const PROFILE_KEY = "splitbill-side-profile";
   const desktop = window.matchMedia("(min-width: 1100px)");
   function saveProfile(){

@@ -961,14 +961,14 @@
       if(p.get("pay") && myMember) openPairFromNag(myMember.id, p.get("pay"));
       else if(p.get("nudge") && myMember) openPairFromNag(p.get("nudge"), myMember.id);
     }
-    generateDueRecurringExpenses();
+    recordDueRecurring();
     subscribeRealtime();
     sbEnablePullToRefresh(refreshExpenses);
-    window.sbRefresh = async () => { await refreshExpenses(); generateDueRecurringExpenses(); };
+    window.sbRefresh = async () => { await refreshExpenses(); recordDueRecurring(); };
     sbRetirePush(sb); // 只用站內通知，取消這台裝置以前登記的推播
     if(typeof initLocationWeatherWidget === "function") initLocationWeatherWidget().catch(()=>{});
 
-    // 從通知夾點「週期性支出已自動記錄」跳過來的（?openExpense=支出id），
+    // 從通知夾點「固定支出已自動記錄」跳過來的（?openExpense=支出id），
     // 資料載入完直接幫忙開好那筆的明細視窗，不用使用者自己在紀錄裡找。
     const openExpenseId = new URLSearchParams(location.search).get("openExpense");
     if(openExpenseId){
@@ -1229,7 +1229,7 @@
   }
 
   // ---------- edit expense ----------
-  // 🔁 週期性支出自動產生的那一筆，編輯前先問清楚範圍：「只改這一筆」直接照
+  // 🔁 固定支出自動產生的那一筆，編輯前先問清楚範圍：「只改這一筆」直接照
   // 平常的編輯流程走；「這筆以後都改」是要調整範本本身（影響以後每一期），
   // 範本編輯表單獨立在設定頁（見使用者需求：跟一般支出的建立/編輯入口分開），
   // 這裡只負責導過去、帶著範本 id。
@@ -1449,8 +1449,8 @@
     }
   }
 
-  // ---------- 固定／週期性支出：到期自動記錄 ----------
-  // 下一期日期、這期金額、分攤怎麼算都在 shared-ui.js 的 sbRecur*，固定收支頁也用同一份。
+  // ---------- 固定支出：到期自動記錄 ----------
+  // 下一期日期、這期金額、分攤怎麼算都在 shared-ui.js 的 sbRecur*，固定支出頁也用同一份。
 
   function renderRecurringAutoBanner(items){
     const banner = document.getElementById("recurringAutoBanner");
@@ -1495,88 +1495,32 @@
     banner.querySelectorAll(".recurring-auto-banner-view").forEach(btn=>{
       btn.addEventListener("click", ()=>{
         const exp = cachedExpenses.find(e => e.id === btn.dataset.expenseId);
+        markRecurSeen([btn.dataset.expenseId]);
         if(exp) showExpenseDebtDetail(exp);
       });
     });
     banner.querySelectorAll(".recurring-auto-banner-close").forEach(btn=>{
-      btn.addEventListener("click", ()=>{ btn.closest(".recurring-auto-banner-item").remove(); });
+      btn.addEventListener("click", ()=>{ markRecurSeen(items.map(x => x.expense.id)); btn.closest(".recurring-auto-banner-item").remove(); });
     });
   }
 
-  // 每次登入／重新整理任何一個幣別頁都會跑一次；多人同時開頁也安全——
-  // 用「條件式 UPDATE（WHERE next_due_date 仍然到期）+ .select()」當搶號鎖，
-  // 只有真的搶到（回傳陣列非空）的那個客戶端才會繼續往下記錄這一期，
-  // 其餘客戶端會發現條件已經不成立（別人已經先更新過 next_due_date 了）
-  // 而跳過，不會重複記兩筆帳。
-  async function generateDueRecurringExpenses(){
+  // 固定支出由資料庫每天 00:05 自己記（scripts/2026-12-recurring-daily.sql，v1073），沒人打開 App 也會記。
+  // 開頁時再請資料庫補一次：今天剛設好的、或排程剛好沒跑到的。每一期只會記一筆，重複呼叫沒關係。
+  async function recordDueRecurring(){
     if(!myMember || !myMember.group_id) return;
-    const todayStr = sbIsoDay(new Date());
-    const { data: dueTemplates, error } = await sb
-      .from("recurring_expenses")
-      .select("*")
-      .eq("group_id", myMember.group_id)
-      .eq("active", true)
-      .lte("next_due_date", todayStr);
-    if(error){
-      // 資料表可能還沒建立（使用者尚未執行 scripts/recurring_expenses.sql），
-      // 靜靜跳過即可，不影響其他既有功能正常使用。
-      console.warn("讀取週期性支出範本失敗（可能尚未建立 recurring_expenses 資料表）：", error);
-      return;
-    }
-    if(!dueTemplates || !dueTemplates.length) return;
-
-    const generatedForThisCurrency = [];
-
-    for(const tmpl of dueTemplates){
-      // 金額每期不同的不自動記，到期時在固定收支頁填金額（每天早上也會推播提醒）
-      if(tmpl.variable_amount) continue;
-      // 設了結束日而且已經過了：直接停掉，不記這期
-      if(tmpl.end_date && tmpl.next_due_date > tmpl.end_date){
-        await sb.from("recurring_expenses").update({ active: false }).eq("id", tmpl.id);
-        continue;
-      }
-      const amount = sbRecurAmount(tmpl);
-      const { data: claimed, error: claimErr } = await sb
-        .from("recurring_expenses")
-        .update(sbRecurAdvance(tmpl, { generated: true, amount, todayIso: todayStr }))
-        .eq("id", tmpl.id)
-        .eq("next_due_date", tmpl.next_due_date)
-        .select();
-      if(claimErr || !claimed || !claimed.length) continue; // 搶輸了，別人已經處理過這筆
-
-      // note 裡塞 [recurring:範本id] 標記，讓歷史紀錄/明細畫面認得出這筆是週期性
-      // 支出自動產生的（見 isRecurringGeneratedStr()/extractRecurringTemplateId()），
-      // 使用者編輯這筆帳時才知道要跳「只改這一筆／這筆以後都改」的選擇。
-      const payload = {
-        group_id: tmpl.group_id,
-        description: tmpl.description,
-        category: tmpl.category,
-        amount,
-        currency: tmpl.currency,
-        payers: sbRecurPayers(tmpl, amount),
-        shares: sbRecurShares(tmpl, amount),
-        expense_date: tmpl.next_due_date,
-        created_by: tmpl.created_by,
-        note: `[recurring:${tmpl.id}]`
-      };
-      const { data: insertedExp, error: insertErr } = await sb.from("expenses").insert(payload).select().single();
-      if(insertErr || !insertedExp){
-        console.error("週期性支出自動記錄失敗：", insertErr);
-        continue;
-      }
-
-      // 通知由資料庫 trigger（notify_expense_or_repayment）在 insert 時統一寫入，這裡不再另外送，避免重複。
-
-      if(tmpl.currency === CURRENCY){
-        generatedForThisCurrency.push({ expense: insertedExp, template: tmpl });
-      }
-    }
-
-    if(generatedForThisCurrency.length){
-      await refreshExpenses();
-      renderRecurringAutoBanner(generatedForThisCurrency);
-      if(typeof initNotificationBell === "function") initNotificationBell(sb, myMember);
-    }
+    const { data, error } = await sb.rpc("record_due_recurring");
+    if(error){ console.warn("固定支出補記失敗：", error); }
+    else if(data && data.length) await refreshExpenses();
+    showRecurringAutoBanner();
+  }
+  // 最近三天自動記的、跟我有關的，在最上面提醒一次；按掉或看過就不再出現
+  const RECUR_SEEN = "sb-recur-seen";
+  const recurSeen = () => { try { return JSON.parse(localStorage.getItem(RECUR_SEEN) || "[]"); } catch(e){ return []; } };
+  function markRecurSeen(ids){ try { localStorage.setItem(RECUR_SEEN, JSON.stringify([...new Set(recurSeen().concat(ids))].slice(-60))); } catch(e){} }
+  function showRecurringAutoBanner(){
+    const seen = recurSeen(), since = Date.now() - 3 * 86400000, me = myMember.id;
+    renderRecurringAutoBanner((cachedExpenses || []).filter(e => isRecurringGeneratedStr(e.note) && new Date(e.created_at).getTime() > since && !seen.includes(e.id)
+      && [].concat(e.payers || [], e.shares || []).some(x => x.member_id === me)).map(expense => ({ expense })));
   }
 
   // ---------- 即時同步：別人新增/編輯/刪除支出或還款時，自動重新整理 ----------
@@ -1661,12 +1605,30 @@
 
   // ---------- 多選型下拉式選單狀態與元件 (Multi-Select Dropdown Component) ----------
   const multiSelectStates = {
-    filterCategoryDropdown: [],
-    filterPayerDropdown: [],
-    filterInvolvedDropdown: [],
-    filterRepayFromDropdown: [],
-    filterRepayToDropdown: []
+    filterCategoryDropdown: []
   };
+  // 篩選「誰」：選幾個人都可以（其中一個符合就算）。any＝有份的都算；paid＝他付的（付了支出、還了錢）；
+  // owes＝要他付的（分到支出、收到還款）
+  const filterWho = { ids: new Set(), role: "any" };
+  const whoHit = (paidIds, oweIds) => !filterWho.ids.size || (filterWho.role === "paid" ? paidIds : filterWho.role === "owes" ? oweIds : paidIds.concat(oweIds)).some(id => filterWho.ids.has(id));
+  function renderFilterWho(){
+    const box = document.getElementById("filterWho");
+    if(!box) return;
+    const me = myMember && myMember.id, people = (cachedFilterMembers || []).slice().sort((a, b) => (b.id === me) - (a.id === me));
+    box.innerHTML = `<div class="af-pills">${people.map(m => { const on = filterWho.ids.has(m.id); return `<button type="button" class="af-pill${on ? " on" : ""}" data-who="${escapeHtml(m.id)}" aria-pressed="${on}">${renderAvatarHTML(m, "avatar-xs")}<span>${escapeHtml(m.id === me ? t("dash.me") : m.name)}</span></button>`; }).join("")}</div>`
+      + (filterWho.ids.size ? `<div class="af-tg filter-role" role="group" aria-label="${escapeHtml(t("currency.whoFilterLabel"))}">${[["any", "currency.whoAny"], ["paid", "currency.whoPaid"], ["owes", "currency.whoOwes"]].map(([k, l]) => `<button type="button" data-role="${k}" class="${filterWho.role === k ? "on" : ""}" aria-pressed="${filterWho.role === k}">${escapeHtml(t(l))}</button>`).join("")}</div>` : "");
+  }
+  document.getElementById("filterWho")?.addEventListener("click", ev => {
+    const b = ev.target.closest("button");
+    if(!b) return;
+    if(b.dataset.who){ const id = b.dataset.who; if(filterWho.ids.has(id)) filterWho.ids.delete(id); else filterWho.ids.add(id); if(!filterWho.ids.size) filterWho.role = "any"; }
+    else if(b.dataset.role) filterWho.role = b.dataset.role;
+    const key = b.dataset.who ? `[data-who="${b.dataset.who}"]` : `[data-role="${b.dataset.role}"]`;
+    renderFilterWho();
+    const again = document.querySelector("#filterWho " + key);
+    if(again) again.focus({ preventScroll: true });
+    applyFiltersAndRenderBoth();
+  });
 
   let cachedFilterMembers = [];
 
@@ -1802,15 +1764,6 @@
 
   function initFilterMultiSelects(rows){
     if(rows) cachedFilterMembers = rows;
-    const currentMembers = cachedFilterMembers || [];
-
-    const memberOptions = currentMembers.map(m => ({
-      value: m.id,
-      label: m.name,
-      shortLabel: m.name,
-      iconHtml: renderAvatarHTML(m, "avatar-xs")
-    }));
-
     // shortLabel 以前用 .slice(0, 2) 硬切前兩個字，中文類別名稱大多剛好
     //兩三個字還看得懂，但日文/英文名稱一截就變成不成意義的字根（例如
     // 「レンタカー」被切成「レン」）。這裡的收合按鈕本來就有 CSS
@@ -1831,41 +1784,7 @@
       }
     });
 
-    setupMultiSelectDropdown({
-      containerId: "filterPayerDropdown",
-      defaultLabel: t("currency.filterAllPeople"),
-      options: memberOptions,
-      onChange: () => {
-        applyFiltersAndRenderHistory();
-      }
-    });
-
-    setupMultiSelectDropdown({
-      containerId: "filterInvolvedDropdown",
-      defaultLabel: t("currency.filterAllPeople"),
-      options: memberOptions,
-      onChange: () => {
-        applyFiltersAndRenderHistory();
-      }
-    });
-
-    setupMultiSelectDropdown({
-      containerId: "filterRepayFromDropdown",
-      defaultLabel: t("currency.filterAllPeople"),
-      options: memberOptions,
-      onChange: () => {
-        applyFiltersAndRenderRepayments();
-      }
-    });
-
-    setupMultiSelectDropdown({
-      containerId: "filterRepayToDropdown",
-      defaultLabel: t("currency.filterAllPeople"),
-      options: memberOptions,
-      onChange: () => {
-        applyFiltersAndRenderRepayments();
-      }
-    });
+    renderFilterWho();
   }
 
   function getEffectiveFrom(){
@@ -1896,8 +1815,6 @@
     const keyword = kwEl ? kwEl.value.trim().toLowerCase() : "";
 
     const selectedCats = multiSelectStates.filterCategoryDropdown || [];
-    const payerIds = multiSelectStates.filterPayerDropdown || [];
-    const involvedIds = multiSelectStates.filterInvolvedDropdown || [];
 
     if(from && e.expense_date < from) return false;
     if(to && e.expense_date > to) return false;
@@ -1908,7 +1825,7 @@
       e.note || "",
       String(e.amount || ""),
       (e.payers || []).map(p => memberById[p.member_id] || "").join(" "),
-      (e.shares || []).map(s => memberById[s.member_id] || "").join(" "),
+      (e.shares || []).map(s => (memberById[s.member_id] || "") + " " + (s.own || []).map(o => o.name).join(" ")).join(" "),
       ((window.__sbComments || {})[e.id] || []).map(c => (memberById[c.member_id] || "") + " " + c.content).join(" ")
     ].join(" ").toLowerCase();
 
@@ -1921,11 +1838,7 @@
       if(!selectedCats.includes(catMeta.type)) return false;
     }
 
-    // 付款人多選篩選
-    if(payerIds.length && !(e.payers || []).some(p => payerIds.includes(p.member_id))) return false;
-
-    // 應付人多選篩選
-    if(involvedIds.length && !(e.shares || []).some(s => involvedIds.includes(s.member_id))) return false;
+    if(!whoHit((e.payers || []).map(p => p.member_id), (e.shares || []).map(s => s.member_id))) return false;
 
     // 🎛️ 多維度快捷篩選 (Multi-dimensional Quick Filters)
     const myId = myMember && myMember.id;
@@ -1936,7 +1849,7 @@
       if(!(e.payers || []).some(p => p.member_id === myId)) return false;
     }
     if(activeMultiFilters.has("addons")){
-      const hasAddons = Boolean(
+      const hasAddons = (e.shares || []).some(s => s.own || /自付/.test(s.calc || "")) || Boolean(
         (e.description && (e.description.includes("自付") || e.description.includes("加點") || e.description.includes("共同品項") || e.description.includes("<!--AI_RECEIPT_DATA:"))) ||
         (e.note && (e.note.includes("自付") || e.note.includes("加點") || e.note.includes("共同品項")))
       );
@@ -1962,9 +1875,6 @@
     const kwEl = document.getElementById("filterKeyword");
     const keyword = kwEl ? kwEl.value.trim().toLowerCase() : "";
 
-    const fromIds = multiSelectStates.filterRepayFromDropdown || [];
-    const toIds = multiSelectStates.filterRepayToDropdown || [];
-
     if(from && r.payment_date < from) return false;
     if(to && r.payment_date > to) return false;
 
@@ -1977,8 +1887,7 @@
 
     if(keyword && !searchTarget.includes(keyword)) return false;
     if(liveSearchKeyword && !searchTarget.includes(liveSearchKeyword)) return false;
-    if(fromIds.length && !fromIds.includes(r.from_member)) return false;
-    if(toIds.length && !toIds.includes(r.to_member)) return false;
+    if(!whoHit([r.from_member], [r.to_member])) return false;
 
     const myId = myMember && myMember.id;
     if(activeMultiFilters.has("involved") && myId){
@@ -2007,6 +1916,7 @@
     if(activeMultiFilters.size > 0) activeFilterCount += activeMultiFilters.size;
     if(filterMinAmountVal !== null || filterMaxAmountVal !== null) activeFilterCount++;
 
+    if(filterWho.ids.size) activeFilterCount++;
     Object.values(multiSelectStates).forEach(arr => {
       if(arr && arr.length) activeFilterCount += arr.length;
     });
@@ -2162,6 +2072,7 @@
     Object.keys(multiSelectStates).forEach(k => {
       multiSelectStates[k] = [];
     });
+    filterWho.ids.clear(); filterWho.role = "any";
     initFilterMultiSelects();
     applyFiltersAndRenderBoth();
   }
@@ -2183,9 +2094,7 @@
       b.tabIndex = on ? 0 : -1;
     });
     const expFields = document.getElementById("filterExpenseFields");
-    const repFields = document.getElementById("filterRepayFields");
     if(expFields) expFields.classList.toggle("hidden", histKind === "repay");
-    if(repFields) repFields.classList.toggle("hidden", histKind === "expense");
     queueTimeline();
   }
   document.querySelectorAll(".hist-kind-btn").forEach(btn => {
@@ -2403,8 +2312,8 @@
     return legacyMatch ? legacyMatch[0] : null;
   }
 
-  // 週期性支出自動產生的那一筆，用 [recurring:範本id] 這種標記塞進 description/note
-  // 裡（見 generateDueRecurringExpenses()），跟 xcur 是同一套「隱藏標記」做法——
+  // 固定支出自動產生的那一筆，用 [recurring:範本id] 這種標記塞進 description/note
+  // 裡（資料庫的 _sb_record_due 寫的），跟 xcur 是同一套「隱藏標記」做法——
   // 標記本身會被 splitExpenseTitleAndNote() 從顯示用的標題/備註裡拿掉，編輯存檔時
   // 又會自動黏回新的 description 後面，所以編輯這筆帳不會不小心弄丟這個標記。
   function isRecurringGeneratedStr(str){
@@ -2416,7 +2325,8 @@
     return m ? m[1] : null;
   }
 
-  function splitExpenseTitleAndNote(fullDesc, explicitNote){
+  // noName：項目名稱是空的時候要寫什麼（還款的備註沒有就是沒有，不能寫成「支出項目」）
+  function splitExpenseTitleAndNote(fullDesc, explicitNote, noName = t("summary.notifExpenseItemFallback")){
     const metaMatches = [];
     const extractMeta = (s) => {
       if(!s) return "";
@@ -2435,7 +2345,7 @@
     let note = "";
 
     if(cleanedExplicitNote){
-      title = cleanedDesc.replace(/\(AI自動拆單\)/g, "").trim() || t("summary.notifExpenseItemFallback");
+      title = cleanedDesc.replace(/\(AI自動拆單\)/g, "").trim() || noName;
       note = cleanedExplicitNote;
     } else {
       const lines = cleanedDesc.split("\n").map(l => l.trim()).filter(Boolean);
@@ -2449,7 +2359,7 @@
         noteLines.unshift(xcurMatch[2].trim());
       }
 
-      title = firstLine.replace(/\(AI自動拆單\)/g, "").trim() || t("summary.notifExpenseItemFallback");
+      title = firstLine.replace(/\(AI自動拆單\)/g, "").trim() || noName;
       note = noteLines.join("\n").trim();
     }
 
@@ -2458,8 +2368,8 @@
   }
 
   function cleanXcurText(str, explicitNote){
-    const { title, note } = splitExpenseTitleAndNote(str, explicitNote);
-    return note ? `${title}\n${note}` : title;
+    const { title, note } = splitExpenseTitleAndNote(str, explicitNote, "");
+    return title && note ? `${title}\n${note}` : title || note;
   }
 
   function getFirstLineDesc(str, explicitNote){
@@ -2599,7 +2509,7 @@
         <div class="exp-main">
           <div class="exp-desc">${highlightedTitle}${isAiSplit ? `<span class="ai-split-badge" style="font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;background:color-mix(in srgb, var(--btn-primary) 14%, var(--paper));color:var(--btn-primary);margin-left:5px;">${t("currency.aiSplitBadge")}</span>` : ""}${isXcur ? `<span class="xcur-badge">${t("currency.xcurBadge")}</span>` : ""}${isRecurringGenerated ? `<span class="recurring-badge">${t("currency.recurringBadge")}</span>` : ""}${cmtBadgeHTML(e.id)}</div>
           <div class="exp-meta">
-            ${firstLineNote ? `<span class="exp-meta-line" style="color:var(--ink);font-weight:600;opacity:0.9;">${t("currency.notePrefix")}${highlightedNote}</span>` : ""}
+            ${firstLineNote ? `<span class="exp-meta-line exp-note">${highlightedNote}</span>` : ""}
             ${whoHtml}
             ${commentHitHTML(e.id, searchKw)}
           </div>
@@ -2610,6 +2520,10 @@
         </div>
       </div>`;
   }
+  const byLine = (r, kw) => {
+    const tm = formatTime(r.created_at, r.payment_date);
+    return `<span class="exp-who-by">${t("currency.recordedBy", { name: highlightSearchMatch(memberById[r.created_by] || "?", kw) })}${tm ? " " + tm : ""}</span>`;
+  };
   function repayUnitHTML(u, searchKw, myId){
       if(u.type === "offset"){
         const [a, b] = u.items;
@@ -2619,7 +2533,7 @@
           <div class="exp-cat-badge" style="background:color-mix(in srgb, #5C7CFA 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-swap)" aria-hidden="true"></span></div>
           <div class="exp-main">
             <div class="exp-desc">${highlightSearchMatch(memberById[a.from_member] || "?", searchKw)} ↔ ${highlightSearchMatch(memberById[a.to_member] || "?", searchKw)} ${t("currency.mutualOffset")}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}</div>
-            <div class="exp-meta">${t("currency.recordTimePrefix")}${a.payment_date}${formatTime(a.created_at, a.payment_date) ? " " + formatTime(a.created_at, a.payment_date) : ""}（${highlightSearchMatch(memberById[a.created_by] || "?", searchKw)}）</div>
+            <div class="exp-meta"><span class="exp-who">${byLine(a, searchKw)}</span></div>
           </div>
           <div class="exp-right">
             <div class="exp-amt">${SYM}${highlightSearchMatch(fmtList(a.amount), searchKw)}${conversionHint(a.amount)}</div>
@@ -2630,7 +2544,9 @@
       const isXcur = isXcurStr(r.note) || isXcurStr(r.offset_group);
       const xcurId = isXcur ? (r.offset_group || extractXcurId(r.note)) : null;
       const cleanNote = cleanXcurText(r.note);
-      const rc = repayConfirmBits(r);
+      // 還沒確認、說沒收到的：狀態放在金額下面那一行（手機上放標題後面會多佔一行）；確認過的只留一個勾，完整的字在明細裡
+      const rc = repayConfirmBits(r), waiting = rc.pill && r.confirm_status !== "confirmed";
+      const okMark = rc.pill && !waiting ? `<span class="rc-ok" role="img" aria-label="${escapeHtml(t("rc.confirmed", { name: memberById[r.to_member] || "?" }))}" title="${escapeHtml(t("rc.confirmed", { name: memberById[r.to_member] || "?" }))}">${sbIcon("check")}</span>` : "";
       const amtR = Number(r.amount) || 0;
       const mineHtml = r.from_member === myId ? `<div class="exp-mine neg">${t("currency.rowPaidOut", { amt: SYM + fmtList(amtR) })}</div>`
         : r.to_member === myId ? `<div class="exp-mine pos">${t("currency.rowGotBack", { amt: SYM + fmtList(amtR) })}</div>`
@@ -2638,12 +2554,12 @@
       return `<div class="exp-item" data-rid="${r.id}" role="button" tabindex="0">
         <div class="exp-cat-badge" style="background:color-mix(in srgb, #40C057 12%, var(--card));"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></div>
         <div class="exp-main">
-          <div class="exp-desc">${t("currency.repayFromTo", {from: highlightSearchMatch(memberById[r.from_member] || "?", searchKw), to: highlightSearchMatch(memberById[r.to_member] || "?", searchKw)})}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}${rc.pill}</div>
-          <div class="exp-meta">${t("currency.recordTimePrefix")}${r.payment_date}${formatTime(r.created_at, r.payment_date) ? " " + formatTime(r.created_at, r.payment_date) : ""}（${highlightSearchMatch(memberById[r.created_by] || "?", searchKw)}）${editedTag(r)}${cleanNote ? " ・ " + highlightSearchMatch(cleanNote, searchKw) : ""}</div>
+          <div class="exp-desc">${t("currency.repayFromTo", {from: highlightSearchMatch(memberById[r.from_member] || "?", searchKw), to: highlightSearchMatch(memberById[r.to_member] || "?", searchKw)})}${isXcur ? `<span class="xcur-badge">${t("currency.convertedToTwd")}</span>` : ""}${okMark}</div>
+          <div class="exp-meta">${cleanNote ? `<span class="exp-meta-line exp-note">${highlightSearchMatch(cleanNote.split("\n")[0], searchKw)}</span>` : ""}<span class="exp-who">${byLine(r, searchKw)}${editedTag(r)}</span></div>
         </div>
         <div class="exp-right">
           <div class="exp-amt">${SYM}${highlightSearchMatch(fmtList(r.amount), searchKw)}${conversionHint(r.amount)}</div>
-          ${mineHtml}
+          ${waiting ? `<div class="exp-mine">${rc.pill}</div>` : mineHtml}
         </div>
       </div>`;
   }
@@ -2898,7 +2814,7 @@
         const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
         const weekdays = t("currency.weekdays").split(",");
         const weekday = weekdays[d.getDay()] || "";
-        return t("currency.dateGroupTitle", {month: Number(parts[1]), day: Number(parts[2]), weekday});
+        return t(Number(parts[0]) === new Date().getFullYear() ? "currency.dateGroupTitle" : "currency.dateGroupTitleY", {year: Number(parts[0]), month: Number(parts[1]), day: Number(parts[2]), weekday});
       }
     }catch(e){}
     return dateStr;
@@ -5044,9 +4960,23 @@ function calcPartLabel(p){
   }
 }
 const prettyExpr = x => String(x).replace(/\*/g, "×").replace(/\//g, "÷").replace(/([+\-×÷])/g, " $1 ").replace(/\s+/g, " ").trim();
+// 個人自付的品名（v1073 起存在 shares[].own）：[{ text, amount }]；同一項好幾個人分的寫明幾個人分、整項多少。
+// 沒寫品名的合成一項「個人項目」；以前記的沒有 own，整段就是一項
+function ownItems(share, all, addon){
+  const own = (Array.isArray(share && share.own) ? share.own : []).filter(o => Number(o.amount) > 0);
+  const out = own.filter(o => o.name || o.total).map(o => {
+    const n = o.total ? (all || []).filter(s => (s.own || []).some(x => x.i === o.i)).length : 0;
+    return { text: (o.name || t("currency.partAddon")) + " " + formatAmt(o.amount) + (n > 1 ? t("currency.ownShared", { n, total: formatAmt(o.total) }) : o.expr ? " = " + prettyExpr(o.expr) : ""), name: o.name || "", amount: Number(o.amount) };
+  });
+  const rest = Math.round((addon - out.reduce((a, x) => a + x.amount, 0)) * 100) / 100;
+  if(out.length && rest > 0) out.push({ text: t("currency.partAddon") + " " + formatAmt(rest), name: "", amount: rest });
+  return out;
+}
 // 算式翻成看得懂的一串（複製文字用）：共同項目 1,200 + 個人項目 180（120 + 60）+ 服務費 140
-function readableCalc(calc){
+function readableCalc(calc, share, all){
   return parseCalcParts(calc).map(p => {
+    const own = p.kind === "addon" ? ownItems(share, all, p.amt) : [];
+    if(own.length) return own.map(x => x.text).join(" + ");
     if(p.kind === "expr") return prettyExpr(p.expr);
     if(p.kind === "items") return t("currency.partItems") + " " + prettyExpr(p.expr);
     if(p.kind === "ratio") return calcPartLabel(p) + " " + formatAmt(p.amt);
@@ -5116,7 +5046,7 @@ function expDetailBodyHTML(e, ctx){
   const rows = {};
   const row = id => rows[id] || (rows[id] = { id, paid: 0, share: 0, payCalc: "", shareCalc: "" });
   (e.payers || []).forEach(p => { const r = row(p.member_id); r.paid += Number(p.amount) || 0; if(p.calc) r.payCalc = p.calc; });
-  (e.shares || []).forEach(s => { const r = row(s.member_id); r.share += Number(s.amount) || 0; if(s.calc) r.shareCalc = s.calc; });
+  (e.shares || []).forEach(s => { const r = row(s.member_id); r.share += Number(s.amount) || 0; if(s.calc) r.shareCalc = s.calc; if(s.own) r.own = s; });
   const list = Object.values(rows).filter(r => r.paid > 0.004 || r.share > 0.004)
     .sort((a, b) => ((b.id === myId) - (a.id === myId)) || (b.paid - a.paid) || (b.share - a.share));
 
@@ -5193,6 +5123,8 @@ function expDetailBodyHTML(e, ctx){
     });
     // 跟別人不一樣的部分：個人項目、服務費／稅，比例分攤的份數
     const chips = ps.filter(p => !["even", "custom", "expr", "items"].includes(p.kind)).map(p => {
+      const own = p.kind === "addon" && r.own ? ownItems(r.own, e.shares, p.amt) : [];
+      if(own.length) return own.map(x => `<span class="xd-part addon">${escapeHtml(x.text)}</span>`).join("");
       const label = p.kind === "ratio" ? t("currency.calcRatioLabel", { n: p.n }) : calcPartLabel(p);
       // 比例只寫份數（金額就是右邊的份額，不重複）
       if(p.kind === "ratio") return `<span class="xd-part ratio">${escapeHtml(label)}</span>`;
@@ -5491,7 +5423,7 @@ function showExpenseDebtDetail(e){
         if(xdCtx.baseText) fullLines.push("  " + xdCtx.baseText);
         (e.shares || []).forEach(s => {
           const name = memberById[s.member_id] || "?";
-          const calc = s.calc ? `（${readableCalc(s.calc)}）` : "";
+          const calc = s.calc ? `（${readableCalc(s.calc, s, e.shares)}）` : "";
           fullLines.push(t("currency.memberAmountLine", {name, amount: curSym+formatAmt(s.amount)+calc}));
         });
         copyFlowLines(fullLines, curSym);
@@ -6228,7 +6160,7 @@ function showPairDetail(
             <span class="debt-info-label">${t("currency.recordedByLabel")}</span>
             <div class="debt-info-value">${escapeHtml(memberById[r.created_by] || "?")}</div>
           </div>
-          ${r.note ? `
+          ${cleanXcurText(r.note) ? `
             <div class="debt-info-row">
               <span class="debt-info-label">${t("currency.noteLabel")}</span>
               <div class="debt-info-value">${escapeHtml(cleanXcurText(r.note))}</div>
@@ -6852,11 +6784,11 @@ function showPairDetail(
       lines.push(toCSVRow(t("currency.csvExpenseHeaders", {sym: SYM}).split(",")));
       expenses.forEach(e=>{
         // e.description 可能夾帶 [xcur:...]／[recurring:...]／AI_RECEIPT_DATA 這類隱藏標記
-        // （尤其編輯過的週期性支出，標記會被搬進 description，見 splitExpenseTitleAndNote()
+        // （尤其編輯過的固定支出，標記會被搬進 description，見 splitExpenseTitleAndNote()
         // 的說明）——匯出用乾淨過的標題，不要讓這些內部標記露在使用者看得到的 CSV 裡。
         const { title: cleanTitle } = splitExpenseTitleAndNote(e.description, e.note);
         const payerText = (e.payers || []).map(p => `${memberById[p.member_id] || "?"}${SYM}${p.amount}${p.calc ? `(${p.calc})` : ""}`).join("；");
-        const shareText = (e.shares || []).map(s => `${memberById[s.member_id] || "?"}${SYM}${s.amount}${s.calc ? `(${s.calc})` : ""}`).join("；");
+        const shareText = (e.shares || []).map(s => { const own = (s.own || []).filter(o => o.name).map(o => o.name + o.amount).join("、"); return `${memberById[s.member_id] || "?"}${SYM}${s.amount}${s.calc ? `(${s.calc}${own ? "：" + own : ""})` : ""}`; }).join("；");
         lines.push(toCSVRow([e.expense_date, cleanTitle || e.description, e.amount, payerText, shareText, memberById[e.created_by] || "?"]));
       });
 

@@ -128,7 +128,7 @@ Object.assign(I18N["zh-Hant"], {
   "recap.emptyBack": "回首頁",
   "recap.loadFailTitle": "載入失敗",
   "recap.loadFailText": "請檢查網路連線後再試一次。",
-  "recurring.title": "固定收支",
+  "recurring.title": "固定支出",
   "summary.quickExpFabText": "記一筆",
   "summary.configLoadFailText": "無法載入 Supabase SDK (cdn.jsdelivr.net)，請檢查網路連線或是否開啟了廣告阻擋套件。",
   "summary.settledCheer": "已結清",

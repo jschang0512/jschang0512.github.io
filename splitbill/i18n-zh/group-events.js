@@ -65,7 +65,7 @@ Object.assign(I18N["zh-Hant"], {
   "shared.unreadNotifAlertOne": "有 1 則未讀新通知",
   "shared.deleteNotifTitle": "刪除這則通知",
   "recap.loadFailTitle": "載入失敗",
-  "recurring.title": "固定收支",
+  "recurring.title": "固定支出",
   "events.hint": "揪團、聚餐、出遊，大家在這裡報名，結束後一鍵變成帳。",
   "events.addShort": "開活動",
   "events.emptyTitle": "還沒有活動",

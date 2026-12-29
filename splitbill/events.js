@@ -816,7 +816,7 @@
       const formShared = await import("./" + sbAsset("expense-form-shared.js"));
       const shares = formShared.computeEqualSplitShares({
         subtotal: total, taxAmount: 0, taxSplitMode: "ratio",
-        participantIds: ids, payerIds: [myMember.id], addonAmounts: {}
+        participantIds: ids, payerIds: [myMember.id], addonAmounts: {}, decimals: getCurrencyDecimals(e.currency)
       });
       // 記帳和把活動改成已結算在資料庫裡一次做完（scripts/2026-11-close-event.sql），
       // 不會只做一半；已經結算過的活動會被擋下，按兩次也只記一筆
