@@ -963,7 +963,8 @@
   @media print {
     @page { size: A4; margin: 12mm; }
     html.mc-printing body > *:not(#mcPrint) { display: none !important; }
-    html.mc-printing #mcPrint { display: block; }
+    /* Microsoft Print to PDF and some printers cut everything at the edge of the text area: keep the borders and the QR code a little inside it */
+    html.mc-printing #mcPrint { display: block; padding: 0 1.5mm; }
     html.mc-printing, html.mc-printing body { background: #fff !important; margin: 0; padding: 0; }
     #mcPrint .mcard { border: 0; padding: 0; font-size: 10.5pt; }
     #mcPrint .mc-top small { font-size: 9pt; } #mcPrint .mc-top b { font-size: 18pt; } #mcPrint .mc-meta dd { font-size: 10pt; } #mcPrint .mc-meta dt { font-size: 8.5pt; } #mcPrint .mc-note .mn { font-size: 9.5pt; }
@@ -976,9 +977,9 @@
     #mcPrint .mc-bl { gap: 5px; } #mcPrint .bd-body { padding: 6px 10px 5px; } #mcPrint .mc-bd header { padding-block: 3px; } #mcPrint .mc-bd > .c-eff { margin: 3px 10px 6px; padding-top: 4px; } #mcPrint .mc-b { padding: 6px 10px; } #mcPrint .mc-inf li, #mcPrint .mc-b b, #mcPrint .c-use span, #mcPrint .mc-ls b, #mcPrint .mc-ls small, #mcPrint .mc-tm li { line-height: 1.3; } #mcPrint .mc-ls td { padding: 4px 7px; } #mcPrint .mc-bs + .mc-bs { margin-top: 5px; padding-top: 4px; } #mcPrint .c-use .al { margin-top: 3px; padding-block: 1px; }
     #mcPrint .mc-tm { margin-bottom: 8px; } #mcPrint .mc-tm h4 { padding-block: 2px; } #mcPrint .mc-tm ul { padding-block: 4px 5px; } #mcPrint .mc-tm li + li { margin-top: 2px; } #mcPrint .tm-r li + li { margin-top: 0; } #mcPrint .mc-fill { margin-bottom: 9px; } #mcPrint .mc-fl { margin-top: 3px; }
     #mcPrint .mc-top { break-after: avoid; } #mcPrint .mc-foot { break-inside: avoid; } #mcPrint .mc-ls thead { display: table-header-group; }
-    #mcPrint .mc-note { font-size: 8.5pt; } #mcPrint .mc-ls .l-nm b { font-size: 11pt; } #mcPrint .pub .mc-ls .l-nm b, #mcPrint .pub .mc-ls .c-use b { font-size: 12pt; } #mcPrint .pub .mc-ls small { font-size: 9.5pt; } #mcPrint .pub .mc-ls small.pu { font-size: 10.5pt; } #mcPrint .mc-ls th { font-size: 9pt; } #mcPrint .mc-bd header b { font-size: 11.5pt; } #mcPrint .mc-qrc, #mcPrint .mc-qrc svg { width: 26mm; } #mcPrint .mc-qrc svg { height: 26mm; } #mcPrint .mc-qrc figcaption { font-size: 8pt; }
+    #mcPrint .mc-note { font-size: 8.5pt; } #mcPrint .mc-ls .l-nm b { font-size: 11pt; } #mcPrint .pub .mc-ls .l-nm b, #mcPrint .pub .mc-ls .c-use b { font-size: 12pt; } #mcPrint .pub .mc-ls small { font-size: 9.5pt; } #mcPrint .pub .mc-ls small.pu { font-size: 10.5pt; } #mcPrint .mc-ls th { font-size: 9pt; } #mcPrint .mc-bd header b { font-size: 11.5pt; } #mcPrint .mc-qrc { width: auto; } #mcPrint .mc-qrc svg { width: 26mm; height: 26mm; } #mcPrint .mc-qrc figcaption { font-size: 8pt; }
     #mcPrint .mc-more { display: none; }
-    #mcPrint .c-eff .ind.clamp { -webkit-line-clamp: 4; }
+    #mcPrint .c-eff .ind.clamp { -webkit-line-clamp: 4; } #mcPrint.roomy .mc-ls .l-nm small.ind { -webkit-line-clamp: 4; }
     #mcPrint .pro .c-info b { font-size: 12pt; } #mcPrint .pro .mc-inf li { font-size: 9.5pt; } #mcPrint .mc-inf li.ing { font-size: 10pt; } #mcPrint .mc-inf li.cd { font-size: 8.5pt; } #mcPrint .c-info .dup, #mcPrint .c-info .same { font-size: 9pt; }
   }
 

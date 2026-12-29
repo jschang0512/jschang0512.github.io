@@ -412,17 +412,24 @@ await test('batch filters and the medication card', async () => {
   ok(typed.join(' | ') === '1 tab PO BID PC x 28d | 1/2 tab PO QD | 1 tab PO Q6H PRN (max 4/day) | 1 gtt OU QID | PO 2 tab QDAM + 1 tab HS | 1 tab PO QD fasting', 'typed Sigs: ' + typed.join(' | '));
   const phone = await p.evaluate(async () => (await mcCanvas(true)).width);
   ok(phone === 900, 'the phone picture was not drawn');
+  // Microsoft Print to PDF cuts whatever touches the edge of the text area: the QR code and the borders stay inside it, on A4 and Letter
+  await p.evaluate(() => { window.print = () => { window.__printed = 1; }; mcPdf(); }); await p.waitForFunction(() => window.__printed, null, { timeout: 8000 }); await p.emulateMedia({ media: 'print' });
+  const vp = p.viewportSize(), edge = [];
+  for (const w of [703, 725]) { await p.setViewportSize({ width: w, height: 1000 }); edge.push(await p.evaluate(() => { const W = document.documentElement.clientWidth, c = document.querySelector('#mcPrint .mcard'), q = c.querySelector('.mc-qrc'), s = q && q.querySelector('svg');
+    return [[...c.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > W - 3 || r.left < 3); }).length, !s || s.getBoundingClientRect().right <= q.getBoundingClientRect().right].join(); })); }
+  await p.emulateMedia({ media: null }); await p.setViewportSize(vp); await p.evaluate(() => dispatchEvent(new Event('afterprint')));
+  ok(edge.join('|') === '0,true|0,true' && !await p.$('#mcPrint'), 'the print reaches past the page: ' + edge.join('|'));
   const keys = await p.evaluate(() => [mcIngKeys('AMLODIPINE BESYLATE 5 MG').join(), mcIngKeys('ATORVASTATIN (CALCIUM) 20 MG').join(), mcIngKeys('AMLODIPINE 5 MG;VALSARTAN 80 MG').join()]);
   ok(keys[0] === 'AMLODIPINE' && keys[1] === 'ATORVASTATIN' && keys[2] === 'AMLODIPINE,VALSARTAN', 'ingredient keys: ' + keys.join(' | '));
   // how much in all, the last day, ears, and a bare number at the end taken as days
   const more = await p.evaluate(() => {
     const b = { route: '口服', unit: '顆', qty: '1', meal: '', days: '28', fm: 'day', wd: [], evN: '', evU: 'h', pi: '', pm: '' };
-    const tot = (o) => { const u = { ...b, ...o }; const t = mcTotal(u, mcSlots(u), '2026-12-09'); return t ? (t.max ? 'max ' : '') + t.n : '-'; };
+    const tot = (o) => { const u = { ...b, ...o }; const t = mcTotal(u, mcSlots(u), '2026-12-09'); return t ? t.n : '-'; };
     const sig = (t) => { const it = { rt: '口服', un: '顆', n: '1', ...mcParseSig(t).p }; const u = mcUseOf(it, '錠劑'); return mcSig(u, mcSlots(u)) + (mcParseSig(t).bad.length ? ' BAD' : ''); };
-    return [tot({ sl: { m: '1', e: '2' } }), tot({ fm: 'every', evN: '8', evU: 'h' }), tot({ fm: 'every', evN: '2', evU: 'd' }), tot({ fm: 'week', wd: ['1', '4'], sl: { m: '1' } }), tot({ fm: 'prn', pm: '4' }), tot({ qty: '適量', sl: { m: '適量' } }),
-      mcEnd({ days: '28' }, '2026-12-09'), sig('1 tab QD 28'), sig('2 gtt AU TID'), sig('1 tab BID 1 2')];
+    return [tot({ sl: { m: '1', e: '2' } }), tot({ fm: 'every', evN: '8', evU: 'h' }), tot({ fm: 'every', evN: '2', evU: 'd' }), tot({ fm: 'week', wd: ['1', '4'], sl: { m: '1' } }), tot({ fm: 'prn', pm: '4' }), tot({ pr: true, sl: { b: '1' } }), tot({ fm: 'prn', pm: '4', tq: '20' }), tot({ fm: 'prn', pm: '4', tq: '20', days: '' }), tot({ qty: '適量', sl: { m: '適量' } }),
+      mcEnd({ days: '28' }, '2026-12-09'), mcEnd({ fm: 'prn', days: '28' }, '2026-12-09') || 'no end', JSON.stringify(mcFat(['BC22890100', 0, 1, '1', '', '', '28', 'prn', '', '', '6', '4', '-', 'x', 'y', '1'])) === JSON.stringify({ c: 'BC22890100', rt: MC_ROUTE[0][0], un: MC_UNIT[1][0], n: '1', d: '28', fm: 'prn', pi: '6', pm: '4', pu: '', se: 'x', u: 'y', pr: '1' }) ? 'old link' : 'OLD LINK BROKEN', sig('1 tab QD 28'), sig('2 gtt AU TID'), sig('1 tab BID 1 2')];
   });
-  ok(more.join(' | ') === '84 | 84 | 14 | 8 | max 112 | - | 2027/1/5 | 1 tab PO QD x 28d | 2 gtt AU TID | 1 tab PO BID BAD', 'totals and Sig reading: ' + more.join(' | '));
+  ok(more.join(' | ') === '84 | 84 | 14 | 8 | - | - | 20 | 20 | - | 2027/1/5 | no end | old link | 1 tab PO QD x 28d | 2 gtt AU TID | 1 tab PO BID BAD', 'totals and Sig reading: ' + more.join(' | '));
   // the card travels in a link and comes back the same; a Sig after a code in Batch lookup stays with it
   const trip = await p.evaluate(async () => {
     const link = await mcLink(), back = await mcUnpack(link.split('#mc=')[1]);

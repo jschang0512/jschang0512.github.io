@@ -3861,7 +3861,7 @@ function mcBand(w) {
 // the amount column of the compact list: days, how much in all, the last day
 function mcQty(w) {
   const t = w.total, u = w.u, un = u.unit ? mcSigOf(MC_UNIT, MC_SIG_UN, u.unit) : '';
-  const all = t ? (w.pro ? `${t.max ? 'max ' : ''}${t.n}${un ? ' ' + un : ''}` : T(`${t.max ? '最多 ' : ''}${mcDose(u, t.n)}`, `${t.max ? 'at most ' : ''}${mcDose(u, t.n)}`)) : '';
+  const all = t ? (w.pro ? `${t.n}${un ? ' ' + un : ''}` : mcDose(u, t.n)) : '';
   return { days: w.pro ? '' : mcDaysText(u), all, end: w.end ? T(`到 ${w.end}`, `until ${w.end}`) : '' };
 }
 const mcShow = () => (mcPro() ? mc().showPx : mc().show);
@@ -3985,7 +3985,7 @@ function mcUseOf(x, form) {
   return {
     route: x.rt ?? mcDefRoute(form), qty: x.n ?? mcDefQty(form), unit: x.un ?? mcDefUnit(form), sl: wk ? {} : sl, meal: x.ml || '', days: x.d || '', pu: x.pu || '',
     fm: wk ? 'week' : MC_MODE.some((a) => a[0] === x.fm) ? x.fm : 'day', evN: String(ev.n || ''), evU: MC_EVU.some((a) => a[0] === ev.u) ? ev.u : 'h',
-    wd: !wk && Array.isArray(x.wd) ? x.wd : [], wn: wk ? '1' : String(x.wn || ''), pr: !!x.pr, pi: String(x.pi || ''), pm: String(x.pm || ''),
+    wd: !wk && Array.isArray(x.wd) ? x.wd : [], wn: wk ? '1' : String(x.wn || ''), pr: !!x.pr, pi: String(x.pi || ''), pm: String(x.pm || ''), tq: String(x.tq || ''),
   };
 }
 // a weekly drug: how many days a week, and whether all of them are named
@@ -4047,14 +4047,16 @@ function mcFreq(u, st) {
   return `${T('需要時', 'When needed')} (${+u.pi ? `Q${+u.pi}H PRN` : mcPrnAb(u) ? `${mcPrnAb(u)} PRN` : 'PRN'})`;
 }
 const mcLimit = (u) => (u.fm !== 'prn' && !u.pr ? '' : [+u.pi ? T(`間隔至少 ${+u.pi} 小時`, `at least ${+u.pi} hours apart`) : '', +u.pm ? T(`每天最多 ${+u.pm} 次`, `no more than ${+u.pm} times a day`) : ''].filter(Boolean).join(T('，', ', ')));
-// how much in all over the days written: the most it can be for as-needed use
+// how much in all over the days written. As-needed use has no such sum: only the amount copied from the prescription, or nothing
+const mcIsPrn = (u) => u.fm === 'prn' || !!u.pr;
 function mcTotal(u, st, start) {
+  if (mcIsPrn(u)) return +u.tq > 0 ? { n: String(+u.tq) } : null;
   if (!/^\d+$/.test(u.days)) return null;
   const D = +u.days, on = st.list.filter((a) => a.on), q = mcNum(u.qty);
-  let n = NaN, max = false;
+  let n = NaN;
   if (mcUsesSlots(u) && (on.length || u.fm === 'week')) {
     const per = on.length ? on.reduce((t, a) => t + mcNum(a.q), 0) : q, k = mcWk(u);
-    if (u.fm === 'day') { n = per * D; max = !!u.pr; }
+    if (u.fm === 'day') n = per * D;
     else if (!k.set) n = per * Math.ceil((D * k.n) / 7);
     else {
       // set weekdays, counted from the card's date
@@ -4065,12 +4067,12 @@ function mcTotal(u, st, start) {
   } else if (u.fm === 'every' && +u.evN) {
     const e = +u.evN;
     n = q * (u.evU === 'h' ? Math.floor((D * 24) / e) : u.evU === 'd' ? Math.ceil(D / e) : u.evU === 'w' ? Math.ceil(D / (7 * e)) : Math.ceil(D / (30 * e)));
-  } else if (u.fm === 'prn' && +u.pm) { n = q * +u.pm * D; max = true; }
-  return isFinite(n) && n > 0 ? { n: String(+n.toFixed(2)), max } : null;
+  }
+  return isFinite(n) && n > 0 ? { n: String(+n.toFixed(2)) } : null;
 }
-// the last day of taking it, from the card's date
+// the last day of taking it, from the card's date; as-needed use has none
 function mcEnd(u, start) {
-  if (!/^\d+$/.test(u.days) || +u.days < 1) return '';
+  if (mcIsPrn(u) || !/^\d+$/.test(u.days) || +u.days < 1) return '';
   const d = new Date(`${start || todayISO()}T00:00`); if (isNaN(d)) return '';
   d.setDate(d.getDate() + +u.days - 1);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
@@ -4159,6 +4161,7 @@ function mcSetPrn(it, on, ab) {
     else { MC_FQ_KEYS.forEach((k) => delete it[k]); it.fm = 'prn'; }
     return;
   }
+  delete it.tq;
   if (u.fm === 'prn') { MC_FQ_KEYS.forEach((k) => delete it[k]); if (key) mcApplyFq(it, key); }
   else { delete it.pr; delete it.pm; delete it.pi; }
 }
@@ -4341,7 +4344,8 @@ function mcParseSig(text, form) {
 let mcOpen = -1;          // the drug whose editor is open
 /* the card travels inside a link: only after the #, so it never reaches a server */
 const MC_QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';
-const MC_KEYS = ['c', 'rt', 'un', 'n', 'sl', 'ml', 'd', 'fm', 'ev', 'wd', 'pi', 'pm', 'pu', 'se', 'u', 'pr', 'wn', 'bad'];
+// the order is part of every link and QR code already given out: a new key goes at the end
+const MC_KEYS = ['c', 'rt', 'un', 'n', 'sl', 'ml', 'd', 'fm', 'ev', 'wd', 'pi', 'pm', 'pu', 'se', 'u', 'pr', 'wn', 'bad', 'tq'];
 const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
 const mcPipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
@@ -4391,7 +4395,7 @@ async function mcUnpack(t) {
   const str = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : '');
   const items = (Array.isArray(d.i) ? d.i : []).slice(0, MC_MAX).filter((x) => x && /^[A-Z0-9]{10}$/.test(x.c)).map((x) => {
     const o = { c: x.c, u: str(x.u, 60) };
-    ['rt', 'un', 'n', 'ml', 'd', 'fm', 'pi', 'pm'].forEach((k) => { if (x[k] != null) o[k] = str(x[k], 16); });
+    ['rt', 'un', 'n', 'ml', 'd', 'fm', 'pi', 'pm', 'tq'].forEach((k) => { if (x[k] != null) o[k] = str(x[k], 16); });
     ['pr', 'wn'].forEach((k) => { if (/^[1-7]$/.test(x[k])) o[k] = String(x[k]); });
     if (x.pu != null) o.pu = str(x.pu, 40);
     if (x.se != null) o.se = str(x.se, 90);
@@ -4486,6 +4490,7 @@ function mcPk(x, i, form, name) {
   // the days a weekly drug is taken on, still to pick when none is
   const wk = u.fm === 'week' ? mcWk(u) : null, days = !wk ? '' : row(T('星期', 'Weekday'), MC_WD.map(([k, zh], j) => tick('data-mcwd', k, pub ? T(zh, MC_SIG_WD[j]) : MC_SIG_WD[j], u.wd.includes(k))).join('') + (wk.set ? '' : `<span class="mc-ask">${wk.n > 1 ? T(`請選固定的 ${wk.n} 天`, `Pick the ${wk.n} days`) : T('請選固定的那一天', 'Pick the day')}</span>`));
   const num = (k, v, label) => `<input type="text" inputmode="numeric" class="mc-num" data-mcp="${k}" data-i="${i}" value="${esc(v)}" maxlength="3" aria-label="${nm} ${label}">`, gap = num('pi', u.pi, T('間隔小時', 'hours apart')), most = num('pm', u.pm, T('每天最多次數', 'most times a day')), tx = (t) => `<span class="mc-tx2">${t}</span>`;
+  const total = !prnOn ? '' : row(T('總量', 'Total'), `${num('tq', u.tq, T('總量', 'total amount'))}${unKey && unKey[0] ? tx(pub ? T(unKey[0], unKey[1]) : MC_SIG_UN[MC_UNIT.indexOf(unKey)]) : ''}${tx(pub ? T('照藥袋填，不自動算', 'Copy it from the medicine bag; it is not worked out') : T('照處方填，不自動算', 'Copy it from the prescription; it is not worked out'))}`);
   if (pub) {
     // the person's card is filled in the words it prints: when, how often, with food, how much, for how long
     const cap = (t) => t[0].toUpperCase() + t.slice(1), en = RT.lang === 'en', plain = MC_FQ.filter((a) => a[2].fm !== 'day');
@@ -4497,6 +4502,7 @@ function mcPk(x, i, form, name) {
     ${row(T('吃飯', 'Food'), radio('mcml', 'data-mcml', MC_MEAL.map(([k, zh, e]) => [k, T(zh, e), '']), (k) => k === u.meal))}
     ${row(T('每次', 'Each time'), `${stepper('n', each === '' ? '—' : each, T('每次', 'each dose'))}${radio('mcun', 'data-mcun', MC_UNIT.filter((a) => a[0]).map((a) => [a[0], T(a[0], a[1]), '']), (k) => unKey && unKey[0] === k, MC_COMMON.un)}`, 'un')}
     ${row(T('天數', 'Days'), `<input type="text" inputmode="numeric" class="mc-num" data-mcf="d" data-i="${i}" value="${esc(u.days)}" maxlength="4" aria-label="${nm} ${T('天數', 'days')}">${radio('mcdy', 'data-mcdy', ['7', '14', '28', '30'].map((d) => [d, T(`${d} 天`, `${d} days`), '']), (k) => k === u.days)}`)}
+    ${total}
     ${row(T('怎麼用', 'How'), radio('mcrt', 'data-mcrt', MC_ROUTE.map((a) => [a[0], T(a[0], a[1]), '']), (k) => rtKey && rtKey[0] === k, MC_COMMON.rt), 'rt')}
     ${slotMode && on.length > 1 ? `<details class="mc-each"${same ? '' : ' open'}><summary>${T('每個時間的量不一樣', 'A different amount at each time')}</summary>${slotCards}</details>` : ''}`;
   }
@@ -4508,6 +4514,7 @@ function mcPk(x, i, form, name) {
     ${row(T('飯前後', 'Meals'), radio('mcml', 'data-mcml', MC_ML_SIG.map(([k, l]) => [k, l, T((MC_MEAL.find((a) => a[0] === k) || [])[1], (MC_MEAL.find((a) => a[0] === k) || [])[2])]), (k) => k === u.meal))}
     ${row(T('每次', 'Each'), `${stepper('n', each === '' ? '—' : each, T('每次', 'each dose'))}${radio('mcun', 'data-mcun', MC_UNIT.filter((a) => a[0]).map((a) => [a[0], MC_SIG_UN[MC_UNIT.indexOf(a)], T(a[0], a[1])]), (k) => unKey && unKey[0] === k, MC_COMMON.un)}`, 'un')}
     ${row(T('天數', 'Days'), `<input type="text" inputmode="numeric" class="mc-num" data-mcf="d" data-i="${i}" value="${esc(u.days)}" maxlength="4" aria-label="${nm} ${T('天數', 'days')}">${radio('mcdy', 'data-mcdy', ['7', '14', '28', '30'].map((d) => [d, `${d}d`, '']), (k) => k === u.days)}`)}
+    ${total}
     ${slotMode ? `<details class="mc-each"${same ? '' : ' open'}><summary>${T('各時段不同劑量', 'A different amount at each time')}</summary>${slotCards}</details>` : ''}`;
 }
 // what it is for: the uses of its class to press, or words of one's own. On the person's card a class with one use is filled in already
@@ -4737,14 +4744,14 @@ function mcUseLines(w) {
   const tot = w.total;
   if (w.pro) {
     const un = u.unit ? mcSigOf(MC_UNIT, MC_SIG_UN, u.unit) : '';
-    const sub = [w.mg, tot ? `Total ${tot.max ? 'max ' : ''}${tot.n}${un ? ' ' + un : ''}` : '', w.end && !w.blank ? `until ${w.end}` : ''].filter(Boolean).join(' · ');
+    const sub = [w.mg, tot ? `Total ${tot.n}${un ? ' ' + un : ''}` : '', w.end && !w.blank ? `until ${w.end}` : ''].filter(Boolean).join(' · ');
     return { head: w.sig || T('用法還沒填，請照處方', 'Not filled in; follow the prescription'), blank: w.blank, al: w.al, sig: !!w.sig, amt: [], limit: '', tail: '', sub, note: w.note };
   }
   // the person's card is the Sig in words
   const sw = mcSigWords(u, st), head = [sw.rt, sw.main].filter(Boolean).join(' ');
   // 共 28 天（84 顆），用到 2027/1/5
-  const all = tot ? T(`（${tot.max ? '最多 ' : ''}${mcDose(u, tot.n)}）`, ` (${tot.max ? 'at most ' : ''}${mcDose(u, tot.n)})`) : '';
-  const tail = sw.days ? sw.days + all + (w.end ? T(`，用到 ${w.end}`, `, until ${w.end}`) : '') : '';
+  const sum = tot ? mcDose(u, tot.n) : '', all = sum ? T(`（${sum}）`, ` (${sum})`) : '';
+  const tail = sw.days ? sw.days + all + (w.end ? T(`，用到 ${w.end}`, `, until ${w.end}`) : '') : sum ? T(`共 ${sum}`, `${sum} in all`) : '';
   return { head: head || T('用法還沒填，請照藥袋', 'Not filled in; follow the medicine bag'), blank: w.blank, al: w.al, sig: false, amt: [], limit: sw.extra.join(T('，', ', ')), tail, sub: '', note: w.note };
 }
 // what it is for, on the person's card: right under the name
@@ -5141,10 +5148,13 @@ async function mcShare() {
 }
 // how many drugs a page holds in each style, roughly, on A4
 const mcLong = (n) => n > ({ std: 5, band: 4 }[mcTpl()] || Infinity);
-function mcPdf() {
+async function mcPdf() {
   // a copy of the card as the only thing on the page, so the print has no blank pages after it
-  const html = document.documentElement, src = $('mcard'); if (!src) return;
-  const pr = document.createElement('div'); pr.id = 'mcPrint'; pr.appendChild(src.cloneNode(true)); pr.firstChild.removeAttribute('id'); document.body.appendChild(pr);
+  const html = document.documentElement, src = $('mcard'); if (!src || $('mcPrint')) return;
+  const pr = document.createElement('div'); pr.id = 'mcPrint'; pr.appendChild(src.cloneNode(true)); pr.firstChild.removeAttribute('id');
+  pr.classList.toggle('roomy', mc().items.length <= 6);   // space on the page: the list style prints more of each indication
+  document.body.appendChild(pr);
+  if (!pr.querySelector('[data-mcqr] svg')) await Promise.race([mcQrFill(pr), new Promise((r) => setTimeout(r, 4000))]);   // pressed before the QR code was drawn
   html.classList.add('mc-printing'); const title0 = document.title; document.title = mcBase() + (mcPro() ? T('-專業版', '-clinician') : '');
   const done = () => { html.classList.remove('mc-printing'); document.title = title0; pr.remove(); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done);
