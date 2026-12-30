@@ -68,7 +68,7 @@ function photoOf(r) {
    after each data file arrives (warm), so typing is never held up. A builder picks up where it left off; a search uses what is there,
    and is drawn again once the rest is ready. */
 let hay = [], hayLic = [], zF = [], eF = [], iF = [], rank = null, indHits = new Set();
-let paidN = 0;            // the rows of the first file, all reimbursed, come first in the list
+let paidN = 0;            // the rows of the first file come first in the list: the reimbursed ones, and a few whose price has yet to start (price 0)
 function foldRow(i) {
   const r = nhiD.rows[i], f = hayLic[i] ? null : licOf(r);
   if (i >= hay.length) {

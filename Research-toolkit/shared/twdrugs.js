@@ -3,7 +3,7 @@
  * meta.json is read fresh from raw.githubusercontent.com; the data files come through jsDelivr at that version's
  * tag (a fixed, compressed, cached address), falling back to raw.githubusercontent.com. On a local server
  * everything is read from Research-toolkit/data/tw-drugs/.
- * Files: nhi-paid (reimbursed now, loaded first) + nhi-rest (no longer reimbursed, on request); fda (short
+ * Files: nhi-paid (reimbursed now, or from an announced date; loaded first) + nhi-rest (no longer reimbursed, on request); fda (short
  * licence fields) + fda-more (indication and package, on request); hist, extra, rules (on request).
  * Format 3 splits the licence files the same way: fda-paid / fda-more-paid hold the licences that reimbursed codes
  * point to, fda-rest / fda-more-rest the others; alerts-index says which licences are short or recalled.
@@ -122,7 +122,8 @@
     });
     return d;
   }
-  // NHI items reimbursed now: enough for most searches, about a third of the codes
+  // NHI items reimbursed now: enough for most searches, about a third of the codes. A few still have a price of 0: delisted, with a
+  // price announced for a later date
   async function nhi() {
     if (memo.nhiD) return memo.nhiD;
     memo.nhiD = (async () => {
@@ -143,7 +144,7 @@
     const d = await nhi();
     if (d.complete) return d;
     if (!memo.rest) memo.rest = file('nhi-rest').then((rest) => {
-      if (!d.complete) { inEffect(rest).rows.forEach((r) => { d.rows.push(r); d.byCode.set(r[N.code], r); }); d.complete = true; }
+      if (!d.complete) { inEffect(rest).rows.forEach((r) => { if (d.byCode.has(r[N.code])) return; d.rows.push(r); d.byCode.set(r[N.code], r); }); d.complete = true; }   // two versions of the files may share an item
       return d;
     }).catch((e) => { memo.rest = null; throw e; });
     return memo.rest;

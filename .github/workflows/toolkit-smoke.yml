@@ -11,6 +11,7 @@ on:
       - ".github/scripts/toolkit-smoke.mjs"
       - ".github/workflows/toolkit-smoke.yml"
       - ".github/scripts/drugs-test.mjs"
+      - ".github/scripts/tw-drugs.mjs"
       - ".github/fixtures/tw-drugs/**"
   workflow_dispatch:
 

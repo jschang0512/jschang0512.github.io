@@ -46,7 +46,7 @@ const fa = read('fda-atc'); files['fda-atc'] = { ...fa, atc: pick(fa.atc, lics) 
 const sa = read('safety'); files.safety = { ...sa, comms: sa.comms.filter((c) => ING.test(c[1])), rmp: sa.rmp.filter((l) => lics.has(l)) };
 
 const meta = read('meta');
-meta.counts = { ...meta.counts, nhiCodes: rows.length, nhiPaid: files['nhi-paid'].rows.length, licences: lics.size };
+meta.counts = { ...meta.counts, nhiCodes: rows.length, nhiPaid: files['nhi-paid'].rows.filter((r) => r[nc.price] > 0).length, licences: lics.size };
 meta.tag = '';               // the tests read these files only, never the CDN
 meta.reused = [];
 files.meta = meta;

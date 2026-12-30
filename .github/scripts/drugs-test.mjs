@@ -5,13 +5,17 @@
 // CHANNEL=msedge (or chrome) uses an installed browser instead of Playwright's own Chromium.
 // PART=2/3 runs the second third of the tests (every third one), so three can run side by side.
 // FIX=<dir> reads the data from another folder (the default is .github/fixtures/tw-drugs/).
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const BASE = (process.env.BASE || 'http://localhost:8765').replace(/\/$/, '');
 const FIX = process.env.FIX || join(dirname(fileURLToPath(import.meta.url)), '../fixtures/tw-drugs');
+// the weekly build script; ROOT is given when this file is run from a copy elsewhere (test-local.mjs)
+const BUILD = join(process.env.ROOT ? join(process.env.ROOT, '../.github/scripts') : dirname(fileURLToPath(import.meta.url)), 'tw-drugs.mjs');
 const URL0 = `${BASE}/Research-toolkit/drugs/`;
 // the pages follow the browser's language; the checks are written for the Chinese one
 const LOCALE = process.env.LOCALE || 'zh-TW';
@@ -601,6 +605,41 @@ await test('an announced price waits for its day, and one whose day has come is 
   ok(v[0][0] !== 7.77 && /起改為 \$7\.77/.test(v[0][2]) && v[1][0] === 8.88 && !v[1][2] && v[2][0] > 0 && /起取消給付/.test(v[2][2]), 'prices: ' + JSON.stringify(v));
   await p.evaluate((c) => goCode(c), codes[0]); await p.waitForSelector('.detail .k-next'); ok(/7\.77/.test(await p.innerText('.detail .k-next')), 'not shown on the drug');
   await p.evaluate((c) => goCode(c), codes[3]); await p.waitForSelector('#d-' + codes[3]); ok(/公告的支付價.*才生效/s.test(await p.innerText('.detail .kpis')), 'a price not yet in effect looks like the current one');
+  return p;
+});
+await test('a delisted item with an announced price comes in the first file: left out until its day, listed from then on, never twice', async () => {
+  const load = (d, f) => JSON.parse(readFileSync(join(d, f + '.json'))), P = load(FIX, 'nhi-paid'), D = load(FIX, 'nhi-rest'), H = load(FIX, 'hist'), fp = load(FIX, 'fda-paid'), fr = load(FIX, 'fda-rest');
+  const c = Object.fromEntries(P.cols.map((k, i) => [k, i])), lic = fp.cols.indexOf('licId'), has = (d, id) => d.rows.some((x) => x[lic] === id), twin = (r) => [...P.rows, ...D.rows].some((x) => x !== r && x[c.code].slice(0, 8) === r[c.code].slice(0, 8));
+  // delisted, no other pack of it, and its licence is not among those of the reimbursed items
+  const it = D.rows.find((r) => /METFORMIN/i.test(r[c.ingredient]) && /:0$/.test(H.hist[r[c.code]] || '') && r[c.priceSince] < day(-30) && has(fr, r[c.licId]) && !twin(r));
+  ok(it, 'the fixture has no such item');
+  const code = it[c.code], dir = mkdtempSync(join(tmpdir(), 'tw-drugs-test-')); let paid, rest, licPaid, meta;
+  try {
+    // last week's data, with a price announced for the item: the build then works from these files
+    for (const f of ['meta', 'nhi-paid', 'nhi-rest']) copyFileSync(join(FIX, f + '.json'), join(dir, f + '.json'));
+    H.hist[code] += ';' + day(5).replace(/-/g, '') + ':9.99'; writeFileSync(join(dir, 'hist.json'), JSON.stringify(H));
+    writeFileSync(join(dir, 'fda.json'), JSON.stringify({ ...fp, rows: [...fp.rows, ...fr.rows] }));
+    const b = spawnSync(process.execPath, [BUILD, join(dir, 'nhi-paid.json'), join(dir, 'fda.json'), join(dir, 'out')], { encoding: 'utf8' }); ok(b.status === 0, 'the build stopped: ' + b.stderr);
+    [paid, rest, licPaid, meta] = ['nhi-paid', 'nhi-rest', 'fda-paid', 'meta'].map((f) => load(join(dir, 'out'), f));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const n = Object.fromEntries(paid.cols.map((k, i) => [k, i])), mine = paid.rows.find((r) => r[n.code] === code);
+  ok(mine && !(mine[n.price] > 0) && mine[n.next] === day(5) + ':9.99', 'not in the first file: ' + JSON.stringify(mine));
+  ok(!rest.rows.some((r) => r[n.code] === code) && paid.rows.length + rest.rows.length === P.rows.length + D.rows.length, 'an item is in both files, or in neither');
+  ok(has(licPaid, it[c.licId]), 'its licence is not in the first licence file');
+  ok(meta.counts.nhiPaid === paid.rows.filter((r) => r[n.price] > 0).length && meta.counts.nhiPaid < paid.rows.length, 'counted as reimbursed: ' + meta.counts.nhiPaid);
+  // what a normal search lists while the second file has not been asked for
+  const look = (p) => p.evaluate((x) => { const l = last.rows.filter((r) => r[N.code] === x); return { done: nhiD.complete, n: l.length, price: l[0] && l[0][N.price], all: last.rows.length, paid: last.rows.filter((r) => r[N.price] > 0).length }; }, code);
+  let p = await open('?view=search', false, LOCALE, { swap: { 'nhi-paid.json': () => paid, 'nhi-rest.json': () => rest } });
+  await type(p, 'metformin'); let v = await look(p);
+  ok(!v.done && v.n === 0 && v.all > 10 && v.paid === v.all, 'before its day: ' + JSON.stringify(v));
+  ok(p.errs.length === 0, p.errs.join('; ')); await p.context().close();
+  // its day has come since the build; the second file is an older one that still has the item, as delisted
+  mine[n.next] = day(-1) + ':9.99';
+  p = await open('?view=search', false, LOCALE, { swap: { 'nhi-paid.json': () => paid, 'nhi-rest.json': () => D } });
+  await type(p, 'metformin'); v = await look(p);
+  ok(!v.done && v.n === 1 && v.price === 9.99, 'from its day on: ' + JSON.stringify(v));
+  const w = await p.evaluate(async (x) => { await loadAll(); return { done: nhiD.complete, n: nhiD.rows.filter((r) => r[N.code] === x).length, price: nhiD.byCode.get(x)[N.price], rows: nhiD.rows.length, codes: nhiD.byCode.size }; }, code);
+  ok(w.done && w.n === 1 && w.price === 9.99 && w.rows === w.codes, 'with every item loaded: ' + JSON.stringify(w));
   return p;
 });
 await test('a shortage says whether it ends, and names the alternatives of the notice', async () => {
