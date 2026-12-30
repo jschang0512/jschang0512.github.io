@@ -406,14 +406,27 @@ content:
           - name: link
             label: "論文連結（選填，例如 DOI 網址）"
             type: string
+          - name: finding
+            label: "一句話結論（選填，顯示在論文標題下面；**粗體** 會上色。審查中的論文先留空）"
+            type: object
+            fields:
+              - name: zh
+                label: "中文"
+                type: text
+              - name: en
+                label: English
+                type: text
+              - name: ja
+                label: "日本語"
+                type: text
           - name: methods
             label: "標籤：方法學（選填）"
-            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；打開論文或獎項時顯示在下面"
+            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；顯示在期刊名稱下面"
             type: string
             list: true
           - name: areas
             label: "標籤：治療領域（選填）"
-            description: "填「治療領域標籤」的名稱或開頭，例如 乳癌"
+            description: "填「治療領域標籤」的名稱或開頭，例如 乳癌；顯示在期刊名稱下面"
             type: string
             list: true
       - name: awards
@@ -477,12 +490,12 @@ content:
                 type: string
           - name: methods
             label: "標籤：方法學（選填）"
-            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；打開論文或獎項時顯示在下面"
+            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；目前不顯示"
             type: string
             list: true
           - name: areas
             label: "標籤：治療領域（選填）"
-            description: "填「治療領域標籤」的名稱或開頭，例如 乳癌"
+            description: "填「治療領域標籤」的名稱或開頭，例如 乳癌；目前不顯示"
             type: string
             list: true
       - name: sections
@@ -709,7 +722,7 @@ content:
         type: object
         fields:
           - name: quote
-            label: "引言"
+            label: "引言（目前不顯示）"
             type: object
             fields:
               - name: zh

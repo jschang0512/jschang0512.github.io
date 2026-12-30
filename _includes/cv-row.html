@@ -1,3 +1,0 @@
-{%- comment -%} One education / experience entry in the opened tile on personalcv/ {%- endcomment -%}
-{%- assign it = include.it -%}
-<li>{% include cv-opt.html v=it.dates open="<time>" close="</time>" %}<span class="t">{% include cv-tr.html v=it.title %}</span><p>{% include cv-tr.html v=it.institution %}</p>{% include cv-opt.html v=it.note open="<p>" close="</p>" %}{% include cv-opt.html v=it.certificate open="<ul class='tags'><li>" close="</li></ul>" %}</li>

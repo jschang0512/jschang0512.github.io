@@ -185,6 +185,11 @@
       "year": "2025",
       "authors": "Hsiang-Ying Wu, Chia-Sung Chang, Wei-Hong Cheng, Jin-Hua Chen, Yuan-Hung Wang",
       "link": "https://doi.org/10.1080/07853890.2025.2557509",
+      "finding": {
+        "zh": "整合 11 項臨床試驗、5,572 位病人：內分泌治療加上 CDK4/6 抑制劑，延長**無惡化存活期（HR 0.55）**與**整體存活期（HR 0.79）**，客觀反應率也提高（RR 1.50）。需要留意血液毒性、肝功能異常與靜脈血栓。",
+        "en": "Eleven trials and 5,572 patients: adding a CDK4/6 inhibitor to endocrine therapy lengthened **progression-free survival (HR 0.55)** and **overall survival (HR 0.79)** and raised the objective response rate (RR 1.50). Hematological toxicity, abnormal liver function and venous thromboembolism need attention.",
+        "ja": "臨床試験 11 件、5,572 例を統合。内分泌療法に CDK4/6 阻害薬を加えると、**無増悪生存期間（HR 0.55）**と**全生存期間（HR 0.79）**が延長し、客観的奏効率も上昇（RR 1.50）。血液毒性、肝機能異常、静脈血栓塞栓症に注意が必要。"
+      },
       "methods": [
         "Meta-Analysis"
       ],

@@ -68,12 +68,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Fonts load without blocking first paint; the Japanese font is added only when 日本語 is selected (see setLang) -->
 <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet"><style>dialog.sheet { display: block; position: static; margin: 0 12px 10px; } .open, .shut, .ctl, .track, .axis, .key { display: none !important; }</style></noscript>
+<noscript><link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet"><style>.ctl, .track, .axis, .key { display: none !important; }</style></noscript>
 <style>
-  /* One screen of rounded tiles, like a weekly pill box: every tile is one subject, "open" shows all of it.
+  /* Rounded tiles, like a weekly pill box: every tile is one subject and shows all of it; nothing has to be opened.
    * Fog blue and sand only. Slate = finished / published, sand = still going / under review.
    * Everything is written by Jekyll from _data/cv.json (edited in Pages CMS); the script only switches language and
-   * theme, opens the tiles and places the capsules on the time axis. */
+   * theme and places the capsules on the time axis. */
   :root {
     --page: #dbe2e8; --tile: #f5f7f9; --tile-2: #e5eaef; --line: #d6dee5;
     --ink: #26323f; --soft: #55636f; --accent: #46617a;
@@ -110,23 +110,19 @@
   .skip { position: fixed; z-index: 9; top: 8px; left: 8px; padding: 10px 18px; border-radius: 99px; background: var(--fill); color: var(--fill-ink); transform: translateY(-200%); }
   .skip:focus { transform: none; }
 
-  /* ---- the box ---- */
+  /* ---- the box: me and my field on the left; what I did above, the papers below ---- */
   .box { display: grid; gap: 10px; padding: 12px; min-height: 100vh; min-height: 100svh; max-width: 1640px; margin-inline: auto;
-    grid-template-columns: minmax(276px, 1fr) minmax(0, 2.15fr) minmax(0, 1.2fr);
-    grid-template-rows: minmax(min-content, 1fr) auto auto;
-    grid-template-areas: "who pubs pubs" "who life acts" "who life tools"; }
-  .cell { position: relative; min-width: 0; border-radius: var(--r-tile); background: var(--tile); padding: 13px 22px 14px; }
-  .cell a, .cell .ctl button { position: relative; z-index: 2; }
-  .hd { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 36px; margin-bottom: 3px; }
-  h2 { font-size: 19px; line-height: 1.3; font-weight: 700; }
-  html:not([data-lang="en"]) h2 { white-space: nowrap; }
-  .open { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; background: var(--tile-2); font-size: 15px; font-weight: 700; white-space: nowrap; transition: background-color .16s var(--ease); }
-  .open svg { width: 12px; height: 12px; }
-  .open::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: var(--r-tile); }   /* the whole tile opens it */
-  .cell:has(.open:hover) .open { background: var(--fill-soft); }
+    grid-template-columns: minmax(290px, 1fr) minmax(0, 1.72fr) minmax(0, 1.42fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "left life acts" "left life tools" "left pubs pubs"; }
+  .left { grid-area: left; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .cell { min-width: 0; border-radius: var(--r-tile); background: var(--tile); padding: 15px 24px 17px; }
+  .hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin-bottom: 6px; }
+  h2 { font-size: 19px; line-height: 1.4; font-weight: 700; }
+  .hd p { font-size: 14.5px; color: var(--soft); }
 
   /* who */
-  .who { grid-area: who; display: flex; flex-direction: column; padding: 22px 24px 16px; }
+  .who { padding: 22px 24px 16px; }
   .top { display: flex; justify-content: space-between; gap: 10px; }
   .face { flex: none; width: 84px; height: 84px; border-radius: 22px; overflow: hidden; background: var(--fill-soft); }
   .face img { display: block; width: 132%; height: auto; margin: -2px 0 0 -16%; }
@@ -145,15 +141,10 @@
   .pitch { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); line-height: 1.75; text-wrap: pretty; }
   .pitch strong { font-weight: 700; color: var(--accent); }
   html[data-lang="en"] .pitch { font-size: 15.5px; line-height: 1.6; }
-  .focus { position: relative; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
-  .focus .open::before { border-radius: 12px; }
-  .focus dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 15px; line-height: 1.5; }
-  .focus dt { color: var(--soft); }
-  .names > span:not(:last-child)::after { content: "、"; }
-  html[data-lang="en"] .names > span:not(:last-child)::after { content: ","; }
-  html[data-lang="en"] .names > span { display: inline-block; margin-right: .3em; }
-  html:not([data-lang="en"]) .names > span { white-space: nowrap; }
-  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 16px; }
+  .field { flex: 1; }
+  .field > p { font-size: 15px; line-height: 1.75; text-spacing-trim: space-all; }   /* trimming made Chrome break the line after a full-width bracket */ .field strong { font-weight: 700; color: var(--accent); }
+  html[data-lang="en"] .field > p { line-height: 1.6; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
   .btns a { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 12px; border-radius: 99px; background: var(--tile-2); font-size: 15px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; transition: background-color .16s var(--ease); }
   .btns a:hover { background: var(--fill-soft); }
   .btns .main { background: var(--fill); color: var(--fill-ink); }
@@ -162,19 +153,22 @@
   .fine a { text-decoration: none; }
   .fine .addr:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-  /* publications */
+  /* publications, at the bottom */
   .pubs { grid-area: pubs; display: flex; flex-direction: column; }
   .pubs ol { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
-  .pubs li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) 13.6em; gap: 18px; align-items: center; padding: 8px 0; }
-  html[data-lang="en"] .pubs li { grid-template-columns: 6.3em minmax(0, 1fr) 13em; }
-  html[data-lang="ja"] .pubs li { grid-template-columns: 5.8em minmax(0, 1fr) 13.2em; }
-  .pubs li + li { border-top: 1px solid var(--line); }
-  .pt { font-size: 16.5px; line-height: 1.42; font-weight: 500; text-wrap: pretty; }
+  .pubs ol > li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) 13em; gap: 18px; align-items: start; padding: 10px 0; }
+  html[data-lang="en"] .pubs ol > li { grid-template-columns: 6.3em minmax(0, 1fr) 13em; }
+  html[data-lang="ja"] .pubs ol > li { grid-template-columns: 5.8em minmax(0, 1fr) 13em; }
+  .pubs ol > li + li { border-top: 1px solid var(--line); }
+  .pt { font-size: 16.5px; line-height: 1.42; font-weight: 700; text-wrap: pretty; }
   .pt a { text-decoration-color: var(--fill-soft); text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .pt a:hover { text-decoration-color: currentColor; }
+  .pf { margin-top: 5px; font-size: 15.5px; line-height: 1.6; text-wrap: pretty; } .pf strong { font-weight: 700; color: var(--accent); }
+  .pa { margin-top: 4px; font-size: 14.5px; line-height: 1.5; color: var(--soft); } .pa b { font-weight: 700; color: var(--ink); }
   .pj { font-size: 14.5px; line-height: 1.5; color: var(--soft); }
   .pj b { display: block; font-weight: 700; color: var(--ink); }
   .pj > span + span::before { content: "，"; } html[data-lang="en"] .pj > span + span::before { content: ", "; } html[data-lang="ja"] .pj > span + span::before { content: "、"; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; } .tags li { padding: 1px 10px; border-radius: 99px; background: var(--tile-2); font-size: 14px; font-weight: 500; }
   .st { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 14.5px; font-weight: 700; white-space: nowrap; background: var(--fill); color: var(--fill-ink); }
   .st.wait { background: linear-gradient(90deg, var(--sand) 50%, var(--sand-2) 50%); color: var(--sand-ink); }
   html[data-lang="en"] .st { font-size: 13px; padding: 0 9px; }
@@ -184,11 +178,12 @@
   .key { display: flex; gap: 16px; font-size: 14.5px; font-weight: 500; color: var(--soft); white-space: nowrap; }
   .key i { display: inline-block; width: 26px; height: 12px; border-radius: 99px; background: var(--fill); margin-right: 6px; }
   .key i.n { background: var(--sand); }
-  .lanes { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 7px; }
-  .lane, .axis { display: grid; grid-template-columns: 13.4em minmax(0, 1fr); align-items: center; }
-  html[data-lang="en"] .lane, html[data-lang="en"] .axis { grid-template-columns: 15em minmax(0, 1fr); }
-  .lane b { display: block; font-size: 15.5px; font-weight: 500; line-height: 1.35; padding-right: 14px; }
-  .lane small { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); padding-right: 14px; }
+  .lanes { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 9px; }
+  .lane, .axis { display: grid; grid-template-columns: 13.6em minmax(0, 1fr); gap: 0 14px; align-items: start; }
+  html[data-lang="en"] .lane, html[data-lang="en"] .axis { grid-template-columns: 14.6em minmax(0, 1fr); }
+  .lane b { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+  .lane small { display: block; font-size: 14px; line-height: 1.4; color: var(--soft); }
+  .lane p { margin-top: 5px; font-size: 14px; line-height: 1.45; color: var(--soft); text-wrap: pretty; } .lane time { margin-right: .7em; font-weight: 700; color: var(--accent); }
   .track { position: relative; height: 22px; }
   .cap { position: absolute; top: 0; height: 22px; min-width: 22px; border-radius: 99px; background: var(--fill); }
   .cap.now { background: linear-gradient(90deg, var(--sand) var(--p), var(--sand-2) var(--p)); }
@@ -198,11 +193,12 @@
   .axis span { position: absolute; transform: translateX(-50%); }
 
   /* awards, tools */
-  .acts { grid-area: acts; }
-  .acts li { padding: 2px 0; font-size: 14.8px; line-height: 1.35; font-weight: 700; }
-  .acts small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+  .acts { grid-area: acts; display: flex; flex-direction: column; }
+  .acts ul { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .acts b { display: block; font-size: 15.5px; line-height: 1.4; font-weight: 700; }
+  .acts p { font-size: 14px; line-height: 1.45; color: var(--soft); text-wrap: pretty; } .acts p span[data-k] { margin-right: .7em; font-weight: 700; color: var(--accent); }
   .tools { grid-area: tools; }
-  .tools .hd { min-height: 0; margin-bottom: 0; }
+  .tools .hd { margin-bottom: 0; }
   .tools a { display: block; padding: 4px 0; text-decoration: none; }
   .tools a + a { border-top: 1px solid var(--line); }
   .tools b { font-size: 16px; font-weight: 700; line-height: 1.35; }
@@ -217,69 +213,34 @@
   .posts b { display: block; font-weight: 500; line-height: 1.45; } .posts time { font-size: 14px; color: var(--soft); }
   .extra > .hd a { font-size: 15px; font-weight: 700; text-underline-offset: 4px; }
 
-  /* ---- an opened tile ---- */
-  .sheet { position: fixed; inset: 12px; width: auto; height: auto; max-width: 1616px; max-height: none; margin: 0 auto; padding: 0; border: 0; border-radius: var(--r-tile); background: var(--tile); color: inherit; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-  .sheet::backdrop { background: var(--page); }
-  .in { max-width: 880px; margin: 0 auto; padding: 24px 32px 72px; }
-  .bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; background: var(--tile); }
-  .bar h2 { font-size: 30px; } html:not([data-lang="en"]) .bar h2 { white-space: normal; }
-  .bar p { color: var(--soft); }
-  .shut { flex: none; min-height: 44px; padding: 0 20px; border-radius: 99px; background: var(--fill); color: var(--fill-ink); font-weight: 700; transition: background-color .16s var(--ease); }
-  .shut:hover { background: var(--fill-hover); }
-  .full > li { padding: 22px 0; } .full > li + li { border-top: 1px solid var(--line); }
-  .full .t { display: block; font-size: 20px; line-height: 1.5; font-weight: 700; text-wrap: pretty; }
-  .full .t a { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 5px; } .full .t a:hover { text-decoration-thickness: 3px; }
-  .full p { max-width: 68ch; color: var(--soft); } .full p b { color: var(--accent); } .full i { font-style: normal; font-weight: 500; color: var(--ink); }
-  .full .st { margin-bottom: 10px; } .full time { font-weight: 700; color: var(--accent); }
-  .in h3 { font-size: 19px; margin-top: 34px; } .in h3 + ul, .in h3 + ol { margin-top: 6px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px !important; } .tags li { padding: 3px 13px; border-radius: 99px; background: var(--tile-2); font-size: 15px; font-weight: 500; }
-  .sum { font-size: 19px; line-height: 1.9; max-width: 40em; text-wrap: pretty; } .sum strong { font-weight: 700; color: var(--accent); }
-  html[data-lang="en"] .sum { line-height: 1.7; }
-  .quote { margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 17px; color: var(--soft); max-width: 40em; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-  @media (prefers-reduced-motion: no-preference) {
-    @view-transition { navigation: auto; }
-    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-    ::view-transition-group(cell) { animation-duration: .38s; animation-timing-function: var(--ease); }
+  @media (max-width: 1179px) {
+    .left { display: contents; } .who { grid-area: who; } .field { grid-area: field; }
+    .box { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-template-areas: "who field" "life life" "acts tools" "pubs pubs"; }
+    .who h1 { margin-top: 16px; }
+    .pubs ol > li, html[data-lang] .pubs ol > li { grid-template-columns: 6.3em minmax(0, 1fr); gap: 6px 18px; } .pubs .st { grid-row: 1 / span 2; }
+    .pr { grid-column: 2; } .pj b { display: inline; margin-right: .5em; }
+    .lanes { gap: 16px; padding-top: 6px; } .acts ul { justify-content: flex-start; gap: 12px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
-
-  /* English and Japanese run longer: the first column gets more room */
-  @media (min-width: 1021px) { html:not([data-lang="zh"]) .box { grid-template-columns: minmax(290px, 1.22fr) minmax(0, 2fr) minmax(0, 1.3fr); } }
-  @media (min-width: 1180px) { .hd h2 { white-space: nowrap; } }
-  @media (min-width: 1021px) and (max-width: 1179px) { .life .hd { flex-wrap: wrap; } .key { order: 3; width: 100%; } }
-  /* short laptop screens: the same box, a little tighter */
-  @media (min-width: 1021px) and (max-height: 810px) {
-    html[data-lang="en"] h1 { font-size: 27px; } html[data-lang="en"] .pitch, html[data-lang="ja"] .pitch { font-size: 15px; line-height: 1.55; } .focus dl { gap: 2px 14px; font-size: 14.5px; line-height: 1.45; }
-    .who { padding-top: 16px; padding-bottom: 12px; } h1 { margin-top: 10px; font-size: 36px; } .role { margin-top: 8px; } .pitch { margin-top: 11px; padding-top: 11px; line-height: 1.65; } .focus { margin-top: 11px; padding-top: 8px; }
-    .btns { padding-top: 10px; gap: 6px; } .btns a { min-height: 38px; } .fine { margin-top: 7px; }
-    .pubs li { padding: 6px 0; } .lanes { gap: 3px; }
-  }
-  @media (max-width: 1020px) {
-    .box { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-template-areas: "who who" "pubs pubs" "life life" "acts tools"; }
-    .who { display: block; } .who h1 { margin-top: 16px; }
-    .btns { grid-template-columns: repeat(4, 1fr); padding-top: 22px; }
-    .pubs li, html[data-lang] .pubs li { grid-template-columns: 6.3em minmax(0, 1fr); gap: 4px 18px; padding: 14px 0; } .pubs .st { grid-row: 1 / span 2; }
-    .pj { grid-column: 2; } .pj b { display: inline; margin-right: .5em; }
-    .lanes { gap: 14px; padding-top: 6px; }
+  @media (max-width: 860px) {
+    .box { grid-template-areas: "who who" "field field" "life life" "acts tools" "pubs pubs"; }
+    .btns { grid-template-columns: repeat(4, 1fr); margin-top: 22px; }
   }
   @media (max-width: 680px) {
-    .box { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "pubs" "life" "acts" "tools"; }
+    .box { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "field" "life" "acts" "tools" "pubs"; }
     .cell { padding: 18px 20px 20px; }
     .who h1 { margin-top: 14px; font-size: 38px; }
     .ctl button { min-width: 44px; height: 40px; } .ctl { gap: 4px; } .face { width: 92px; height: 92px; }
     .btns { grid-template-columns: 1fr 1fr; } .btns a { min-height: 46px; }
-    .open { min-height: 40px; }
-    .pubs li, html[data-lang] .pubs li { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px 0; } .pubs .st { grid-row: auto; justify-self: start; } .pj { grid-column: 1; }
-    .life .hd { flex-wrap: wrap; } .key { order: 3; width: 100%; margin-bottom: 6px; }
+    .field > p { font-size: 15.5px; }
+    .pubs ol > li, html[data-lang] .pubs ol > li { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 18px 0; } .pubs .st { grid-row: auto; justify-self: start; } .pr { grid-column: 1; }
     .lane, .axis, html[data-lang="en"] .lane, html[data-lang="en"] .axis { grid-template-columns: minmax(0, 1fr); gap: 6px; } .axis div { grid-column: 1; }
-    .lane small { display: inline; padding: 0; } .lane b { display: inline; padding: 0; margin-right: 8px; }
-    .acts li { padding: 5px 0; font-size: 15.5px; } .tools a { padding: 9px 0; }
-    .sheet { inset: 0; border-radius: 0; } .in { padding: 4px 20px 60px; } .bar h2 { font-size: 25px; } .full .t { font-size: 18.5px; } .sum { font-size: 17.5px; }
+    .acts b { font-size: 16px; } .tools a { padding: 9px 0; }
   }
   @media print {
     :root { --page: #fff; --tile: #fff; }
-    .open, .ctl, .btns, .skip { display: none !important; }
+    .ctl, .btns, .skip { display: none !important; }
     .box { display: block; } .cell { break-inside: avoid; padding: 10px 0; border-radius: 0; border-bottom: 1px solid #ccc; }
     .cap, .st, .key i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
@@ -288,10 +249,9 @@
 <body>
 <a class="skip" href="#publications"><span class="zh">跳到學術著作</span><span class="en">Skip to publications</span><span class="ja">論文へスキップ</span></a>
 <p class="sr-only" id="sr-status" role="status"></p>
-{%- capture open_btn -%}<span class="zh">打開</span><span class="en">Open</span><span class="ja">開く</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>{%- endcapture -%}
-{%- capture shut_btn -%}<button type="button" class="shut"><span class="zh">關上</span><span class="en">Close</span><span class="ja">閉じる</span></button>{%- endcapture %}
 
 <main class="box" id="main">
+  <div class="left">
   <section class="cell who" id="about">
     <div class="top">
       <div class="face"><img src="{{ cv.profile.photoCutout | default: cv.profile.photo }}" alt="Chia-Sung (Bruce) Chang" width="760" height="760" fetchpriority="high"></div>
@@ -311,16 +271,6 @@
     <p class="deg">{% include cv-tr.html v=cv.profile.subtitle %}</p>
     {% capture roles %}{% include cv-opt.html v=cv.profile.roles %}{% endcapture %}{% assign roles = roles | strip %}<p class="role">{% if roles != "" %}{{ roles }}{% else %}{% include cv-tr.html v=cv.profile.badge %}{% endif %}</p>
     <p class="pitch">{% include cv-tr.html v=cv.profile.pitch md=true %}</p>
-    <div class="focus" data-tile>
-      {%- assign s = cv.sections.research %}
-      <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><button type="button" class="open" data-open="research">{{ open_btn }}</button></div>
-      <dl>
-        <dt><span class="zh">方法</span><span class="en">Methods</span><span class="ja">方法</span></dt>
-        <dd class="names">{% for m in cv.research.methods %}<span>{% include cv-tr.html v=m %}</span>{% endfor %}</dd>
-        <dt><span class="zh">領域</span><span class="en">Areas</span><span class="ja">領域</span></dt>
-        <dd class="names">{% for m in cv.research.areas %}{% assign a_zh = m.zh | split: "（" | first %}{% assign a_en = m.en | default: a_zh %}{% assign a_ja = m.ja | default: a_zh %}<span><span class="zh">{{ a_zh | escape }}</span><span class="en">{{ a_en | escape }}</span><span class="ja">{{ a_ja | escape }}</span></span>{% endfor %}</dd>
-      </dl>
-    </div>
     <div class="btns">
       {% if cv.profile.email and cv.profile.email != "" %}<a class="main" href="mailto:{{ cv.profile.email }}"><span class="zh">寄信給我</span><span class="en">Email me</span><span class="ja">メールを送る</span></a>{% endif %}
       <a id="btn-resume" href="resume/"><span class="zh">PDF 履歷</span><span class="en">CV (PDF)</span><span class="ja">履歴書 PDF</span></a>
@@ -331,19 +281,16 @@
     <p class="fine"><a class="addr" href="mailto:{{ cv.profile.email }}">{{ cv.profile.email }}</a><span><a href="card/" rel="nofollow">&copy;</a> <a href="https://app.pagescms.org/jschang0512/jschang0512.github.io/" rel="nofollow noopener"><span class="zh">更新於</span><span class="en">Updated</span><span class="ja">更新</span> {{ cv.footer.updated | replace: "-", "." }}</a></span></p>
   </section>
 
-  <section class="cell pubs" id="publications" data-tile>
-    {%- assign s = cv.sections.publications %}
-    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><button type="button" class="open" data-open="publications">{{ open_btn }}</button></div>
-    <ol>
-      {%- for pub in cv.publications %}
-      <li>{% include cv-status.html s=pub.status %}<p class="pt">{% if pub.link and pub.link != "" %}<a href="{{ pub.link | escape }}" target="_blank" rel="noopener">{{ pub.title | escape }}</a>{% else %}{{ pub.title | escape }}{% endif %}</p><p class="pj"><b>{{ pub.journal | escape }}</b>{% include cv-opt.html v=pub.year open="<span>" close="</span>" %}{% include cv-opt.html v=pub.role open="<span>" close="</span>" %}</p></li>
-      {%- endfor %}
-    </ol>
+  <section class="cell field" id="research">
+    {%- assign s = cv.sections.research %}
+    <div class="hd"><h2>{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>
+    <p>{% include cv-tr.html v=cv.research.summary md=true %}</p>
   </section>
+  </div>
 
-  <section class="cell life" id="cv" data-tile>
+  <section class="cell life" id="cv">
     {%- assign s = cv.sections.cv %}
-    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><p class="key" aria-hidden="true"><span><i></i><span class="zh">已完成</span><span class="en">Finished</span><span class="ja">修了</span></span><span><i class="n"></i><span class="zh">進行中</span><span class="en">Ongoing</span><span class="ja">継続中</span></span></p><button type="button" class="open" data-open="cv">{{ open_btn }}</button></div>
+    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><p class="key" aria-hidden="true"><span><i></i><span class="zh">已完成</span><span class="en">Finished</span><span class="ja">修了</span></span><span><i class="n"></i><span class="zh">進行中</span><span class="en">Ongoing</span><span class="ja">継続中</span></span></p></div>
     <ul class="lanes" id="lanes">
       {%- for it in cv.education %}
       {% include cv-lane.html it=it edu=true %}
@@ -355,16 +302,32 @@
     <div class="axis" id="axis" aria-hidden="true"><div></div></div>
   </section>
 
-  <section class="cell acts" id="honors" data-tile>
+  <section class="cell acts" id="honors">
     {%- assign s = cv.sections.awards %}
-    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><button type="button" class="open" data-open="awards">{{ open_btn }}</button></div>
-    <ul>{% for a in cv.awards %}<li>{% include cv-tr.html v=a.title %}{% include cv-opt.html v=a.kicker open="<small>" close="</small>" %}</li>{% endfor %}</ul>
+    <div class="hd"><h2>{% include cv-tr.html v=s.title %}</h2></div>
+    <ul>{% for a in cv.awards %}<li><b>{% include cv-tr.html v=a.title %}</b>{% capture a_sub %}{% include cv-opt.html v=a.kicker open="<span data-k>" close="</span>" %}{% include cv-opt.html v=a.detail open="<span>" close="</span>" %}{% endcapture %}{% assign a_sub = a_sub | strip %}{% if a_sub != "" %}<p>{{ a_sub }}</p>{% endif %}</li>{% endfor %}</ul>
   </section>
 
   <section class="cell tools" id="tools">
     <div class="hd"><h2><span class="zh">工具與教學</span><span class="en">Tools and tutorial</span><span class="ja">ツールと教材</span></h2></div>
     {% if cv.profile.toolkit and cv.profile.toolkit != "" %}<a href="{{ cv.profile.toolkit | escape }}"><b>Research Toolkit</b><span class="zh">PRISMA、RoB 2、DAG 等論文圖表</span><span class="en">PRISMA, RoB 2, DAG and other figures</span><span class="ja">PRISMA、RoB 2、DAG などの論文図表</span></a>{% endif %}
     <a href="/NMA/"><b><span class="zh">貝氏 NMA 教學</span><span class="en">Bayesian NMA tutorial</span><span class="ja">ベイズ NMA チュートリアル</span></b><span class="zh">用 R 一步步做</span><span class="en">Step by step in R</span><span class="ja">R で一歩ずつ</span></a>
+  </section>
+
+  <section class="cell pubs" id="publications">
+    {%- assign s = cv.sections.publications %}
+    <div class="hd"><h2>{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>
+    <ol>
+      {%- for pub in cv.publications %}
+      <li>{% include cv-status.html s=pub.status %}
+        <div><p class="pt">{% if pub.link and pub.link != "" %}<a href="{{ pub.link | escape }}" target="_blank" rel="noopener">{{ pub.title | escape }}</a>{% else %}{{ pub.title | escape }}{% endif %}</p>
+          {% include cv-opt.html v=pub.finding md=true open="<p class='pf'>" close="</p>" %}
+          {% if pub.authors and pub.authors != "" %}<p class="pa">{{ pub.authors | escape | replace: "Chia-Sung Chang", "<b>Chia-Sung Chang</b>" }}</p>{% endif %}</div>
+        <div class="pr"><p class="pj"><b>{{ pub.journal | escape }}</b>{% include cv-opt.html v=pub.year open="<span>" close="</span>" %}{% include cv-opt.html v=pub.role open="<span>" close="</span>" %}</p>
+          {% assign n = pub.methods.size | plus: pub.areas.size %}{% if n > 0 %}<ul class="tags">{% for m in pub.methods %}<li>{{ m | escape }}</li>{% endfor %}{% for m in pub.areas %}<li>{% include cv-area.html v=m %}</li>{% endfor %}</ul>{% endif %}</div>
+      </li>
+      {%- endfor %}
+    </ol>
   </section>
   {%- comment -%} Today's note and the latest posts take a row of their own at the bottom, and only when there are any {%- endcomment -%}
   {%- if cv.tidbits and cv.tidbits.size > 0 %}
@@ -384,56 +347,9 @@
   {%- endif %}
 </main>
 
-<dialog class="sheet" id="d-research" aria-labelledby="t-research"><div class="in">
-  {%- assign s = cv.sections.research %}
-  <div class="bar"><div><h2 id="t-research">{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>{{ shut_btn }}</div>
-  <p class="sum">{% include cv-tr.html v=cv.research.summary md=true %}</p>
-  <h3><span class="zh">方法學</span><span class="en">Methods</span><span class="ja">方法論</span></h3>
-  <ul class="tags">{% for m in cv.research.methods %}<li>{% include cv-tr.html v=m %}</li>{% endfor %}</ul>
-  <h3><span class="zh">治療領域</span><span class="en">Therapeutic areas</span><span class="ja">臨床応用領域</span></h3>
-  <ul class="tags">{% for m in cv.research.areas %}<li>{% include cv-tr.html v=m %}</li>{% endfor %}</ul>
-  {% include cv-opt.html v=cv.footer.quote open="<p class='quote'>" close="</p>" %}
-</div></dialog>
-
-<dialog class="sheet" id="d-publications" aria-labelledby="t-publications"><div class="in">
-  {%- assign s = cv.sections.publications %}
-  <div class="bar"><div><h2 id="t-publications">{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>{{ shut_btn }}</div>
-  <ol class="full">
-    {%- for pub in cv.publications %}
-    <li>{% include cv-status.html s=pub.status %}
-      <span class="t">{% if pub.link and pub.link != "" %}<a href="{{ pub.link | escape }}" target="_blank" rel="noopener">{{ pub.title | escape }}</a>{% else %}{{ pub.title | escape }}{% endif %}</span>
-      {% if pub.authors and pub.authors != "" %}<p>{{ pub.authors | escape | replace: "Chia-Sung Chang", "<b>Chia-Sung Chang</b>" }}</p>{% endif %}
-      <p class="pj"><i>{{ pub.journal | escape }}</i> {% include cv-opt.html v=pub.year open="<span>" close="</span>" %}{% include cv-opt.html v=pub.role open="<span>" close="</span>" %}</p>
-      {% assign n = pub.methods.size | plus: pub.areas.size %}{% if n > 0 %}<ul class="tags">{% for m in pub.methods %}<li>{{ m | escape }}</li>{% endfor %}{% for m in pub.areas %}<li>{% include cv-area.html v=m %}</li>{% endfor %}</ul>{% endif %}
-    </li>
-    {%- endfor %}
-  </ol>
-</div></dialog>
-
-<dialog class="sheet" id="d-cv" aria-labelledby="t-cv"><div class="in">
-  {%- assign s = cv.sections.cv %}
-  <div class="bar"><div><h2 id="t-cv">{% include cv-tr.html v=s.title %}</h2></div>{{ shut_btn }}</div>
-  <h3><span class="zh">經歷</span><span class="en">Experience</span><span class="ja">経歴</span></h3>
-  <ol class="full">{% for it in cv.experience %}{% include cv-row.html it=it %}{% endfor %}</ol>
-  <h3><span class="zh">學歷</span><span class="en">Education</span><span class="ja">学歴</span></h3>
-  <ol class="full">{% for it in cv.education %}{% include cv-row.html it=it %}{% endfor %}</ol>
-</div></dialog>
-
-<dialog class="sheet" id="d-awards" aria-labelledby="t-awards"><div class="in">
-  {%- assign s = cv.sections.awards %}
-  <div class="bar"><div><h2 id="t-awards">{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>{{ shut_btn }}</div>
-  <ul class="full">
-    {%- for a in cv.awards %}
-    <li>{% include cv-opt.html v=a.kicker open="<time>" close="</time>" %}<span class="t">{% include cv-tr.html v=a.title %}</span>{% include cv-opt.html v=a.detail open="<p>" close="</p>" %}
-      {% assign n = a.methods.size | plus: a.areas.size %}{% if n > 0 %}<ul class="tags">{% for m in a.methods %}<li>{{ m | escape }}</li>{% endfor %}{% for m in a.areas %}<li>{% include cv-area.html v=m %}</li>{% endfor %}</ul>{% endif %}</li>
-    {%- endfor %}
-  </ul>
-</div></dialog>
-
 <script>
 (() => {
   const root = document.documentElement, $ = (id) => document.getElementById(id), all = (q, el = document) => [...el.querySelectorAll(q)];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
   /* ---- language ---- */
@@ -475,25 +391,6 @@
     clearTimeout(b.t); b.t = setTimeout(() => { b.innerHTML = b.dataset.was; $('sr-status').textContent = ''; }, 1800);
   });
 
-  /* ---- open and close a tile; the phone's back button closes it too ---- */
-  let shown = null, tile = null;
-  function morph(change) {
-    if (!document.startViewTransition || calm.matches || !tile) return change();
-    const opening = !shown.open, a = opening ? tile : shown, b = opening ? shown : tile;
-    a.style.viewTransitionName = 'cell';
-    document.startViewTransition(() => { a.style.viewTransitionName = ''; change(); b.style.viewTransitionName = 'cell'; }).finished.finally(() => { a.style.viewTransitionName = b.style.viewTransitionName = ''; });
-  }
-  function show(key) {
-    const btn = document.querySelector('[data-open="' + key + '"]'); shown = $('d-' + key); if (!btn || !shown || shown.open) return;
-    tile = btn.closest('[data-tile]'); const d = shown; morph(() => { d.showModal(); d.scrollTop = 0; });
-  }
-  function hide() { if (shown && shown.open) { const d = shown; morph(() => d.close()); } }
-  const leave = () => history.state && history.state.tile ? history.back() : hide();
-  all('[data-open]').forEach((b) => b.addEventListener('click', () => { history.pushState({ tile: b.dataset.open }, ''); show(b.dataset.open); }));
-  all('.sheet').forEach((d) => { d.querySelector('.shut').addEventListener('click', leave); d.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); });
-  addEventListener('popstate', (e) => e.state && e.state.tile ? show(e.state.tile) : hide());
-  if (history.state && history.state.tile) history.replaceState(null, '');   // reloaded with a tile open: start from the box
-
   /* ---- capsules: read the dates as they are written in the CMS ----
    * "2025.11 – 至今", "2025.01 – 2025.06", "2026 暑期"; education with years only follows the school year (September to June) */
   const SEASON = [[/春|spring/i, 2, 5], [/夏|暑|summer/i, 6, 8], [/秋|autumn|fall/i, 8, 11], [/冬|winter/i, 11, 14]];
@@ -510,7 +407,7 @@
     const L = all('.lane').map((el) => ({ el, s: span(el.dataset.dates, 'edu' in el.dataset) }));
     L.filter((l) => !l.s).forEach((l) => l.el.remove());
     const on = L.filter((l) => l.s).sort((p, q) => p.s.a - q.s.a); if (!on.length) return;
-    const A = on[0].s.a - .17, B = Math.max(now + .5, ...on.map((l) => l.s.b || 0)), x = (v) => (v - A) / (B - A) * 100;
+    const A = on[0].s.a, B = Math.max(now + .5, ...on.map((l) => l.s.b || 0)), x = (v) => (v - A) / (B - A) * 100;
     on.forEach(({ el, s }) => {
       const end = s.b || B, going = s.a <= now && end > now, c = document.createElement('span');
       c.className = 'cap' + (going ? ' now' : '') + (s.b ? '' : ' on'); c.style.left = x(s.a) + '%'; c.style.width = x(end) - x(s.a) + '%';

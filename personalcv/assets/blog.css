@@ -159,9 +159,6 @@ details li.lvl-3 { padding-left: 1.4em; font-size: 15px; } details a:hover { tex
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  /* moving between the site and its posts: a short cross-fade instead of a blank flash */
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .progress { display: none; } }
 @media print {

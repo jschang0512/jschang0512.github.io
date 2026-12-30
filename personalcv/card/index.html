@@ -56,7 +56,6 @@ sitemap: false
   .langs button:hover { background: var(--fill-soft); }
   .langs button[aria-pressed="true"] { background: var(--fill); color: var(--fill-ink); font-weight: 700; }
   @media (pointer: coarse) { .langs button { min-width: 44px; height: 40px; } }
-  @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
   body { min-height: 100svh; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
