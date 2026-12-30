@@ -15,6 +15,11 @@
       "en": "Pharmacoepidemiology · Real-World Evidence",
       "ja": "薬剤疫学 · リアルワールドエビデンス"
     },
+    "roles": {
+      "zh": "北醫附醫藥劑部 兼任執業藥師\n北醫臨床醫學研究所 碩士生",
+      "en": "Pharmacist, TMU Hospital\nM.Sc. student, TMU",
+      "ja": "台北医学大学附属病院 非常勤薬剤師\n台北医学大学 臨床医学修士課程"
+    },
     "pitch": {
       "zh": "中華民國執業藥師、臺北醫學大學臨床醫學碩士生。以 **真實世界證據** 與 **實證統合** 回答「藥物在真實病人身上究竟表現如何」。",
       "en": "Licensed pharmacist and M.Sc. candidate in Clinical Medicine at Taipei Medical University, using **real-world evidence** and **evidence synthesis** to ask how drugs actually perform in real patients.",

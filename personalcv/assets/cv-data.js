@@ -1,5 +1,5 @@
 /* Shared helpers for the CV side pages (resume/, card/): load content.json and pick a language.
- * The main CV page (personalcv/index.html) keeps its own copy of these helpers inline. */
+ * The main CV page (personalcv/index.html) is written by Jekyll straight from _data/cv.json and does not use this. */
 (function(){
   var LANGS = ['zh', 'en', 'ja'];
   var LANG_ATTR = { zh: 'zh-Hant', en: 'en', ja: 'ja' };

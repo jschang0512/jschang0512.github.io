@@ -1,0 +1,4 @@
+{%- comment -%} An optional CV value with its wrapper (v, open, close): prints nothing when the field is missing or was saved empty in every language {%- endcomment -%}
+{%- capture _opt -%}{% include cv-tr.html v=include.v %}{%- endcapture -%}
+{%- assign _bare = _opt | strip_html | strip -%}
+{%- if _bare != "" -%}{{ include.open }}{{ _opt }}{{ include.close }}{%- endif -%}

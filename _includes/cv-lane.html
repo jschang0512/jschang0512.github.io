@@ -1,0 +1,7 @@
+{%- comment -%} One line of the time axis: title, place, and an empty track. The script in personalcv/index.html reads data-dates and draws the capsule {%- endcomment -%}
+{%- assign it = include.it -%}
+{%- assign l_dates = it.dates.zh | default: it.dates.en | default: it.dates -%}
+{%- assign l_zh = it.institution.zh | default: it.institution -%}
+{%- assign l_en = it.institution.en | default: l_zh | split: " · " | first -%}
+{%- assign l_ja = it.institution.ja | default: l_zh -%}
+<li class="lane" data-dates="{{ l_dates | escape }}"{% if include.edu %} data-edu{% endif %}><div><b>{% include cv-tr.html v=it.title %}</b><small><span class="zh">{{ l_zh | escape }}</span><span class="en">{{ l_en | escape }}</span><span class="ja">{{ l_ja | escape }}</span></small><span class="sr-only">{% include cv-tr.html v=it.dates %}</span></div><div class="track" aria-hidden="true"></div></li>

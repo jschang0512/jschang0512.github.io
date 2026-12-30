@@ -1,0 +1,5 @@
+{%- comment -%} A paper's area is typed as a Chinese name ("乳癌"); show it in the reader's language when it matches a label in research.areas {%- endcomment -%}
+{%- assign ar = nil -%}
+{%- for x in site.data.cv.research.areas -%}{%- assign x_zh = x.zh | split: "（" | first -%}{%- if x_zh == include.v -%}{%- assign ar = x -%}{%- endif -%}{%- endfor -%}
+{%- if ar == nil and include.v == "腫瘤學" -%}<span class="zh">腫瘤學</span><span class="en">Oncology</span><span class="ja">腫瘍学</span>
+{%- elsif ar -%}<span class="zh">{{ include.v | escape }}</span><span class="en">{{ ar.en | default: include.v | escape }}</span><span class="ja">{{ ar.ja | default: include.v | escape }}</span>{%- else -%}{{ include.v | escape }}{%- endif -%}

@@ -1,0 +1,8 @@
+{%- comment -%} Publication status as a capsule: full = published or accepted, half = still on its way. Values come from .pages.yml {%- endcomment -%}
+{%- case include.s -%}
+{%- when "published" -%}<span class="st"><span class="zh">已發表</span><span class="en">Published</span><span class="ja">掲載済み</span></span>
+{%- when "accepted" -%}<span class="st"><span class="zh">已接受</span><span class="en">Accepted</span><span class="ja">採択済み</span></span>
+{%- when "review" -%}<span class="st wait"><span class="zh">審查中</span><span class="en">Under review</span><span class="ja">査読中</span></span>
+{%- when "preprint" -%}<span class="st wait"><span class="zh">預印本</span><span class="en">Preprint</span><span class="ja">プレプリント</span></span>
+{%- else -%}<span class="st wait"><span class="zh">撰寫中</span><span class="en">Draft</span><span class="ja">執筆中</span></span>
+{%- endcase -%}

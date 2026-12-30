@@ -54,7 +54,7 @@ content:
                 label: "日本語"
                 type: string
           - name: badge
-            label: "姓名上方標籤"
+            label: "研究領域標籤（PDF 履歷與名片用）"
             type: object
             fields:
               - name: zh
@@ -66,6 +66,20 @@ content:
               - name: ja
                 label: "日本語"
                 type: string
+          - name: roles
+            label: "姓名下方的身分（一行一個，按 Enter 換行）"
+            description: "留空就改用上面的標籤"
+            type: object
+            fields:
+              - name: zh
+                label: "中文"
+                type: text
+              - name: en
+                label: English
+                type: text
+              - name: ja
+                label: "日本語"
+                type: text
           - name: pitch
             label: "一句話介紹"
             description: "用 **文字** 標示要以強調色顯示的字"
@@ -88,14 +102,14 @@ content:
               path: personalcv/media/profile
               extensions: [jpg, jpeg, png, webp, gif, svg]
           - name: photoCutout
-            label: "去背大頭照（透明背景 PNG，顯示在 CV 首屏）"
+            label: "去背大頭照（透明背景 PNG，顯示在個人網站左上角）"
             type: image
             options:
               media: images
               path: personalcv/media/profile
               extensions: [png, webp]
           - name: email
-            label: "Email（按「聯絡我」會複製）"
+            label: "Email"
             type: string
           - name: orcid
             label: "ORCID 網址"
@@ -154,7 +168,7 @@ content:
                 type: string
       - name: tidbits
         label: "今日小知識"
-        description: "CV「研究方向」下方每天輪流顯示一則；清單是空的就不顯示"
+        description: "個人網站最下方每天輪流顯示一則；清單是空的就不顯示"
         type: object
         list:
           collapsible:
@@ -393,12 +407,12 @@ content:
             label: "論文連結（選填，例如 DOI 網址）"
             type: string
           - name: methods
-            label: "研究地圖：相關方法學（選填）"
-            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；CV 的研究地圖會把它們連起來"
+            label: "標籤：方法學（選填）"
+            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；打開論文或獎項時顯示在下面"
             type: string
             list: true
           - name: areas
-            label: "研究地圖：相關治療領域（選填）"
+            label: "標籤：治療領域（選填）"
             description: "填「治療領域標籤」的名稱或開頭，例如 乳癌"
             type: string
             list: true
@@ -462,12 +476,12 @@ content:
                 label: "日本語"
                 type: string
           - name: methods
-            label: "研究地圖：相關方法學（選填）"
-            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；CV 的研究地圖會把它們連起來"
+            label: "標籤：方法學（選填）"
+            description: "填「研究方向 › 方法學標籤」裡的名稱，例如 Meta-Analysis；打開論文或獎項時顯示在下面"
             type: string
             list: true
           - name: areas
-            label: "研究地圖：相關治療領域（選填）"
+            label: "標籤：治療領域（選填）"
             description: "填「治療領域標籤」的名稱或開頭，例如 乳癌"
             type: string
             list: true

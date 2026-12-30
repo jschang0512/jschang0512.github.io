@@ -13,6 +13,7 @@
 <link rel="alternate" hreflang="en" href="https://jschang0512.github.io/personalcv/?lang=en">
 <link rel="alternate" hreflang="ja" href="https://jschang0512.github.io/personalcv/?lang=ja">
 <link rel="alternate" hreflang="x-default" href="https://jschang0512.github.io/personalcv/">
+<meta name="theme-color" content="#dbe2e8">
 <script>
   // Language: ?lang= link, then the visitor's last choice, then the browser language. Theme: last choice, then the OS.
   (function(){
@@ -34,7 +35,6 @@
     root.setAttribute('data-theme', theme);
   })();
 </script>
-<noscript><style>html:not(.is-ready) .hero-main, html:not(.is-ready) main, html:not(.is-ready) .closing { visibility: visible !important; }</style></noscript>
 <meta property="og:type" content="profile">
 <meta property="og:site_name" content="Chia-Sung (Bruce) Chang">
 <meta property="og:title" content="Chia-Sung (Bruce) Chang, B.S.Pharm, R.Ph.">
@@ -66,1393 +66,471 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Fonts load without blocking first paint; Japanese fonts are added only when 日本語 is selected (see loadJaFonts) -->
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@350;400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@350;400;700&display=swap" rel="stylesheet"></noscript>
+<!-- Fonts load without blocking first paint; the Japanese font is added only when 日本語 is selected (see setLang) -->
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet"><style>dialog.sheet { display: block; position: static; margin: 0 12px 10px; } .open, .shut, .ctl, .track, .axis, .key { display: none !important; }</style></noscript>
 <style>
-  /* Azulejo, professional: tin-glaze white and cobalt only. Tile pattern lives in two places — the arch behind the
-   * cut-out portrait and one quatrefoil frieze under the header (echoed in the sign-off). Everything else is serif
-   * headings on plain glaze with single rules. Content is rendered from content.json. */
+  /* One screen of rounded tiles, like a weekly pill box: every tile is one subject, "open" shows all of it.
+   * Fog blue and sand only. Slate = finished / published, sand = still going / under review.
+   * Everything is written by Jekyll from _data/cv.json (edited in Pages CMS); the script only switches language and
+   * theme, opens the tiles and places the capsules on the time axis. */
   :root {
-    /* ── Colour: tin-glaze white and cobalt ── */
-    --glaze:       oklch(97.5% 0.008 95);
-    --glaze-2:     oklch(94.5% 0.014 255);
-    --grout:       oklch(90% 0.018 255);
-    --ink:         oklch(25% 0.075 266);
-    --muted:       oklch(44% 0.070 266);
-    --line:        oklch(38% 0.170 266);   /* headings, rules, the arch */
-    --fill:        oklch(38% 0.170 266);   /* plaque fill */
-    --fill-hover:  oklch(46% 0.190 266);
-    --fill-ink:    oklch(98% 0.006 95);
-    --wash:        oklch(80% 0.075 262);
-    --tint:        oklch(93% 0.032 262);
-    --band:        oklch(36% 0.160 266);
-    --band-ink:    oklch(97.5% 0.008 95);
-    --band-muted:  oklch(86% 0.045 262);
-    --band-line:   oklch(55% 0.150 264);
-    --band-hover:  oklch(43% 0.175 266);
-    --focus:       oklch(46% 0.200 266);
-    --scrim:       oklch(97.5% 0.008 95 / 0.94);
-
-    /* ── Type: roman capitals for display, serif for voiced text, sans for reading ── */
-    --font-display: "Cinzel", "Noto Serif TC", "Noto Serif JP", ui-serif, Georgia, serif;
-    --font-serif:   "Noto Serif TC", "Noto Serif JP", ui-serif, Georgia, serif;
-    --font-body:    "Noto Sans TC", "Noto Sans JP", "PingFang TC", "Microsoft JhengHei", ui-sans-serif, system-ui, sans-serif;
-
-    --text-sm: 0.8125rem; --text-base: 1rem; --text-md: 1.25rem; --text-xl: 1.75rem;
-    --text-2xl: clamp(2rem, 2.4vw + 1.2rem, 3.25rem);
-
-    --space-3xs: 0.125rem; --space-2xs: 0.25rem; --space-xs: 0.5rem; --space-sm: 0.75rem;
-    --space-md: 1rem; --space-lg: 1.5rem; --space-xl: 2.5rem; --space-2xl: 4rem; --space-3xl: 6rem;
-
-
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-    --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms; --dur-focal: 900ms;
-
-    --z-sticky: 200; --z-toast: 500;
-    --radius-sm: 4px; --radius-plaque: 6px;
-    --frieze-h: 22px;
-
-    /* Painted motifs, used as masks so their colour always comes from the tokens above */
-    --m-frieze: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24' width='32' height='24'%3E%3Cpath d='M0 1.5h32M0 22.5h32' stroke='black' stroke-width='1.5'/%3E%3Cpath d='M16 5c2.6 3 2.6 4.5 0 7-2.6-2.5-2.6-4 0-7zm0 14c2.6-3 2.6-4.5 0-7-2.6 2.5-2.6 4 0 7zM9 12c3-2.6 4.5-2.6 7 0-2.5 2.6-4 2.6-7 0zm14 0c-3-2.6-4.5-2.6-7 0 2.5 2.6 4 2.6 7 0z'/%3E%3Ccircle cx='0' cy='12' r='2.6'/%3E%3Ccircle cx='32' cy='12' r='2.6'/%3E%3Cpath d='M3 5.5q5 0 6 6.5M29 5.5q-5 0-6 6.5M3 18.5q5 0 6-6.5M29 18.5q-5 0-6-6.5' fill='none' stroke='black' stroke-width='1.1'/%3E%3C/svg%3E");
-    --m-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='64' height='64'%3E%3Cpath d='M0 .5h64M.5 0v64' stroke='black'/%3E%3Cpath d='M0 16a16 16 0 0 0 16-16M48 0a16 16 0 0 0 16 16M64 48a16 16 0 0 0-16 16M16 64A16 16 0 0 0 0 48' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M32 21c3.2 4.2 3.2 6.6 0 10.5-3.2-3.9-3.2-6.3 0-10.5zm0 22c3.2-4.2 3.2-6.6 0-10.5-3.2 3.9-3.2 6.3 0 10.5zM21 32c4.2-3.2 6.6-3.2 10.5 0-3.9 3.2-6.3 3.2-10.5 0zm22 0c-4.2-3.2-6.6-3.2-10.5 0 3.9 3.2 6.3 3.2 10.5 0z'/%3E%3C/svg%3E");
-
+    --page: #dbe2e8; --tile: #f5f7f9; --tile-2: #e5eaef; --line: #d6dee5;
+    --ink: #26323f; --soft: #55636f; --accent: #46617a;
+    --fill: #4c6780; --fill-ink: #ffffff; --fill-hover: #26323f; --fill-soft: #ccd7e0;
+    --sand: #cbb587; --sand-2: #e9e1cf; --sand-ink: #26323f;
+    --focus: #26323f;
+    --r-tile: 24px; --r-small: 20px;
+    --font: "Chiron GoRound TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", ui-rounded, system-ui, sans-serif;
+    --ease: cubic-bezier(.16, 1, .3, 1);
   }
   html[data-theme="dark"] {
-    --glaze:       oklch(20% 0.055 266);
-    --glaze-2:     oklch(25% 0.065 266);
-    --grout:       oklch(27% 0.065 266);
-    --ink:         oklch(95% 0.012 250);
-    --muted:       oklch(80% 0.040 260);
-    --line:        oklch(80% 0.090 262);
-    --fill:        oklch(82% 0.085 262);
-    --fill-hover:  oklch(88% 0.065 262);
-    --fill-ink:    oklch(20% 0.060 266);
-    --wash:        oklch(38% 0.090 266);
-    --tint:        oklch(28% 0.075 266);
-    --band:        oklch(31% 0.120 266);
-    --band-ink:    oklch(96% 0.010 95);
-    --band-muted:  oklch(84% 0.045 262);
-    --band-line:   oklch(46% 0.120 264);
-    --band-hover:  oklch(37% 0.130 266);
-    --focus:       oklch(84% 0.120 82);
-    --scrim:       oklch(20% 0.055 266 / 0.94);
+    --page: #141a20; --tile: #1e262e; --tile-2: #2b3640; --line: #34414d;
+    --ink: #e3e9ee; --soft: #a5b1bc; --accent: #a3bdd3;
+    --fill: #557390; --fill-ink: #ffffff; --fill-hover: #6b8aa8; --fill-soft: #384a5a;
+    --sand: #c2ac7c; --sand-2: #98896a; --sand-ink: #171c21;
+    --focus: #e3e9ee;
+    color-scheme: dark;
   }
+  html[data-lang="ja"] { --font: "M PLUS Rounded 1c", "Chiron GoRound TC", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif; }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; }
   html, body { overflow-x: clip; }
-  html { scroll-behavior: smooth; scrollbar-color: var(--wash) var(--glaze); accent-color: var(--fill); }
-  body {
-    color: var(--ink); font-family: var(--font-body); font-size: var(--text-base); line-height: 1.65;
-    -webkit-font-smoothing: antialiased;
-    background-color: var(--glaze);
-  }
-  html[data-theme="dark"] body { font-weight: 350; }
-  a { color: inherit; text-decoration: none; }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  h1, h2, h3, blockquote { text-wrap: balance; }
-  p { text-wrap: pretty; }
-  ::selection { background: var(--tint); color: var(--ink); }
-  .container { max-width: 1120px; margin-inline: auto; padding-inline: var(--space-lg); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .skip { position: fixed; top: var(--space-xs); left: var(--space-xs); z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); border-radius: var(--radius-plaque); background: var(--fill); color: var(--fill-ink); font-weight: 700; transform: translateY(-200%); }
-  .skip:focus-visible { transform: none; }
-
+  body { background: var(--page); color: var(--ink); font: 400 16px/1.6 var(--font); font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  ul, ol { list-style: none; padding: 0; }
+  svg { fill: currentColor; }
+  ::selection { background: var(--fill-soft); color: var(--ink); }
+  :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+  [hidden] { display: none !important; }
   .zh, .en, .ja { display: none; }
   html[data-lang="zh"] .zh, html[data-lang="en"] .en, html[data-lang="ja"] .ja { display: inline; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .skip { position: fixed; z-index: 9; top: 8px; left: 8px; padding: 10px 18px; border-radius: 99px; background: var(--fill); color: var(--fill-ink); transform: translateY(-200%); }
+  .skip:focus { transform: none; }
 
-  .panel + .panel { border-top: 1px solid var(--wash); }
+  /* ---- the box ---- */
+  .box { display: grid; gap: 10px; padding: 12px; min-height: 100vh; min-height: 100svh; max-width: 1640px; margin-inline: auto;
+    grid-template-columns: minmax(276px, 1fr) minmax(0, 2.15fr) minmax(0, 1.2fr);
+    grid-template-rows: minmax(min-content, 1fr) auto auto;
+    grid-template-areas: "who pubs pubs" "who life acts" "who life tools"; }
+  .cell { position: relative; min-width: 0; border-radius: var(--r-tile); background: var(--tile); padding: 13px 22px 14px; }
+  .cell a, .cell .ctl button { position: relative; z-index: 2; }
+  .hd { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 36px; margin-bottom: 3px; }
+  h2 { font-size: 19px; line-height: 1.3; font-weight: 700; }
+  html:not([data-lang="en"]) h2 { white-space: nowrap; }
+  .open { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; background: var(--tile-2); font-size: 15px; font-weight: 700; white-space: nowrap; transition: background-color .16s var(--ease); }
+  .open svg { width: 12px; height: 12px; }
+  .open::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: var(--r-tile); }   /* the whole tile opens it */
+  .cell:has(.open:hover) .open { background: var(--fill-soft); }
 
-  /* ---------- Bar ---------- */
-  .bar { display: flex; align-items: center; gap: var(--space-lg); padding-block: var(--space-lg); }
-  .bar nav { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); }
-  .bar nav a { color: var(--muted); font-weight: 700; white-space: nowrap; padding: var(--space-xs) var(--space-sm); border-bottom: 2px solid transparent; transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
-  .bar nav a:hover { color: var(--line); border-bottom-color: var(--line); }
-  .bar nav a:active { color: var(--ink); }
-  .controls { margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); }
-  .ctl, .langs button {
-    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2xs);
-    height: 34px; min-width: 34px; padding-inline: var(--space-sm); border-radius: var(--radius-sm);
-    background: var(--glaze); border: 1px solid var(--wash); font-size: var(--text-sm); color: var(--ink); white-space: nowrap;
-    transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
-  }
-  .ctl:hover, .langs button:hover { color: var(--line); border-color: var(--line); }
-  .ctl:active, .langs button:active { background-color: var(--tint); }
-  .ctl svg { width: 14px; height: 14px; fill: currentColor; }
-  .langs { display: inline-flex; gap: var(--space-2xs); }
-  .langs button.active { background: var(--fill); border-color: var(--fill); color: var(--fill-ink); font-weight: 700; }
-  .icon-sun { display: none; }
-  html[data-theme="dark"] .icon-sun { display: block; }
-  html[data-theme="dark"] .icon-moon { display: none; }
+  /* who */
+  .who { grid-area: who; display: flex; flex-direction: column; padding: 22px 24px 16px; }
+  .top { display: flex; justify-content: space-between; gap: 10px; }
+  .face { flex: none; width: 84px; height: 84px; border-radius: 22px; overflow: hidden; background: var(--fill-soft); }
+  .face img { display: block; width: 132%; height: auto; margin: -2px 0 0 -16%; }
+  .ctl { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .ctl > div { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--tile-2); }
+  .ctl button { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 33px; padding: 0 7px; border-radius: 99px; font-size: 14.5px; font-weight: 500; line-height: 1; transition: background-color .16s var(--ease); }
+  .ctl button:hover { background: var(--fill-soft); }
+  .ctl button[aria-pressed="true"]:not(#btn-theme) { background: var(--fill); color: var(--fill-ink); font-weight: 700; }
+  .ctl svg { width: 17px; height: 17px; }
+  html:not([data-theme="dark"]) .i-sun, html[data-theme="dark"] .i-moon { display: none; }
+  h1 { margin-top: 13px; font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: .05em; }
+  html[data-lang="en"] h1 { font-size: 29px; letter-spacing: 0; }
+  .deg { margin-top: 3px; font-weight: 500; color: var(--soft); }
+  .role { margin-top: 12px; font-size: 15px; line-height: 1.6; }
+  .role span { white-space: pre-line; }
+  .pitch { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); line-height: 1.75; text-wrap: pretty; }
+  .pitch strong { font-weight: 700; color: var(--accent); }
+  html[data-lang="en"] .pitch { font-size: 15.5px; line-height: 1.6; }
+  .focus { position: relative; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
+  .focus .open::before { border-radius: 12px; }
+  .focus dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 15px; line-height: 1.5; }
+  .focus dt { color: var(--soft); }
+  .names > span:not(:last-child)::after { content: "、"; }
+  html[data-lang="en"] .names > span:not(:last-child)::after { content: ","; }
+  html[data-lang="en"] .names > span { display: inline-block; margin-right: .3em; }
+  html:not([data-lang="en"]) .names > span { white-space: nowrap; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 16px; }
+  .btns a { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 12px; border-radius: 99px; background: var(--tile-2); font-size: 15px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; transition: background-color .16s var(--ease); }
+  .btns a:hover { background: var(--fill-soft); }
+  .btns .main { background: var(--fill); color: var(--fill-ink); }
+  .btns .main:hover { background: var(--fill-hover); }
+  .fine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; margin-top: 10px; font-size: 13.5px; line-height: 1.55; color: var(--soft); }
+  .fine a { text-decoration: none; }
+  .fine .addr:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-  /* ---------- Hero: the hall's opening panel ---------- */
-  /* Hero band: a pale glaze field with vertical grout seams.
-   * Desktop: text left, portrait centre, role words right; the portrait stands on the band's bottom edge.
-   * Narrow: one centred column — text, role words as a single line, then the portrait closing the band. */
-  .hero-band { --seam: 120px; background-color: var(--glaze-2); background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--seam) - 1px), var(--grout) calc(var(--seam) - 1px) var(--seam)); background-position: center top; }
-  .hero { --name: clamp(5rem, 8vw + 1rem, 10rem); position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "main name" "main stage"; align-items: end; column-gap: var(--space-xl); padding-top: var(--space-xl); }
-  html[data-lang="en"] .hero { --name: clamp(2.8rem, 3.6vw + 0.8rem, 4.6rem); }
-  /* layers, back to front: medallion · name · portrait */
-  .hero h1 { grid-area: name; justify-self: center; position: relative; z-index: 1; min-width: 0; margin: 0; text-align: center; font-family: var(--font-display); font-size: var(--name); font-weight: 800; line-height: 0.98; letter-spacing: 0.01em; color: var(--line); white-space: nowrap; }
-  html[data-lang="zh"] .hero h1, html[data-lang="ja"] .hero h1 { font-weight: 900; letter-spacing: 0.14em; margin-right: -0.14em; line-height: 1; }
-  /* the romanised name is long: stack it into cover lines (CHIA-SUNG / (BRUCE) / CHANG) inside the portrait column */
-  html[data-lang="en"] .hero h1 { white-space: normal; max-width: 100%; text-wrap: balance; hyphens: none; }
-  .hero .cta { gap: var(--space-xs); }
-  .hero .cta .btn { height: 40px; padding-inline: var(--space-sm); font-size: var(--text-sm); }
-  .hero .cta .btn.icon { width: 40px; padding-inline: 0; }
-  .hero-main { grid-area: main; position: relative; z-index: 2; min-width: 0; align-self: center; padding-block: var(--space-xl) var(--space-3xl); }
-  .hero-main .tags { display: none; }
-  .hero .creds { margin-top: var(--space-md); padding-block: var(--space-sm); font-size: var(--text-sm); line-height: 1.5; }
-  /* Stage: the cut-out portrait in front of a tiled cobalt medallion */
-  .stage { grid-area: stage; justify-self: center; position: relative; width: min(100%, 470px); aspect-ratio: 1 / 1.08; min-height: 320px; margin-top: calc(var(--name) * -0.22); }
-  .medallion { position: absolute; z-index: 0; left: 50%; bottom: 7%; width: 86%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: var(--band); overflow: hidden; box-shadow: 0 0 0 10px var(--glaze-2), 0 0 0 11px var(--line); }
-  .medallion::before { content: ""; position: absolute; inset: 0; background: var(--band-line); -webkit-mask: var(--m-tile) center / 58px 58px; mask: var(--m-tile) center / 58px 58px; }
-  .stage img { position: absolute; z-index: 2; left: 50%; bottom: 0; width: 112%; height: auto; aspect-ratio: 1; transform: translateX(-50%); object-fit: contain; object-position: bottom; }
-  /* Role words: one line under the credentials */
-  /* every word carries a leading dot; the list is pulled left and clipped, so a dot that starts a wrapped line is hidden */
-  .role-words { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2xs) 0; margin: var(--space-xs) 0 0 -1.1em; overflow: hidden; }
-  .role-words li { font-family: var(--font-serif); font-weight: 900; font-size: var(--text-base); line-height: 1.4; color: var(--line); }
-  .role-words li::before { content: "·"; display: inline-block; width: 1.1em; text-align: center; color: var(--wash); }
-  .tag { display: inline-flex; align-items: center; font-size: var(--text-sm); font-weight: 700; color: var(--line); }
-  /* cartouche: a scrolled oval frame around the badge */
-  .tag.lead { padding: var(--space-2xs) var(--space-md); border-radius: 999px; border: 1px solid var(--line); line-height: 1.4; }
-  .hero .sub { margin-top: 0; font-family: var(--font-serif); font-size: var(--text-md); font-weight: 700; color: var(--ink); }
-  .creds { list-style: none; margin-top: var(--space-lg); padding-block: var(--space-sm); border-block: 1px solid var(--wash); display: grid; gap: var(--space-2xs); color: var(--muted); }
-  .creds b { color: var(--ink); font-weight: 700; margin-right: var(--space-xs); }
-  .hero .pitch { margin-top: var(--space-md); max-width: 56ch; color: var(--muted); }
-  .hero .pitch strong { color: var(--line); font-weight: 700; }
-  .cta { margin-top: var(--space-lg); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+  /* publications */
+  .pubs { grid-area: pubs; display: flex; flex-direction: column; }
+  .pubs ol { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+  .pubs li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) 13.6em; gap: 18px; align-items: center; padding: 8px 0; }
+  html[data-lang="en"] .pubs li { grid-template-columns: 6.3em minmax(0, 1fr) 13em; }
+  html[data-lang="ja"] .pubs li { grid-template-columns: 5.8em minmax(0, 1fr) 13.2em; }
+  .pubs li + li { border-top: 1px solid var(--line); }
+  .pt { font-size: 16.5px; line-height: 1.42; font-weight: 500; text-wrap: pretty; }
+  .pt a { text-decoration-color: var(--fill-soft); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .pt a:hover { text-decoration-color: currentColor; }
+  .pj { font-size: 14.5px; line-height: 1.5; color: var(--soft); }
+  .pj b { display: block; font-weight: 700; color: var(--ink); }
+  .pj > span + span::before { content: "，"; } html[data-lang="en"] .pj > span + span::before { content: ", "; } html[data-lang="ja"] .pj > span + span::before { content: "、"; }
+  .st { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border-radius: 99px; font-size: 14.5px; font-weight: 700; white-space: nowrap; background: var(--fill); color: var(--fill-ink); }
+  .st.wait { background: linear-gradient(90deg, var(--sand) 50%, var(--sand-2) 50%); color: var(--sand-ink); }
+  html[data-lang="en"] .st { font-size: 13px; padding: 0 9px; }
 
-  /* Plaques: a rectangle with a painted inner rule */
-  .btn {
-    display: inline-flex; align-items: center; gap: var(--space-xs); height: 44px; padding-inline: var(--space-lg);
-    border-radius: var(--radius-plaque); border: 1px solid var(--line); background: var(--glaze);
-    font-weight: 700; color: var(--line); white-space: nowrap;
-    transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
-  }
-  .btn svg { width: 15px; height: 15px; fill: currentColor; }
-  .btn.icon { width: 44px; padding-inline: 0; justify-content: center; }
-  .btn:hover { background: var(--tint); }
-  .btn:active { background: var(--wash); }
-  .btn.primary { background: var(--fill); border-color: var(--fill); color: var(--fill-ink); }
-  .btn.primary:hover { background: var(--fill-hover); border-color: var(--fill-hover); }
+  /* education and experience: one capsule each on a shared time axis */
+  .life { grid-area: life; display: flex; flex-direction: column; }
+  .key { display: flex; gap: 16px; font-size: 14.5px; font-weight: 500; color: var(--soft); white-space: nowrap; }
+  .key i { display: inline-block; width: 26px; height: 12px; border-radius: 99px; background: var(--fill); margin-right: 6px; }
+  .key i.n { background: var(--sand); }
+  .lanes { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 7px; }
+  .lane, .axis { display: grid; grid-template-columns: 13.4em minmax(0, 1fr); align-items: center; }
+  html[data-lang="en"] .lane, html[data-lang="en"] .axis { grid-template-columns: 15em minmax(0, 1fr); }
+  .lane b { display: block; font-size: 15.5px; font-weight: 500; line-height: 1.35; padding-right: 14px; }
+  .lane small { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); padding-right: 14px; }
+  .track { position: relative; height: 22px; }
+  .cap { position: absolute; top: 0; height: 22px; min-width: 22px; border-radius: 99px; background: var(--fill); }
+  .cap.now { background: linear-gradient(90deg, var(--sand) var(--p), var(--sand-2) var(--p)); }
+  .cap.now.on { background: linear-gradient(90deg, var(--sand) var(--p), var(--sand-2) var(--p), transparent); }   /* no end date yet: it fades out */
+  .axis { margin-top: 6px; }
+  .axis div { grid-column: 2; position: relative; height: 20px; font-size: 14px; line-height: 20px; color: var(--soft); }
+  .axis span { position: absolute; transform: translateX(-50%); }
 
+  /* awards, tools */
+  .acts { grid-area: acts; }
+  .acts li { padding: 2px 0; font-size: 14.8px; line-height: 1.35; font-weight: 700; }
+  .acts small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+  .tools { grid-area: tools; }
+  .tools .hd { min-height: 0; margin-bottom: 0; }
+  .tools a { display: block; padding: 4px 0; text-decoration: none; }
+  .tools a + a { border-top: 1px solid var(--line); }
+  .tools b { font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .tools a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .tools a > span { display: none; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+  html[data-lang="zh"] .tools a > .zh, html[data-lang="en"] .tools a > .en, html[data-lang="ja"] .tools a > .ja { display: block; }
 
-  /* ---------- Sections: framed narrative panels ---------- */
-  main.container { display: block; }
-  main.container > section { padding-block: var(--space-2xl) var(--space-3xl); scroll-margin-top: 64px; }
-  .sec-head { margin-bottom: var(--space-xl); max-width: 65ch; }
-  .sec-head h2 { font-family: var(--font-serif); font-size: var(--text-2xl); font-weight: 900; line-height: 1.15; letter-spacing: 0.01em; color: var(--line); }
-  html[data-lang="zh"] .sec-head h2, html[data-lang="ja"] .sec-head h2 { letter-spacing: 0.04em; }
-  .sec-head p { margin-top: var(--space-xs); font-family: var(--font-serif); font-size: var(--text-md); color: var(--muted); }
+  /* only there when there is something to show */
+  .extra { grid-column: 1 / -1; }
+  .posts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 4px 28px; }
+  .posts a { text-decoration: none; padding: 6px 0; } .posts a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+  .posts b { display: block; font-weight: 500; line-height: 1.45; } .posts time { font-size: 14px; color: var(--soft); }
+  .extra > .hd a { font-size: 15px; font-weight: 700; text-underline-offset: 4px; }
 
-  .about { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-2xl); }
-  .card.big p { max-width: 62ch; font-size: var(--text-md); line-height: 1.75; color: var(--ink); }
-  .card.big strong { font-weight: 700; color: var(--line); }
-  .stack { display: grid; align-content: start; gap: var(--space-lg); }
-  .card h3 { font-family: var(--font-serif); font-size: var(--text-base); font-weight: 700; letter-spacing: 0.02em; color: var(--line); margin-bottom: var(--space-xs); }
-  .pills { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
-  .pill { font-size: var(--text-sm); color: var(--line); background: var(--tint); border-radius: var(--radius-sm); padding: var(--space-2xs) var(--space-sm); line-height: 1.4; box-shadow: inset 0 0 0 1px var(--wash); }
+  /* ---- an opened tile ---- */
+  .sheet { position: fixed; inset: 12px; width: auto; height: auto; max-width: 1616px; max-height: none; margin: 0 auto; padding: 0; border: 0; border-radius: var(--r-tile); background: var(--tile); color: inherit; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .sheet::backdrop { background: var(--page); }
+  .in { max-width: 880px; margin: 0 auto; padding: 24px 32px 72px; }
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; background: var(--tile); }
+  .bar h2 { font-size: 30px; } html:not([data-lang="en"]) .bar h2 { white-space: normal; }
+  .bar p { color: var(--soft); }
+  .shut { flex: none; min-height: 44px; padding: 0 20px; border-radius: 99px; background: var(--fill); color: var(--fill-ink); font-weight: 700; transition: background-color .16s var(--ease); }
+  .shut:hover { background: var(--fill-hover); }
+  .full > li { padding: 22px 0; } .full > li + li { border-top: 1px solid var(--line); }
+  .full .t { display: block; font-size: 20px; line-height: 1.5; font-weight: 700; text-wrap: pretty; }
+  .full .t a { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 5px; } .full .t a:hover { text-decoration-thickness: 3px; }
+  .full p { max-width: 68ch; color: var(--soft); } .full p b { color: var(--accent); } .full i { font-style: normal; font-weight: 500; color: var(--ink); }
+  .full .st { margin-bottom: 10px; } .full time { font-weight: 700; color: var(--accent); }
+  .in h3 { font-size: 19px; margin-top: 34px; } .in h3 + ul, .in h3 + ol { margin-top: 6px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px !important; } .tags li { padding: 3px 13px; border-radius: 99px; background: var(--tile-2); font-size: 15px; font-weight: 500; }
+  .sum { font-size: 19px; line-height: 1.9; max-width: 40em; text-wrap: pretty; } .sum strong { font-weight: 700; color: var(--accent); }
+  html[data-lang="en"] .sum { line-height: 1.7; }
+  .quote { margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 17px; color: var(--soft); max-width: 40em; }
 
-  /* Today's note: a glazed tile with a cobalt rule, one or two sentences */
-  .tidbit { margin-top: var(--space-2xl); max-width: 46rem; padding: var(--space-md) var(--space-lg) var(--space-lg); border-radius: var(--radius-plaque); background: var(--tint); box-shadow: inset 0 0 0 1px var(--wash); }
-  .tidbit-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-sm); }
-  .tidbit-top h3 { font-family: var(--font-serif); font-size: var(--text-md); font-weight: 900; color: var(--line); }
-  .tidbit-meta { font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .tidbit-next { margin-left: auto; align-self: center; min-height: 34px; padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-sm); border: 1px solid var(--wash); background: var(--glaze); font-size: var(--text-sm); font-weight: 700; color: var(--line); white-space: nowrap; transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
-  .tidbit-next:hover { border-color: var(--line); }
-  .tidbit-next:active { background: var(--tint); }
-  .tidbit-body { margin-top: var(--space-sm); max-width: 65ch; color: var(--ink); line-height: 1.75; transition: opacity var(--dur-short) var(--ease-out); }
-  .tidbit-body.is-swapping { opacity: 0; }
-  .tidbit-body strong { font-family: var(--font-serif); font-weight: 900; color: var(--line); margin-right: 0.4em; }
-  .tidbit-link { font-weight: 700; color: var(--line); text-decoration: underline; text-decoration-color: var(--wash); text-underline-offset: 3px; white-space: nowrap; }
-  .tidbit-link:hover { text-decoration-color: var(--line); }
-  @media (pointer: coarse) { .tidbit-next { min-height: 44px; } }
-
-  /* Research map: three columns joined by curves; picking a method or area lights its path through the work */
-  .about.has-map { grid-template-columns: minmax(0, 1fr); }
-  .about.has-map .stack { display: none; }
-  .rmap { margin-top: var(--space-2xl); }
-  .rmap-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-lg); margin-bottom: var(--space-lg); }
-  .rmap-head h3 { font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 900; line-height: 1.2; color: var(--line); }
-  .rmap-head p { font-size: var(--text-sm); color: var(--muted); }
-  .rmap-grid { position: relative; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.5fr) minmax(0, 0.85fr); column-gap: clamp(3rem, 7vw, 6.5rem); align-items: center; }
-  .rmap-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-  .rmap-lines path { fill: none; stroke: var(--wash); stroke-width: 1.5; transition: stroke var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
-  .rmap.has-focus .rmap-lines path { opacity: 0.35; }
-  .rmap .rmap-lines path.on { stroke: var(--line); stroke-width: 2; opacity: 1; }
-  .rmap-col { position: relative; z-index: 1; min-width: 0; }
-  .rmap-col h4 { font-size: var(--text-sm); font-weight: 700; color: var(--muted); margin-bottom: var(--space-sm); }
-  .rmap-col ul { list-style: none; display: grid; gap: var(--space-sm); }
-  .node { transition: opacity var(--dur-short) var(--ease-out), background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-  .node.chip { width: 100%; min-height: 40px; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-sm); background: var(--glaze); border: 1px solid var(--wash); text-align: left; font-size: var(--text-sm); font-weight: 700; line-height: 1.35; color: var(--line); }
-  .node.chip:hover { border-color: var(--line); }
-  .node.chip:active { background: var(--tint); }
-  .node.chip[aria-pressed="true"] { background: var(--fill); border-color: var(--fill); color: var(--fill-ink); }
-  .node.out { display: grid; gap: var(--space-3xs); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-plaque); background: var(--glaze); border: 1px solid var(--wash); }
-  .node.out:hover { border-color: var(--line); }
-  .node.out .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--text-sm); font-weight: 700; line-height: 1.45; color: var(--ink); }
-  .node.out .k { font-size: var(--text-sm); line-height: 1.4; color: var(--muted); }
-  .node.out .k b { font-weight: 700; color: var(--line); }
-  .node.out .k i { font-style: italic; }
-  .rmap .node.out.on { border-color: var(--line); background: var(--tint); }
-  .rmap .node.chip.on:not([aria-pressed="true"]) { border-color: var(--line); background: var(--tint); }
-  .rmap.has-focus .node:not(.on) { opacity: 0.4; }
-  .rmap-more button { display: inline-flex; align-items: center; min-height: 40px; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-sm); border: 1px dashed var(--wash); font-size: var(--text-sm); font-weight: 700; color: var(--line); transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
-  .rmap-more button:hover { border-color: var(--line); }
-  .rmap-more button:active { background: var(--tint); }
-  .rmap-status { margin-top: var(--space-md); min-height: 1.65em; font-size: var(--text-sm); font-weight: 700; color: var(--line); }
-
-  /* Tools: an inverted panel, white painting on cobalt */
-  .tools { position: relative; margin-top: var(--space-2xl); padding: var(--space-xl); border-radius: var(--radius-plaque); background: var(--band); color: var(--band-ink); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-lg) var(--space-2xl); }
-  .tools h3 { font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 900; line-height: 1.2; }
-  .tools .note { margin-top: var(--space-xs); max-width: 44ch; font-size: var(--text-sm); color: var(--band-muted); }
-  .tool-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
-  .tool-links a { display: block; padding: var(--space-md); border-radius: var(--radius-plaque); border: 1px solid var(--band-line); font-size: var(--text-sm); color: var(--band-muted); transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
-  .tool-links a b { display: block; font-family: var(--font-serif); font-size: var(--text-md); font-weight: 700; line-height: 1.3; color: var(--band-ink); margin-bottom: var(--space-2xs); }
-  .tool-links a b::after { content: "→"; display: inline-block; margin-left: 0.3em; font-family: var(--font-body); transition: transform var(--dur-short) var(--ease-out); }
-  .tool-links a:hover { background: var(--band-hover); border-color: var(--band-ink); }
-  .tool-links a:hover b::after { transform: translateX(4px); }
-  .tool-links a:active { background: var(--band-line); }
-  .tools :focus-visible { outline-color: var(--band-ink); }
-
-  /* Education / experience */
-  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg) var(--space-2xl); }
-  .col > h3 { font-family: var(--font-serif); font-size: var(--text-md); font-weight: 700; letter-spacing: 0.02em; color: var(--line); margin-bottom: var(--space-xs); }
-  .row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-3xs) var(--space-md); padding-block: var(--space-md); border-top: 1px solid var(--wash); }
-  .row > * { grid-column: 2; }
-  .row .d { grid-column: 1; grid-row: 1 / span 4; font-size: var(--text-sm); font-weight: 700; color: var(--line); font-variant-numeric: tabular-nums lining-nums; padding-top: var(--space-2xs); }
-  .row .t { font-size: var(--text-md); font-weight: 700; line-height: 1.35; color: var(--ink); }
-  .row .s { color: var(--muted); }
-  .row .n { font-size: var(--text-sm); color: var(--muted); }
-  .row .seal { justify-self: start; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--line); padding: var(--space-2xs) var(--space-sm); border-radius: 999px; border: 1px solid var(--wash); line-height: 1.4; }
-
-  /* Publications: each number set on its own cobalt tile */
-  .pubs { display: grid; }
-  .pub { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; gap: var(--space-md) var(--space-lg); align-items: start; padding-block: var(--space-lg); border-top: 1px solid var(--wash); }
-  .pub:first-child { border-top: 0; padding-top: 0; }
-  .pub .no { display: grid; place-items: center; width: 3.25rem; aspect-ratio: 1; background: var(--fill); color: var(--fill-ink); border-radius: var(--radius-sm); font-family: var(--font-serif); font-size: var(--text-md); font-weight: 800; font-variant-numeric: tabular-nums lining-nums; }
-  .pub .pt { font-weight: 700; line-height: 1.5; color: var(--ink); max-width: 72ch; }
-  .pub .pt a { text-decoration: underline; text-decoration-color: var(--wash); text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color var(--dur-micro) var(--ease-out); }
-  .pub .pt a:hover { text-decoration-color: var(--line); }
-  .pub .pm { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--muted); }
-  .pub .pm i { font-style: italic; color: var(--ink); }
-  .pub .pa { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--muted); max-width: 72ch; }
-  .pub .pa strong { color: var(--line); font-weight: 700; }
-  .status { font-size: var(--text-sm); font-weight: 700; line-height: 1.4; padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-sm); white-space: nowrap; }
-  .s-pub { background: var(--fill); color: var(--fill-ink); }
-  .s-rev { color: var(--line); box-shadow: inset 0 0 0 1px var(--line); }
-  .s-draft { color: var(--muted); background: var(--tint); }
-
-  /* Awards & activities */
-  .honors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-2xl); }
-  .honor { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); column-gap: var(--space-sm); align-content: start; padding-block: var(--space-md); border-top: 1px solid var(--wash); }
-  .honor > * { grid-column: 2; }
-  .honor .ic { grid-column: 1; grid-row: 1 / span 3; display: grid; place-items: center; width: 2.25rem; aspect-ratio: 1; border-radius: var(--radius-sm); background: var(--tint); color: var(--line); }
-  .honor .ic svg { width: 16px; height: 16px; fill: currentColor; }
-  .honor .k { font-size: var(--text-sm); font-weight: 700; color: var(--line); }
-  .honor h3 { font-size: var(--text-base); font-weight: 700; line-height: 1.45; margin-top: var(--space-3xs); color: var(--ink); }
-  .honor p { margin-top: var(--space-3xs); font-size: var(--text-sm); color: var(--muted); }
-
-  /* Latest posts */
-  .latest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--space-xl); }
-  .latest-card { display: flex; flex-direction: column; padding-block: var(--space-md); border-top: 1px solid var(--wash); }
-  .latest-card time { font-size: var(--text-sm); font-weight: 700; color: var(--line); font-variant-numeric: tabular-nums; }
-  .latest-card h3 { font-size: var(--text-md); font-family: var(--font-serif); font-weight: 700; line-height: 1.35; margin-top: var(--space-2xs); color: var(--ink); transition: color var(--dur-micro) var(--ease-out); }
-  .latest-card:hover h3 { color: var(--line); }
-  .latest-card p { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--muted); }
-  .latest-card .pills { margin-top: var(--space-sm); }
-  .more-link { display: inline-block; margin-top: var(--space-lg); font-weight: 700; color: var(--line); border-bottom: 1px solid var(--line); }
-
-  /* ---------- Section rhythm: each chapter gets its own density, no tile pattern ----------
-   * Research: a large serif lead. Education & experience: a full-bleed glaze band with a timeline rail.
-   * Publications: the quiet numbered list. Awards: tinted plaques in a grid. */
-  #about .card.big p { font-family: var(--font-serif); font-size: clamp(1.15rem, 0.5vw + 1rem, 1.4rem); font-weight: 700; line-height: 1.8; max-width: 38em; }
-  #about .card.big strong { font-weight: 900; }
-  /* cadence: research opens with air; the education band is its own field; publications and awards close up as one run of outputs */
-  #about { padding-top: var(--space-3xl); }
-  #cv { padding-block: var(--space-3xl); }
-  #publications { padding-bottom: var(--space-xl); }
-  #honors { padding-top: var(--space-xl); }
-  #honors .sec-head { margin-bottom: var(--space-lg); }
-  #cv { position: relative; background: var(--glaze-2); box-shadow: 0 0 0 100vmax var(--glaze-2); clip-path: inset(0 -100vmax); }
-  #cv, #cv + .panel { border-top: 0; }
-  #cv .col > div { --rail: calc(7.5rem + var(--space-xl) / 2); position: relative; padding-top: var(--space-xs); }
-  #cv .col > div::before { content: ""; position: absolute; top: var(--space-md); bottom: var(--space-md); left: calc(var(--rail) - 1px); width: 2px; background: var(--wash); }
-  #cv .row { position: relative; column-gap: var(--space-xl); border-top: 0; padding-block: var(--space-sm) var(--space-md); }
-  #cv .row::before { content: ""; position: absolute; top: calc(var(--space-sm) + 0.45rem); left: calc(var(--rail) - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--glaze-2); border: 2px solid var(--line); }
-  #cv .row:first-child::before { background: var(--line); }
-  #cv .row .seal { background: var(--glaze); }
-
-  /* Timeline: one rail, years on the left, newest at the top. Spans (study, work) get a ring;
-   * outputs (papers, awards) get a small cobalt tile. The rail fills in as you scroll. */
-  .tl { --year: 7.5rem; --gap: var(--space-xl); --rail-x: calc(var(--year) + var(--gap) / 2); position: relative; max-width: 60rem; }
-  .tl-rail { position: absolute; top: var(--space-xs); bottom: var(--space-md); left: calc(var(--rail-x) - 1px); width: 2px; background: var(--wash); }
-  .tl-draw { position: absolute; inset: 0; background: var(--line); transform-origin: 50% 0; transform: scaleY(0); }
-  .tl-year { display: grid; grid-template-columns: var(--year) minmax(0, 1fr); column-gap: var(--gap); }
-  .tl-year + .tl-year { margin-top: var(--space-lg); }
-  .tl-year > h3 { position: sticky; top: 64px; align-self: start; text-align: right; padding-top: var(--space-xs);
-    font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 900; line-height: 1.2; color: var(--line); font-variant-numeric: tabular-nums lining-nums; }
-  .tl-year > ol { list-style: none; }
-  .tl-it { position: relative; display: grid; gap: var(--space-3xs); padding-block: var(--space-sm) var(--space-md); }
-  .tl-it + .tl-it { border-top: 1px solid var(--wash); }
-  .tl-it::before { content: ""; position: absolute; top: calc(var(--space-sm) + 0.5rem); left: calc(var(--gap) / -2 - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--glaze-2); border: 2px solid var(--line); }
-  .tl-it.is-now::before { background: var(--line); }
-  .tl-it.is-mark::before { left: calc(var(--gap) / -2 - 5px); width: 10px; height: 10px; border: 0; border-radius: 2px; background: var(--line); transform: rotate(45deg); box-shadow: 0 0 0 3px var(--glaze-2); }
-  .tl-t { font-size: var(--text-md); font-weight: 700; line-height: 1.35; color: var(--ink); }
-  .tl-it.is-mark .tl-t { font-size: var(--text-base); line-height: 1.5; max-width: 68ch; }
-  a.tl-t { justify-self: start; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-  a.tl-t:hover { color: var(--line); text-decoration-color: var(--line); }
-  .tl-s { color: var(--muted); }
-  .tl-m { font-size: var(--text-sm); color: var(--muted); }
-  .tl-m b { font-weight: 700; color: var(--line); font-variant-numeric: tabular-nums lining-nums; }
-  .tl-m i { font-style: italic; color: var(--ink); }
-  .tl-n { font-size: var(--text-sm); color: var(--muted); max-width: 68ch; }
-  .tl-it .seal { justify-self: start; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--line); padding: var(--space-2xs) var(--space-sm); border-radius: 999px; border: 1px solid var(--wash); line-height: 1.4; background: var(--glaze); }
-  .honors { gap: var(--space-md); }
-  .honor { border-top: 0; padding: var(--space-lg); border-radius: var(--radius-plaque); background: var(--tint); }
-  .honor .ic { background: var(--glaze); }
-
-  /* ---------- Closing: one cobalt panel ---------- */
-  .closing.container { margin-block: 0 var(--space-xl); }
-  .closing-card { position: relative; border-radius: var(--radius-plaque); background: var(--band); color: var(--band-ink); padding: var(--space-2xl) var(--space-xl) var(--space-lg); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-lg) var(--space-2xl); align-items: end; }
-  .closing-card::before { content: ""; position: absolute; left: var(--space-xl); right: var(--space-xl); top: var(--space-md); height: var(--frieze-h); background: var(--band-line); -webkit-mask: var(--m-frieze) repeat-x center / auto 100%; mask: var(--m-frieze) repeat-x center / auto 100%; }
-  .closing .note { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--band-muted); max-width: 56ch; }
-  .closing .mail { margin-left: 0.25em; color: var(--band-ink); font-weight: 700; border-bottom: 1px solid currentColor; }
-  .closing blockquote { font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 700; line-height: 1.4; max-width: 30ch; }
-  .closing .btn.primary { background: var(--band-ink); border-color: var(--band-ink); color: var(--band); }
-  .closing .btn.primary:hover { background: var(--band-muted); border-color: var(--band-muted); }
-  .closing :focus-visible { outline-color: var(--band-ink); }
-  .closing .quiet-link { color: inherit; text-decoration: none; cursor: text; }
-  .closing .meta { grid-column: 1 / -1; display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-xs); padding-top: var(--space-md); border-top: 1px solid var(--band-line); font-size: var(--text-sm); color: var(--band-muted); }
-
-  /* ---------- Loading ---------- */
-  html:not(.is-ready) .hero-main, html:not(.is-ready) main, html:not(.is-ready) .closing { visibility: hidden; }
-  .load-error { margin-top: var(--space-lg); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--line); background: var(--tint); color: var(--line); font-weight: 700; }
-  [hidden] { display: none !important; }
-
-  /* ---------- Motion: the name rises out of the wash; the arch is raised, then the portrait steps in ---------- */
-  .progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: var(--z-toast); pointer-events: none; transform-origin: 0 50%; transform: scaleX(0); background: var(--line); }
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  /* the frame ends outside the line box on every side: the glyphs are taller than the line, and the end state stays on */
-  @keyframes set-type { from { clip-path: inset(-0.3em -0.2em 100% -0.2em); transform: translateY(0.3em); } to { clip-path: inset(-0.3em -0.2em -0.3em -0.2em); transform: none; } }
-  @keyframes raise { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(50% at 50% 50%); } }
-  @keyframes step-in { from { opacity: 0; transform: translate(-50%, 6%); } to { opacity: 1; transform: translate(-50%, 0); } }
-  .is-ready .hero-main > * { animation: rise var(--dur-long) var(--ease-out) both; }
-  .is-ready .hero h1 { animation: set-type var(--dur-focal) var(--ease-out) 60ms both; }
-  .is-ready .hero-main > :nth-child(3) { animation-delay: 160ms; }
-  .is-ready .hero-main > :nth-child(4) { animation-delay: 220ms; }
-  .is-ready .hero-main > :nth-child(n+5) { animation-delay: 280ms; }
-  .is-ready .medallion { animation: raise var(--dur-focal) var(--ease-out) 160ms both; }
-  .is-ready .stage img { animation: step-in 700ms var(--ease-out) 480ms both; }
-  .reveal { opacity: 0; transform: translateY(10px); transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out); transition-delay: var(--d, 0s); }
-  .reveal.in { opacity: 1; transform: none; }
-
-  .sticky-nav { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-sticky); background: var(--scrim); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--wash); transform: translateY(-110%); transition: transform var(--dur-short) var(--ease-out); }
-  .sticky-nav.show { transform: none; }
-  .sticky-nav .inner { max-width: 1120px; margin-inline: auto; padding-inline: var(--space-lg); display: flex; gap: var(--space-lg); overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: var(--text-sm); font-weight: 700; color: var(--muted); }
-  .sticky-nav .inner::-webkit-scrollbar { display: none; }
-  .sticky-nav a { padding-block: var(--space-sm); border-bottom: 2px solid transparent; flex-shrink: 0; transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
-  .sticky-nav a:hover { color: var(--line); }
-  .sticky-nav a.active { color: var(--line); border-bottom-color: var(--line); }
-
-  html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after { transition: background-color var(--dur-long) var(--ease-in-out), color var(--dur-long) var(--ease-in-out), border-color var(--dur-long) var(--ease-in-out) !important; }
-
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { animation-duration: 150ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 150ms !important; }
-    .is-ready .hero-main > *, .reveal, .reveal.in { transform: none !important; }
-    .is-ready .hero h1 { animation-name: rise !important; clip-path: none !important; }
-    .is-ready .medallion { animation: none !important; }
-    .is-ready .stage img { animation-name: rise !important; transform: translateX(-50%) !important; }
-    .progress { display: none; }
-  }
-
-  /* ---------- Responsive: 900 / 640 / 360 ---------- */
-  /* Hero: three zones need ~1100px; below that the hero stacks and centres */
-  @media (max-width: 1100px) {
-    .hero { --name: clamp(3.6rem, 13vw, 7rem); grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "stage" "main"; justify-items: center; text-align: center; padding-top: var(--space-md); padding-bottom: var(--space-xl); }
-    html[data-lang="en"] .hero { --name: clamp(2rem, 7vw, 3.4rem); }
-    html[data-lang="en"] .hero h1 { white-space: normal; max-width: 12em; }
-    .stage { width: min(100%, 21rem); aspect-ratio: 1 / 1; min-height: 0; margin-top: calc(var(--name) * -0.38); border-bottom: 1px solid var(--line); }
-    .stage img { width: 100%; }
-    .hero-main { display: flex; flex-direction: column; align-items: center; padding: var(--space-lg) 0 0; max-width: 40rem; }
-    .hero-main .cta { order: 1; margin-top: var(--space-md); } .hero-main .pitch { order: 2; } .hero .creds { order: 3; text-align: center; }
-    .hero .cta, .role-words { justify-content: center; }
-    .role-words { margin-left: 0; gap: var(--space-2xs) var(--space-md); }
-    .role-words li::before { content: none; }
-  }
-  @media (max-width: 420px) {
-    .role-words li { word-break: keep-all; font-size: var(--text-sm); }
-  }
-  @media (max-width: 900px) {
-    .bar { flex-wrap: wrap; row-gap: var(--space-sm); }
-    .bar nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: var(--space-2xs); }
-    .bar nav::-webkit-scrollbar { display: none; }
-    .bar nav a { flex-shrink: 0; }
-    .bar nav.has-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent); }
-    .tools, .tool-links { grid-template-columns: minmax(0, 1fr); }
-    /* map without curves: methods, then areas, then the work they lead to */
-    .rmap-grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-lg); }
-    .rmap-lines { display: none; }
-    .rmap-col[data-col="m"] { order: 1; } .rmap-col[data-col="a"] { order: 2; } .rmap-col[data-col="o"] { order: 3; }
-    .rmap-col[data-col="m"] ul, .rmap-col[data-col="a"] ul { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
-    .rmap-col[data-col="m"] .node.chip, .rmap-col[data-col="a"] .node.chip { width: auto; }
-    .about, .two, .honors { grid-template-columns: minmax(0, 1fr); }
-    .latest { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 640px) {
-    .container { padding-inline: var(--space-md); }
-    .ctl .lbl-share { display: none; }
-    .ctl, .langs button { padding-inline: var(--space-xs); }
-    .hero .sub { font-size: var(--text-base); }
-    .cta .btn { flex: 1 1 auto; justify-content: center; padding-inline: var(--space-md); }
-    .cta .btn.icon { flex: 0 0 44px; }
-    main.container > section { padding-block: var(--space-xl) var(--space-2xl); }
-    .card.big p { font-size: var(--text-base); }
-    .tools { padding: var(--space-lg) var(--space-md); }
-    .row { grid-template-columns: minmax(0, 1fr); }
-    .row > *, .row .d { grid-column: 1; }
-    .row .d { grid-row: auto; padding-top: 0; }
-    #about { padding-top: var(--space-2xl); }
-    #cv { padding-block: var(--space-2xl); }
-    #publications { padding-bottom: var(--space-lg); }
-    #honors { padding-top: var(--space-lg); }
-    #cv .col > div::before { left: 5px; }
-    #cv .row { padding-left: var(--space-lg); }
-    #cv .row::before { left: 0; top: calc(var(--space-sm) + 0.3rem); }
-    .tl { --gap: var(--space-lg); --rail-x: 6px; }
-    .tl-year { grid-template-columns: minmax(0, 1fr); }
-    .tl-year > h3 { position: static; text-align: left; padding: 0 0 0 var(--gap); font-size: var(--text-md); }
-    .tl-year > ol { padding-left: var(--gap); }
-    .tl-it::before { left: calc(var(--rail-x) - var(--gap) - 6px); }
-    .tl-it.is-mark::before { left: calc(var(--rail-x) - var(--gap) - 5px); }
-    .tl-t { font-size: var(--text-base); }
-    .honor { padding: var(--space-md); }
-    .pub { grid-template-columns: 2.5rem minmax(0, 1fr); gap: var(--space-2xs) var(--space-md); }
-    .pub .no { width: 2.5rem; font-size: var(--text-base); grid-row: 1 / span 2; }
-    .pub .status { justify-self: start; grid-column: 2; }
-    .closing-card { grid-template-columns: minmax(0, 1fr); align-items: start; padding: var(--space-xl) var(--space-md) var(--space-md); }
-    .closing blockquote { font-size: var(--text-md); }
-    .closing .meta { flex-direction: column; }
-      .sec-head p { font-size: var(--text-base); }
-  }
-  @media (max-width: 360px) {
-    .langs button { min-width: 0; font-size: var(--text-sm); }
-    .controls { gap: var(--space-2xs); }
-  }
-  /* four icon buttons and three languages don't fit one line on the narrowest phones: languages drop to a second row */
-  @media (max-width: 400px) {
-    .controls { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-xs); }
-  }
-  @media (pointer: coarse) {
-    .hero .cta .btn { height: 44px; } .hero .cta .btn.icon { width: 44px; }
-    .bar nav a { padding-block: var(--space-sm); }
-    .ctl, .langs button { height: 44px; min-width: 44px; }
-  }
-
-  @media print {
-    body { background: none; }
-    .bar, .cta, .sticky-nav, .progress, .skip, .closing .btn, .stage { display: none !important; }
-    .hero-band { background: none; padding-bottom: 0; }
-    .closing .mail { border-bottom: 0; }
-      .tools, .closing-card { background: none; color: inherit; }
-    #cv { background: none; box-shadow: none; }
-    .tl-draw { transform: none !important; }
-    .tl-year > h3 { position: static; }
-    section, .pub, .honor { break-inside: avoid; }
-  }
-  /* moving between the CV and its posts: a short cross-fade instead of a blank flash; none when less motion is asked for */
   @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto; }
-    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+    ::view-transition-group(cell) { animation-duration: .38s; animation-timing-function: var(--ease); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+  /* English and Japanese run longer: the first column gets more room */
+  @media (min-width: 1021px) { html:not([data-lang="zh"]) .box { grid-template-columns: minmax(290px, 1.22fr) minmax(0, 2fr) minmax(0, 1.3fr); } }
+  @media (min-width: 1180px) { .hd h2 { white-space: nowrap; } }
+  @media (min-width: 1021px) and (max-width: 1179px) { .life .hd { flex-wrap: wrap; } .key { order: 3; width: 100%; } }
+  /* short laptop screens: the same box, a little tighter */
+  @media (min-width: 1021px) and (max-height: 810px) {
+    html[data-lang="en"] h1 { font-size: 27px; } html[data-lang="en"] .pitch, html[data-lang="ja"] .pitch { font-size: 15px; line-height: 1.55; } .focus dl { gap: 2px 14px; font-size: 14.5px; line-height: 1.45; }
+    .who { padding-top: 16px; padding-bottom: 12px; } h1 { margin-top: 10px; font-size: 36px; } .role { margin-top: 8px; } .pitch { margin-top: 11px; padding-top: 11px; line-height: 1.65; } .focus { margin-top: 11px; padding-top: 8px; }
+    .btns { padding-top: 10px; gap: 6px; } .btns a { min-height: 38px; } .fine { margin-top: 7px; }
+    .pubs li { padding: 6px 0; } .lanes { gap: 3px; }
+  }
+  @media (max-width: 1020px) {
+    .box { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-template-areas: "who who" "pubs pubs" "life life" "acts tools"; }
+    .who { display: block; } .who h1 { margin-top: 16px; }
+    .btns { grid-template-columns: repeat(4, 1fr); padding-top: 22px; }
+    .pubs li, html[data-lang] .pubs li { grid-template-columns: 6.3em minmax(0, 1fr); gap: 4px 18px; padding: 14px 0; } .pubs .st { grid-row: 1 / span 2; }
+    .pj { grid-column: 2; } .pj b { display: inline; margin-right: .5em; }
+    .lanes { gap: 14px; padding-top: 6px; }
+  }
+  @media (max-width: 680px) {
+    .box { grid-template-columns: minmax(0, 1fr); grid-template-areas: "who" "pubs" "life" "acts" "tools"; }
+    .cell { padding: 18px 20px 20px; }
+    .who h1 { margin-top: 14px; font-size: 38px; }
+    .ctl button { min-width: 44px; height: 40px; } .ctl { gap: 4px; } .face { width: 92px; height: 92px; }
+    .btns { grid-template-columns: 1fr 1fr; } .btns a { min-height: 46px; }
+    .open { min-height: 40px; }
+    .pubs li, html[data-lang] .pubs li { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px 0; } .pubs .st { grid-row: auto; justify-self: start; } .pj { grid-column: 1; }
+    .life .hd { flex-wrap: wrap; } .key { order: 3; width: 100%; margin-bottom: 6px; }
+    .lane, .axis, html[data-lang="en"] .lane, html[data-lang="en"] .axis { grid-template-columns: minmax(0, 1fr); gap: 6px; } .axis div { grid-column: 1; }
+    .lane small { display: inline; padding: 0; } .lane b { display: inline; padding: 0; margin-right: 8px; }
+    .acts li { padding: 5px 0; font-size: 15.5px; } .tools a { padding: 9px 0; }
+    .sheet { inset: 0; border-radius: 0; } .in { padding: 4px 20px 60px; } .bar h2 { font-size: 25px; } .full .t { font-size: 18.5px; } .sum { font-size: 17.5px; }
+  }
+  @media print {
+    :root { --page: #fff; --tile: #fff; }
+    .open, .ctl, .btns, .skip { display: none !important; }
+    .box { display: block; } .cell { break-inside: avoid; padding: 10px 0; border-radius: 0; border-bottom: 1px solid #ccc; }
+    .cap, .st, .key i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
 </style>
 </head>
 <body>
-<a class="skip" href="#main"><span class="zh">跳到主要內容</span><span class="en">Skip to content</span><span class="ja">本文へスキップ</span></a>
-<p class="sr-only" id="sr-status" role="status" aria-live="polite"></p>
+<a class="skip" href="#publications"><span class="zh">跳到學術著作</span><span class="en">Skip to publications</span><span class="ja">論文へスキップ</span></a>
+<p class="sr-only" id="sr-status" role="status"></p>
+{%- capture open_btn -%}<span class="zh">打開</span><span class="en">Open</span><span class="ja">開く</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>{%- endcapture -%}
+{%- capture shut_btn -%}<button type="button" class="shut"><span class="zh">關上</span><span class="en">Close</span><span class="ja">閉じる</span></button>{%- endcapture %}
 
-<div class="progress" id="progress" aria-hidden="true"></div>
-<nav class="sticky-nav" id="sticky-nav" aria-label="Sections (compact)" inert><div class="inner"></div></nav>
-
-<header class="hero-band"><div class="container">
-  <div class="bar">
-    {%- comment -%} Everything below is pre-rendered from _data/cv.json for search engines and link previews; the script re-renders it on load. {%- endcomment -%}
-    <nav id="nav" aria-label="Sections">
-      {%- assign nav_ids = "research:about,cv:cv,publications:publications,awards:honors" | split: "," -%}
-      {%- for pair in nav_ids -%}{%- assign kv = pair | split: ":" -%}{%- assign nav_key = kv | first -%}{%- assign nav_id = kv | last -%}{%- assign nav_sec = cv.sections[nav_key] -%}
-      <a href="#{{ nav_id }}">{% include cv-tr.html v=nav_sec.nav %}</a>
-      {%- endfor -%}
-      <a href="blog/" class="nav-blog">{% include cv-tr.html v=cv.sections.blog.nav %}</a>
-      {%- if cv.profile.toolkit %}<a href="{{ cv.profile.toolkit }}" class="nav-ext"><span class="zh">小工具</span><span class="en">Toolkit</span><span class="ja">ツール</span></a>{% endif -%}
-    </nav>
-    <div class="controls">
-      <a class="ctl" id="btn-resume" href="resume/" aria-label="PDF 履歷">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 13h8v2H8zm0 3h8v2H8zm0-6h3v2H8z"/></svg>
-        <span class="lbl-share"><span class="zh">PDF 履歷</span><span class="en">CV (PDF)</span><span class="ja">履歴書 PDF</span></span>
-      </a>
-      <button type="button" class="ctl" id="btn-share" onclick="shareLink()" aria-label="Share">
-        <svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
-        <span class="lbl-share"><span class="zh">分享</span><span class="en">Share</span><span class="ja">共有</span></span>
-      </button>
-      <button type="button" class="ctl" id="btn-theme" onclick="toggleTheme()" aria-label="深色模式" aria-pressed="false">
-        <svg class="icon-moon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-3.03 0-5.5-2.47-5.5-5.5 0-1.82.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
-        <svg class="icon-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.22 5.64l1.42-1.42 2.12 2.12-1.42 1.42zM16.24 17.66l1.42-1.42 2.12 2.12-1.42 1.42zM4.22 18.36l2.12-2.12 1.42 1.42-2.12 2.12zM16.24 6.34l2.12-2.12 1.42 1.42-2.12 2.12z"/></svg>
-      </button>
-      <div class="langs" role="group" aria-label="Language">
-        <button type="button" id="btn-zh" lang="zh-Hant" aria-pressed="false" onclick="setLang('zh', true)">中文</button>
-        <button type="button" id="btn-en" lang="en" aria-pressed="false" onclick="setLang('en', true)">English</button>
-        <button type="button" id="btn-ja" lang="ja" aria-pressed="false" onclick="setLang('ja', true)">日本語</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="hero">
-    <h1 id="hero-name">{% include cv-tr.html v=cv.profile.name %}</h1>
-    <div class="hero-main">
-      <div class="tags"><span class="tag lead" id="hero-badge">{% include cv-tr.html v=cv.profile.badge %}</span></div>
-      <div class="sub" id="hero-sub">{% include cv-tr.html v=cv.profile.subtitle %}</div>
-      <ul class="role-words" aria-label="Roles">
-        <li><span class="zh">藥師</span><span class="en">Pharmacist</span><span class="ja">薬剤師</span></li>
-        <li><span class="zh">藥物流行病學</span><span class="en">Pharmacoepidemiology</span><span class="ja">薬剤疫学</span></li>
-        <li><span class="zh">實證統合</span><span class="en">Evidence Synthesis</span><span class="ja">エビデンス統合</span></li>
-        <li><span class="zh">真實世界證據</span><span class="en">Real-World Evidence</span><span class="ja">リアルワールドエビデンス</span></li>
-      </ul>
-      <ul class="creds" id="hero-creds">
-        {%- assign cred_items = "" | split: "" | push: cv.experience.first | push: cv.education.first -%}
-        {%- for it in cred_items -%}{% if it %}<li><b>{% include cv-tr.html v=it.institution %}</b>{% include cv-tr.html v=it.title %}</li>{% endif %}{%- endfor -%}
-      </ul>
-      <p class="pitch" id="hero-pitch">{% include cv-tr.html v=cv.profile.pitch md=true %}</p>
-      <div class="cta">
-        <a class="btn primary" id="btn-email" href="mailto:{{ cv.profile.email }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg><span class="zh">寄信聯絡</span><span class="en">Email me</span><span class="ja">メールで連絡</span></a>
-        <a class="btn" id="link-orcid" href="{{ cv.profile.orcid }}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.372 0 0 5.372 0 12s5.372 12 12 12 12-5.372 12-12S18.628 0 12 0zM7.369 4.378c.525 0 .947.431.947.947s-.422.947-.947.947a.95.95 0 0 1-.947-.947c0-.516.422-.947.947-.947zm-.722 3.038h1.444v10.041H6.647V7.416zm3.562 0h3.9c3.712 0 5.344 2.653 5.344 5.025 0 2.578-2.016 5.016-5.325 5.016h-3.919V7.416zm1.444 1.303v7.444h2.297c3.272 0 4.022-2.484 4.022-3.722 0-2.016-1.294-3.722-4.097-3.722h-2.222z"/></svg>ORCID</a>
-        <a class="btn" id="link-linkedin" href="{{ cv.profile.linkedin }}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.64a1.64 1.64 0 1 0 0 3.28 1.64 1.64 0 0 0 0-3.28z"/></svg>LinkedIn</a>
-      </div>
-    </div>
-    <div class="stage">
-      <span class="medallion" aria-hidden="true"></span>
-      <img id="hero-photo" src="{{ cv.profile.photoCutout | default: cv.profile.photo }}" alt="Chia-Sung (Bruce) Chang" width="760" height="760" fetchpriority="high">
-    </div>
-  </div>
-</div>
-</header>
-
-<main class="container" id="main" tabindex="-1">
-
-  <section id="about" class="panel">
-    <div class="sec-head" data-section="research" data-index="01">{% assign s = cv.sections.research %}<h2>{% include cv-tr.html v=s.title %}</h2>{% if s.subtitle %}<p>{% include cv-tr.html v=s.subtitle %}</p>{% endif %}</div>
-    <div class="about">
-      <div class="card big"><p id="research-summary">{% include cv-tr.html v=cv.research.summary md=true %}</p></div>
-      <div class="stack">
-        <div class="card">
-          <h3><span class="zh">方法學</span><span class="en">Methods</span><span class="ja">方法論</span></h3>
-          <div class="pills" id="research-methods">{% for m in cv.research.methods %}<span class="pill">{% include cv-tr.html v=m %}</span>{% endfor %}</div>
+<main class="box" id="main">
+  <section class="cell who" id="about">
+    <div class="top">
+      <div class="face"><img src="{{ cv.profile.photoCutout | default: cv.profile.photo }}" alt="Chia-Sung (Bruce) Chang" width="760" height="760" fetchpriority="high"></div>
+      <div class="ctl">
+        <div role="group" aria-label="Language">
+          <button type="button" data-lang-btn="zh" lang="zh-Hant" aria-pressed="false" aria-label="中文">中</button>
+          <button type="button" data-lang-btn="en" lang="en" aria-pressed="false" aria-label="English">EN</button>
+          <button type="button" data-lang-btn="ja" lang="ja" aria-pressed="false" aria-label="日本語">日</button>
         </div>
-        <div class="card">
-          <h3><span class="zh">治療領域</span><span class="en">Therapeutic Areas</span><span class="ja">臨床応用領域</span></h3>
-          <div class="pills" id="research-areas">{% for m in cv.research.areas %}<span class="pill">{% include cv-tr.html v=m %}</span>{% endfor %}</div>
+        <div>
+          <button type="button" id="btn-share" aria-label="複製這一頁的連結"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg></button>
+          <button type="button" id="btn-theme" aria-label="深色模式" aria-pressed="false"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-3.03 0-5.5-2.47-5.5-5.5 0-1.82.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zM11 20h2v3h-2zM1 11h3v2H1zM20 11h3v2h-3zM4.22 5.64l1.42-1.42 2.12 2.12-1.42 1.42zM16.24 17.66l1.42-1.42 2.12 2.12-1.42 1.42zM4.22 18.36l2.12-2.12 1.42 1.42-2.12 2.12zM16.24 6.34l2.12-2.12 1.42 1.42-2.12 2.12z"/></svg></button>
         </div>
       </div>
     </div>
-    <aside class="tidbit" id="tidbit" aria-labelledby="tidbit-h" hidden>
-      <div class="tidbit-top">
-        <h3 id="tidbit-h"><span class="zh">今日小知識</span><span class="en">Today's note</span><span class="ja">今日のひとこと</span></h3>
-        <span class="tidbit-meta" id="tidbit-meta"></span>
-        <button type="button" class="tidbit-next" id="tidbit-next"><span class="zh">換一則</span><span class="en">Another</span><span class="ja">別の話題</span></button>
-      </div>
-      <p class="tidbit-body" id="tidbit-body" aria-live="polite"></p>
-    </aside>
-    <div class="rmap" id="research-map" hidden></div>
-    <div class="tools" id="tools">
-      <div>
-        <h3><span class="zh">工具與教學</span><span class="en">Tools &amp; Tutorials</span><span class="ja">ツールとチュートリアル</span></h3>
-        <p class="note"><span class="zh">給研究者用的論文圖表工具：全部在瀏覽器中執行，資料不會上傳，並可匯出可編輯的 Word 檔。</span><span class="en">Figure and table tools for researchers. Everything runs in the browser, nothing is uploaded, and each tool exports an editable Word file.</span><span class="ja">研究者向けの論文図表ツール。すべてブラウザ内で動作し、データはアップロードされません。編集可能な Word ファイルも書き出せます。</span></p>
-      </div>
-      <div class="tool-links">
-        <a href="/Research-toolkit/">
-          <b>Research Toolkit</b>
-          <span class="zh">PRISMA、RoB 2、ROBINS-I、DAG、森林圖等研究圖表工具</span><span class="en">PRISMA, RoB 2, ROBINS-I, DAG, forest plots and other figure tools</span><span class="ja">PRISMA、RoB 2、ROBINS-I、DAG、フォレストプロットなどの研究図表ツール</span>
-        </a>
-        <a href="/NMA/">
-          <b>Bayesian NMA</b>
-          <span class="zh">用 R 套件 multinma 一步步做貝氏網絡統合分析</span><span class="en">Step-by-step Bayesian network meta-analysis in R (multinma)</span><span class="ja">R パッケージ multinma によるベイズ NMA の手順</span>
-        </a>
-      </div>
+    <h1>{% include cv-tr.html v=cv.profile.name %}</h1>
+    <p class="deg">{% include cv-tr.html v=cv.profile.subtitle %}</p>
+    {% capture roles %}{% include cv-opt.html v=cv.profile.roles %}{% endcapture %}{% assign roles = roles | strip %}<p class="role">{% if roles != "" %}{{ roles }}{% else %}{% include cv-tr.html v=cv.profile.badge %}{% endif %}</p>
+    <p class="pitch">{% include cv-tr.html v=cv.profile.pitch md=true %}</p>
+    <div class="focus" data-tile>
+      {%- assign s = cv.sections.research %}
+      <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><button type="button" class="open" data-open="research">{{ open_btn }}</button></div>
+      <dl>
+        <dt><span class="zh">方法</span><span class="en">Methods</span><span class="ja">方法</span></dt>
+        <dd class="names">{% for m in cv.research.methods %}<span>{% include cv-tr.html v=m %}</span>{% endfor %}</dd>
+        <dt><span class="zh">領域</span><span class="en">Areas</span><span class="ja">領域</span></dt>
+        <dd class="names">{% for m in cv.research.areas %}{% assign a_zh = m.zh | split: "（" | first %}{% assign a_en = m.en | default: a_zh %}{% assign a_ja = m.ja | default: a_zh %}<span><span class="zh">{{ a_zh | escape }}</span><span class="en">{{ a_en | escape }}</span><span class="ja">{{ a_ja | escape }}</span></span>{% endfor %}</dd>
+      </dl>
     </div>
-  </section>
-
-  <section id="cv" class="panel">
-    <div class="sec-head" data-section="cv" data-index="02">{% assign s = cv.sections.cv %}<h2>{% include cv-tr.html v=s.title %}</h2>{% if s.subtitle %}<p>{% include cv-tr.html v=s.subtitle %}</p>{% endif %}</div>
-    {%- comment -%} Pre-rendered as two columns for search engines; the script replaces it with the timeline. {%- endcomment -%}
-    <div id="cv-body"><div class="two">
-      <div class="col" id="education">
-        <h3><span class="zh">學歷</span><span class="en">Education</span><span class="ja">学歴</span></h3>
-        <div id="education-list">{% for it in cv.education %}{% include cv-row.html it=it %}{% endfor %}</div>
-      </div>
-      <div class="col" id="experience">
-        <h3><span class="zh">經歷</span><span class="en">Experience</span><span class="ja">経歴</span></h3>
-        <div id="experience-list">{% for it in cv.experience %}{% include cv-row.html it=it %}{% endfor %}</div>
-      </div>
-    </div></div>
-  </section>
-
-  <section id="publications" class="panel">
-    <div class="sec-head" data-section="publications" data-index="03">{% assign s = cv.sections.publications %}<h2>{% include cv-tr.html v=s.title %}</h2>{% if s.subtitle %}<p>{% include cv-tr.html v=s.subtitle %}</p>{% endif %}</div>
-    <div class="pubs" id="publication-list">
-      {%- for pub in cv.publications -%}
-      <article class="pub">
-        <span class="no">{% if forloop.index < 10 %}0{% endif %}{{ forloop.index }}</span>
-        <div><div class="pt">{% if pub.link %}<a href="{{ pub.link }}" target="_blank" rel="noopener">{{ pub.title | escape }}</a>{% else %}{{ pub.title | escape }}{% endif %}</div>
-        {% if pub.authors %}<div class="pa">{{ pub.authors | escape | replace: "Chia-Sung Chang", "<strong>Chia-Sung Chang</strong>" }}</div>{% endif %}
-        <div class="pm"><i>{{ pub.journal | escape }}</i>{% if pub.year %} · {{ pub.year | escape }}{% endif %}{% if pub.role %} · {% include cv-tr.html v=pub.role %}{% endif %}</div></div>
-      </article>
-      {%- endfor -%}
+    <div class="btns">
+      {% if cv.profile.email and cv.profile.email != "" %}<a class="main" href="mailto:{{ cv.profile.email }}"><span class="zh">寄信給我</span><span class="en">Email me</span><span class="ja">メールを送る</span></a>{% endif %}
+      <a id="btn-resume" href="resume/"><span class="zh">PDF 履歷</span><span class="en">CV (PDF)</span><span class="ja">履歴書 PDF</span></a>
+      {% if cv.profile.orcid and cv.profile.orcid != "" %}<a href="{{ cv.profile.orcid }}" target="_blank" rel="noopener">ORCID</a>{% endif %}
+      {% if cv.profile.linkedin and cv.profile.linkedin != "" %}<a href="{{ cv.profile.linkedin }}" target="_blank" rel="noopener">LinkedIn</a>{% endif %}
     </div>
+    <!-- The date looks like plain text: the owner's shortcut to edit this page in Pages CMS. The © opens the conference card (card/). -->
+    <p class="fine"><a class="addr" href="mailto:{{ cv.profile.email }}">{{ cv.profile.email }}</a><span><a href="card/" rel="nofollow">&copy;</a> <a href="https://app.pagescms.org/jschang0512/jschang0512.github.io/" rel="nofollow noopener"><span class="zh">更新於</span><span class="en">Updated</span><span class="ja">更新</span> {{ cv.footer.updated | replace: "-", "." }}</a></span></p>
   </section>
 
-  <section id="honors" class="panel">
-    <div class="sec-head" data-section="awards" data-index="04">{% assign s = cv.sections.awards %}<h2>{% include cv-tr.html v=s.title %}</h2>{% if s.subtitle %}<p>{% include cv-tr.html v=s.subtitle %}</p>{% endif %}</div>
-    <div class="honors" id="award-list">
-      {%- for a in cv.awards -%}
-      <div class="honor"><span class="k">{% include cv-tr.html v=a.kicker %}</span><h3>{% include cv-tr.html v=a.title %}</h3>{% if a.detail %}<p>{% include cv-tr.html v=a.detail %}</p>{% endif %}</div>
-      {%- endfor -%}
-    </div>
+  <section class="cell pubs" id="publications" data-tile>
+    {%- assign s = cv.sections.publications %}
+    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><button type="button" class="open" data-open="publications">{{ open_btn }}</button></div>
+    <ol>
+      {%- for pub in cv.publications %}
+      <li>{% include cv-status.html s=pub.status %}<p class="pt">{% if pub.link and pub.link != "" %}<a href="{{ pub.link | escape }}" target="_blank" rel="noopener">{{ pub.title | escape }}</a>{% else %}{{ pub.title | escape }}{% endif %}</p><p class="pj"><b>{{ pub.journal | escape }}</b>{% include cv-opt.html v=pub.year open="<span>" close="</span>" %}{% include cv-opt.html v=pub.role open="<span>" close="</span>" %}</p></li>
+      {%- endfor %}
+    </ol>
   </section>
 
-  <section id="blog" class="panel" hidden>
-    <div class="sec-head" data-section="blog" data-index="05"></div>
-    <div class="latest" id="latest-posts"></div>
-    <a class="more-link" href="blog/"><span class="zh">所有文章 →</span><span class="en">All posts →</span><span class="ja">記事一覧 →</span></a>
+  <section class="cell life" id="cv" data-tile>
+    {%- assign s = cv.sections.cv %}
+    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><p class="key" aria-hidden="true"><span><i></i><span class="zh">已完成</span><span class="en">Finished</span><span class="ja">修了</span></span><span><i class="n"></i><span class="zh">進行中</span><span class="en">Ongoing</span><span class="ja">継続中</span></span></p><button type="button" class="open" data-open="cv">{{ open_btn }}</button></div>
+    <ul class="lanes" id="lanes">
+      {%- for it in cv.education %}
+      {% include cv-lane.html it=it edu=true %}
+      {%- endfor %}
+      {%- for it in cv.experience %}
+      {% include cv-lane.html it=it %}
+      {%- endfor %}
+    </ul>
+    <div class="axis" id="axis" aria-hidden="true"><div></div></div>
   </section>
+
+  <section class="cell acts" id="honors" data-tile>
+    {%- assign s = cv.sections.awards %}
+    <div class="hd"><h2>{% include cv-tr.html v=s.nav %}</h2><button type="button" class="open" data-open="awards">{{ open_btn }}</button></div>
+    <ul>{% for a in cv.awards %}<li>{% include cv-tr.html v=a.title %}{% include cv-opt.html v=a.kicker open="<small>" close="</small>" %}</li>{% endfor %}</ul>
+  </section>
+
+  <section class="cell tools" id="tools">
+    <div class="hd"><h2><span class="zh">工具與教學</span><span class="en">Tools and tutorial</span><span class="ja">ツールと教材</span></h2></div>
+    {% if cv.profile.toolkit and cv.profile.toolkit != "" %}<a href="{{ cv.profile.toolkit | escape }}"><b>Research Toolkit</b><span class="zh">PRISMA、RoB 2、DAG 等論文圖表</span><span class="en">PRISMA, RoB 2, DAG and other figures</span><span class="ja">PRISMA、RoB 2、DAG などの論文図表</span></a>{% endif %}
+    <a href="/NMA/"><b><span class="zh">貝氏 NMA 教學</span><span class="en">Bayesian NMA tutorial</span><span class="ja">ベイズ NMA チュートリアル</span></b><span class="zh">用 R 一步步做</span><span class="en">Step by step in R</span><span class="ja">R で一歩ずつ</span></a>
+  </section>
+  {%- comment -%} Today's note and the latest posts take a row of their own at the bottom, and only when there are any {%- endcomment -%}
+  {%- if cv.tidbits and cv.tidbits.size > 0 %}
+  <section class="cell extra" id="tidbit" hidden>
+    <div class="hd"><h2><span class="zh">今日小知識</span><span class="en">Today's note</span><span class="ja">今日のひとこと</span></h2></div>
+    {%- for n in cv.tidbits %}
+    <p hidden>{% include cv-opt.html v=n.term open="<b>" close="</b> " %}{% include cv-tr.html v=n.text %}{% if n.link and n.link != "" %} <a href="{{ n.link | escape }}"><span class="zh">延伸閱讀</span><span class="en">Read more</span><span class="ja">詳しく</span></a>{% endif %}</p>
+    {%- endfor %}
+  </section>
+  {%- endif %}
+  {%- if site.posts.size > 0 %}
+  <section class="cell extra" id="blog">
+    {%- assign s = cv.sections.blog %}
+    <div class="hd"><h2>{% include cv-tr.html v=s.title %}</h2><a href="blog/"><span class="zh">所有文章</span><span class="en">All posts</span><span class="ja">記事一覧</span></a></div>
+    <div class="posts">{% for post in site.posts limit: 3 %}<a href="{{ post.url }}"><time>{{ post.date | date: "%Y.%m.%d" }}</time><b>{{ post.title | escape }}</b></a>{% endfor %}</div>
+  </section>
+  {%- endif %}
 </main>
 
-<footer class="closing container">
-  <div class="closing-card">
-    <div>
-      <blockquote id="footer-quote">{% include cv-tr.html v=cv.footer.quote %}</blockquote>
-      <p class="note"><span class="zh">研究合作、Research Toolkit 的使用意見或錯誤回報，都歡迎來信：</span><span class="en">Write for research collaboration, or for feedback and bug reports on the Research Toolkit:</span><span class="ja">共同研究のご相談や、Research Toolkit へのご意見・不具合報告はこちらへ：</span> <a class="mail" id="footer-mail" href="mailto:{{ cv.profile.email }}">{{ cv.profile.email }}</a></p>
-    </div>
-    <a class="btn primary" id="footer-email" href="mailto:{{ cv.profile.email }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg><span class="zh">寄信聯絡</span><span class="en">Email me</span><span class="ja">メールで連絡</span></a>
-    <div class="meta">
-      <!-- Looks like plain text: the owner's shortcut to edit this page in Pages CMS -->
-      <a id="footer-updated" class="quiet-link" href="https://app.pagescms.org/jschang0512/jschang0512.github.io/" rel="nofollow noopener"></a>
-      <!-- the name is a quiet way into the conference card (card/) -->
-      <span>&copy; <span id="footer-year">{{ cv.footer.updated | slice: 0, 4 }}</span> <a class="quiet-link" href="card/" rel="nofollow">Chia-Sung (Bruce) Chang</a> · Pharmacoepidemiology &amp; Evidence Synthesis</span>
-    </div>
-  </div>
-</footer>
+<dialog class="sheet" id="d-research" aria-labelledby="t-research"><div class="in">
+  {%- assign s = cv.sections.research %}
+  <div class="bar"><div><h2 id="t-research">{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>{{ shut_btn }}</div>
+  <p class="sum">{% include cv-tr.html v=cv.research.summary md=true %}</p>
+  <h3><span class="zh">方法學</span><span class="en">Methods</span><span class="ja">方法論</span></h3>
+  <ul class="tags">{% for m in cv.research.methods %}<li>{% include cv-tr.html v=m %}</li>{% endfor %}</ul>
+  <h3><span class="zh">治療領域</span><span class="en">Therapeutic areas</span><span class="ja">臨床応用領域</span></h3>
+  <ul class="tags">{% for m in cv.research.areas %}<li>{% include cv-tr.html v=m %}</li>{% endfor %}</ul>
+  {% include cv-opt.html v=cv.footer.quote open="<p class='quote'>" close="</p>" %}
+</div></dialog>
+
+<dialog class="sheet" id="d-publications" aria-labelledby="t-publications"><div class="in">
+  {%- assign s = cv.sections.publications %}
+  <div class="bar"><div><h2 id="t-publications">{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>{{ shut_btn }}</div>
+  <ol class="full">
+    {%- for pub in cv.publications %}
+    <li>{% include cv-status.html s=pub.status %}
+      <span class="t">{% if pub.link and pub.link != "" %}<a href="{{ pub.link | escape }}" target="_blank" rel="noopener">{{ pub.title | escape }}</a>{% else %}{{ pub.title | escape }}{% endif %}</span>
+      {% if pub.authors and pub.authors != "" %}<p>{{ pub.authors | escape | replace: "Chia-Sung Chang", "<b>Chia-Sung Chang</b>" }}</p>{% endif %}
+      <p class="pj"><i>{{ pub.journal | escape }}</i> {% include cv-opt.html v=pub.year open="<span>" close="</span>" %}{% include cv-opt.html v=pub.role open="<span>" close="</span>" %}</p>
+      {% assign n = pub.methods.size | plus: pub.areas.size %}{% if n > 0 %}<ul class="tags">{% for m in pub.methods %}<li>{{ m | escape }}</li>{% endfor %}{% for m in pub.areas %}<li>{% include cv-area.html v=m %}</li>{% endfor %}</ul>{% endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+</div></dialog>
+
+<dialog class="sheet" id="d-cv" aria-labelledby="t-cv"><div class="in">
+  {%- assign s = cv.sections.cv %}
+  <div class="bar"><div><h2 id="t-cv">{% include cv-tr.html v=s.title %}</h2></div>{{ shut_btn }}</div>
+  <h3><span class="zh">經歷</span><span class="en">Experience</span><span class="ja">経歴</span></h3>
+  <ol class="full">{% for it in cv.experience %}{% include cv-row.html it=it %}{% endfor %}</ol>
+  <h3><span class="zh">學歷</span><span class="en">Education</span><span class="ja">学歴</span></h3>
+  <ol class="full">{% for it in cv.education %}{% include cv-row.html it=it %}{% endfor %}</ol>
+</div></dialog>
+
+<dialog class="sheet" id="d-awards" aria-labelledby="t-awards"><div class="in">
+  {%- assign s = cv.sections.awards %}
+  <div class="bar"><div><h2 id="t-awards">{% include cv-tr.html v=s.title %}</h2>{% include cv-opt.html v=s.subtitle open="<p>" close="</p>" %}</div>{{ shut_btn }}</div>
+  <ul class="full">
+    {%- for a in cv.awards %}
+    <li>{% include cv-opt.html v=a.kicker open="<time>" close="</time>" %}<span class="t">{% include cv-tr.html v=a.title %}</span>{% include cv-opt.html v=a.detail open="<p>" close="</p>" %}
+      {% assign n = a.methods.size | plus: a.areas.size %}{% if n > 0 %}<ul class="tags">{% for m in a.methods %}<li>{{ m | escape }}</li>{% endfor %}{% for m in a.areas %}<li>{% include cv-area.html v=m %}</li>{% endfor %}</ul>{% endif %}</li>
+    {%- endfor %}
+  </ul>
+</div></dialog>
 
 <script>
-  /* ---------- Content rendering (edit content.json, or use Pages CMS) ---------- */
-  var LANGS = ['zh', 'en', 'ja'];
-  var CONTENT = null;
+(() => {
+  const root = document.documentElement, $ = (id) => document.getElementById(id), all = (q, el = document) => [...el.querySelectorAll(q)];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
-  var ICONS = {
-    star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
-    cap: '<path d="M12 3L1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9L12 3zm6.82 6L12 12.72 5.18 9 12 5.28 18.82 9zM17 15.99l-5 2.73-5-2.73v-3.72L12 15l5-2.73v3.72z"/>',
-    poster: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>',
-    mic: '<path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>',
-    book: '<path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/>'
+  /* ---- language ---- */
+  const ATTR = { zh: 'zh-Hant', en: 'en', ja: 'ja' };
+  // labels that live in attributes, so they cannot use the zh / en / ja spans
+  const SAY = {
+    zh: { theme: '深色模式', share: '複製這一頁的連結', copied: '已複製連結' },
+    en: { theme: 'Dark mode', share: 'Copy the link to this page', copied: 'Link copied' },
+    ja: { theme: 'ダークモード', share: 'このページのリンクをコピー', copied: 'リンクをコピーしました' },
   };
+  let jaFont = false;
+  function setLang(lang, chosen) {
+    if (!ATTR[lang]) lang = 'zh';
+    if (lang === 'ja' && !jaFont) { jaFont = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap'; document.head.append(l); }
+    root.dataset.lang = lang; root.lang = ATTR[lang];
+    all('[data-lang-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.langBtn === lang)));
+    $('btn-theme').setAttribute('aria-label', SAY[lang].theme); $('btn-share').setAttribute('aria-label', SAY[lang].share);
+    $('btn-resume').href = 'resume/' + (lang === 'zh' ? '' : '?lang=' + lang);   // the résumé opens in the language being read
+    if (!chosen) return;
+    keep('cv-lang', lang);
+    const u = new URL(location.href); lang === 'zh' ? u.searchParams.delete('lang') : u.searchParams.set('lang', lang); history.replaceState(history.state, '', u);
+  }
+  all('[data-lang-btn]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.langBtn, true)));
 
-  var STATUS = {
-    published: { cls: 's-pub',   zh: '已發表', en: 'Published',    ja: '掲載済み' },
-    accepted:  { cls: 's-pub',   zh: '已接受', en: 'Accepted',     ja: '採択済み' },
-    review:    { cls: 's-rev',   zh: '審查中', en: 'Under review', ja: '査読中' },
-    preprint:  { cls: 's-rev',   zh: '預印本', en: 'Preprint',     ja: 'プレプリント' },
-    draft:     { cls: 's-draft', zh: '撰寫中', en: 'Draft',        ja: '執筆中' }
-  };
+  /* ---- light and dark ---- */
+  function setTheme(theme, chosen) {
+    root.dataset.theme = theme; $('btn-theme').setAttribute('aria-pressed', String(theme === 'dark'));
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#141a20' : '#dbe2e8';
+    if (chosen) keep('cv-theme', theme);
+  }
+  $('btn-theme').addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true));
 
-  function esc(s){
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  // **bold** -> <strong>, newlines -> <br>
-  function md(s){
-    return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-  }
-  function has(v){ return v != null && String(v).trim() !== ''; }
-  // A value can be a plain string or { zh, en, ja }; empty languages fall back to zh
-  function pick(v, lang){
-    if(v == null) return '';
-    if(typeof v !== 'object') return String(v);
-    return has(v[lang]) ? v[lang] : (has(v.zh) ? v.zh : (v.en || v.ja || ''));
-  }
-  function filled(v){ return LANGS.some(function(l){ return has(pick(v, l)); }); }
-  function tr(v, fmt){
-    fmt = fmt || esc;
-    if(v == null || typeof v !== 'object') return fmt(v);
-    return LANGS.map(function(l){ return '<span class="' + l + '">' + fmt(pick(v, l)) + '</span>'; }).join('');
-  }
-  function list(v){ return Array.isArray(v) ? v : []; }
-  function safeUrl(u){ return /^(https?:|mailto:)/i.test(String(u || '').trim()) ? String(u).trim() : ''; }
-  function localPath(p){ return String(p || '').trim(); }
-  function $(id){ return document.getElementById(id); }
-
-  function formatDate(iso){
-    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-    if(!m) return { zh: iso || '', en: iso || '', ja: iso || '' };
-    var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    return {
-      zh: '最後更新：' + m[1] + ' 年 ' + m[2] + ' 月 ' + m[3] + ' 日',
-      en: 'Last updated: ' + months[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1],
-      ja: '最終更新日：' + m[1] + ' 年 ' + (+m[2]) + ' 月 ' + (+m[3]) + ' 日'
-    };
-  }
-
-  function renderSectionHeads(sections){
-    var navIds = { research: 'about', cv: 'cv', publications: 'publications', awards: 'honors' };
-    var nav = Object.keys(navIds).map(function(key){
-      var s = sections[key] || {};
-      return '<a href="#' + navIds[key] + '">' + tr(s.nav || s.title) + '</a>';
-    }).join('');
-    var blog = sections.blog || {};
-    nav += '<a href="blog/" class="nav-blog">' + tr(blog.nav || { zh: '文章', en: 'Blog', ja: 'ブログ' }) + '</a>';
-    var p = CONTENT.profile || {};
-    if(safeUrl(p.toolkit)){
-      nav += '<a href="' + esc(safeUrl(p.toolkit)) + '" class="nav-ext"><span class="zh">小工具</span><span class="en">Toolkit</span><span class="ja">ツール</span></a>';
-    }
-    $('nav').innerHTML = nav;
-
-    document.querySelectorAll('.sec-head[data-section]').forEach(function(el){
-      var s = sections[el.getAttribute('data-section')] || {};
-      el.innerHTML = '<h2>' + tr(s.title) + '</h2>' +
-        (filled(s.subtitle) ? '<p>' + tr(s.subtitle) + '</p>' : '');
-    });
-  }
-
-  function renderRows(items){
-    return list(items).map(function(it){
-      return '<div class="row">' +
-        '<span class="t">' + tr(it.title) + '</span>' +
-        '<span class="d">' + tr(it.dates) + '</span>' +
-        '<span class="s">' + tr(it.institution) + '</span>' +
-        (filled(it.note) ? '<span class="n">' + tr(it.note) + '</span>' : '') +
-        (filled(it.certificate) ? '<span class="seal">' + tr(it.certificate) + '</span>' : '') +
-      '</div>';
-    }).join('');
-  }
-
-  /* ---------- Timeline: education, experience, publications and awards on one rail, newest first ---------- */
-  // Order comes from the dates already written in each entry ("2025.11 – 至今", "獎項 · 2026 春", year "2025");
-  // a season stands in for a month, and an entry with no year stays in its own section only.
-  var SEASON = [[/春|spring/i, 4], [/夏|暑|summer/i, 7], [/秋|autumn|fall/i, 10], [/冬|winter/i, 12]];
-  function whenOf(v){
-    var best = null;
-    LANGS.some(function(l){
-      var s = pick(v, l), m = /(\d{4})(?:\s*[.\/年-]\s*(\d{1,2})(?!\d))?/.exec(s);
-      if(!m) return false;
-      var mo = m[2] ? +m[2] : 0;
-      if(!mo){ SEASON.some(function(x){ if(x[0].test(s)){ mo = x[1]; return true; } return false; }); }
-      best = { y: +m[1], key: +m[1] * 100 + (mo || 6) };
-      return true;
-    });
-    return best;
-  }
-  var TL_KIND = {
-    edu: { zh: '學歷', en: 'Education', ja: '学歴' },
-    exp: { zh: '經歷', en: 'Experience', ja: '経歴' },
-    pub: { zh: '論文', en: 'Publication', ja: '論文' }
-  };
-  function renderTimeline(c){
-    var items = [], thisYear = new Date().getFullYear();
-    function add(kind, when, html, extra){ if(when){ items.push({ kind: kind, when: when, html: html, cls: extra || '', i: items.length }); } }
-    [['edu', c.education], ['exp', c.experience]].forEach(function(pair){
-      list(pair[1]).forEach(function(it){
-        // ongoing: "至今 / present", "（在學）", or a range that ends this year or later ("2025 – 2027")
-        var d = pick(it.dates, 'zh'), years = d.match(/\d{4}/g) || [];
-        var ongoing = /至今|present|現在|在學|在学/i.test(d + ' ' + pick(it.title, 'zh')) || (years.length > 1 && +years[years.length - 1] >= thisYear);
-        add(pair[0], whenOf(it.dates),
-          '<span class="tl-t">' + tr(it.title) + '</span>' +
-          '<span class="tl-s">' + tr(it.institution) + '</span>' +
-          '<span class="tl-m"><b>' + tr(it.dates) + '</b> · ' + tr(TL_KIND[pair[0]]) + '</span>' +
-          (filled(it.note) ? '<span class="tl-n">' + tr(it.note) + '</span>' : '') +
-          (filled(it.certificate) ? '<span class="seal">' + tr(it.certificate) + '</span>' : ''),
-          'is-span' + (ongoing ? ' is-now' : ''));
-      });
-    });
-    list(c.publications).forEach(function(pub){
-      add('pub', whenOf(pub.year),
-        '<a class="tl-t tl-pub" href="#publications">' + esc(pub.title) + '</a>' +
-        '<span class="tl-m"><b>' + tr(TL_KIND.pub) + '</b> · <i>' + esc(pub.journal) + '</i>' + (filled(pub.role) ? ' · ' + tr(pub.role) : '') + '</span>',
-        'is-mark');
-    });
-    list(c.awards).forEach(function(a){
-      add('award', whenOf(a.kicker),
-        '<a class="tl-t" href="#honors">' + tr(a.title) + '</a>' +
-        (filled(a.detail) ? '<span class="tl-s">' + tr(a.detail) + '</span>' : '') +
-        '<span class="tl-m"><b>' + tr(a.kicker) + '</b></span>',
-        'is-mark');
-    });
-    // Nothing dated: keep the two plain columns
-    if(!items.length){
-      return '<div class="two"><div class="col"><h3><span class="zh">學歷</span><span class="en">Education</span><span class="ja">学歴</span></h3><div>' + renderRows(c.education) + '</div></div>' +
-        '<div class="col"><h3><span class="zh">經歷</span><span class="en">Experience</span><span class="ja">経歴</span></h3><div>' + renderRows(c.experience) + '</div></div></div>';
-    }
-    var rank = { edu: 0, exp: 1, pub: 2, award: 3 };
-    items.sort(function(a, b){ return (b.when.key - a.when.key) || (rank[a.kind] - rank[b.kind]) || (a.i - b.i); });
-    var html = '<div class="tl"><span class="tl-rail" aria-hidden="true"><span class="tl-draw" id="tl-draw"></span></span>', year = null;
-    items.forEach(function(it){
-      if(it.when.y !== year){
-        if(year !== null) html += '</ol></section>';
-        year = it.when.y;
-        html += '<section class="tl-year" aria-label="' + year + '"><h3>' + year + '</h3><ol>';
-      }
-      html += '<li class="tl-it ' + it.cls + '">' + it.html + '</li>';
-    });
-    return html + '</ol></section></div>';
-  }
-
-  /* ---------- Today's note: one pharmacy / methods note a day, written in Pages CMS ---------- */
-  var TIDBIT = null;
-  var TIDBIT_KIND = { pharmacy: { zh: '臨床藥學', en: 'Clinical pharmacy', ja: '臨床薬学' }, methods: { zh: '流行病學方法', en: 'Epidemiology', ja: '疫学の方法' } };
-  function renderTidbit(c){
-    var items = list(c.tidbits).filter(function(t){ return filled(t.text); }), box = $('tidbit');
-    if(!items.length){ box.hidden = true; return; }
-    // the same note for everyone on the same Taipei day
-    var day = Math.floor((Date.now() + 8 * 3600e3) / 864e5);
-    TIDBIT = { items: items, i: day % items.length };
-    $('tidbit-next').hidden = items.length < 2;
-    showTidbit();
-    box.hidden = false;
-  }
-  function showTidbit(){
-    var t = TIDBIT.items[TIDBIT.i], now = new Date(Date.now() + 8 * 3600e3);
-    var date = (now.getUTCMonth() + 1) + '/' + now.getUTCDate();
-    $('tidbit-meta').innerHTML = (TIDBIT_KIND[t.kind] ? tr(TIDBIT_KIND[t.kind]) + ' · ' : '') + esc(date);
-    var url = safeUrl(t.link) || (/^\/[^\/]/.test(String(t.link || '')) ? String(t.link) : '');
-    $('tidbit-body').innerHTML = (filled(t.term) ? '<strong>' + tr(t.term) + '</strong>' : '') + tr(t.text) +
-      (url ? ' <a class="tidbit-link" href="' + esc(url) + '"' + (/^https?:/i.test(url) && url.indexOf(location.host) < 0 ? ' target="_blank" rel="noopener"' : '') + '><span class="zh">延伸閱讀</span><span class="en">Read more</span><span class="ja">詳しく</span> →</a>' : '');
-  }
-  document.addEventListener('click', function(e){
-    if(!TIDBIT || !e.target.closest('#tidbit-next')) return;
-    TIDBIT.i = (TIDBIT.i + 1) % TIDBIT.items.length;
-    var body = $('tidbit-body');
-    if(REDUCE_MOTION){ showTidbit(); return; }
-    body.classList.add('is-swapping');
-    setTimeout(function(){ showTidbit(); body.classList.remove('is-swapping'); }, 160);
+  /* ---- copy the link ---- */
+  const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+  $('btn-share').addEventListener('click', async () => {
+    const b = $('btn-share'), lang = root.dataset.lang, url = 'https://jschang0512.github.io/personalcv/' + (lang === 'zh' ? '' : '?lang=' + lang);
+    try { await navigator.clipboard.writeText(url); } catch (e) { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); b.focus(); }
+    b.dataset.was = b.dataset.was || b.innerHTML; b.innerHTML = TICK; $('sr-status').textContent = SAY[lang].copied;
+    clearTimeout(b.t); b.t = setTimeout(() => { b.innerHTML = b.dataset.was; $('sr-status').textContent = ''; }, 1800);
   });
 
-  /* ---------- Research map: methods → outputs → therapeutic areas ---------- */
-  // Papers and awards are linked through their "methods" / "areas" fields (names typed in Pages CMS);
-  // tools are linked here. A name matches a label in any language, or the start of one ("腫瘤學" → "腫瘤學（CDK4/6 抑制劑）").
-  var MAP_TOOLS = [
-    { href: '/Research-toolkit/', title: { zh: 'Research Toolkit' }, kind: { zh: '工具', en: 'Tool', ja: 'ツール' }, sub: { zh: 'PRISMA、RoB 2、ROBINS-I、DAG', en: 'PRISMA, RoB 2, ROBINS-I, DAG', ja: 'PRISMA、RoB 2、ROBINS-I、DAG' }, methods: ['Real-World Evidence', 'Meta-Analysis', 'Target Trial Emulation'] },
-    { href: '/NMA/', title: { zh: 'Bayesian NMA' }, kind: { zh: '教學', en: 'Tutorial', ja: 'チュートリアル' }, sub: { zh: 'R · multinma' }, methods: ['Bayesian NMA', 'Meta-Analysis'] }
-  ];
-  var MAP = null;
-  function normKey(s){ return String(s || '').toLowerCase().replace(/[\s\-_·・,，、()（）\/]/g, ''); }
-  function matchLabels(labels, keys){
-    var out = [];
-    list(keys).forEach(function(k){
-      var nk = normKey(k);
-      if(!nk) return;
-      labels.forEach(function(lab, i){
-        if(out.indexOf(i) >= 0) return;
-        if(LANGS.some(function(l){ var nl = normKey(pick(lab, l)); return nl && (nl === nk || (nk.length >= 2 && nl.indexOf(nk) === 0)); })) out.push(i);
-      });
+  /* ---- open and close a tile; the phone's back button closes it too ---- */
+  let shown = null, tile = null;
+  function morph(change) {
+    if (!document.startViewTransition || calm.matches || !tile) return change();
+    const opening = !shown.open, a = opening ? tile : shown, b = opening ? shown : tile;
+    a.style.viewTransitionName = 'cell';
+    document.startViewTransition(() => { a.style.viewTransitionName = ''; change(); b.style.viewTransitionName = 'cell'; }).finished.finally(() => { a.style.viewTransitionName = b.style.viewTransitionName = ''; });
+  }
+  function show(key) {
+    const btn = document.querySelector('[data-open="' + key + '"]'); shown = $('d-' + key); if (!btn || !shown || shown.open) return;
+    tile = btn.closest('[data-tile]'); const d = shown; morph(() => { d.showModal(); d.scrollTop = 0; });
+  }
+  function hide() { if (shown && shown.open) { const d = shown; morph(() => d.close()); } }
+  const leave = () => history.state && history.state.tile ? history.back() : hide();
+  all('[data-open]').forEach((b) => b.addEventListener('click', () => { history.pushState({ tile: b.dataset.open }, ''); show(b.dataset.open); }));
+  all('.sheet').forEach((d) => { d.querySelector('.shut').addEventListener('click', leave); d.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); });
+  addEventListener('popstate', (e) => e.state && e.state.tile ? show(e.state.tile) : hide());
+  if (history.state && history.state.tile) history.replaceState(null, '');   // reloaded with a tile open: start from the box
+
+  /* ---- capsules: read the dates as they are written in the CMS ----
+   * "2025.11 – 至今", "2025.01 – 2025.06", "2026 暑期"; education with years only follows the school year (September to June) */
+  const SEASON = [[/春|spring/i, 2, 5], [/夏|暑|summer/i, 6, 8], [/秋|autumn|fall/i, 8, 11], [/冬|winter/i, 11, 14]];
+  function span(text, edu) {
+    const m = [...text.matchAll(/(\d{4})(?:\s*[.\/年-]\s*(\d{1,2})(?!\d))?/g)]; if (!m.length) return null;
+    const y = +m[0][1], mo = +m[0][2] || 0, open = /至今|present|現在|now/i.test(text), s = SEASON.find((x) => x[0].test(text));
+    if (m[1]) return { a: y + (mo ? mo - 1 : edu ? 8 : 0) / 12, b: +m[1][1] + (+m[1][2] || (edu ? 6 : 12)) / 12 };
+    if (open) return { a: y + (mo ? mo - 1 : edu ? 8 : 0) / 12, b: null };
+    if (mo) return { a: y + (mo - 1) / 12, b: y + mo / 12 };
+    return s ? { a: y + s[1] / 12, b: y + s[2] / 12 } : { a: y, b: y + 1 };
+  }
+  (() => {
+    const now = new Date().getFullYear() + new Date().getMonth() / 12 + new Date().getDate() / 372;
+    const L = all('.lane').map((el) => ({ el, s: span(el.dataset.dates, 'edu' in el.dataset) }));
+    L.filter((l) => !l.s).forEach((l) => l.el.remove());
+    const on = L.filter((l) => l.s).sort((p, q) => p.s.a - q.s.a); if (!on.length) return;
+    const A = on[0].s.a - .17, B = Math.max(now + .5, ...on.map((l) => l.s.b || 0)), x = (v) => (v - A) / (B - A) * 100;
+    on.forEach(({ el, s }) => {
+      const end = s.b || B, going = s.a <= now && end > now, c = document.createElement('span');
+      c.className = 'cap' + (going ? ' now' : '') + (s.b ? '' : ' on'); c.style.left = x(s.a) + '%'; c.style.width = x(end) - x(s.a) + '%';
+      if (going) c.style.setProperty('--p', (now - s.a) / (end - s.a) * 100 + '%');
+      el.querySelector('.track').replaceChildren(c); el.parentNode.append(el);   // oldest first
     });
-    return out;
-  }
-  function renderMap(c, posts){
-    var r = c.research || {}, M = list(r.methods).filter(filled), A = list(r.areas).filter(filled), O = [];
-    function add(o){ o.m = matchLabels(M, o.methods); o.a = matchLabels(A, o.areas); if(o.m.length || o.a.length) O.push(o); }
-    list(c.publications).forEach(function(pub){
-      var st = STATUS[pub.status];
-      add({ href: '#publications', title: pub.title, plain: true, methods: pub.methods, areas: pub.areas,
-        meta: '<b>' + tr({ zh: '論文', en: 'Paper', ja: '論文' }) + '</b>' + (pub.status && pub.status !== 'published' && st ? ' · ' + tr(st) : '') + ' · <i>' + esc(pub.journal) + '</i>' + (has(pub.year) ? ' ' + esc(pub.year) : '') });
-    });
-    list(c.awards).forEach(function(a){
-      add({ href: '#honors', title: a.title, methods: a.methods, areas: a.areas, meta: '<b>' + tr(a.kicker) + '</b>' });
-    });
-    MAP_TOOLS.forEach(function(t){
-      add({ href: t.href, title: t.title, methods: t.methods, areas: t.areas, meta: '<b>' + tr(t.kind) + '</b>' + (t.sub ? ' · ' + tr(t.sub) : '') });
-    });
-    list(posts).forEach(function(p){
-      add({ href: String(p.url || '').replace(/^\/+/, ''), title: p.title, plain: true, post: true, methods: p.tags, areas: p.tags,
-        meta: '<b>' + tr({ zh: '文章', en: 'Post', ja: '記事' }) + '</b> · ' + esc(String(p.date || '').replace(/-/g, '.')) });
-    });
-    var box = $('research-map');
-    if(!O.length || !M.length){ box.hidden = true; document.querySelector('.about').classList.remove('has-map'); MAP = null; return; }
-    MAP = { M: M, A: A, O: O, pinned: null, showPosts: false };
-    var nPosts = O.filter(function(o){ return o.post; }).length;
+    const years = []; for (let y = Math.ceil(A); y <= B; y++) years.push(y);
+    // as many years as fit; the last one stays inside the track
+    const axis = $('axis').firstElementChild;
+    new ResizeObserver(() => {
+      const w = axis.clientWidth || 1, step = Math.max(1, Math.ceil(46 / (w / (B - A)))), edge = 100 - 1900 / w;
+      axis.innerHTML = years.filter((y) => (years[years.length - 1] - y) % step === 0).map((y) => '<span style="left:' + Math.min(edge, x(y)) + '%">' + y + '</span>').join('');
+    }).observe(axis);
+  })();
 
-    function chip(kind, lab, i){
-      return '<li><button type="button" class="node chip" data-k="' + kind + '" data-i="' + i + '" aria-pressed="false">' + tr(lab) + '</button></li>';
-    }
-    box.innerHTML =
-      '<div class="rmap-head"><h3><span class="zh">研究地圖</span><span class="en">Research map</span><span class="ja">研究マップ</span></h3>' +
-      '<p><span class="zh">點一個方法或領域，看看相關的論文、發表、工具與文章</span><span class="en">Pick a method or an area to see the papers, talks, tools and posts that go with it</span><span class="ja">方法や領域を選ぶと、関連する論文・発表・ツール・記事が表示されます</span></p></div>' +
-      '<div class="rmap-grid" id="rmap-grid"><svg class="rmap-lines" id="rmap-lines" aria-hidden="true"></svg>' +
-        '<div class="rmap-col" data-col="m"><h4><span class="zh">方法學</span><span class="en">Methods</span><span class="ja">方法論</span></h4><ul>' + M.map(function(l, i){ return chip('m', l, i); }).join('') + '</ul></div>' +
-        '<div class="rmap-col" data-col="o"><h4><span class="zh">研究成果</span><span class="en">Work</span><span class="ja">成果</span></h4><ul>' + O.map(function(o, i){
-          var title = o.plain ? esc(o.title) : tr(o.title);
-          return '<li' + (o.post ? ' class="is-post" hidden' : '') + '><a class="node out" data-k="o" data-i="' + i + '" href="' + esc(o.href) + '"' + (o.plain ? ' title="' + esc(o.title) + '"' : '') + '><span class="t">' + title + '</span><span class="k">' + o.meta + '</span></a></li>';
-        }).join('') +
-        // posts stay folded until a method / area is picked, or the reader asks for all of them
-        (nPosts ? '<li class="rmap-more"><button type="button" id="rmap-more" aria-expanded="false">' +
-          tr({ zh: '＋ 顯示 ' + nPosts + ' 篇相關文章', en: '+ Show ' + nPosts + ' related post' + (nPosts > 1 ? 's' : ''), ja: '＋ 関連記事 ' + nPosts + ' 件を表示' }) + '</button></li>' : '') +
-        '</ul></div>' +
-        '<div class="rmap-col" data-col="a"><h4><span class="zh">治療領域</span><span class="en">Therapeutic areas</span><span class="ja">臨床応用領域</span></h4><ul>' + A.map(function(l, i){ return chip('a', l, i); }).join('') + '</ul></div>' +
-      '</div><p class="rmap-status" id="rmap-status" aria-live="polite"></p>';
-    box.hidden = false;
-    document.querySelector('.about').classList.add('has-map');
-    bindMap();
-    drawMapLines();
-  }
-  // Posts show when the reader opened them all, or when they go with the picked method / area
-  function mapPosts(){
-    var box = $('research-map'), pin = MAP.pinned, rel = pin ? mapRelated(pin.k, pin.i) : null;
-    box.querySelectorAll('li.is-post').forEach(function(li){
-      var j = li.firstChild.dataset.i;
-      li.hidden = !(MAP.showPosts || (rel && rel.o[j]));
-    });
-    var more = $('rmap-more');
-    if(more){
-      more.setAttribute('aria-expanded', String(MAP.showPosts));
-      more.classList.toggle('is-open', MAP.showPosts);
-    }
-  }
-  // Which nodes and edges go with the focused node
-  function mapRelated(k, i){
-    var o = MAP.O, rel = { m: {}, a: {}, o: {} };
-    if(k === 'o'){ rel.o[i] = 1; o[i].m.forEach(function(x){ rel.m[x] = 1; }); o[i].a.forEach(function(x){ rel.a[x] = 1; }); return rel; }
-    rel[k][i] = 1;
-    o.forEach(function(x, j){
-      if(x[k].indexOf(i) < 0) return;
-      rel.o[j] = 1;
-      (k === 'm' ? x.a : x.m).forEach(function(y){ rel[k === 'm' ? 'a' : 'm'][y] = 1; });
-    });
-    return rel;
-  }
-  function mapFocus(k, i){
-    var box = $('research-map');
-    var rel = k ? mapRelated(k, +i) : null;
-    box.classList.toggle('has-focus', !!rel);
-    box.querySelectorAll('.node').forEach(function(n){
-      n.classList.toggle('on', !!rel && !!rel[n.dataset.k][n.dataset.i]);
-    });
-    box.querySelectorAll('#rmap-lines path').forEach(function(p){
-      var on = !!rel && !!rel.o[p.dataset.o] && (p.dataset.m != null ? !!rel.m[p.dataset.m] : !!rel.a[p.dataset.a]);
-      p.classList.toggle('on', on);
-    });
-  }
-  function mapStatus(){
-    var el = $('rmap-status'), pin = MAP.pinned;
-    if(!pin){ el.innerHTML = ''; return; }
-    var lab = (pin.k === 'm' ? MAP.M : MAP.A)[pin.i], n = Object.keys(mapRelated(pin.k, pin.i).o).length;
-    el.innerHTML = tr(lab) + (n
-      ? tr({ zh: '：' + n + ' 項相關成果', en: ': ' + n + ' related item' + (n > 1 ? 's' : ''), ja: '：関連する成果 ' + n + ' 件' })
-      : tr({ zh: '：還沒有公開成果，研究進行中', en: ': nothing published yet, work in progress', ja: '：公開された成果はまだありません（研究中）' }));
-  }
-  function bindMap(){
-    var box = $('research-map'), grid = $('rmap-grid');
-    function restore(){ mapFocus(MAP.pinned && MAP.pinned.k, MAP.pinned && MAP.pinned.i); }
-    grid.addEventListener('mouseover', function(e){ var n = e.target.closest('.node'); if(n) mapFocus(n.dataset.k, n.dataset.i); });
-    grid.addEventListener('mouseleave', restore);
-    grid.addEventListener('focusin', function(e){ var n = e.target.closest('.node'); if(n) mapFocus(n.dataset.k, n.dataset.i); });
-    grid.addEventListener('focusout', function(e){ if(!grid.contains(e.relatedTarget)) restore(); });
-    grid.addEventListener('click', function(e){
-      if(e.target.closest('#rmap-more')){
-        MAP.showPosts = !MAP.showPosts;
-        var more = $('rmap-more'), n = MAP.O.filter(function(o){ return o.post; }).length;
-        more.innerHTML = MAP.showPosts
-          ? tr({ zh: '－ 收起文章', en: '− Hide posts', ja: '－ 記事を閉じる' })
-          : tr({ zh: '＋ 顯示 ' + n + ' 篇相關文章', en: '+ Show ' + n + ' related post' + (n > 1 ? 's' : ''), ja: '＋ 関連記事 ' + n + ' 件を表示' });
-        mapPosts();
-        drawMapLines();
-        return;
-      }
-      var b = e.target.closest('button.node');
-      if(!b) return;
-      var k = b.dataset.k, i = +b.dataset.i, same = MAP.pinned && MAP.pinned.k === k && MAP.pinned.i === i;
-      MAP.pinned = same ? null : { k: k, i: i };
-      box.querySelectorAll('button.node').forEach(function(x){ x.setAttribute('aria-pressed', String(!same && x === b)); });
-      mapPosts();
-      drawMapLines();
-      restore();
-      mapStatus();
-    });
-    grid.addEventListener('keydown', function(e){
-      if(e.key === 'Escape' && MAP.pinned){ var b = grid.querySelector('button.node[aria-pressed="true"]'); if(b) b.click(); }
-    });
-    if('ResizeObserver' in window){ new ResizeObserver(function(){ drawMapLines(); }).observe(grid); }
-    else window.addEventListener('resize', drawMapLines);
-  }
-  // Curves from each method to its outputs and from each output to its areas (wide screens only)
-  function drawMapLines(){
-    var svg = $('rmap-lines');
-    if(!MAP || !svg) return;
-    if(getComputedStyle(svg).display === 'none'){ svg.innerHTML = ''; return; }
-    var g = $('rmap-grid').getBoundingClientRect(), box = $('research-map');
-    function rect(k, i){ var n = box.querySelector('.node[data-k="' + k + '"][data-i="' + i + '"]'), r = n && n.getBoundingClientRect(); return r && r.width ? r : null; }
-    function curve(a, b){
-      var x1 = a.right - g.left, y1 = a.top + a.height / 2 - g.top, x2 = b.left - g.left, y2 = b.top + b.height / 2 - g.top, mx = (x1 + x2) / 2;
-      return 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'C' + mx.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
-    }
-    var out = '';
-    MAP.O.forEach(function(o, j){
-      var ro = rect('o', j);
-      if(!ro) return;
-      o.m.forEach(function(i){ var r = rect('m', i); if(r) out += '<path data-o="' + j + '" data-m="' + i + '" d="' + curve(r, ro) + '"/>'; });
-      o.a.forEach(function(i){ var r = rect('a', i); if(r) out += '<path data-o="' + j + '" data-a="' + i + '" d="' + curve(ro, r) + '"/>'; });
-    });
-    svg.setAttribute('viewBox', '0 0 ' + g.width.toFixed(1) + ' ' + g.height.toFixed(1));
-    svg.innerHTML = out;
-    var pin = MAP.pinned;
-    mapFocus(pin && pin.k, pin && pin.i);
-  }
+  /* ---- today's note: the same one for everyone on the same Taipei day ---- */
+  const note = $('tidbit'); if (note) { const p = all('p', note); p[Math.floor((Date.now() + 288e5) / 864e5) % p.length].hidden = false; note.hidden = false; }
 
-  // The rail fills in as you read down the timeline
-  function initTimelineDraw(){
-    var draw = $('tl-draw');
-    if(!draw) return;
-    if(REDUCE_MOTION){ draw.style.transform = 'none'; return; }
-    var tl = draw.closest('.tl'), ticking = false;
-    function update(){
-      var r = tl.getBoundingClientRect(), vh = window.innerHeight;
-      var p = Math.max(0, Math.min(1, (vh * 0.7 - r.top) / Math.max(1, r.height)));
-      draw.style.transform = 'scaleY(' + p.toFixed(4) + ')';
-      ticking = false;
-    }
-    window.addEventListener('scroll', function(){ if(!ticking){ ticking = true; requestAnimationFrame(update); } }, { passive: true });
-    window.addEventListener('resize', update);
-    update();
-  }
-
-  function render(c){
-    var p = c.profile || {};
-    $('hero-badge').innerHTML = tr(p.badge);
-    $('hero-badge').hidden = !filled(p.badge);
-    $('hero-name').innerHTML = tr(p.name);
-    $('hero-sub').innerHTML = tr(p.subtitle);
-    $('hero-pitch').innerHTML = tr(p.pitch, md);
-    // Credentials under the name: current position and current study
-    $('hero-creds').innerHTML = [list(c.experience)[0], list(c.education)[0]].filter(Boolean).map(function(it){
-      return '<li><b>' + tr(it.institution) + '</b>' + tr(it.title) + '</li>';
-    }).join('');
-    if(p.photoCutout || p.photo){ $('hero-photo').src = localPath(p.photoCutout || p.photo); }
-    var mail = has(p.email) ? 'mailto:' + p.email : '';
-    ['btn-email', 'footer-email', 'footer-mail'].forEach(function(id){ $(id).hidden = !mail; if(mail){ $(id).href = mail; } });
-    $('footer-mail').textContent = p.email || '';
-    [['link-orcid', p.orcid], ['link-linkedin', p.linkedin]].forEach(function(pair){
-      var url = safeUrl(pair[1]);
-      $(pair[0]).hidden = !url;
-      if(url){ $(pair[0]).href = url; }
-    });
-
-    renderSectionHeads(c.sections || {});
-
-    var r = c.research || {};
-    $('research-summary').innerHTML = tr(r.summary, md);
-    $('research-methods').innerHTML = list(r.methods).map(function(m){ return '<span class="pill">' + tr(m) + '</span>'; }).join('');
-    $('research-areas').innerHTML = list(r.areas).map(function(m){ return '<span class="pill">' + tr(m) + '</span>'; }).join('');
-
-    $('cv-body').innerHTML = renderTimeline(c);
-    renderTidbit(c);
-    renderMap(c, []);
-
-    $('publication-list').innerHTML = list(c.publications).map(function(pub, i){
-      var st = STATUS[pub.status] || STATUS.draft;
-      var url = safeUrl(pub.link);
-      var title = esc(pub.title);
-      if(url){ title = '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + title + '</a>'; }
-      return '<article class="pub">' +
-        '<span class="no">' + String(i + 1).padStart(2, '0') + '</span>' +
-        '<div><div class="pt">' + title + '</div>' +
-        (has(pub.authors) ? '<div class="pa">' + esc(pub.authors).replace(/Chia-Sung Chang/g, '<strong>Chia-Sung Chang</strong>') + '</div>' : '') +
-        '<div class="pm"><i>' + esc(pub.journal) + '</i>' + (has(pub.year) ? ' · ' + esc(pub.year) : '') + (filled(pub.role) ? ' · ' + tr(pub.role) : '') + '</div></div>' +
-        '<span class="status ' + st.cls + '">' + tr(st) + '</span>' +
-      '</article>';
-    }).join('');
-
-    $('award-list').innerHTML = list(c.awards).map(function(a){
-      return '<div class="honor">' +
-        '<span class="ic"><svg viewBox="0 0 24 24">' + (ICONS[a.icon] || ICONS.star) + '</svg></span>' +
-        '<span class="k">' + tr(a.kicker) + '</span>' +
-        '<h3>' + tr(a.title) + '</h3>' +
-        (filled(a.detail) ? '<p>' + tr(a.detail) + '</p>' : '') +
-      '</div>';
-    }).join('');
-
-    var f = c.footer || {};
-    $('footer-quote').innerHTML = tr(f.quote);
-    $('footer-updated').innerHTML = tr(formatDate(f.updated));
-    $('footer-year').textContent = (/^\d{4}/.exec(f.updated || '') || [new Date().getFullYear()])[0];
-
-    document.documentElement.classList.add('is-ready');
-  }
-
-  function showLoadError(){
-    document.documentElement.classList.add('is-ready');
-    document.querySelector('.cta').insertAdjacentHTML('afterend', '<p class="load-error">' +
-      '<span class="zh">內容載入失敗，請重新整理頁面。</span><span class="en">Could not load content. Please refresh the page.</span><span class="ja">コンテンツを読み込めませんでした。ページを再読み込みしてください。</span></p>');
-  }
-
-  // Latest blog posts (posts.json is generated by Jekyll on GitHub Pages)
-  function renderLatest(posts){
-    posts = list(posts);
-    // No posts yet: the Blog link stays (the blog page says so); only the latest-posts section stays hidden
-    if(!posts.length) return;
-    $('latest-posts').innerHTML = posts.map(function(p){
-      var tags = list(p.tags).map(function(t){ return '<span class="pill">' + esc(t) + '</span>'; }).join('');
-      return '<a class="latest-card" href="' + esc(String(p.url || '').replace(/^\/+/, '')) + '">' +
-        '<time>' + esc(String(p.date || '').replace(/-/g, '.')) + '</time>' +
-        '<h3>' + esc(p.title) + '</h3>' +
-        (has(p.description) ? '<p>' + esc(p.description) + '</p>' : '') +
-        (tags ? '<div class="pills">' + tags + '</div>' : '') +
-      '</a>';
-    }).join('');
-    $('blog').hidden = false;
-  }
-
-  fetch('content.json', { cache: 'no-cache' })
-    .then(function(res){ if(!res.ok) throw new Error(res.status); return res.json(); })
-    .then(function(c){
-      CONTENT = c;
-      render(c);
-      initMotion();
-      return fetch('posts.json', { cache: 'no-cache' })
-        .then(function(res){ return res.ok ? res.json() : []; })
-        .then(function(posts){
-          renderLatest(posts);
-          revealAll('#blog .sec-head, .latest-card', true);
-          initScrollSpy();
-        })
-        .catch(function(){})
-        .then(function(){ return fetch('posts-all.json', { cache: 'no-cache' }); })
-        .then(function(res){ return res && res.ok ? res.json() : []; })
-        // every post whose tags name a method or an area joins the research map
-        .then(function(all){ if(list(all).length) renderMap(CONTENT, all); })
-        .catch(function(){});
-    })
-    .catch(function(err){ console.error('content.json', err); showLoadError(); });
-
-  /* ---------- Motion (skipped entirely when the visitor prefers reduced motion) ---------- */
-  var REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var HAS_IO = 'IntersectionObserver' in window;
-
-  // Run cb once when el first scrolls into view
-  function onceVisible(el, cb, margin){
-    if(REDUCE_MOTION || !HAS_IO){ cb(el); return; }
-    var io = new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(en.isIntersecting){ io.disconnect(); cb(el); }
-      });
-    }, { rootMargin: margin || '0px 0px -10% 0px', threshold: 0.1 });
-    io.observe(el);
-  }
-
-  // Fade + rise elements as they enter; siblings are staggered
-  function revealAll(selector, stagger){
-    var counts = new Map();
-    document.querySelectorAll(selector).forEach(function(el){
-      if(el.dataset.revealed) return;
-      el.dataset.revealed = '1';
-      if(REDUCE_MOTION || !HAS_IO) return;
-      var i = counts.get(el.parentNode) || 0;
-      counts.set(el.parentNode, i + 1);
-      if(stagger){ el.style.setProperty('--d', (Math.min(i, 6) * 0.07) + 's'); }
-      el.classList.add('reveal');
-      onceVisible(el, function(){
-        el.classList.add('in');
-        var done = function(e){
-          if(e.target !== el || e.propertyName !== 'opacity') return;
-          el.classList.remove('reveal', 'in');
-          el.style.removeProperty('--d');
-          el.removeEventListener('transitionend', done);
-        };
-        el.addEventListener('transitionend', done);
-      }, '0px 0px -8% 0px');
-    });
-  }
-
-  // Compact section bar: slides in once the hero has scrolled away; highlights the current section
-  function initStickyNav(){
-    var bar = $('sticky-nav');
-    if(!bar) return;
-    bar.querySelector('.inner').innerHTML = $('nav').innerHTML;
-    if(!HAS_IO) return;
-    new IntersectionObserver(function(entries){
-      var show = !entries[0].isIntersecting;
-      bar.classList.toggle('show', show);
-      bar.inert = !show; // keep its links out of the tab order while it is off-screen
-    }, { rootMargin: '-60px 0px 0px 0px' }).observe(document.querySelector('.hero'));
-  }
-  var spyObserver = null;
-  function initScrollSpy(){
-    if(!HAS_IO) return;
-    if(spyObserver){ spyObserver.disconnect(); }
-    var links = document.querySelectorAll('#sticky-nav a[href^="#"]');
-    var byId = {};
-    links.forEach(function(a){ byId[a.getAttribute('href').slice(1)] = a; });
-    var spy = spyObserver = new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(!en.isIntersecting) return;
-        links.forEach(function(a){ a.classList.remove('active'); });
-        var a = byId[en.target.id];
-        if(a){
-          a.classList.add('active');
-          a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
-      });
-    }, { rootMargin: '-40% 0px -55% 0px' });
-    document.querySelectorAll('main section[id]').forEach(function(s){ if(!s.hidden) spy.observe(s); });
-  }
-
-  // Reading progress bar
-  function initProgress(){
-    var bar = $('progress');
-    if(!bar || REDUCE_MOTION) return;
-    var ticking = false;
-    function update(){
-      var max = document.documentElement.scrollHeight - window.innerHeight;
-      bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, window.scrollY / max) : 0) + ')';
-      ticking = false;
-    }
-    window.addEventListener('scroll', function(){ if(!ticking){ ticking = true; requestAnimationFrame(update); } }, { passive: true });
-    window.addEventListener('resize', update);
-    update();
-  }
-
-  // A section bar that scrolls sideways fades at the edge while there is more to see
-  function initNavOverflow(){
-    var nav = $('nav');
-    function check(){ nav.classList.toggle('has-more', nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 4); }
-    nav.addEventListener('scroll', check, { passive: true });
-    window.addEventListener('resize', check);
-    check();
-  }
-
-  function initMotion(){
-    revealAll('.sec-head', false);
-    revealAll('.about > .card, .stack > .card, .col > h3', true);
-    revealAll('.row, .tl-it', true);
-    revealAll('.pub, .honor', true);
-    initTimelineDraw();
-    revealAll('.closing blockquote', false);
-    initStickyNav();
-    initScrollSpy();
-    initProgress();
-    initNavOverflow();
-  }
-
-  /* ---------- In-page links ---------- */
-  document.addEventListener('click', function(e){
-    var a = e.target.closest && e.target.closest('a[href^="#"]');
-    if(!a) return;
-    var id = a.getAttribute('href').slice(1);
-    var target = id ? document.getElementById(id) : document.body;
-    if(!target) return;
-    e.preventDefault();
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if(id && history.replaceState){ try{ history.replaceState(null, '', '#' + id); }catch(err){} }
-  });
-
-  /* ---------- Language & theme ---------- */
-  var LANG_ATTR = { zh: 'zh-Hant', en: 'en', ja: 'ja' };
-  // Japanese fonts are only needed for kana; load them the first time 日本語 is chosen
-  var jaFontsLoaded = false;
-  function loadJaFonts(){
-    if(jaFontsLoaded) return;
-    jaFontsLoaded = true;
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&family=Noto+Sans+JP:wght@400;700&display=swap';
-    document.head.appendChild(link);
-  }
-  // Labels that live in attributes, so they cannot use the zh/en/ja spans
-  var A11Y = {
-    zh: { theme: '深色模式', copy: '複製 email', share: '分享', copied: '已複製 email：', resume: 'PDF 履歷' },
-    en: { theme: 'Dark mode', copy: 'Copy email address', share: 'Share', copied: 'Email address copied: ', resume: 'CV as PDF' },
-    ja: { theme: 'ダークモード', copy: 'メールアドレスをコピー', share: '共有', copied: 'メールアドレスをコピーしました：', resume: '履歴書 PDF' }
-  };
-  function setLang(lang, chosen){
-    var root = document.documentElement;
-    if(!LANG_ATTR[lang]){ lang = 'zh'; }
-    if(lang === 'ja'){ loadJaFonts(); }
-    root.setAttribute('data-lang', lang);
-    root.setAttribute('lang', LANG_ATTR[lang]);
-    LANGS.forEach(function(l){
-      $('btn-' + l).classList.toggle('active', l === lang);
-      $('btn-' + l).setAttribute('aria-pressed', String(l === lang));
-    });
-    $('btn-theme').setAttribute('aria-label', A11Y[lang].theme);
-    $('btn-share').setAttribute('aria-label', A11Y[lang].share);
-    $('btn-resume').setAttribute('aria-label', A11Y[lang].resume);
-    if(MAP) requestAnimationFrame(drawMapLines); // labels change length, so the curves move
-    $('btn-resume').href = 'resume/' + (lang !== 'zh' ? '?lang=' + lang : ''); // open the résumé in the language being read
-    if(chosen){
-      try{ localStorage.setItem('cv-lang', lang); }catch(e){}
-      // keep the address bar shareable in the language being read
-      try{
-        var u = new URL(location.href);
-        if(lang === 'zh'){ u.searchParams.delete('lang'); } else { u.searchParams.set('lang', lang); }
-        history.replaceState(null, '', u.pathname + u.search + u.hash);
-      }catch(e){}
-    }
-  }
-  function setTheme(theme, chosen){
-    document.documentElement.setAttribute('data-theme', theme);
-    $('btn-theme').setAttribute('aria-pressed', String(theme === 'dark'));
-    if(chosen){ try{ localStorage.setItem('cv-theme', theme); }catch(e){} }
-  }
-  var themeAnimTimer = null;
-  function toggleTheme(){
-    var root = document.documentElement;
-    root.classList.add('theme-anim');
-    clearTimeout(themeAnimTimer);
-    themeAnimTimer = setTimeout(function(){ root.classList.remove('theme-anim'); }, 500);
-    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
-  }
-
-  /* ---------- Clipboard ---------- */
-  function fallbackCopy(text){
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try{ document.execCommand('copy'); }catch(e){}
-    document.body.removeChild(ta);
-  }
-  function copyText(text, onDone){
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(onDone).catch(function(){ fallbackCopy(text); onDone(); });
-    } else {
-      fallbackCopy(text);
-      onDone();
-    }
-  }
-  function flash(btn, html, ms){
-    if(!btn.dataset.original){ btn.dataset.original = btn.innerHTML; }
-    btn.innerHTML = html;
-    clearTimeout(btn._flashTimer);
-    btn._flashTimer = setTimeout(function(){ btn.innerHTML = btn.dataset.original; }, ms);
-  }
-  var CHECK = '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
-
-  function shareLink(){
-    var lang = document.documentElement.getAttribute('data-lang');
-    var url = 'https://jschang0512.github.io/personalcv/' + (lang && lang !== 'zh' ? '?lang=' + lang : '');
-    var text = lang === 'en'
-      ? 'Chia-Sung (Bruce) Chang, B.S.Pharm, R.Ph. — Curriculum Vitae in Pharmacoepidemiology and Real-World Evidence: ' + url
-      : lang === 'ja'
-        ? '張家菘（Bruce Chang）薬剤師——薬剤疫学・リアルワールドエビデンス（RWE）学術履歴書：' + url
-        : '張家菘 藥師——藥物流行病學與真實世界證據（RWE）學術個人檔案：' + url;
-    copyText(text, function(){
-      flash($('btn-share'), CHECK + '<span class="lbl-share"><span class="zh">已複製</span><span class="en">Copied</span><span class="ja">コピー完了</span></span>', 1800);
-    });
-  }
-
-  // The head script already picked language and theme; sync the controls to it
-  setLang(document.documentElement.getAttribute('data-lang'));
-  setTheme(document.documentElement.getAttribute('data-theme'));
+  setLang(root.dataset.lang); setTheme(root.dataset.theme);
+})();
 </script>
 </body>
 </html>
