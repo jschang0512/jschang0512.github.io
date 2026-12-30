@@ -23,6 +23,7 @@
   // ==========================================================================
   let isAiReceiptModalInitialized = false;
   let currentReceiptData = null;
+  let aiCatTouched = false, aiCatPicked = false;   // 類別不再自動換／是人選的（存檔時記起來）
   let receiptClaimItems = [];
   let taxSplitMode = "ratio"; // "ratio" | "equal"
   // 裁切完成、送去給 AI 辨識的那張圖（純 base64，不含 data: 前綴），只有
@@ -635,8 +636,8 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
         renderClaimBoard();
 
         const initialCat = (expense && window.getCategoryMeta && window.getCategoryMeta(expense.description, expense.note, expense.category).type) ||
-                           (window.getCategoryMeta && window.getCategoryMeta(currentReceiptData.storeName).type) ||
                            "food";
+        aiCatTouched = true; aiCatPicked = false;   // 已經記過的那一筆：改店名時不要換掉它的類別
         updateAiCategoryUI(initialCat);
 
         if(aiPayerMode === "single" && payers[0] && aiPaidBySingle){
@@ -679,15 +680,16 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
     const aiCategorySelect = document.getElementById("aiCategorySelect");
     if(aiCategorySelect){
       aiCategorySelect.addEventListener("change", ()=>{
-        selectedAiCategory = aiCategorySelect.value || "food";
+        selectedAiCategory = aiCategorySelect.value || "food"; aiCatTouched = aiCatPicked = true;
       });
     }
 
     if(storeInputEl){
       storeInputEl.addEventListener("input", ()=>{
-        const meta = window.getCategoryMeta ? window.getCategoryMeta(storeInputEl.value) : { type: "food" };
-        if(meta && meta.type !== "general"){
-          updateAiCategoryUI(meta.type);
+        if(aiCatTouched || !window.sbCategory) return;
+        const cat = window.sbCategory.pick(storeInputEl.value, currentReceiptData && currentReceiptData.items);
+        if(cat !== "general"){
+          updateAiCategoryUI(cat);
         }
         // 店名輸入框改了，下面「金額組成明細」預覽裡的「🏪 店家：」那行
         // 也要跟著重畫，不然會停在 AI 剛辨識出來那一刻的舊店名。
@@ -1513,8 +1515,10 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
             });
           }
 
-          const autoCat = window.getCategoryMeta ? window.getCategoryMeta(parsed.storeName || (parsed.items && parsed.items[0]?.name) || "").type : "food";
-          updateAiCategoryUI(autoCat);
+          // 先看店名和以前怎麼分，看不出來就看品項裡錢花最多的是哪一類
+          aiCatTouched = aiCatPicked = false;
+          const autoCat = () => { if(!aiCatTouched && window.sbCategory) updateAiCategoryUI(window.sbCategory.pick(parsed.storeName || "", parsed.items)); };
+          autoCat(); if(window.sbCategory) window.sbCategory.ready().then(autoCat);
           renderClaimBoard();
           finishAiProgress();
           await new Promise(r => setTimeout(r, 260));
@@ -2494,10 +2498,12 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
             currency: selectedReceiptCurrency,
             category: selectedAiCategory || "food"
           };
+          const learnCat = () => { if(window.sbCategory && storeName && storeName !== t("currency.aiStoreDefaultValue")) window.sbCategory.learn(storeName, payload.category, aiCatPicked); };
 
           if(editingAiExpenseId){
             const { error } = await deps.sb.from("expenses").update(payload).eq("id", editingAiExpenseId);
             if(error) throw error;
+            learnCat();
 
             closeModal();
 
@@ -2540,6 +2546,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
 
             const { data: insertedRow, error } = await deps.sb.from("expenses").insert(payload).select("id").single();
             if(error) throw error;
+            learnCat();
 
             if(shouldKeepImage && insertedRow){
               const groupIdForUpload = (deps.getState().myMember && deps.getState().myMember.group_id) || activeMembers[0].group_id;

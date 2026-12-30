@@ -844,8 +844,8 @@
     catSel.addEventListener("change", () => { categoryTouched = true; });
     descInp.addEventListener("input", () => {
       if(categoryTouched || !descInp.value.trim()) return;
-      catSel.value = getCategoryMeta(descInp.value, null, null).type || "general";
-      enhanceSelect(catSel);
+      const name = descInp.value, pick = () => { if(categoryTouched || descInp.value !== name) return; const c = window.sbCategory.pick(name); if(c !== catSel.value){ catSel.value = c; enhanceSelect(catSel); } };
+      pick(); window.sbCategory.ready().then(pick);
     });
     $("recurTmplAll").addEventListener("click", () => {
       const boxes = Array.from(participantsWrap.querySelectorAll("input"));

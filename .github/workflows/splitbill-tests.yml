@@ -61,5 +61,7 @@ jobs:
         run: node splitbill/tests/holiday-test.mjs
       - name: Category guesses
         run: node splitbill/tests/category-test.mjs
+      - name: Categories from earlier records
+        run: node --test splitbill/tests/category-memory-test.mjs
       - name: Whole lists, dates and merged notices
         run: node splitbill/tests/lists-test.mjs

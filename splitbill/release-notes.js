@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1076",
+    date: "2026-12-30",
+    "zh-Hant": ["類別更自動：以前記過的店會照上次的分類，不用再選一次", "拍收據時店名看不出來，就看品項決定類別", "固定支出打名稱也會自動選類別", "名稱可以只打表情符號，例如 🍜、🎬"],
+    ja: ["カテゴリがもっと自動に。前に記録したお店は、前回と同じカテゴリになります", "レシートは、店名でわからないときは品目を見てカテゴリを選びます", "固定費も名前を入れるとカテゴリが自動で選ばれます", "🍜 や 🎬 のような絵文字だけの名前でもわかります"],
+    en: ["Categories pick themselves more often: a shop you recorded before gets the same category as last time", "Receipts: when the shop name says nothing, the items decide the category", "Fixed costs get a category from their name too", "Emoji names such as 🍜 or 🎬 work as well"]
+  },
+  {
     version: "1075",
     date: "2026-12-30",
     "zh-Hant": ["記一筆時自動選的類別準很多：水費、蝦皮、Uber Eats 這些不會再選錯", "多一個類別「居家帳單」，放水電、房租和訂閱。以前記的不會變動", "同一個人連著記的幾筆，通知合成一則，點開看每一筆", "月初還沒有人記帳時，首頁先顯示上個月", "日期都用同一種寫法，紀錄頁只在換年的地方寫一次年份", "記超過 1,000 筆的群組，每一筆都會算進去"],

@@ -2318,6 +2318,57 @@ await test('Splitbill: edits and deletions are listed with before and after, and
   }
 });
 
+await test('the category is picked from what the group recorded before: adding, copying, fixed costs and receipts', async () => {
+  const posts = [], taughtPosts = [], row = (id, description, category) => ({ id, group_id: 'g1', description, category, amount: 100, currency: 'TWD', note: null, expense_date: '2026-12-01', created_at: '2026-12-01T04:00:00Z', created_by: 'm1', payers: [{ member_id: 'm1', amount: 100 }], shares: [{ member_id: 'm1', amount: 50 }, { member_id: 'm2', amount: 50 }] });
+  const make = () => { const server = pollServer(), old = [row('o1', '藍鯨七號', 'food'), row('o2', '極光屋頂', 'ticket')];
+    server.rest = { expenses: (u, body) => { if (body) { const b = Array.isArray(body) ? body[0] : body; posts.push(b); return { id: 'new', ...b }; } return old; }, category_learning: (u, body) => { if (body) { taughtPosts.push(Array.isArray(body) ? body[0] : body); return []; } return [{ keyword: '北極星', category: 'drink' }]; },
+      repayments: () => [], notifications: () => [], expense_comments: () => [], recurring_expenses: () => [], feedback: () => [], receipts: () => [] };
+    return server; };
+  const cat = (p) => p.evaluate(() => document.querySelector('.af-cat-ico + span').textContent);
+  const form = async () => {
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', true, make(), { signedIn: true });
+    try {
+      await p.waitForFunction(() => window.memberRows && window.sbAddForm, null, { timeout: 15000 });
+      await p.evaluate(() => window.sbAddForm.open({ currency: 'TWD' })); await p.waitForSelector('.af-backdrop.open .af-desc'); await p.evaluate(() => window.sbCategory.ready());
+      const seen = []; for (const n of ['藍鯨七號信義店', '北極星 第二杯', '北極星 停車費', '呼嚕呼嚕', '薯條']) { await p.fill('.af-desc', n); seen.push(await cat(p)); }
+      ok(seen.join() === '美食餐飲,飲料甜點,租車用油,一般支出,美食餐飲', 'typing a name: ' + seen);
+      // nothing was chosen by hand: the record keeps its category, and nothing is written down as taught
+      await p.fill('.af-desc', '藍鯨七號'); await p.fill('.af-amt-in', '90'); await p.click('.af-go'); await p.waitForFunction(() => !document.querySelector('.af-backdrop'));
+      ok(posts[0].category === 'food' && !taughtPosts.length, 'saved: ' + JSON.stringify([posts[0], taughtPosts]));
+      // a copy of a record that was "general" is picked again; one chosen by hand is remembered at once
+      await p.evaluate(() => { document.querySelector('.sb-record-overlay')?.remove(); return window.sbAddForm.open({ currency: 'TWD', copy: { desc: '薯條', amount: 80, cat: 'general' } }); }); await p.waitForSelector('.af-backdrop.open .af-desc'); await p.waitForTimeout(300);
+      ok(await cat(p) === '美食餐飲', 'a copy: ' + await cat(p));
+      await p.fill('.af-desc', '呼嚕呼嚕'); await p.click('.af-cat'); await p.locator('.af-pop button, .af-pop [role=option]', { hasText: '門票' }).first().click(); await p.click('.af-go'); await p.waitForFunction(() => !document.querySelector('.af-backdrop'));
+      ok(taughtPosts.length === 1 && taughtPosts[0].keyword === '呼嚕呼嚕' && taughtPosts[0].category === 'ticket', 'taught: ' + JSON.stringify(taughtPosts));
+      await p.evaluate(() => { document.querySelector('.sb-record-overlay')?.remove(); return window.sbAddForm.open({ currency: 'TWD' }); }); await p.waitForSelector('.af-backdrop.open .af-desc'); await p.fill('.af-desc', '呼嚕呼嚕'); ok(await cat(p) === '門票娛樂', 'next time: ' + await cat(p));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  };
+  const fixed = async () => {
+    const p = await openStubbed('/splitbill/recurring.html', true, make(), { signedIn: true });
+    try {
+      await p.waitForFunction(() => window.myMember && window.sbCategory, null, { timeout: 15000 }); await p.click('#recurringTemplateAddBtn'); await p.waitForSelector('#recurTmplDesc', { state: 'visible' });
+      for (const [n, want] of [['電費', 'bills'], ['極光屋頂', 'ticket']]) { await p.fill('#recurTmplDesc', n); await p.waitForFunction((w) => document.getElementById('recurTmplCategory').value === w, want, { timeout: 5000 }); }
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  };
+  const receipt = async () => {
+    const p = await openStubbed('/splitbill/currency.html?c=TWD', true, make(), { signedIn: true });
+    try {
+      await p.route(/functions\/v1\/gemini-receipt-proxy/, (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
+        : r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data: { docType: 'receipt', storeName: '銀河九號', currencyCode: 'TWD', date: '2026-12-01', totalAmount: 480, items: [{ name: '拿鐵', price: 120, qty: 1 }, { name: '牛肉麵', price: 180, qty: 2 }] } }) }));
+      await p.waitForFunction(() => window.memberRows && window.sbCategory && window.sbLoadAiReceipt, null, { timeout: 15000 }); await p.evaluate(() => window.sbLoadAiReceipt());
+      const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 500; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 300, 500); x.fillStyle = '#000'; x.fillText('receipt', 50, 80); return c.toDataURL('image/png').split(',')[1]; });
+      await p.setInputFiles('#aiReceiptFileInput', { name: 'r.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+      await p.waitForFunction(() => { const b = document.getElementById('aiCropConfirmBtn'); return b && b.checkVisibility(); }, null, { timeout: 8000 }); await p.evaluate(() => document.getElementById('aiCropConfirmBtn').click());
+      await p.waitForFunction(() => document.getElementById('aiCategorySelect').checkVisibility() || document.getElementById('aiCategorySelect').closest('.select-wrap,.ai-tax-row,div')?.checkVisibility(), null, { timeout: 15000 }); await p.waitForTimeout(500);
+      ok(await p.evaluate(() => document.getElementById('aiCategorySelect').value) === 'food', 'an unknown shop with noodles: ' + await p.evaluate(() => document.getElementById('aiCategorySelect').value));
+      ok(!p.errs.length, p.errs.join('; '));
+    } finally { await p.context().close(); }
+  };
+  await Promise.all([form(), fixed(), receipt()]);
+});
+
 await test('Splitbill: the item name is the first field of the Add form and has to be filled in', async () => {
   for (const mobile of [true, false]) {
     const server = pollServer(), posts = [];

@@ -15,7 +15,7 @@ const WANT = {
   bills: "水費 電費 瓦斯費 水電費 管理費 第四台 房租 房東押金 Netflix YouTube|Premium Spotify ChatGPT Disney+ rent water|bill electric|bill 家賃 電気代",
   network: "手機費 電話費 網路費 sim卡 網卡",
   shopping: "衛生紙 洗衣精 垃圾袋 家具 冷氣 漫畫 書 買書 書桌 文具 貓飼料 蘋果手機 全聯 家樂福 Costco 好市多 IKEA 蝦皮 全家 7-11 小七 萊爾富 scarf carrefour groceries gift 隱形眼鏡 球鞋 外套 化妝品 面膜 魚缸 牛仔褲 雞毛撢子 鴨舌帽 冰箱 茶几 香水 cat|food コンビニ",
-  general: "剪頭髮 理髮 洗衣店 繳稅 紅包 barber haircut credit|card laundry 行李寄放 簽證 派對 世界盃 玉山登山 95折 香油錢 eraser training pineapple 小張代墊 手續費",
+  general: "剪頭髮 理髮 洗衣店 繳稅 紅包 barber haircut credit|card laundry 行李寄放 簽證 派對 玉山登山 95折 香油錢 eraser training pineapple 小張代墊 手續費",
   ticket: "Steam Steam|遊戲 Switch|遊戲 桌遊 密室逃脫 健身房月費 環球影城快速通關 釣魚 museum|ticket Disney 瑜珈課 太魯閣",
   car: "牌照稅 Uber parking gas 機場接送 計程車到機場 飯店停車費 租車 airport|taxi taxi|to|airport eTag|儲值",
   medical: "獸醫 旅平險 保險套 口罩 維他命 牙醫 肉毒 酒精",

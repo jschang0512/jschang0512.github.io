@@ -620,7 +620,7 @@ window.convertToTWD = convertToTWD;
 // 太籠統的詞（吃、機場、shop…）只有在沒有別的線索時才算數。
 const CAT_WEAK = new Set(["吃", "聚", "買い物", "機場", "空港", "airport", "車站", "駅", "station", "體驗", "預約", "酒精", "meal", "food", "drink", "drinks",
   "shop", "shopping", "store", "market", "mall", "gift", "gifts", "stay", "room", "suite", "booking", "reservation", "entry", "pass", "tour", "show", "live",
-  "ticket", "tickets", "fare", "air", "fly", "data", "true", "mint", "target", "boots", "gap", "gb", "ee", "er", "ice", "clinic", "服務費", "用品", "押金", "儲值", "加值"]);
+  "ticket", "tickets", "fare", "air", "fly", "data", "true", "mint", "target", "boots", "gap", "gb", "ee", "er", "ice", "clinic", "服務費", "用品", "押金", "儲值", "加值", "軒", "亭", "庵", "苑"]);
 const isWordChar = c => !!c && /[a-z0-9\u00c0-\u024f]/.test(c);
 const isHan = c => !!c && /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(c);
 // 中英文、數字之間補一個空格，比對時英文字就有清楚的頭尾
@@ -642,9 +642,10 @@ function buildCatIndex(words){
   }));
   return { byFirst, latin };
 }
-function guessCategoryKey(raw){
+const guessCategoryKey = raw => guessByWords(raw).cat;
+function guessByWords(raw){
   const words = (typeof window !== "undefined" && window.SB_CATEGORY_KEYWORDS) || null;
-  if(!words) return "general";
+  if(!words) return { cat: "general", score: 0 };
   if(catIndexOf !== words){ catIndex = buildCatIndex(words); catIndexOf = words; catGuessed.clear(); }
   if(catGuessed.has(raw)) return catGuessed.get(raw);
   const T = catText(raw), found = [];
@@ -688,10 +689,72 @@ function guessCategoryKey(raw){
   Object.keys(score).forEach(c => {
     if(!best || score[c] > score[best] || (score[c] === score[best] && lastAt[c] > lastAt[best])) best = c;
   });
-  best = best || "general";
+  const out = { cat: best || "general", score: best ? score[best] : 0 };
   if(catGuessed.size > 4000) catGuessed.clear();
-  catGuessed.set(raw, best);
-  return best;
+  catGuessed.set(raw, out);
+  return out;
+}
+
+// ---------- 照這個群組以前怎麼分來選 ----------
+// taught：有人手動改過的名稱（category_learning）；past：以前記過、存的不是「一般」的。
+// 順序：教過的同名 → 教過的店名加上後面的品項 → 辭庫 → 以前的同名 → 以前的同一家店 → 收據上的品項 → 一般
+const catRaw = s => String(s || "").replace(/<!--[\s\S]*?-->|\[[a-z]+:[^\]]*\]/gi, " ").split("\n")[0].trim();
+const catName = s => catText(catRaw(s));
+// 店名是第一段（空白、括號、橫線之前），最後的「某某店」是分店名，不算
+const catShop = s => catText(catRaw(s).split(/[\s(（\[【\-－–—・×*＊,，、/／:：]/)[0].replace(/(.{2,})(?:分|本|總|本町|門市)店$/, "$1"));
+const catLen = s => [...s.replace(/ /g, "")].reduce((n, c) => n + (isHan(c) ? 2 : 1), 0);
+// 地名、時間開頭的不是店名（日本 借款 不該跟著 日本 租車）
+const CAT_NOT_SHOP = /^(日本|韓國|泰國|台灣|臺灣|東京|大阪|京都|奈良|名古屋|福岡|北海道|札幌|沖繩|首爾|釜山|曼谷|香港|澳門|台北|臺北|新北|桃園|新竹|苗栗|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|機場|車站|昨天|今天|明天|早上|中午|下午|晚上|第.{1,2}天|day ?\d*|\d+)$/;
+function buildCatMemory(taughtRows, pastRows){
+  const taught = new Map(), past = new Map(), shops = new Map();
+  const add = (m, k, cat, n) => { if(!k) return; if(!m.has(k)) m.set(k, {}); const o = m.get(k); o[cat] = (o[cat] || 0) + n; };
+  const known = c => c && c !== "general" && c !== "xcur" && CATEGORY_MAP[c];
+  (taughtRows || []).forEach(r => {
+    const k = catName(r.keyword);
+    if(!k || !CATEGORY_MAP[r.category]) return;
+    taught.set(k, r.category);
+    if(known(r.category)) add(shops, catShop(r.keyword), r.category, 3);
+  });
+  (pastRows || []).forEach(r => { if(known(r.category)){ add(past, catName(r.description), r.category, 1); add(shops, catShop(r.description), r.category, 1); } });
+  return { taught, past, shops };
+}
+// 大多數（六成以上）都分在同一類才算數
+const catMost = o => { if(!o) return ""; const e = Object.entries(o).sort((a, b) => b[1] - a[1]), all = e.reduce((n, x) => n + x[1], 0); return e[0][1] / all >= .6 ? e[0][0] : ""; };
+function pickCategory(raw, mem, items){
+  const name = catName(raw);
+  if(name && mem){
+    if(mem.taught.has(name)) return mem.taught.get(name);
+    let kw = "";
+    mem.taught.forEach((c, k) => {
+      if(c === "general" || catLen(k) < 4 || k.length <= kw.length) return;
+      const i = name.indexOf(k);
+      if(i >= 0 && !(isWordChar(k[0]) && isWordChar(name[i - 1])) && !(isWordChar(k[k.length - 1]) && isWordChar(name[i + k.length]))) kw = k;
+    });
+    if(kw){
+      const rest = guessByWords(name.replace(kw, " ").replace(/\S*店(?=\s|$)/g, " ").trim());   // 教過的店 + 停車費 → 看停車費
+      return rest.score >= 2.5 ? rest.cat : mem.taught.get(kw);
+    }
+  }
+  const w = name ? guessByWords(name) : { cat: "general", score: 0 };
+  if(w.score > 1) return w.cat;
+  if(name && mem){
+    const same = catMost(mem.past.get(name));
+    if(same) return same;
+    const shop = catShop(raw);
+    if(catLen(shop) >= 4 && !CAT_NOT_SHOP.test(shop)){
+      const at = catMost(mem.shops.get(shop));
+      if(at) return at;
+      // 沒有空格的分店名：以前記過「店名」，這次是「店名＋別的字」（或反過來）
+      let best = "", by = "";
+      if(catLen(shop) >= 6) mem.shops.forEach((o, k) => { if(catLen(k) >= 6 && k.length > best.length && !CAT_NOT_SHOP.test(k) && (shop.startsWith(k) || k.startsWith(shop))){ const c = catMost(o); if(c){ best = k; by = c; } } });
+      if(by) return by;
+    }
+  }
+  if(w.score > 0) return w.cat;
+  // 收據：店名看不出來，就看品項裡錢花最多的是哪一類
+  const sum = {};
+  (items || []).forEach(it => { const g = guessByWords(String((it && it.name) || "")); if(g.score > 1 && g.cat !== "general" && g.cat !== "xcur") sum[g.cat] = (sum[g.cat] || 0) + Math.max(1, Math.abs((Number(it.price) || 0) * (Number(it.qty) || 1))); });
+  return Object.keys(sum).sort((a, b) => sum[b] - sum[a])[0] || "general";
 }
 
 function getCategoryMeta(desc, note, categoryCol){

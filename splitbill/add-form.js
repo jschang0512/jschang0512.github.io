@@ -90,31 +90,37 @@
   }
   const avatar = (m, size) => (typeof renderAvatarHTML === "function" ? renderAvatarHTML(m, size || "avatar-xs") : "");
 
-  // ---------- 類別學習（跟幣別頁同一張表，同一個群組大家一起受惠） ----------
-  let learned = null, learnedGroup = null;
-  async function loadLearned(){
+  // ---------- 類別：記得這個群組以前怎麼分（手動改過的 category_learning，加上以前的紀錄） ----------
+  let mem = null, memGroup = null, memWait = null, taughtRows = [], pastRows = [];
+  const remember = () => { if(typeof buildCatMemory === "function") mem = buildCatMemory(taughtRows, pastRows); };
+  function loadMemory(){
     const gid = window.myMember && window.myMember.group_id;
-    if(!gid || !window.sb) return {};
-    if(learned && learnedGroup === gid) return learned;
-    try {
-      const { data } = await window.sb.from("category_learning").select("keyword, category").eq("group_id", gid);
-      learned = {};
-      (data || []).forEach(r => { if(r.keyword && r.category) learned[r.keyword] = r.category; });
-      learnedGroup = gid;
-    } catch(e){ learned = {}; }
-    return learned;
+    if(!gid || !window.sb) return Promise.resolve();
+    if(memWait && memGroup === gid) return memWait;
+    memGroup = gid; taughtRows = []; pastRows = []; mem = null;
+    memWait = Promise.all([
+      window.sb.from("category_learning").select("keyword, category").eq("group_id", gid),
+      typeof sbAll === "function" ? sbAll(() => window.sb.from("expenses").select("id,description,category").eq("group_id", gid)) : { data: [] }
+    ]).then(([a, b]) => { if(memGroup !== gid) return; taughtRows = taughtRows.concat(a.data || []); pastRows = pastRows.concat(b.data || []); remember(); if(a.error || b.error) memWait = null; }, () => { memWait = null; });
+    return memWait;
   }
-  function guessCategory(desc){
-    const k = String(desc || "").trim().toLowerCase();
-    if(!k) return null;
-    if(learned){
-      let best = null;
-      Object.keys(learned).forEach(kw => { if(kw && k.includes(kw) && (!best || kw.length > best.length)) best = kw; });
-      if(best && CAT_ORDER.includes(learned[best])) return learned[best];
+  // 剛記的這一筆馬上算進去；手動選的還要存起來，全群組以後都照這個分
+  function learn(desc, cat, taught){
+    const me = window.myMember;
+    pastRows.push({ description: desc, category: cat });
+    if(taught && me && me.group_id){
+      const kw = desc.toLowerCase();
+      taughtRows = taughtRows.filter(r => r.keyword !== kw).concat({ keyword: kw, category: cat });
+      window.sb.from("category_learning").upsert({ group_id: me.group_id, keyword: kw, category: cat, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "group_id,keyword" }).then(() => {}, () => {});
     }
-    const meta = typeof getCategoryMeta === "function" ? getCategoryMeta(desc) : null;
-    return meta && CAT_ORDER.includes(meta.type) ? meta.type : null;
+    remember();
   }
+  function guessCategory(desc, items){
+    const c = typeof pickCategory === "function" ? pickCategory(desc, mem, items) : "general";
+    return CAT_ORDER.includes(c) ? c : "general";
+  }
+  // 固定支出、拍收據也用同一套：ready() 載好辭庫和以前的紀錄，pick(名稱, 品項) 選類別
+  window.sbCategory = { ready: () => Promise.all([loadCategoryWords(), loadMemory()]), pick: guessCategory, learn };
 
   // ---------- 狀態 ----------
   let st = null, root = null, members = [], FS = null, sharesCache = { key: "", shares: null }, closing = false, lastFocus = null;
@@ -693,7 +699,7 @@
     if(el.dataset.k){
       st[el.dataset.k] = el.value;
       if(el.dataset.k === "desc" && !st.catManual){
-        const g = guessCategory(el.value) || "general";
+        const g = guessCategory(el.value);
         if(g !== st.cat){ st.cat = g; updateCatChip(); }
       }
       if(el.dataset.k === "rAmt") { /* 手動改金額就不算一鍵帶入 */ root.querySelectorAll(".af-sug button").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }); }
@@ -852,11 +858,7 @@
       try {
         const { error } = await sb.from("expenses").update(row).eq("id", id);
         if(error) throw error;
-        if(st.catTouched && me.group_id){
-          const kw = desc.toLowerCase();
-          if(learned) learned[kw] = st.cat;
-          sb.from("category_learning").upsert({ group_id: me.group_id, keyword: kw, category: st.cat, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "group_id,keyword" }).then(() => {}, () => {});
-        }
+        learn(desc, st.cat, st.catTouched);
         close("saved");
         if(typeof window.showToast === "function") showToast(t("currency.updatedDone"));
         document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "expense", currency: cur, edited: true, record: Object.assign({ id }, row), title: desc } }));
@@ -872,11 +874,7 @@
       if(error) throw error;
       localStorage.setItem("sb_last_active_currency", cur);
       // 手動改過類別就記起來，下次同樣的品項直接猜對
-      if(st.catManual && me.group_id){
-        const kw = desc.toLowerCase();
-        if(learned) learned[kw] = st.cat;
-        sb.from("category_learning").upsert({ group_id: me.group_id, keyword: kw, category: st.cat, updated_by: me.id, updated_at: new Date().toISOString() }, { onConflict: "group_id,keyword" }).then(() => {}, () => {});
-      }
+      learn(desc, st.cat, st.catTouched);
       const catMeta = (typeof getCategoryMeta === "function" && getCategoryMeta(desc, note, row.category)) || {};
       const mine = r.shares.find(x => x.member_id === me.id);
       close("saved");
@@ -906,7 +904,7 @@
   // 手機把頁面收掉、不小心離開時，內容留在這台裝置，下次打開表單接著填。一天後不留；
   // 存好、自己按「放棄」、登出（saved-data.js）都會刪掉。改舊紀錄的不留。
   const DRAFT = "sb-form-draft:", DRAFT_MS = 24 * 3600 * 1000;
-  const DRAFT_KEYS = ["mode", "cur", "amt", "desc", "cat", "catManual", "payerMode", "payer", "payerAmts", "splitMode", "custom", "ratio", "date", "fee", "feePct", "feeOwn", "feeSplit", "own", "note", "extra", "rFrom", "rTo", "rAmt", "rDate", "rNote"];
+  const DRAFT_KEYS = ["mode", "cur", "amt", "desc", "cat", "catManual", "catTouched", "payerMode", "payer", "payerAmts", "splitMode", "custom", "ratio", "date", "fee", "feePct", "feeOwn", "feeSplit", "own", "note", "extra", "rFrom", "rTo", "rAmt", "rDate", "rNote"];
   const draftKey = () => window.myMember ? DRAFT + window.myMember.group_id + ":" + window.myMember.id : null;
   let draftTimer = 0;
   function keepDraft(sending){
@@ -1078,20 +1076,22 @@
     });
   }
 
-  // 自動猜類別的辭庫（category-words.js）：列支出的頁面已經載了，其他頁第一次打開面板時才載；
-  // 載好之前只是猜不出（還是「一般」），載好後照目前打的說明再猜一次
+  // 自動猜類別的辭庫（category-words.js）：列支出的頁面已經載了，其他頁第一次用到時才載
   function loadCategoryWords(){
-    if(window.SB_CATEGORY_KEYWORDS || loadCategoryWords.p || typeof sbAssetUrl !== "function") return;
-    loadCategoryWords.p = true;
-    const s = document.createElement("script");
-    s.src = sbAssetUrl("category-words.js");
-    s.onload = () => {
-      if(!st || !root || st.catManual || !st.desc) return;
-      const g = guessCategory(st.desc) || "general";
-      if(g !== st.cat){ st.cat = g; updateCatChip(); }
-    };
-    s.onerror = () => { loadCategoryWords.p = false; };
-    document.head.appendChild(s);
+    if(window.SB_CATEGORY_KEYWORDS || typeof sbAssetUrl !== "function") return Promise.resolve();
+    return loadCategoryWords.p || (loadCategoryWords.p = new Promise(done => {
+      const s = document.createElement("script");
+      s.src = sbAssetUrl("category-words.js");
+      s.onload = done;
+      s.onerror = () => { loadCategoryWords.p = null; done(); };
+      document.head.appendChild(s);
+    }));
+  }
+  // 辭庫和以前的紀錄載好之後，照目前打的名稱再選一次
+  function regain(){
+    if(!st || !root || st.catManual || !st.desc) return;
+    const g = guessCategory(st.desc);
+    if(g !== st.cat){ st.cat = g; updateCatChip(); }
   }
   // 付款人、還款人還沒選（或已經退出）就先放第一個人
   function ready(){
@@ -1101,7 +1101,7 @@
   }
   async function open(opts){
     opts = opts || {};
-    loadCategoryWords();
+    loadCategoryWords().then(() => { if(st && !st.edit) regain(); });
     keepWhenLeaving();
     if(root){ if(opts.mode && st.mode !== opts.mode && !st.edit && !st.editRepay){ st.mode = opts.mode; render(); } return; }
     lastFocus = document.activeElement;
@@ -1116,7 +1116,7 @@
       st.note = ed.note || "";
       st.date = e.expense_date || st.date;
       st.cat = ed.cat || e.category || "general";
-      st.catManual = true;   // 改說明時不要自動換掉原本的類別
+      st.catManual = st.cat !== "general";   // 改說明時不要換掉原本的類別；原本是「一般」（當時沒選到）的才跟著名稱選
     }
     if(opts.editRepay && opts.editRepay.record){
       const r = opts.editRepay.record;
@@ -1141,7 +1141,7 @@
       st.mode = "expense";
       st.desc = c.desc || "";
       if(Number(c.amount) > 0) st.amt = String(c.amount);
-      if(c.cat){ st.cat = c.cat; st.catManual = true; }
+      if(c.cat && c.cat !== "general"){ st.cat = c.cat; st.catManual = true; }
     }
     root = shell();
     document.body.appendChild(root);
@@ -1165,7 +1165,7 @@
     if(kept && (!opts.mode || opts.mode === kept.mode)) useDraft(kept);
     ready();
     try { FS = FS || await import("./" + sbAsset("expense-form-shared.js")); } catch(e){}
-    loadLearned();
+    loadMemory().then(() => { if(!st || !st.edit) regain(); });
     if(!root) return;
     loadCombos();
     if(st.edit){
