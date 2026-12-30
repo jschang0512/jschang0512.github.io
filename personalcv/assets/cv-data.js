@@ -1,4 +1,4 @@
-/* Shared helpers for the CV side pages (resume/, card/): load content.json and pick a language.
+/* Shared helpers for the CV side pages (resume/, card/, blog/): load content.json and pick a language.
  * The main CV page (personalcv/index.html) is written by Jekyll straight from _data/cv.json and does not use this. */
 (function(){
   var LANGS = ['zh', 'en', 'ja'];
@@ -34,19 +34,22 @@
     }
     return lang;
   }
+  // the Japanese rounded font is only needed for kana, so it loads the first time it is asked for
   var jaFonts = false;
+  function jaFont(){
+    if(jaFonts) return;
+    jaFonts = true;
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap';
+    document.head.appendChild(link);
+  }
   function applyLang(lang, remember){
     if(!LANG_ATTR[lang]) lang = 'zh';
     var root = document.documentElement;
     root.setAttribute('data-lang', lang);
     root.setAttribute('lang', LANG_ATTR[lang]);
-    if(lang === 'ja' && !jaFonts){
-      jaFonts = true;
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&family=Noto+Sans+JP:wght@400;700&display=swap';
-      document.head.appendChild(link);
-    }
+    if(lang === 'ja') jaFont();
     if(remember){
       try{ localStorage.setItem('cv-lang', lang); }catch(e){}
       try{
@@ -91,6 +94,6 @@
   };
 
   window.CV = { LANGS: LANGS, has: has, esc: esc, pick: pick, md: md, list: list, safeUrl: safeUrl,
-    initialLang: initialLang, applyLang: applyLang, initialTheme: initialTheme, load: load,
+    initialLang: initialLang, applyLang: applyLang, jaFont: jaFont, initialTheme: initialTheme, load: load,
     fmtDate: fmtDate, shortUrl: shortUrl, STATUS: STATUS };
 })();

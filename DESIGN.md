@@ -21,35 +21,23 @@ colors:
   band-ink: "oklch(97% 0.010 145)"
   on-forest-muted: "oklch(86% 0.030 150)"
   on-forest-rule: "oklch(48% 0.050 155)"
-  az-glaze: "oklch(97.5% 0.008 95)"
-  az-glaze-2: "oklch(94.5% 0.014 255)"
-  az-grout: "oklch(90% 0.018 255)"
-  az-ink: "oklch(25% 0.075 266)"
-  az-muted: "oklch(44% 0.070 266)"
-  az-cobalt: "oklch(38% 0.170 266)"
-  az-cobalt-hover: "oklch(46% 0.190 266)"
-  az-wash: "oklch(80% 0.075 262)"
-  az-tint: "oklch(93% 0.032 262)"
-  az-band: "oklch(36% 0.160 266)"
-  az-band-muted: "oklch(86% 0.045 262)"
-  az-band-line: "oklch(55% 0.150 264)"
-  az-band-hover: "oklch(43% 0.175 266)"
-  az-portrait: "oklch(34% 0.165 266)"
-  az-night: "oklch(20% 0.055 266)"
-  az-night-line: "oklch(80% 0.090 262)"
-  az-night-fill: "oklch(82% 0.085 262)"
+  fog-page: "#dbe2e8"
+  fog-tile: "#f5f7f9"
+  fog-tile-2: "#e5eaef"
+  fog-line: "#d6dee5"
+  fog-ink: "#26323f"
+  fog-soft: "#55636f"
+  fog-accent: "#46617a"
+  fog-fill: "#4c6780"
+  fog-fill-soft: "#ccd7e0"
+  fog-sand: "#cbb587"
+  fog-sand-2: "#e9e1cf"
 typography:
-  display-cv:
-    fontFamily: "Cinzel, Noto Serif TC, Noto Serif JP, ui-serif, Georgia, serif"
-    fontSize: "clamp(2.6rem, 5vw + 1rem, 5.5rem)"
-    fontWeight: 800
-    lineHeight: 1.02
-    letterSpacing: "0.01em"
-  headline-cv:
-    fontFamily: "Cinzel, Noto Serif TC, Noto Serif JP, ui-serif, Georgia, serif"
-    fontSize: "clamp(2rem, 2.4vw + 1.2rem, 3.25rem)"
-    fontWeight: 800
-    lineHeight: 1.08
+  cv:
+    fontFamily: "Chiron GoRound TC, Noto Sans TC, PingFang TC, Microsoft JhengHei, ui-rounded, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.6
   display:
     fontFamily: "Fraunces, Noto Serif TC, Noto Serif JP, ui-serif, Georgia, serif"
     fontSize: "clamp(3.25rem, 6vw + 1rem, 6rem)"
@@ -79,6 +67,7 @@ typography:
 rounded:
   sm: "4px"
   pill: "999px"
+  tile: "24px"
 spacing:
   3xs: "0.125rem"
   2xs: "0.25rem"
@@ -142,8 +131,7 @@ components:
 
 | 區域 | 主題 | 用途 | 主題色 |
 | --- | --- | --- | --- |
-| CV | **藥盒**（霧藍） | 建立可信度並聯絡，一個畫面看完 | 霧藍底、石板藍＋沙色藥囊 |
-| blog | **專業版葡式磁磚**（Azulejo） | 閱讀 | 錫釉白＋鈷藍（`personalcv/assets/blog.css` 沿用舊變數名） |
+| CV、PDF 履歷、名片、blog | **藥盒**（霧藍） | 建立可信度並聯絡，首頁一個畫面看完；其餘三種頁面用同一套格子 | 霧藍底、石板藍＋沙色藥囊 |
 | 404 | **學術期刊**（Garden） | 錯誤頁 | 森林綠＋銅色（無前綴的 token） |
 | Research Toolkit | **精密工作台**（Cobalt） | 操作：填資料、匯出論文圖表 | 鈷藍 |
 | NMA 教學 | **教科書** | 逐步閱讀並照做 | 藍色、程式碼底色 |
@@ -200,15 +188,18 @@ CV 這一套是「森林與銅」：深森林綠負責權威感，銅色只負�
 - **動態**：只有打開和關上時格子長成整頁（view transition 380ms）；沒有進場動畫。減少動態效果時直接切換。
 - **深色模式**：夜霧藍底，藥囊顏色略提亮；沙色藥囊上的字維持深色。
 
-### blog、PDF 履歷、名片：專業版葡式磁磚（Azulejo）
-這三處還是上一版的錫釉白（az-glaze）與鈷藍（az-cobalt）：Noto Serif TC 粗體標題、單一細線，四瓣花紋飾帶只在頁首下方。深色模式底色換成夜色鈷藍（az-night）。
+### PDF 履歷、名片、blog：同一套藥盒
+色票、字體、圓角、膠囊按鈕都和 CV 首頁相同，各自一份在自己的檔案裡（`resume/index.html`、`card/index.html`、`assets/blog.css`），改色要一起改。
+- **履歷**：桌面是霧藍，紙永遠是白底淺色（深色模式也一樣），格子 #eff3f6、圓角 4.5mm。學歷｜經歷並排，學術著作整列（前面是狀態藥囊），獎項｜研究專長並排。字從 9.8pt 往下縮到剛好一頁 A4，最小 8pt；再放不下就接到第二頁，不裁掉。
+- **名片**：上面一格是我是誰，下面一格是 QR code，底板永遠是白的；整張放得進一個手機畫面。
+- **blog**：頁首、文章列表、內文、參考文獻、附件各一格；內文最寬 44rem，標題、表格、程式碼共用同一條左緣。沒有進場動畫，只保留閱讀進度條。
 
 ### Named Rules
-**The Two Capsules Rule.** CV 的石板藍與沙色只用來表示狀態和主要按鈕；段落、格子、標題不上色。
+**The Two Capsules Rule.** CV、履歷、名片、blog 的石板藍與沙色只用來表示狀態和主要按鈕；段落、格子、標題不上色。
 
 **The One Copper Rule.** 銅色只標記「可以按」或「時間點」，一個畫面裡的面積不超過約 5%。標題永遠用森林綠，不用銅色。
 
-**The Room Color Rule.** 每一區只用自己那一區的主題色。Toolkit 不出現森林綠；blog 與 404 不出現鈷藍。CV 與 Toolkit 都是藍，但語言不同：CV 是低彩度的霧藍圓角格子，Toolkit 是儀器般的平塗鈷藍（色相 260，細線與面板）。
+**The Room Color Rule.** 每一區只用自己那一區的主題色。Toolkit 不出現森林綠；404 不出現鈷藍。CV 與 Toolkit 都是藍，但語言不同：CV 是低彩度的霧藍圓角格子，Toolkit 是儀器般的平塗鈷藍（色相 260，細線與面板）。
 
 **The Bold Field Rule.** 每頁可以有一到兩個「整塊主題色」的區域，用來標出頁面的高點：例如 Toolkit 首頁的 hero；CV 不用色帶。色帶裡不再放第二種強調色，連結與按鈕改用 band-ink 反白。其餘區塊維持紙底與細線，讓色帶讀得出來。
 
@@ -230,7 +221,7 @@ CV 這一套是「森林與銅」：深森林綠負責權威感，銅色只負�
 
 工具頁的英文模式把內文換成 Noto Sans，讓引號等拉丁標點不會被 Noto Sans TC 排成全形。工具頁沿用同一對字體，但密度較高：內文 14px、行高 1.5。工具頁頂列的工具名用 Fraunces 26px（手機 22px），表單區塊標題 18px 粗體，步驟編號 Fraunces 22px 鈷藍。標題一律 `text-wrap: balance`，段落 `text-wrap: pretty`。
 
-（blog、PDF 履歷、名片）姓名用 **Cinzel**（羅馬碑文大寫），中文名落到 Noto Serif TC 900、日文落到 Noto Serif JP 900；段落標題、小標、引言用 Noto Serif TC；內文仍是 Noto Sans TC。Fraunces 只留在 blog、404 與 Toolkit。
+CV、PDF 履歷、名片、blog 只用一套圓黑體 **Chiron GoRound TC**（日文換 M PLUS Rounded 1c），靠大小和粗細分輕重。Fraunces 只留在 404 與 Toolkit。
 
 ### Named Rules
 **The Upright Heading Rule.** 標題與展示字一律正體，不用斜體，也不把標題裡的某個字轉成斜體來強調。
@@ -240,11 +231,7 @@ CV 這一套是「森林與銅」：深森林綠負責權威感，銅色只負�
 ## Layout
 
 - **藥盒（CV）**：電腦 1021px 以上三欄（我是誰｜學術著作橫跨兩欄｜下方學經歷、獎項活動、工具），圓角 24px、間距 10px；平板兩欄，手機一欄。中文在 1280×800 一個畫面放得下。
-  - **≥1100px**：兩欄（1.1fr · 1fr）。右欄第一列是大姓名，下方是肖像（往上拉 0.55 個姓名字高，最寬 470px）；左欄垂直置中：研究領域標籤、學位頭銜（B.S.Pharm, R.Ph.）、緊接一行身分詞（藥師 · 藥物流行病學 · 實證統合 · 真實世界證據）、一句介紹、聯絡按鈕（寄信、ORCID、LinkedIn）。
-  - **<1100px**：單欄置中，依序是姓名、肖像（往上拉 0.4 個字高，下方一條鈷藍底線）、標籤、學位頭銜與身分詞（≤420px 身分詞改 2×2）、介紹、按鈕。
-  - 區塊之間用 1px az-wash 細線分隔，每節開頭一個 Cinzel 大標題。
-  - **段落節奏**（不加磁磚紋，只靠密度與底色變化）：研究方向的摘要是 Noto Serif TC 粗體導言（1.15–1.4rem）；學經歷整段鋪全寬淡錫釉色帶（az-glaze-2），日期欄與內容之間有一條直線時間軸，每列一個圓點、最新一筆實心；學術著作維持安靜的編號列表，編號放在鈷藍小磁磚上；獎項是淡鈷底（az-tint）的獎牌格。間距節奏：研究方向上方 6rem（首屏後第一章留白），學經歷色帶上下各 6rem；學術著作與獎項之間收緊（2.5rem），讀成同一段「成果」；手機上各減一級。首屏左欄跨兩列、與姓名＋肖像整體垂直置中。≤640px 時日期移到內容上方，時間軸移到左緣。
-- **學術期刊（blog）**：長文件式版面，區塊之間用細線分隔，每節開頭只放一個 Fraunces 標題。
+- **藥盒（blog）**：單欄，列表最寬 1000px、文章最寬 860px，格子間距 10px。
 - **精密工作台（Toolkit）**：
   - 首頁是索引清單，一行一個工具：名稱、說明、標籤三欄，≤760px 時堆疊。
   - 工具頁左邊是表單欄（340–460px，RoB 工具放寬到 600px），右邊是固定在畫面上的預覽欄，≤960px 時改成單欄。
@@ -282,8 +269,8 @@ CV 這一套是「森林與銅」：深森林綠負責權威感，銅色只負�
 
 ## Components
 
-### Plaques（blog、履歷、名片的按鈕）
-6px 圓角的長方形、1px 鈷藍外框；主要按鈕整塊鈷藍。語言切換、分享等控制項是 4px 圓角，選中時填滿鈷藍。CV 首頁的按鈕則是整顆圓角膠囊，沒有外框：主要按鈕石板藍，其餘淺灰藍（tile-2）。
+### Capsule Buttons（CV、履歷、名片、blog）
+整顆圓角膠囊、沒有外框：主要按鈕石板藍，其餘是格子色或淺灰藍（tile-2），hover 換成 fill-soft。語言切換是一條膠囊裡三顆，選中的填石板藍。高度滑鼠 33–42px、手指至少 40px。
 
 ### Buttons
 精準：狀態主要換顏色，不放大；只有方向性的「→」可以在 hover 時往前推 4–5px。
@@ -314,8 +301,8 @@ CV 這一套是「森林與銅」：深森林綠負責權威感，銅色只負�
 - **工具頁**：頂列最上緣一條 4px 鈷藍線，接著是「← 工具首頁」文字連結、Fraunces 工具名，以及右側的按鈕列；手機上按鈕列改成可以橫向滑動，不換行。
 - **Toolkit 首頁**：鈷藍 hero 內有三個分類跳轉膠囊（真實世界研究／系統性回顧／通用），hover 時反白。
 
-### Timeline Row
-PDF 履歷的清單：日期欄（7.5rem，銅色粗體 tabular-nums）配上內容欄（標題、單位、說明），每列之間用 1px 細線分隔。學經歷、獎項、時間相關的清單都用這個形式。
+### Résumé Row
+PDF 履歷的清單：第一行日期（accent 粗體），接著標題、單位、說明，每筆之間一條細線。
 
 ### Tool Index Row
 Toolkit 首頁的一行：Fraunces 工具名後面接主題色的「→」，中間是 muted 說明，右側是主題色標籤。列與列之間用細線分隔，不用圖示方塊。hover 時淡鈷藍底由左往右鋪滿整列（background-size 過渡 320ms），「→」往前推 5px。

@@ -129,7 +129,9 @@
         "ja": "台北医学大学附属病院 薬剤部"
       },
       "note": {
-        "zh": "處方調劑、審核、交付/ 疑義處方處理 /特殊藥品衛教"
+        "zh": "處方調劑、審核、交付/ 疑義處方處理 /特殊藥品衛教",
+        "en": "Dispensing, prescription review and delivery; resolving unclear prescriptions; counselling on special medicines",
+        "ja": "処方調剤・監査・交付、疑義処方への対応、特殊医薬品の服薬指導"
       }
     },
     {
@@ -211,7 +213,7 @@
       "journal": "Breast Care",
       "role": {
         "zh": "共同第一作者",
-        "en": "Co-first Author",
+        "en": "Co-first author",
         "ja": "共同筆頭著者"
       },
       "status": "review",

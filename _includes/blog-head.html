@@ -21,19 +21,18 @@
 <link rel="alternate" type="application/atom+xml" title="{{ site.author }} · Blog" href="{{ '/personalcv/blog/feed.xml' | relative_url }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="{{ '/personalcv/assets/blog.css' | relative_url }}?v=20261126">
+<link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="{{ '/personalcv/assets/blog.css' | relative_url }}?v=20261230">
+<meta name="theme-color" content="#dbe2e8">
+<script src="{{ '/personalcv/assets/cv-data.js' | relative_url }}?v=20261230"></script>
 <script>
-  // Apply saved theme / language before paint (shared with the CV page)
-  (function(){
-    try{
-      var r = document.documentElement;
-      if(localStorage.getItem('cv-theme') === 'dark'){ r.setAttribute('data-theme', 'dark'); }
-      var l = localStorage.getItem('cv-lang');
-      if(l === 'zh' || l === 'en' || l === 'ja'){ r.setAttribute('data-lang', l); }
-    }catch(e){}
-  })();
+  // Language and theme follow the rest of the site: ?lang=, the last choice, then the browser and the system
+  document.documentElement.setAttribute('data-theme', CV.initialTheme());
+  document.documentElement.setAttribute('data-lang', CV.initialLang());
+  if(CV.initialTheme() === 'dark') document.querySelector('meta[name="theme-color"]').content = '#141a20';
+  {% unless page.layout == 'post' %}document.documentElement.setAttribute('lang', { zh: 'zh-Hant', en: 'en', ja: 'ja' }[CV.initialLang()]);{% endunless %}
+  if({{ page.lang | jsonify }} === 'ja' || CV.initialLang() === 'ja') CV.jaFont();
 </script>
 {% if page.math %}
 <script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] } };</script>
