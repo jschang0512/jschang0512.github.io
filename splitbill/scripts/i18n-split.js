@@ -18,8 +18,6 @@
 const fs = require("fs");
 const path = require("path");
 
-// 幾乎不用翻譯的頁面：不參加「每一頁都用到」的判斷，不然核心會變小，其他頁都要多下載
-const LIGHT = ["group-money"];
 const ON_DEMAND = ["ai-receipt.js", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
 // 只有某一頁會載入的：version.js 的檔案清單每頁都有，提到它不算那一頁用到，要那一頁自己的程式提到才算
 const PAGE_ONLY = ["ledger-history.js"];
@@ -95,8 +93,7 @@ function plan(root){
     filesFor(p.html, sbDir).forEach((f) => keysIn(lf(f), keys, keySet, need));
     return Object.assign(p, { need });
   });
-  const full = pages.filter((p) => !LIGHT.includes(p.name));
-  const core = keys.filter((k) => full.every((p) => p.need.has(k)) || !pages.some((p) => p.need.has(k)));
+  const core = keys.filter((k) => pages.every((p) => p.need.has(k)) || !pages.some((p) => p.need.has(k)));
   const coreSet = new Set(core);
   pages.forEach((p) => { p.pack = keys.filter((k) => p.need.has(k) && !coreSet.has(k)); });
   return { src, start, end, dict, keys, core, pages };
