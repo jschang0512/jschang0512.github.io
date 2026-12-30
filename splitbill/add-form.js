@@ -115,11 +115,14 @@
     }
     remember();
   }
-  function guessCategory(desc, items){
-    const c = typeof pickCategory === "function" ? pickCategory(desc, mem, items) : "general";
+  function guessCategory(desc, items, quick){
+    const c = typeof pickCategory === "function" ? pickCategory(desc, mem, items, quick) : "general";
     return CAT_ORDER.includes(c) ? c : "general";
   }
-  // 固定支出、拍收據也用同一套：ready() 載好辭庫和以前的紀錄，pick(名稱, 品項) 選類別
+  // 名稱看不出來時的線索：個人品項的名稱、備註
+  const clues = () => (st.own || []).filter(o => o.name).map(o => ({ name: o.name, price: parseAmt(o.raw).v || 0 })).concat(String(st.note || "").split(/[\n、,，;；]/).slice(0, 20).filter(x => x.trim()).map(name => ({ name })));
+  // 固定支出、拍收據也用同一套：ready() 載好辭庫和以前的紀錄，pick(名稱, 品項, quick) 選類別。
+  // quick 不用「這個群組的習慣」猜：還在打字時、固定支出（不是店名）用
   window.sbCategory = { ready: () => Promise.all([loadCategoryWords(), loadMemory()]), pick: guessCategory, learn };
 
   // ---------- 狀態 ----------
@@ -698,15 +701,18 @@
     st.dirty = true;
     if(el.dataset.k){
       st[el.dataset.k] = el.value;
+      // 認得的馬上換；認不得的等停下來再決定，打到一半類別才不會跳來跳去
       if(el.dataset.k === "desc" && !st.catManual){
-        const g = guessCategory(el.value);
-        if(g !== st.cat){ st.cat = g; updateCatChip(); }
+        const g = guessCategory(el.value, clues(), true);
+        if(g !== "general" && g !== st.cat){ st.cat = g; updateCatChip(); }
+        settleSoon();
       }
+      if(el.dataset.k === "note" && !st.edit) settleSoon();
       if(el.dataset.k === "rAmt") { /* 手動改金額就不算一鍵帶入 */ root.querySelectorAll(".af-sug button").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }); }
     } else if(el.dataset.pay) st.payerAmts[el.dataset.pay] = el.value;
     else if(el.dataset.custom) st.custom[el.dataset.custom] = el.value;
     else if(el.dataset.ratio) st.ratio[el.dataset.ratio] = el.value;
-    else if(el.dataset.ownk){ const i = Number(el.closest("[data-own]").dataset.own); st.own[i][el.dataset.ownk] = el.value; }
+    else if(el.dataset.ownk){ const i = Number(el.closest("[data-own]").dataset.own); st.own[i][el.dataset.ownk] = el.value; if(!st.edit) settleSoon(); }
     refresh();
   }
   function onChange(e){
@@ -844,6 +850,7 @@
     const sum = r.shares.reduce((s, x) => s + Number(x.amount || 0), 0);
     if(!near(sum, r.tt.total)){ showError(t("af.eachOff", { sum: money(sum, st.cur), diff: money(roundTo(r.tt.total - sum, st.cur), st.cur) })); return; }
     if(askDate()) return;
+    if(settle){ clearTimeout(settle); settle = 0; regain(); }   // 剛打完名稱就按儲存
     const desc = st.desc.trim(), note = st.note.trim(), cur = st.cur;
     // 編輯：原本描述裡藏的標記（固定支出、跨幣別…）要黏回去，不然會弄丟
     const meta = st.edit && st.edit.meta ? " " + st.edit.meta : "";
@@ -1076,23 +1083,26 @@
     });
   }
 
-  // 自動猜類別的辭庫（category-words.js）：列支出的頁面已經載了，其他頁第一次用到時才載
+  // 自動選類別的辭庫：基本的（category-words.js）列支出的頁面已經載了，菜名、連鎖店、景點（category-more.js）第一次用到時才載
   function loadCategoryWords(){
-    if(window.SB_CATEGORY_KEYWORDS || typeof sbAssetUrl !== "function") return Promise.resolve();
-    return loadCategoryWords.p || (loadCategoryWords.p = new Promise(done => {
+    if(typeof sbAssetUrl !== "function") return Promise.resolve();
+    const get = (name, have) => have ? null : new Promise(done => {
       const s = document.createElement("script");
-      s.src = sbAssetUrl("category-words.js");
+      s.src = sbAssetUrl(name);
       s.onload = done;
-      s.onerror = () => { loadCategoryWords.p = null; done(); };
+      s.onerror = () => { loadCategoryWords.p = null; s.remove(); done(); };
       document.head.appendChild(s);
-    }));
+    });
+    return loadCategoryWords.p || (loadCategoryWords.p = Promise.all([get("category-words.js", window.SB_CATEGORY_KEYWORDS), get("category-more.js", window.SB_CATEGORY_MORE)]).then(remember));
   }
   // 辭庫和以前的紀錄載好之後，照目前打的名稱再選一次
   function regain(){
-    if(!st || !root || st.catManual || !st.desc) return;
-    const g = guessCategory(st.desc);
+    if(!st || !root || st.catManual) return;
+    const g = guessCategory(st.desc, clues());
     if(g !== st.cat){ st.cat = g; updateCatChip(); }
   }
+  let settle = 0;
+  function settleSoon(){ clearTimeout(settle); settle = setTimeout(() => { settle = 0; regain(); }, 600); }
   // 付款人、還款人還沒選（或已經退出）就先放第一個人
   function ready(){
     if(!st.parts) st.parts = new Set(members.map(m => m.id));
@@ -1103,6 +1113,7 @@
     opts = opts || {};
     loadCategoryWords().then(() => { if(st && !st.edit) regain(); });
     keepWhenLeaving();
+    clearTimeout(settle); settle = 0;
     if(root){ if(opts.mode && st.mode !== opts.mode && !st.edit && !st.editRepay){ st.mode = opts.mode; render(); } return; }
     lastFocus = document.activeElement;
     st = freshState(opts);

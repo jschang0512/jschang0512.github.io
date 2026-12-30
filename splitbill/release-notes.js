@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1077",
+    date: "2026-12-30",
+    "zh-Hant": ["自動選類別認得更多：多了三千個左右的菜名、日用品、連鎖店、品牌和景點，簡體字和日文漢字也認得", "沒見過的店名，會照你們群組平常最常分的那一類選。選錯改一次就記住", "名稱看不出來時，也會看個人品項和備註寫了什麼"],
+    ja: ["カテゴリの自動選択がもっとわかるように。料理、日用品、チェーン店、ブランド、観光地など約3,000語を追加しました。日本の漢字や簡体字の書き方にも対応します", "初めてのお店は、グループでいちばん多く使っているカテゴリを選びます。一度直せば覚えます", "名前だけでわからないときは、個人の品目やメモも見て選びます"],
+    en: ["Categories: about 3,000 more dishes, household items, chains, brands and sights are recognized, also when written in simplified Chinese or Japanese characters", "A shop nobody has recorded before gets the category your group uses most for such names. Correct it once and it is remembered", "When the name says nothing, the personal items and the note are looked at too"]
+  },
+  {
     version: "1076",
     date: "2026-12-30",
     "zh-Hant": ["類別更自動：以前記過的店會照上次的分類，不用再選一次", "拍收據時店名看不出來，就看品項決定類別", "固定支出打名稱也會自動選類別", "名稱可以只打表情符號，例如 🍜、🎬"],

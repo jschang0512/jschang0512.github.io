@@ -87,7 +87,7 @@ for(const page of pl.pages){
 }
 
 // 2. 按需載入的檔案 → version.js
-const onDemand = ["ai-receipt.js", "ai-receipt.css", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "ledger-history.js", "pai-photos.js", "release-notes.js"];
+const onDemand = ["ai-receipt.js", "ai-receipt.css", "category-more.js", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "ledger-history.js", "pai-photos.js", "release-notes.js"];
 const assetV = {};
 onDemand.forEach(f => { if(fs.existsSync(path.join(dir, f))) assetV[f] = minHash(f); });
 setConst("version.js", "SB_ASSET_V", assetV);

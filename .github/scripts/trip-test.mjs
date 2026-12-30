@@ -2330,8 +2330,12 @@ await test('the category is picked from what the group recorded before: adding, 
     try {
       await p.waitForFunction(() => window.memberRows && window.sbAddForm, null, { timeout: 15000 });
       await p.evaluate(() => window.sbAddForm.open({ currency: 'TWD' })); await p.waitForSelector('.af-backdrop.open .af-desc'); await p.evaluate(() => window.sbCategory.ready());
-      const seen = []; for (const n of ['藍鯨七號信義店', '北極星 第二杯', '北極星 停車費', '呼嚕呼嚕', '薯條']) { await p.fill('.af-desc', n); seen.push(await cat(p)); }
+      const seen = []; for (const n of ['藍鯨七號信義店', '北極星 第二杯', '北極星 停車費', '呼嚕呼嚕', '薯條']) { await p.fill('.af-desc', n); if (n === '呼嚕呼嚕') await p.waitForTimeout(750); seen.push(await cat(p)); }
       ok(seen.join() === '美食餐飲,飲料甜點,租車用油,一般支出,美食餐飲', 'typing a name: ' + seen);
+      // the second word list is there; a name that says nothing takes its clue from the note
+      ok(await p.evaluate(() => !!window.SB_CATEGORY_MORE), 'category-more.js is not loaded'); await p.fill('.af-desc', '串カツ田中'); ok(await cat(p) === '美食餐飲', 'a chain: ' + await cat(p));
+      await p.fill('.af-desc', '呼嚕呼嚕'); await p.waitForTimeout(750); if (!await p.$('[data-k="note"]')) await p.evaluate(() => [...document.querySelectorAll('.af-backdrop button')].find((b) => /備註/.test(b.textContent))?.click());
+      await p.fill('[data-k="note"]', '停車費 三小時'); await p.waitForTimeout(750); ok(await cat(p) === '租車用油', 'from the note: ' + await cat(p)); await p.fill('[data-k="note"]', '');
       // nothing was chosen by hand: the record keeps its category, and nothing is written down as taught
       await p.fill('.af-desc', '藍鯨七號'); await p.fill('.af-amt-in', '90'); await p.click('.af-go'); await p.waitForFunction(() => !document.querySelector('.af-backdrop'));
       ok(posts[0].category === 'food' && !taughtPosts.length, 'saved: ' + JSON.stringify([posts[0], taughtPosts]));

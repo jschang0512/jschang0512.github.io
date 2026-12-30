@@ -31,6 +31,12 @@ for(const [cat, list] of Object.entries(WANT)) for(const raw of list.split(" "))
   n++;
   if(got !== cat) wrong.push(`${name}: ${got}, not ${cat}`);
 }
+// the form also has category-more.js: the same names stay right with the extra words
+vm.runInContext(fs.readFileSync(dir + "category-more.js", "utf8") + "\nthis.pick = pickCategory;", ctx);
+for(const [cat, list] of Object.entries(WANT)) for(const raw of list.split(" ")){
+  const name = raw.replace(/\|/g, " "), got = ctx.pick(name, null);
+  if(got !== cat) wrong.push(`${name}: ${got} with the extra words, not ${cat}`);
+}
 // a category that is already on the record is never guessed again
 if(w.getCategoryMeta("水費", "", "drink").type !== "drink") wrong.push("a stored category was changed");
 // every category in the word list has a name, a colour and an icon
@@ -40,5 +46,8 @@ const t0 = performance.now();
 for(let i = 0; i < 1500; i++) w.getCategoryMeta("和朋友去吃牛肉麵 " + i, "記得拿發票", null);
 const ms = performance.now() - t0;
 if(ms > 1500) wrong.push("1500 names took " + Math.round(ms) + " ms");
+const t1 = performance.now();
+for(let i = 0; i < 1500; i++) ctx.pick("和朋友去吃牛肉麵 " + i, null);
+if(performance.now() - t1 > 1500) wrong.push("1500 names took " + Math.round(performance.now() - t1) + " ms with the extra words");
 if(wrong.length){ console.error("FAILED\n" + wrong.join("\n")); process.exit(1); }
 console.log(`category-test: ${n} names in the right category, 1500 names in ${Math.round(ms)} ms`);

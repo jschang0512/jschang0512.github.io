@@ -687,7 +687,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
     if(storeInputEl){
       storeInputEl.addEventListener("input", ()=>{
         if(aiCatTouched || !window.sbCategory) return;
-        const cat = window.sbCategory.pick(storeInputEl.value, currentReceiptData && currentReceiptData.items);
+        const cat = window.sbCategory.pick(storeInputEl.value, currentReceiptData && currentReceiptData.items, true);
         if(cat !== "general"){
           updateAiCategoryUI(cat);
         }
@@ -695,6 +695,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
         // 也要跟著重畫，不然會停在 AI 剛辨識出來那一刻的舊店名。
         updateCalculationsAndBadges();
       });
+      storeInputEl.addEventListener("change", ()=>{ if(!aiCatTouched && window.sbCategory) updateAiCategoryUI(window.sbCategory.pick(storeInputEl.value, currentReceiptData && currentReceiptData.items)); });
     }
 
     // 初始化幣別選單 (依序呈現：中文幣別 (符號)，例如 日幣 (¥))
@@ -1517,7 +1518,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
 
           // 先看店名和以前怎麼分，看不出來就看品項裡錢花最多的是哪一類
           aiCatTouched = aiCatPicked = false;
-          const autoCat = () => { if(!aiCatTouched && window.sbCategory) updateAiCategoryUI(window.sbCategory.pick(parsed.storeName || "", parsed.items)); };
+          const autoCat = () => { if(!aiCatTouched && window.sbCategory) updateAiCategoryUI(window.sbCategory.pick(parsed.storeName || "", parsed.items, parsed.docType === "einvoice")); };   // 電子發票上沒有店名，不照習慣猜
           autoCat(); if(window.sbCategory) window.sbCategory.ready().then(autoCat);
           renderClaimBoard();
           finishAiProgress();

@@ -18,7 +18,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const ON_DEMAND = ["ai-receipt.js", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
+const ON_DEMAND = ["ai-receipt.js", "category-more.js", "category-words.js", "einvoice.js", "expense-form-shared.js", "holiday-scene.js", "pai-photos.js", "release-notes.js"];
 // 只有某一頁會載入的：version.js 的檔案清單每頁都有，提到它不算那一頁用到，要那一頁自己的程式提到才算
 const PAGE_ONLY = ["ledger-history.js"];
 const DICT_START = '  "zh-Hant": {\n';

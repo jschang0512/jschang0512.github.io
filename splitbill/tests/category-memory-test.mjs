@@ -11,8 +11,8 @@ const w = { addEventListener(){}, sbIcon: k => k };
 const ctx = { window: w, console, t: k => k, sbIcon: k => k, navigator: {}, setTimeout(){}, fetch: () => Promise.reject(new Error("no network")),
   localStorage: { getItem: () => null, setItem(){} }, document: { addEventListener(){}, documentElement: {}, querySelectorAll: () => [], getElementById: () => null } };
 vm.createContext(ctx);
-vm.runInContext(["category-words.js", "currencies.js"].map(f => fs.readFileSync(dir + f, "utf8")).join("\n") + "\nthis.pick = pickCategory; this.memory = buildCatMemory;", ctx);
-const { pick, memory } = ctx;
+vm.runInContext(["category-words.js", "category-more.js", "currencies.js"].map(f => fs.readFileSync(dir + f, "utf8")).join("\n") + "\nthis.pick = pickCategory; this.memory = buildCatMemory; this.base = guessCategoryKey; this.fold = catFold;", ctx);
+const { pick, memory, base, fold } = ctx;
 const taught = o => Object.entries(o).map(([keyword, category]) => ({ keyword, category }));
 const past = list => list.map(([description, category]) => ({ description, category }));
 
@@ -60,4 +60,41 @@ test("only categories that exist; quick with thousands of records", () => {
   const t0 = performance.now(), big = memory([], past(Array.from({ length: 5000 }, (_, i) => ["店家" + i + "號館", i % 2 ? "food" : "drink"])));
   for(let i = 0; i < 30; i++) pick("藍鯨" + i + "號", big);
   assert.ok(performance.now() - t0 < 1500, "took " + Math.round(performance.now() - t0) + " ms");
+});
+test("the second list: dishes, chains and sights in several languages, and a thing beats the place it was bought at", () => {
+  const want = { food: ["打拋豬飯", "부대찌개", "串カツ田中", "酸菜魚", "藏壽司"], drink: ["珍煮丹", "ミスド", "楊枝甘露"], ticket: ["晴空塔", "teamLab", "夾娃娃"], shopping: ["唐吉訶德", "衛生紙", "宜得利"],
+    car: ["ENEOS", "大阪城 停車費", "タクシー代"], hotel: ["東横イン", "Dormy Inn"], transit: ["自由席", "悠遊卡加值"], flight: ["行李加購", "tigerair"], network: ["airalo"], medical: ["薬局"], bills: ["ChatGPT"], general: ["行李寄放", "剪髮"] };
+  for(const [cat, names] of Object.entries(want)) for(const n of names) assert.equal(pick(n, null), cat, n);
+});
+test("simplified and Japanese characters are read like the usual ones", () => {
+  assert.equal(fold("鶏鸡雞舗铺"), "雞雞雞鋪鋪"); assert.equal(fold(fold("郷台遊")), fold("郷台遊"));
+  for(const n of ["鸡排", "焼鶏", "牛肉面", "水饺", "烧腊"]) assert.equal(pick(n, null), "food", n);
+  assert.equal(pick("藍鯨老舗", memory([], past([["藍鯨老鋪", "ticket"]]))), "ticket", "the same shop written another way");
+});
+test("one wrong character in a long shop name is still that shop", () => {
+  const m = memory([], past([["綠野仙蹤號", "drink"], ["極光號", "ticket"]]));
+  assert.equal(pick("綠野仙綜號", m), "drink"); assert.equal(pick("綠野仙人掌", m), "general"); assert.equal(pick("極星號", m), "general", "short names have to match");
+});
+test("a fee for something counts as that thing, a fee alone is general", () => {
+  assert.equal(pick("演唱會手續費", null), "ticket"); assert.equal(pick("機票 代墊", null), "flight"); assert.equal(pick("手續費", null), "general");
+});
+test("a shop nobody recorded before follows the habit of the group, when there is one", () => {
+  const odd = ["藍鯨七號", "極光屋頂", "呼嚕呼嚕", "北極星", "銀河九號"], m = memory([], past(odd.map(n => [n, "food"])));
+  assert.equal(m.habit, "food"); assert.equal(pick("紫水晶號", m), "food");
+  for(const n of ["紫水晶號"]) assert.equal(pick(n, m, null, true), "general", "not while typing");
+  for(const n of ["", "120", "ㄘㄞˋㄉ", "東京", "第一天", "號", "🎈"]) assert.equal(pick(n, m), "general", "not a shop name: " + n);
+  assert.equal(pick("紫水晶號", m, [{ name: "停車費", price: 50 }]), "car", "the items come first"); assert.equal(pick("紅包", m), "general", "known to be general");
+  assert.equal(memory([], past(odd.slice(0, 4).map(n => [n, "food"]))).habit, "", "four names are not a habit");
+  assert.equal(memory([], past(odd.map((n, i) => [n, i % 2 ? "food" : "ticket"]))).habit, "", "mixed");
+  assert.equal(memory([], past(["牛肉麵", "拉麵", "壽司", "水餃", "炒飯", "薯條"].map(n => [n, "food"]))).habit, "", "names the list knows say nothing about unknown ones");
+  const fixed = memory(taught({ "甜甜圈星球人": "ticket", "藍鯨八號店": "ticket", "黑洞洞": "general" }), past(odd.map(n => [n, "food"])));
+  assert.equal(fixed.habit, "", "corrections count three times");
+});
+test("pages that show old records use the first list only, so they agree with each other", () => {
+  assert.equal(base("打拋"), "general"); assert.equal(pick("打拋", null), "food");
+});
+test("the second list has no repeats, no empty entries and no unknown categories", () => {
+  const seen = new Map(), more = w.SB_CATEGORY_MORE;
+  for(const part of ["things", "shops"]) for(const [cat, lines] of Object.entries(more[part])) { assert.ok(w.CATEGORY_MAP[cat], cat); for(const x of lines.join("|").split("|")) { assert.ok(x.trim(), "empty in " + cat); assert.ok(!seen.has(x), x + " twice: " + seen.get(x) + ", " + cat); seen.set(x, cat); } }
+  const a = [...more.same]; assert.equal(a.length % 2, 0); const from = new Set(a.filter((_, i) => !(i % 2))); assert.equal(from.size, a.length / 2); a.forEach((c, i) => { if(i % 2) assert.ok(!from.has(c), "chain at " + c); });
 });

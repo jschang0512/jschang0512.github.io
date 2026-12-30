@@ -618,6 +618,8 @@ window.convertToTWD = convertToTWD;
 // 2. 英文要整個字才算（steam 裡的 tea、barber 裡的 bar 不算）；中文單一個字只有在詞尾才算（牛肉麵的「麵」）。
 // 3. 分數高的類別贏；一樣高就看誰在後面，因為中文的主角在最後（機場午餐是午餐）。
 // 太籠統的詞（吃、機場、shop…）只有在沒有別的線索時才算數。
+// 兩套詞庫：看舊紀錄（沒存類別的）只用基本的 category-words.js，每一頁結果都一樣；
+// 選類別時（more）再加上 category-more.js 的菜名、連鎖店、景點，繁簡和日文漢字也先換成同一種寫法。
 const CAT_WEAK = new Set(["吃", "聚", "買い物", "機場", "空港", "airport", "車站", "駅", "station", "體驗", "預約", "酒精", "meal", "food", "drink", "drinks",
   "shop", "shopping", "store", "market", "mall", "gift", "gifts", "stay", "room", "suite", "booking", "reservation", "entry", "pass", "tour", "show", "live",
   "ticket", "tickets", "fare", "air", "fly", "data", "true", "mint", "target", "boots", "gap", "gb", "ee", "er", "ice", "clinic", "服務費", "用品", "押金", "儲值", "加值", "軒", "亭", "庵", "苑"]);
@@ -625,30 +627,43 @@ const isWordChar = c => !!c && /[a-z0-9\u00c0-\u024f]/.test(c);
 const isHan = c => !!c && /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(c);
 // 中英文、數字之間補一個空格，比對時英文字就有清楚的頭尾
 const catText = s => normalizeFuzzyText(String(s).replace(/([a-z])\+/gi, "$1 plus ")).replace(/([a-z0-9\u00c0-\u024f]+)/g, " $1 ").replace(/\s+/g, " ").trim();
-let catIndex = null, catIndexOf = null;
-const catGuessed = new Map();
-function buildCatIndex(words){
-  const byFirst = new Map(), latin = [];
-  Object.keys(words).forEach(cat => words[cat].forEach(raw => {
-    const kw = catText(raw);
-    if(!kw) return;
+const CAT_SETS = { base: { of: null, index: null, done: new Map() }, more: { of: null, index: null, done: new Map() } };
+const CAT_SHOP_W = 2.5;   // 店名、地名的分數：比一個兩個字的東西低，「大阪城 停車費」看停車費
+let catSame = null, catSameOf = null;
+function catFold(s){
+  const m = typeof window !== "undefined" && window.SB_CATEGORY_MORE;
+  if(!m) return s;
+  if(catSameOf !== m){ catSameOf = m; const a = [...(m.same || "").replace(/\s/g, "")]; catSame = new Map(); for(let i = 0; i + 1 < a.length; i += 2) catSame.set(a[i], a[i + 1]); }
+  let out = "";
+  for(const c of s) out += catSame.get(c) || c;
+  return out;
+}
+function buildCatIndex(words, more){
+  const byFirst = new Map(), latin = [], have = new Set(), tidy = more ? s => catFold(catText(s)) : catText;
+  const add = (cat, raw, shop) => {
+    const kw = tidy(raw);
+    if(!kw || (more && have.has(kw) && have.has(cat + " " + kw)) || (shop && have.has(kw))) return;
+    have.add(kw); have.add(cat + " " + kw);
     const word = isWordChar(kw[0]), n = [...kw.replace(/ /g, "")].length;
     // 中文字一個抵英文好幾個字母
     const base = isHan(kw[0]) ? (n >= 4 ? 5 : n === 3 ? 4 : n === 2 ? 3 : 1.5) : (n >= 8 || kw.includes(" ") ? 4 : n >= 4 ? 3 : 2.5);
-    const it = { kw, cat, single: n === 1 && !word, w: CAT_WEAK.has(kw) ? 1 : base };
+    const it = { kw, cat, single: n === 1 && !word, w: CAT_WEAK.has(catText(raw)) ? 1 : shop ? CAT_SHOP_W : base };
     if(!byFirst.has(kw[0])) byFirst.set(kw[0], []);
     byFirst.get(kw[0]).push(it);
     if(word && !kw.includes(" ") && kw.length >= 5) latin.push(it);
-  }));
+  };
+  Object.keys(words).forEach(cat => words[cat].forEach(raw => add(cat, raw)));
+  if(more) [["things", false], ["shops", true]].forEach(([part, shop]) => Object.keys(more[part] || {}).forEach(cat => more[part][cat].forEach(line => line.split("|").forEach(raw => add(cat, raw, shop)))));
   return { byFirst, latin };
 }
 const guessCategoryKey = raw => guessByWords(raw).cat;
-function guessByWords(raw){
+function guessByWords(raw, full){
   const words = (typeof window !== "undefined" && window.SB_CATEGORY_KEYWORDS) || null;
   if(!words) return { cat: "general", score: 0 };
-  if(catIndexOf !== words){ catIndex = buildCatIndex(words); catIndexOf = words; catGuessed.clear(); }
+  const more = (full && window.SB_CATEGORY_MORE) || null, set = more ? CAT_SETS.more : CAT_SETS.base, catGuessed = set.done;
+  if(set.of !== words){ set.index = buildCatIndex(words, more); set.of = words; catGuessed.clear(); }
   if(catGuessed.has(raw)) return catGuessed.get(raw);
-  const T = catText(raw), found = [];
+  const catIndex = set.index, T = more ? catFold(catText(raw)) : catText(raw), found = [];
   for(let i = 0; i < T.length; i++){
     const list = catIndex.byFirst.get(T[i]);
     if(!list || (isWordChar(T[i]) && isWordChar(T[i - 1]))) continue;
@@ -689,6 +704,8 @@ function guessByWords(raw){
   Object.keys(score).forEach(c => {
     if(!best || score[c] > score[best] || (score[c] === score[best] && lastAt[c] > lastAt[best])) best = c;
   });
+  // 演唱會手續費、機票代墊：有別的線索就不算一般
+  if(full && best === "general"){ const o = Object.keys(score).filter(c => c !== "general" && score[c] >= 3).sort((x, y) => score[y] - score[x])[0]; if(o) best = o; }
   const out = { cat: best || "general", score: best ? score[best] : 0 };
   if(catGuessed.size > 4000) catGuessed.clear();
   catGuessed.set(raw, out);
@@ -697,30 +714,38 @@ function guessByWords(raw){
 
 // ---------- 照這個群組以前怎麼分來選 ----------
 // taught：有人手動改過的名稱（category_learning）；past：以前記過、存的不是「一般」的。
-// 順序：教過的同名 → 教過的店名加上後面的品項 → 辭庫 → 以前的同名 → 以前的同一家店 → 收據上的品項 → 一般
+// 順序：教過的同名 → 教過的店名加上後面的品項 → 辭庫 → 以前的同名 → 以前的同一家店（差一個字也算）
+//       → 籠統的詞 → 收據品項、個人品項、備註 → 這個群組的習慣 → 一般
+// 習慣：詞庫不認得的店名，這個群組大多分在同一類（通常是餐飲），新的店名就先放那一類。
 const catRaw = s => String(s || "").replace(/<!--[\s\S]*?-->|\[[a-z]+:[^\]]*\]/gi, " ").split("\n")[0].trim();
-const catName = s => catText(catRaw(s));
+const catName = s => catFold(catText(catRaw(s)));
 // 店名是第一段（空白、括號、橫線之前），最後的「某某店」是分店名，不算
-const catShop = s => catText(catRaw(s).split(/[\s(（\[【\-－–—・×*＊,，、/／:：]/)[0].replace(/(.{2,})(?:分|本|總|本町|門市)店$/, "$1"));
+const catShop = s => catFold(catText(catRaw(s).split(/[\s(（\[【\-－–—・×*＊,，、/／:：]/)[0].replace(/(.{2,})(?:分|本|總|本町|門市)店$/, "$1")));
 const catLen = s => [...s.replace(/ /g, "")].reduce((n, c) => n + (isHan(c) ? 2 : 1), 0);
 // 地名、時間開頭的不是店名（日本 借款 不該跟著 日本 租車）
 const CAT_NOT_SHOP = /^(日本|韓國|泰國|台灣|臺灣|東京|大阪|京都|奈良|名古屋|福岡|北海道|札幌|沖繩|首爾|釜山|曼谷|香港|澳門|台北|臺北|新北|桃園|新竹|苗栗|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|機場|車站|昨天|今天|明天|早上|中午|下午|晚上|第.{1,2}天|day ?\d*|\d+)$/;
 function buildCatMemory(taughtRows, pastRows){
-  const taught = new Map(), past = new Map(), shops = new Map();
+  const taught = new Map(), past = new Map(), shops = new Map(), strange = {}, met = new Set();
   const add = (m, k, cat, n) => { if(!k) return; if(!m.has(k)) m.set(k, {}); const o = m.get(k); o[cat] = (o[cat] || 0) + n; };
   const known = c => c && c !== "general" && c !== "xcur" && CATEGORY_MAP[c];
+  // 詞庫不認得的名稱都分去哪裡：同一個名稱算一次，手動選的算三次，手動選「一般」的也算
+  const count = (k, cat, n) => { if(!catIsName(k) || met.has(k) || guessByWords(k, true).score > 0) return; met.add(k); strange[cat] = (strange[cat] || 0) + n; };
   (taughtRows || []).forEach(r => {
     const k = catName(r.keyword);
     if(!k || !CATEGORY_MAP[r.category]) return;
-    taught.set(k, r.category);
+    taught.set(k, r.category); count(k, r.category, 3);
     if(known(r.category)) add(shops, catShop(r.keyword), r.category, 3);
   });
-  (pastRows || []).forEach(r => { if(known(r.category)){ add(past, catName(r.description), r.category, 1); add(shops, catShop(r.description), r.category, 1); } });
-  return { taught, past, shops };
+  (pastRows || []).forEach(r => { if(known(r.category)){ const k = catName(r.description); add(past, k, r.category, 1); count(k, r.category, 1); add(shops, catShop(r.description), r.category, 1); } });
+  const all = Object.values(strange).reduce((a, b) => a + b, 0), top = Object.keys(strange).sort((a, b) => strange[b] - strange[a])[0];
+  return { taught, past, shops, habit: window.SB_CATEGORY_KEYWORDS && met.size >= 5 && top !== "general" && strange[top] / all >= .7 ? top : "" };
 }
+// 像個名稱：至少兩個中文字或四個字母（注音打到一半、只有數字的不算），也不是單純的地名、時間
+const catIsName = k => catLen((k.match(/[a-z\u00c0-\u024f\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g) || []).join("")) >= 4 && !CAT_NOT_SHOP.test(k);
 // 大多數（六成以上）都分在同一類才算數
 const catMost = o => { if(!o) return ""; const e = Object.entries(o).sort((a, b) => b[1] - a[1]), all = e.reduce((n, x) => n + x[1], 0); return e[0][1] / all >= .6 ? e[0][0] : ""; };
-function pickCategory(raw, mem, items){
+// quick：還在打字，先不用習慣猜（不然打到一半類別會一直跳）
+function pickCategory(raw, mem, items, quick){
   const name = catName(raw);
   if(name && mem){
     if(mem.taught.has(name)) return mem.taught.get(name);
@@ -731,11 +756,11 @@ function pickCategory(raw, mem, items){
       if(i >= 0 && !(isWordChar(k[0]) && isWordChar(name[i - 1])) && !(isWordChar(k[k.length - 1]) && isWordChar(name[i + k.length]))) kw = k;
     });
     if(kw){
-      const rest = guessByWords(name.replace(kw, " ").replace(/\S*店(?=\s|$)/g, " ").trim());   // 教過的店 + 停車費 → 看停車費
+      const rest = guessByWords(name.replace(kw, " ").replace(/\S*店(?=\s|$)/g, " ").trim(), true);   // 教過的店 + 停車費 → 看停車費
       return rest.score >= 2.5 ? rest.cat : mem.taught.get(kw);
     }
   }
-  const w = name ? guessByWords(name) : { cat: "general", score: 0 };
+  const w = name ? guessByWords(name, true) : { cat: "general", score: 0 };
   if(w.score > 1) return w.cat;
   if(name && mem){
     const same = catMost(mem.past.get(name));
@@ -748,13 +773,18 @@ function pickCategory(raw, mem, items){
       let best = "", by = "";
       if(catLen(shop) >= 6) mem.shops.forEach((o, k) => { if(catLen(k) >= 6 && k.length > best.length && !CAT_NOT_SHOP.test(k) && (shop.startsWith(k) || k.startsWith(shop))){ const c = catMost(o); if(c){ best = k; by = c; } } });
       if(by) return by;
+      // 打錯或寫法不同，只差一個字（四個中文字或六個字母以上才比）
+      if(catLen(shop) >= 8 || (/^[a-z ]+$/.test(shop) && shop.length >= 6)) mem.shops.forEach((o, k) => { if(!by && k.length >= 4 && editDistance(k, shop) === 1) by = catMost(o); });
+      if(by) return by;
     }
   }
   if(w.score > 0) return w.cat;
   // 收據：店名看不出來，就看品項裡錢花最多的是哪一類
   const sum = {};
-  (items || []).forEach(it => { const g = guessByWords(String((it && it.name) || "")); if(g.score > 1 && g.cat !== "general" && g.cat !== "xcur") sum[g.cat] = (sum[g.cat] || 0) + Math.max(1, Math.abs((Number(it.price) || 0) * (Number(it.qty) || 1))); });
-  return Object.keys(sum).sort((a, b) => sum[b] - sum[a])[0] || "general";
+  (items || []).forEach(it => { const g = guessByWords(String((it && it.name) || ""), true); if(g.score > 1 && g.cat !== "general" && g.cat !== "xcur") sum[g.cat] = (sum[g.cat] || 0) + Math.max(1, Math.abs((Number(it.price) || 0) * (Number(it.qty) || 1))); });
+  const byItem = Object.keys(sum).sort((a, b) => sum[b] - sum[a])[0];
+  if(byItem) return byItem;
+  return (!quick && mem && mem.habit && catIsName(name) && w.score === 0 && mem.habit) || "general";
 }
 
 function getCategoryMeta(desc, note, categoryCol){
