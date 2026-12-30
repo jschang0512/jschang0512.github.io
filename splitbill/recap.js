@@ -43,35 +43,23 @@
   }
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // PostgREST 一次最多回 1000 筆，一整年的帳可能超過，要分頁抓完
+  // 一整年的帳可能超過 1000 筆，用 sbAll 問到底
   async function fetchAllExpenses(groupId){
-    const PAGE = 1000;
-    const rows = [];
-    for(let from = 0; ; from += PAGE){
-      const { data, error } = await sb.from("expenses")
-        .select("id,amount,description,note,category,expense_date,currency,payers,shares")
-        .eq("group_id", groupId)
-        .order("expense_date", { ascending:true })
-        .range(from, from + PAGE - 1);
-      if(error) throw error;
-      rows.push(...(data || []));
-      if(!data || data.length < PAGE) return rows;
-    }
+    const { data, error } = await sbAll(() => sb.from("expenses")
+      .select("id,amount,description,note,category,expense_date,currency,payers,shares")
+      .eq("group_id", groupId)
+      .order("expense_date", { ascending:true }));
+    if(error) throw error;
+    return data || [];
   }
 
   async function fetchAllRepayments(groupId){
-    const PAGE = 1000;
-    const rows = [];
-    for(let from = 0; ; from += PAGE){
-      const { data, error } = await sb.from("repayments")
-        .select("id,amount,currency,payment_date,from_member,to_member,offset_group")
-        .eq("group_id", groupId)
-        .order("payment_date", { ascending:true })
-        .range(from, from + PAGE - 1);
-      if(error) throw error;
-      rows.push(...(data || []));
-      if(!data || data.length < PAGE) return rows;
-    }
+    const { data, error } = await sbAll(() => sb.from("repayments")
+      .select("id,amount,currency,payment_date,from_member,to_member,offset_group")
+      .eq("group_id", groupId)
+      .order("payment_date", { ascending:true }));
+    if(error) throw error;
+    return data || [];
   }
 
   // 旅遊、活動、投票：回顧多三張卡。任何一個抓不到都當作沒有，不讓整頁失敗

@@ -100,6 +100,7 @@ const I18N = {
     "shared.unreadNotifAlert": "有 {n} 則未讀新通知",
     "shared.unreadNotifAlertOne": "有 1 則未讀新通知",
     "shared.deleteNotifTitle": "刪除這則通知",
+    "shared.deleteNotifMany": "刪除這 {n} 則通知",
     "summary.title": "首頁",
     "recap.pageTitle": "Splitbill｜年度回顧",
     "recap.close": "關閉",
@@ -234,7 +235,7 @@ const I18N = {
     "recurring.historyEmpty": "還沒記過",
     "recurring.skipConfirm": "跳過 {date} 這一期？這期不會記帳，下一期是 {next}。",
     "recurring.fillTitle": "{name}：填這期金額",
-    "recurring.fillWhen": "這期是 {date}（{weekday}），上次是 {amount}",
+    "recurring.fillWhen": "這期是 {date}，上次是 {amount}",
     "recurring.fillLabel": "這期實際金額",
     "recurring.fillSubmit": "記這一期",
     "recurring.fillTaken": "這期剛剛已經有人填好了",
@@ -256,8 +257,8 @@ const I18N = {
     "recurring.splitOver": "多分了 {amount}",
     "recurring.previewEach": "每人約 {each}（{n} 人平分）",
     "recurring.previewSplitN": "{n} 人分攤",
-    "recurring.previewAuto": "下次 {date}（{weekday}）自動記帳",
-    "recurring.previewAsk": "下次 {date}（{weekday}）到期，再填實際金額",
+    "recurring.previewAuto": "下次 {date}自動記帳",
+    "recurring.previewAsk": "下次 {date}到期，再填實際金額",
     "recurring.previewEndDate": "{date} 後停止",
     "recurring.previewCount": "共 {n} 次",
     "recurring.variableLabel": "金額每期不同",
@@ -461,6 +462,7 @@ const I18N = {
     "dash.where": "錢花去哪",
     "dash.other": "其他",
     "dash.fewBills": "這個月才記了 {n} 筆，多記幾筆就畫得出圖",
+    "dash.newMonth": "這個月還沒有人記帳，先看上個月",
     "dash.noBillsYet": "這個月還沒記帳，記了就會畫在這裡",
     "dash.noBillsPast": "這個月沒有記帳",
     "dash.dayEmpty": "這天沒有記帳",
@@ -600,8 +602,6 @@ const I18N = {
     "currency.repayFromTo": "{from} 還 {to}",
     "currency.oneClickOffsetRecord": "一鍵抵銷紀錄",
     "currency.weekdays": "星期日,星期一,星期二,星期三,星期四,星期五,星期六",
-    "currency.dateGroupTitle": "{month}月{day}日 · {weekday}",
-    "currency.dateGroupTitleY": "{year}年{month}月{day}日 · {weekday}",
     "currency.ownShared": "（{n} 人分 {total}）",
     "currency.whoFilterLabel": "誰（可以選好幾個人）",
     "currency.whoAny": "有份的都算",
@@ -1965,6 +1965,7 @@ const I18N = {
     "cat.shopping": "購物藥妝",
     "cat.medical": "醫療藥品",
     "cat.network": "網卡通訊",
+    "cat.bills": "居家帳單",
     "cat.xcur": "跨幣轉移",
 
     "catName.general": "一般支出",
@@ -1978,6 +1979,7 @@ const I18N = {
     "catName.shopping": "購物藥妝",
     "catName.medical": "醫療藥品",
     "catName.network": "網卡通訊",
+    "catName.bills": "居家帳單",
     "catName.xcur": "跨幣轉移",
 
     "currencyName.TWD": "臺幣",
@@ -2440,7 +2442,7 @@ const I18N = {
 
     "currency.historyTypeExpense": "支出紀錄",
     "currency.historyTypeRepay": "還款紀錄",
-    "currency.searchPlaceholder": "搜尋項目、店家、備註、金額或成員...",
+    "currency.searchPlaceholder": "搜尋項目、金額或成員",
     "currency.clearSearch": "清除搜尋",
     "currency.filterBtn": "篩選",
     "currency.perPageLabel": "每頁",
@@ -2777,7 +2779,7 @@ let currentLang = detectDefaultLang();
 // 用 document.write 插一個同步載入的 <script>（同網域，瀏覽器不會擋）。版本號沿用
 // i18n.js 自己的 ?v=，換版時一起換新。切換語言本來就會整頁重新整理（見 setLang）。
 // 日文、英文翻譯檔各自的內容指紋，由 scripts/stamp-assets.js 自動填，不要手改
-const SB_LANG_V = {"en": "0281b3088c", "ja": "fe17609147"};
+const SB_LANG_V = {"en": "62ae870757", "ja": "0bb84277bc"};
 (function loadLangDict(){
   if(currentLang === "zh-Hant" || I18N[currentLang]) return;
   const self = document.currentScript;

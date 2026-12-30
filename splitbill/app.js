@@ -1348,17 +1348,11 @@
   // 這個幣別要的四份：支出、還款、餘額、留言
   let ledgerEarly = null;
   function ledgerQueries(gid){
-    let expQuery = sb.from("expenses").select("*").order("expense_date", { ascending:false }).order("created_at", { ascending:false });
-    let repQuery = sb.from("repayments").select("*").order("payment_date", { ascending:false }).order("created_at", { ascending:false });
-
     // 只抓這個幣別：這頁畫的、算的全是這個幣別。以前會把整個群組所有幣別都抓下來再篩，
     // 用越多種幣別的群組浪費越多。（成員資料卡要跨幣別的總額，它自己會另外抓。）
-    if(gid){
-      expQuery = expQuery.eq("group_id", gid);
-      repQuery = repQuery.eq("group_id", gid);
-    }
-    expQuery = expQuery.eq("currency", CURRENCY);
-    repQuery = repQuery.eq("currency", CURRENCY);
+    const mine = q => (gid ? q.eq("group_id", gid) : q).eq("currency", CURRENCY);
+    const expQuery = sbAll(() => mine(sb.from("expenses").select("*")).order("expense_date", { ascending:false }).order("created_at", { ascending:false }));
+    const repQuery = sbAll(() => mine(sb.from("repayments").select("*")).order("payment_date", { ascending:false }).order("created_at", { ascending:false }));
 
     // member_balances 這個 RPC、留言，跟支出/還款查詢彼此獨立
     // （都是各自從資料庫現況算出來的），一起打出去平行等，不用等前一個
@@ -1366,7 +1360,7 @@
     // 「載入中」。
     const balQuery = sb.rpc("member_balances", { p_since: null });
     const cmtQuery = gid
-      ? sb.from("expense_comments").select("expense_id,member_id,content,kind,created_at").eq("group_id", gid).order("created_at", { ascending: true })
+      ? sbAll(() => sb.from("expense_comments").select("expense_id,member_id,content,kind,created_at").eq("group_id", gid).order("created_at", { ascending: true }))
       : Promise.resolve({ data: [], error: null });
     return { exp: expQuery, rep: repQuery, bal: balQuery, cmt: cmtQuery };
   }
@@ -2231,7 +2225,7 @@
     window.showReceiptLightbox({
       imgUrl: receiptGallerySignedUrlCache[e.id] || "",
       title: title || e.description || t("currency.expenseDetailFallback"),
-      meta: `${e.expense_date || ""}　${SYM}${formatAmt(e.amount)}`,
+      meta: `${sbDay(e.expense_date)}　${SYM}${formatAmt(e.amount)}`,
       onView: () => {
         const galleryModal = document.getElementById("receiptGalleryModal");
         if(galleryModal) galleryModal.classList.remove("show");
@@ -2280,7 +2274,7 @@
     // 不會因為之後過了幾天再回來看就不見）。
     const createdDate = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     if(entryDate !== createdDate) return "";
-    return d.toLocaleTimeString("zh-TW", { hour:"2-digit", minute:"2-digit", hour12:false });
+    return d.toLocaleTimeString("zh-TW", { hour:"2-digit", minute:"2-digit", hourCycle:"h23" });   // 半夜 00:05 不要寫成 24:05
   }
 
   // ---------- 跨幣別轉移輔助函式 ----------
@@ -2656,13 +2650,13 @@
       if(!g || g.date !== x.date){ g = { date: x.date, rows: [] }; groups.push(g); }
       g.rows.push(x);
     });
-    el.innerHTML = groups.map(g => {
+    el.innerHTML = groups.map((g, i) => {
       const s = dayTot[g.date];
       const sum = s.spend > 0 ? s.spend : histKind === "repay" ? s.repaid : 0;
-      return `
+      return `${yearLine(g.date, i ? groups[i - 1].date : "")}
         <div class="exp-date-group" data-date="${escapeHtml(g.date)}">
           <div class="exp-date-group-header">
-            <div class="exp-date-group-title">${sbIcon("calendar")} ${g.date ? formatDateGroupTitle(g.date) : t("currency.unspecifiedDate")}</div>
+            <div class="exp-date-group-title">${sbIcon("calendar")} ${g.date ? escapeHtml(sbDay(g.date, "noYear")) : t("currency.unspecifiedDate")}</div>
             <div class="exp-date-group-badge">
               <span class="badge-count">${t("common.countUnit", { count: s.n })}</span>
               ${sum > 0 ? ` <span class="badge-sep">·</span> <span class="badge-subtotal">${t("currency.dailySubtotal")} <b>${SYM}${fmtList(sum)}</b></span>` : ""}
@@ -2746,7 +2740,7 @@
         <div class="rd-amt">${SYM}${formatAmt(a.amount)}${conversionHint(a.amount)}</div>
         ${rc.pill ? `<div class="rd-pill">${rc.pill}</div>` : ""}
         <div class="rd-rows">
-          ${row(t("af.date"), escapeHtml(a.payment_date || "—"))}
+          ${row(t("af.date"), escapeHtml(sbDay(a.payment_date) || "—"))}
           ${row(t("currency.recordedByLabel"), escapeHtml(memberById[a.created_by] || "?") + (tm ? " · " + escapeHtml(tm) : ""))}
           ${note ? row(t("af.noteTitle"), escapeHtml(note)) : ""}
           ${isXcur ? row(t("currency.xcurBadge"), escapeHtml(t("currency.convertedToTwd"))) : ""}
@@ -2806,18 +2800,11 @@
     if(first) first.focus({ preventScroll: true });
   }
 
-  function formatDateGroupTitle(dateStr){
-    if(!dateStr) return "";
-    try{
-      const parts = dateStr.split("-");
-      if(parts.length === 3){
-        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-        const weekdays = t("currency.weekdays").split(",");
-        const weekday = weekdays[d.getDay()] || "";
-        return t(Number(parts[0]) === new Date().getFullYear() ? "currency.dateGroupTitle" : "currency.dateGroupTitleY", {year: Number(parts[0]), month: Number(parts[1]), day: Number(parts[2]), weekday});
-      }
-    }catch(e){}
-    return dateStr;
+  // 紀錄是新到舊：從今年往下，跨到別的年份時寫一次「2025年」，那一年的每一天就不用再寫
+  function yearLine(date, before){
+    const y = String(date || "").slice(0, 4), last = before ? String(before).slice(0, 4) : String(new Date().getFullYear());
+    if(!/^\d{4}$/.test(y) || y === last) return "";
+    return `<div class="exp-year">${escapeHtml(new Date(Number(y), 0, 1).toLocaleDateString(uiLocale(), { year: "numeric" }))}</div>`;
   }
 
   function fireConfetti(){
@@ -3554,7 +3541,7 @@
         listEl.innerHTML = matchingExpenses.map(e => {
           const { title, note } = splitExpenseTitleAndNote(e.description, e.note);
           const formattedTime = formatTime(e.created_at, e.expense_date);
-          const dateStr = e.expense_date + (formattedTime ? " " + formattedTime : "");
+          const dateStr = sbDayTime(e.expense_date, formattedTime);
 
           const payers = e.payers || [];
           const shares = e.shares || [];
@@ -5063,7 +5050,7 @@ function expDetailBodyHTML(e, ctx){
 
   const head = `<div class="xd-head">
       <div class="xd-total">${SYM}${formatAmt(e.amount)}${conversionHint(e.amount)}</div>
-      <div class="xd-meta"><span>${escapeHtml(e.expense_date || "")}${tm ? " " + tm : ""}</span><span>${escapeHtml(t("currency.recordedBy", { name: memberById[e.created_by] || "?" }).replace(/<[^>]*>/g, ""))}</span>${meta ? `<span class="xd-cat"${meta.color ? ` style="--cat:${meta.color}"` : ""}>${escapeHtml(meta.name || "")}</span>` : ""}</div>
+      <div class="xd-meta"><span>${escapeHtml(sbDayTime(e.expense_date, tm))}</span><span>${escapeHtml(t("currency.recordedBy", { name: memberById[e.created_by] || "?" }).replace(/<[^>]*>/g, ""))}</span>${meta ? `<span class="xd-cat"${meta.color ? ` style="--cat:${meta.color}"` : ""}>${escapeHtml(meta.name || "")}</span>` : ""}</div>
       ${mineHtml}
     </div>`;
 
@@ -5416,7 +5403,7 @@ function showExpenseDebtDetail(e){
         const fullLines = [];
         fullLines.push(t("currency.storeItemLine", {store}));
         fullLines.push(t("currency.totalLine", {amount: curSym+formatAmt(totalAmt)}));
-        fullLines.push(t("currency.dateLine", {date: e.expense_date || ""}));
+        fullLines.push(t("currency.dateLine", {date: sbDay(e.expense_date)}));
         const payerNames = (e.payers || []).map(p => `${memberById[p.member_id] || "?"} (${curSym}${formatAmt(p.amount)}${p.calc && evalCalcExpr(p.calc) !== null ? " = " + prettyExpr(p.calc) : ""})`).join("、");
         if(payerNames) fullLines.push(t("currency.payerLine", {names: payerNames}));
         fullLines.push(t("currency.shareBreakdownHeader"));
@@ -5526,7 +5513,7 @@ function showExpenseDebtDetail(e){
           window.showReceiptLightbox({
             imgUrl: data.signedUrl,
             title: receiptTitle || e.description || t("currency.expenseDetailFallback"),
-            meta: `${e.expense_date || ""}　${SYM}${formatAmt(e.amount)}`
+            meta: `${sbDay(e.expense_date)}　${SYM}${formatAmt(e.amount)}`
           });
         } catch(err){
           console.error("開啟收據原圖失敗：", err);
@@ -6097,7 +6084,7 @@ function showPairDetail(
             </div>
             <div class="ledger-row-sub">
               <div class="ledger-row-date">
-                ${escapeHtml(e.expense_date || "")}${formatTime(e.created_at, e.expense_date) ? " " + formatTime(e.created_at, e.expense_date) : ""}
+                ${escapeHtml(sbDayTime(e.expense_date, formatTime(e.created_at, e.expense_date)))}
               </div>
               ${canEditExpense ? `
                 <div class="ledger-row-quick-actions">
@@ -6138,7 +6125,7 @@ function showPairDetail(
           </div>
           <div class="ledger-row-sub">
             <div class="ledger-row-date">
-              ${escapeHtml(r.payment_date || "")}${formatTime(r.created_at, r.payment_date) ? " " + formatTime(r.created_at, r.payment_date) : ""}
+              ${escapeHtml(sbDayTime(r.payment_date, formatTime(r.created_at, r.payment_date)))}
             </div>
             ${canEditRepay ? `
               <div class="ledger-row-quick-actions">

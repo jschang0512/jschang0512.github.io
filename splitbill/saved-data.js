@@ -256,6 +256,7 @@
   // ---------- 給各頁用的 ----------
   // 開頁先畫上次的：不經過網路，直接看這台裝置存的
   async function peek(query){
+    if(query && typeof query.saved === "function") return query.saved(peek);   // 分好幾頁問的（sbAll）
     const key = savedKey(query.method, String(query.url), query.body, new Headers(query.headers || undefined).get("accept"));
     const saved = key ? await take(uid(), key) : null;
     if(!saved) return null;

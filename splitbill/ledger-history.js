@@ -48,7 +48,7 @@ export function setupLedgerHistory(d){
     }
     put(t("lh.amount"), money(a.amount, a.currency), money(b.amount, b.currency));
     const dk = kind === "expense" ? "expense_date" : "payment_date";
-    put(t("af.date"), text(a[dk]), text(b[dk]));
+    put(t("af.date"), sbDay(a[dk]), sbDay(b[dk]));
     if(kind === "expense"){
       if(text(a.category) !== text(b.category)) put(t("record.category"), catName(a), catName(b));
       const pa = [...sums(a.payers).keys()], pb = [...sums(b.payers).keys()];
@@ -80,7 +80,7 @@ export function setupLedgerHistory(d){
     return t("currency.repayFromTo", { from: name(r.from_member), to: name(r.to_member) });
   }
   const summary = (h) => {
-    const r = rowOf(h), bits = [money(r.amount, r.currency), text(r[h.kind === "expense" ? "expense_date" : "payment_date"])];
+    const r = rowOf(h), bits = [money(r.amount, r.currency), sbDay(r[h.kind === "expense" ? "expense_date" : "payment_date"])];
     if(h.kind === "expense"){ const p = [...sums(r.payers).keys()]; if(p.length) bits.push(t("lh.paidBy", { name: p.map(name).join("、") })); }
     return bits.filter(Boolean).join("　");
   };

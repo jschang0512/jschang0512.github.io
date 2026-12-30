@@ -148,7 +148,7 @@
   }
   function actMoney(amount, code){
     const c = typeof CURRENCIES !== "undefined" ? CURRENCIES.find((x)=> x.code === code) : null;
-    return (c ? c.symbol : (code || "") + " ") + (typeof formatAmt === "function" ? formatAmt(Number(amount) || 0) : String(amount));
+    return (c ? c.symbol : (code || "") + " ") + (typeof sbAmt === "function" ? sbAmt(Number(amount) || 0, code) : String(amount));
   }
   function actLine(text, vars){
     // 名字和標題加粗：先把模板切開，再放進去（全部用 textContent）
@@ -298,7 +298,7 @@
       const c = cur.find((x)=> x.code === r.currency);
       const v = Number(r.balance) || 0;
       if(Math.abs(v) < (c && c.decimals === 0 ? 0.5 : 0.005)) return null;
-      const fmt = (x)=> (c ? c.symbol : r.currency + " ") + (typeof formatAmt === "function" ? formatAmt(x) : x.toFixed(0));
+      const fmt = (x)=> (c ? c.symbol : r.currency + " ") + (typeof sbAmt === "function" ? sbAmt(x, r.currency) : x.toFixed(0));
       return { v, amt: fmt(Math.abs(v)), fmt, code: r.currency, dec: c && c.decimals === 0 ? 0 : 2 };
     }).filter(Boolean);
     if(!parts.length){ shownBal = new Map(); el.textContent = T("group.settled"); return; }

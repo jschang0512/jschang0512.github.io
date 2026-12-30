@@ -190,6 +190,27 @@ function sbEarly(userId, make){
 }
 window.sbEarly = sbEarly;
 
+// 資料庫一次最多回 1000 筆，超過的不會報錯、只是少給。要拿來算錢的清單都走這裡：一頁一頁問到底。
+// make 每次回傳一個新的查詢；其中一頁沒問成功就整份算沒問到，不拿半份來算。
+const SB_ROWS = 1000;
+function sbAll(make){
+  const walk = async (ask) => {
+    const rows = [], seen = new Set();
+    let at = null;
+    for(let from = 0; ; from += SB_ROWS){
+      const q = make().order("id", { ascending: true });   // 同一天同一秒的也要有固定順序，換頁才不會漏
+      const r = await ask(from ? q.range(from, from + SB_ROWS - 1) : q);
+      if(!r || r.error) return r;
+      const got = r.data || [], before = rows.length;
+      got.forEach(x => { if(x && x.id != null){ if(seen.has(x.id)) return; seen.add(x.id); } rows.push(x); });
+      if(r.at) at = at ? Math.min(at, r.at) : r.at;
+      if(got.length < SB_ROWS || rows.length === before) return Object.assign({}, r, { data: rows }, at ? { at } : {});
+    }
+  };
+  return { then: (ok, no) => walk(q => q).then(ok, no), saved: walk };
+}
+window.sbAll = sbAll;
+
 // 系統回來的錯誤（英文、代碼）換成看得懂的一句話，原文只寫進 console。
 // 認得的情況說原因和怎麼辦，認不得的就說「沒有成功，請再試一次」，不把英文原文丟給人看。
 // 各頁自己認得的代碼（poll、wish、邀請碼…）先自己處理，剩下的才交給這裡。
@@ -457,15 +478,25 @@ function sbDpParse(s){
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 }
 function sbDpIso(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+// 整個 App 的日期都這樣寫：12/30（週三）；不是今年的才寫年份 2025/12/30（週二）。
+// how：不給＝日期和星期；"short"＝句子裡只寫 12/30；"noYear"＝年份別處已經寫了
+function sbDay(v, how){
+  const d = sbDpParse(String(v || "").slice(0, 10));
+  if(!d) return String(v || "");
+  const o = { month: "numeric", day: "numeric" };
+  if(how !== "short") o.weekday = "short";
+  if(how !== "noYear" && d.getFullYear() !== new Date().getFullYear()) o.year = "numeric";
+  return new Intl.DateTimeFormat(sbDpLang(), o).format(d);
+}
+window.sbDay = sbDay;
+// 日期後面接時間：12/30（週三）18:00。全形括號後面不用再空一格
+function sbDayTime(v, time){
+  const d = sbDay(v);
+  return !time ? d : d + (/）$/.test(d) ? "" : " ") + time;
+}
+window.sbDayTime = sbDayTime;
 function sbDpLabel(input){
-  const v = input.value;
-  if(input.type === "time") return v ? v.slice(0, 5) : "";
-  const d = sbDpParse(v);
-  if(!d) return "";
-  const lang = sbDpLang();
-  if(/^en/.test(lang)) return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(d);
-  const wk = new Intl.DateTimeFormat(lang, { weekday: "short" }).format(d);
-  return d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0") + "（" + wk + "）";
+  return input.type === "time" ? (input.value || "").slice(0, 5) : sbDay(input.value);
 }
 function sbDpName(input){
   const lab = (input.labels && input.labels[0]) ? input.labels[0].textContent.trim() : "";
@@ -803,8 +834,8 @@ async function showMemberProfileModal(memberId){
     try {
       const sb = window.sb;
       const [allExpRes, allRepRes] = await Promise.all([
-        sb.from("expenses").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }),
-        sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false })
+        sbAll(() => sb.from("expenses").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false })),
+        sbAll(() => sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }))
       ]);
       if(allExpRes.data) window.allGroupExpenses = allExpRes.data;
       if(allExpRes.data) window.__sbAllGroupAt = Date.now();
@@ -1015,9 +1046,7 @@ async function initNotificationBell(sb, myMember){
     if(hrs < 24) return t("shared.hoursAgo", {hrs});
     const days = Math.floor(hrs / 24);
     if(days < 7) return t("shared.daysAgo", {days});
-    const lang = (typeof getLang === "function") ? getLang() : "zh-Hant";
-    const locale = lang === "ja" ? "ja-JP" : lang === "en" ? "en-US" : "zh-TW";
-    return new Date(iso).toLocaleDateString(locale);
+    return sbDay(sbIsoDay(new Date(iso)), "short");
   }
 
   // 「看過」跟「已讀」分開：打開通知清單就算看過，鈴鐺紅點和首頁橫幅清掉；
@@ -1031,7 +1060,7 @@ async function initNotificationBell(sb, myMember){
   let badgeIds = new Set();
   async function refreshBadge(){
     let q = sb.from("notifications")
-      .select("id,type,title,body,params", { count: "exact" })
+      .select("id,type,title,body,params,created_at", { count: "exact" })
       .eq("member_id", myMember.id)
       .eq("is_read", false)
       .order("created_at", { ascending: false })
@@ -1046,7 +1075,8 @@ async function initNotificationBell(sb, myMember){
       console.error("讀取通知數量失敗：", error);
       return;
     }
-    const n = count || 0;
+    const units = splitbillNotifGroups(data || []);
+    const n = (count || 0) > 100 ? count : units.length;   // 清單上合成一則的，角標也算一則
     badgeIds = new Set((data || []).map(x => x.id));
     if(badge){
       badge.textContent = n > 99 ? "99+" : String(n);
@@ -1058,7 +1088,7 @@ async function initNotificationBell(sb, myMember){
       if(n && navigator.setAppBadge) navigator.setAppBadge(n).catch(()=>{});
       else if(!n && navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{});
     } catch(e){}
-    renderUnreadAlert(n, data && data[0]);
+    renderUnreadAlert(n, units[0]);
     sbPlace.free("homeAlertSlot"); sbPlace.free("curAlertSlot");
   }
 
@@ -1083,9 +1113,9 @@ async function initNotificationBell(sb, myMember){
       else balance.after(el);
     }
     if(latest){
-      const txt = notifText(latest);
+      const txt = unitText(latest);
       el.classList.add("has-preview");
-      el.innerHTML = `<span class="una-text"><b>${escapeHtml(txt.title)}</b><small>${escapeHtml(txt.body)}</small></span>`
+      el.innerHTML = `<span class="una-text"><b>${escapeHtml(txt.title)}</b><small>${escapeHtml(txt.body || txt.names || "")}</small></span>`
         + (n > 1 ? `<span class="una-more">${escapeHtml(t("shared.unreadMore", { n: n - 1 > 98 ? "99+" : n - 1 }))}</span>` : "");
       el.setAttribute("aria-label", n === 1 ? t("shared.unreadNotifAlertOne") : t("shared.unreadNotifAlert", { n: n > 99 ? "99+" : n }));
     } else {
@@ -1102,6 +1132,7 @@ async function initNotificationBell(sb, myMember){
     const body = String(n.body || "").replace(/\b([A-Z]{3}) (-?\d+(?:\.\d+)?)\b/g, (m, code, num) => splitbillNotifMoney(num, code));
     return { title: String(n.title || "").replace(/^\p{Extended_Pictographic}\s*/u, ""), body };
   }
+  const unitText = g => g.length > 1 ? splitbillNotifMerged(g, getLang()) : notifText(g[0]);
   const NOTIF_KIND = { expenses_insert: "add", expenses_update: "edit", recurring_generated: "repeat",
     repayments_insert: "repay", repayments_update: "repay", debt_reminder: "remind", event_created: "add",
     recurring_upcoming: "repeat", recurring_need_amount: "repeat", expense_comment: "comment", repayment_disputed: "remind",
@@ -1171,6 +1202,21 @@ async function initNotificationBell(sb, myMember){
         <button type="button" class="notif-item-del" data-id="${n.id}" title="${t("shared.deleteNotifTitle")}" aria-label="${t("settings.delete")}">✕</button>
       </div>`;
   }
+  // 合成一則的：點開就在原地列出每一筆，每一筆都可以點過去
+  const openUnits = new Set();
+  function unitHTML(g){
+    const txt = unitText(g), kind = NOTIF_KIND[g[0].type] || "other", open = g.some(n => openUnits.has(n.id)), ids = g.map(n => n.id).join(",");
+    return `<div class="notif-item notif-many notif-kind-${kind}${g.some(n => !n.is_read) ? " unread" : ""}${open ? " is-open" : ""}" data-ids="${ids}">
+        <span class="notif-item-ico" aria-hidden="true">${sbIcon(NOTIF_ICON[kind] || "bell")}</span>
+        <div class="notif-item-main" role="button" tabindex="0" aria-expanded="${open}">
+          <div class="notif-item-title">${g.some(n => !n.is_read) ? '<span class="notif-unread-dot"></span>' : ""}${escapeHtml(txt.title)}</div>
+          ${txt.body ? `<div class="notif-item-body">${escapeHtml(txt.body)}</div>` : ""}
+          <div class="notif-item-body notif-many-names">${escapeHtml(txt.names)}</div>
+          <div class="notif-item-time">${notifTimeAgo(g[0].created_at)}</div>
+        </div>
+        <button type="button" class="notif-item-del" title="${escapeHtml(t("shared.deleteNotifMany", { n: g.length }))}" aria-label="${escapeHtml(t("shared.deleteNotifMany", { n: g.length }))}">✕</button>
+      </div>${open ? `<div class="notif-sub">${g.map(itemHTML).join("")}</div>` : ""}`;
+  }
   function renderList(){
     if(!rows.length){
       // 沒有通知：派派打瞌睡（派派提醒關掉時照舊一行字）
@@ -1184,10 +1230,10 @@ async function initNotificationBell(sb, myMember){
     markAllBtn.classList.toggle("hidden", !rows.some(n => !n.is_read));
     delAllBtn.classList.remove("hidden");
     let last = "", html = "";
-    rows.forEach(n => {
-      const b = dayBucket(n.created_at);
+    splitbillNotifGroups(rows).forEach(g => {
+      const b = dayBucket(g[0].created_at);
       if(b !== last){ html += `<div class="notif-group-label">${escapeHtml(t(BUCKET_KEY[b]))}</div>`; last = b; }
-      html += itemHTML(n);
+      html += g.length > 1 ? unitHTML(g) : itemHTML(g[0]);
     });
     if(hasMore) html += `<button type="button" class="notif-load-more" id="notifLoadMore">${escapeHtml(t("shared.notifLoadMore"))}</button>`;
     listEl.innerHTML = html;
@@ -1236,6 +1282,28 @@ async function initNotificationBell(sb, myMember){
     const del = e.target.closest(".notif-item-del");
     const item = e.target.closest(".notif-item");
     if(!item) return;
+    if(item.dataset.ids){
+      const ids = item.dataset.ids.split(","), g = rows.filter(r => ids.includes(String(r.id))), fresh = g.filter(r => !r.is_read);
+      if(del){
+        e.stopPropagation();
+        const sub = item.nextElementSibling;
+        if(sub && sub.classList.contains("notif-sub")) sub.remove();
+        if(window.sbCollapseEl) await window.sbCollapseEl(item);
+        rows = rows.filter(r => !g.includes(r));
+        await sb.from("notifications").delete().in("id", g.map(r => r.id));
+        renderList();
+        if(fresh.length) refreshBadge();
+        return;
+      }
+      if(!e.target.closest(".notif-item-main")) return;
+      const open = !item.classList.contains("is-open");
+      g.forEach(r => { r.is_read = r.is_read || open; if(open) openUnits.add(r.id); else openUnits.delete(r.id); });
+      renderList();
+      const again = [...listEl.querySelectorAll(".notif-many")].find(x => x.dataset.ids === item.dataset.ids);
+      if(again) again.querySelector(".notif-item-main").focus({ preventScroll: true });
+      if(open && fresh.length){ await sb.from("notifications").update({ is_read: true }).in("id", fresh.map(r => r.id)); refreshBadge(); }
+      return;
+    }
     const n = rows.find(r => String(r.id) === item.dataset.id);
     if(del){
       e.stopPropagation();

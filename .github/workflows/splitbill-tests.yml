@@ -59,3 +59,7 @@ jobs:
         run: node splitbill/tests/saved-data-test.mjs
       - name: Holiday dates
         run: node splitbill/tests/holiday-test.mjs
+      - name: Category guesses
+        run: node splitbill/tests/category-test.mjs
+      - name: Whole lists, dates and merged notices
+        run: node splitbill/tests/lists-test.mjs

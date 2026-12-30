@@ -44,7 +44,7 @@
   const confirmBox = (msg)=> typeof window.sbConfirm === "function" ? window.sbConfirm(msg) : Promise.resolve(window.confirm(msg));
   function money(amount, code){
     const c = typeof CURRENCIES !== "undefined" ? CURRENCIES.find((x)=> x.code === code) : null;
-    return (c ? c.symbol : (code || "") + " ") + (typeof formatAmt === "function" ? formatAmt(Math.abs(Number(amount) || 0)) : String(Math.abs(amount)));
+    return (c ? c.symbol : (code || "") + " ") + (typeof sbAmt === "function" ? sbAmt(Math.abs(Number(amount) || 0), code) : String(Math.abs(amount)));
   }
   async function copy(text){
     try{ await navigator.clipboard.writeText(text); return true; }catch(e){ return false; }

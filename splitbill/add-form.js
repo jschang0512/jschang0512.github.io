@@ -25,7 +25,7 @@
 // ============================================================
 (function(){
   "use strict";
-  const CAT_ORDER = ["general", "food", "drink", "transit", "car", "flight", "hotel", "ticket", "shopping", "medical", "network"];
+  const CAT_ORDER = ["general", "food", "drink", "transit", "car", "flight", "hotel", "ticket", "shopping", "medical", "network", "bills"];
   const FEE_PCTS = [10, 5, 8];
   const esc = s => (typeof escapeHtml === "function" ? escapeHtml(String(s == null ? "" : s)) : String(s == null ? "" : s));
   const curMeta = code => (typeof CURRENCIES !== "undefined" ? CURRENCIES.find(c => c.code === code) : null) || { code, symbol: "$", label: code };
@@ -272,8 +272,7 @@
     if(d === today()) return t("af.today");
     const y = new Date(); y.setDate(y.getDate() - 1);
     if(typeof sbIsoDay === "function" && d === sbIsoDay(y)) return t("af.yesterday");
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || "");
-    return m ? (Number(m[1]) === y.getFullYear() ? "" : m[1] + "/") + Number(m[2]) + "/" + Number(m[3]) : d;
+    return typeof sbDay === "function" ? sbDay(d, "short") : d;
   }
   // 日期看起來不對就提醒一句（在卡片下面）；按儲存時再問一次，確定就照記。改舊紀錄時原本的日期不問
   const theDate = () => st.mode === "repay" ? st.rDate : st.date;
@@ -610,9 +609,10 @@
       try {
         const gid = window.myMember.group_id;
         const [e, r] = await Promise.all([
-          window.sb.from("expenses").select("*").eq("group_id", gid).eq("currency", cur),
-          window.sb.from("repayments").select("*").eq("group_id", gid).eq("currency", cur)
+          sbAll(() => window.sb.from("expenses").select("*").eq("group_id", gid).eq("currency", cur)),
+          sbAll(() => window.sb.from("repayments").select("*").eq("group_id", gid).eq("currency", cur))
         ]);
+        if(e.error || r.error) throw e.error || r.error;   // 只讀到一半的帳算出來是錯的，寧可不建議
         const owed = buildDebtMatrix(e.data || [], r.data || []);
         tx = [];
         Object.keys(owed).forEach(c => Object.keys(owed[c]).forEach(d => { const a = owed[c][d]; if(a > 0.05) tx.push({ from: d, to: c, amt: roundTo(a, cur) }); }));
@@ -821,7 +821,7 @@
           title: t("record.repaymentTitle"),
           headline: `${memberName(rec.from_member)} → ${memberName(rec.to_member)}`,
           amount: money(amount, cur),
-          rows: [{ label: t("record.date"), value: rec.payment_date }].concat(rec.note ? [{ label: t("record.note"), value: rec.note }] : []),
+          rows: [{ label: t("record.date"), value: sbDay(rec.payment_date) }].concat(rec.note ? [{ label: t("record.note"), value: rec.note }] : []),
           onEdit: data ? () => open({ mode: "repay", currency: cur, editRepay: { record: data } }) : null
         });
         document.dispatchEvent(new CustomEvent("sb-record-saved", { detail: { kind: "repay", currency: cur, record: rec } }));
@@ -891,7 +891,7 @@
           { label: t("record.payer"), value: r.payers.map(x => memberName(x.member_id)).join("、") },
           { label: t("record.split"), value: r.shares.length > 1 ? t("receipt.splitAmong", { count: r.shares.length }) : t("receipt.personalOnly"), people: r.shares.map(x => members.find(m => m.id === x.member_id) || { id: x.member_id, name: memberName(x.member_id) }) }
         ].concat(mine ? [{ label: t("record.myShare"), value: money(mine.amount, cur) }] : [])
-          .concat([{ label: t("record.date"), value: row.expense_date }])
+          .concat([{ label: t("record.date"), value: sbDay(row.expense_date) }])
           .concat(note ? [{ label: t("record.note"), value: note }] : []),
         onEdit: saved ? () => open({ currency: cur, edit: { record: saved, title: desc, note, meta: "", cat: row.category } }) : null
       });

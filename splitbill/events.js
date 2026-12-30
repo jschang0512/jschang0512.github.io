@@ -830,7 +830,7 @@
         amount: money(e.currency, total),
         rows: [
           { label: t("record.split"), value: t("receipt.splitAmong", { count: ids.length }), people: ids.map(id => memberRows.find(m => m.id === id) || { id, name: memberById[id] || "?" }) },
-          { label: t("record.date"), value: e.event_date }
+          { label: t("record.date"), value: sbDay(e.event_date) }
         ]
       });
     }catch(err){

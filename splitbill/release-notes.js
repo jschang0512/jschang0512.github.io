@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1075",
+    date: "2026-12-30",
+    "zh-Hant": ["記一筆時自動選的類別準很多：水費、蝦皮、Uber Eats 這些不會再選錯", "多一個類別「居家帳單」，放水電、房租和訂閱。以前記的不會變動", "同一個人連著記的幾筆，通知合成一則，點開看每一筆", "月初還沒有人記帳時，首頁先顯示上個月", "日期都用同一種寫法，紀錄頁只在換年的地方寫一次年份", "記超過 1,000 筆的群組，每一筆都會算進去"],
+    ja: ["記録するときに自動で選ばれるカテゴリがぐっと正確になりました", "カテゴリ「家賃・光熱費」が増えました。家賃、電気や水道、サブスク用です。これまでの記録は変わりません", "同じ人が続けて記録したものは、通知が1件にまとまります。開くと1件ずつ見られます", "月の初めでまだ記録がないときは、ホームに先月を表示します", "日付の書き方をそろえました。記録ページでは年が変わるところに一度だけ年が出ます", "記録が1,000件を超えるグループでも、すべての記録を計算に入れます"],
+    en: ["The category picked for you when you add an expense is right far more often", "New category, Home Bills, for utilities, rent and subscriptions. Older records stay as they are", "When one person adds several expenses in a row you get one notification. Open it to see each one", "At the start of a month with nothing recorded yet, the home page shows last month", "Dates are written one way everywhere, and the records page shows the year once, where it changes", "Groups with more than 1,000 records now have every one of them counted"]
+  },
+  {
     version: "1073",
     date: "2026-12-30",
     "zh-Hant": ["記一筆：誰要分直接點頭像，常一起分的人一鍵選好", "個人自付的品項在支出明細看得到名稱了（這版之後記的才有）", "日期差太多會先問一次，收據讀到的日期也會", "固定支出每天凌晨自動記，不用有人打開 App；首頁改成只算你要負擔的部分", "紀錄：不是今年的日期會寫出年份，還款列變短；篩選的「誰」合成一個", "互相抵銷只通知一次；電腦版首頁左邊補上固定支出和群組留言", "修正：還款沒寫備註卻顯示「支出項目」、美金這類有小數的幣別平分後加起來不對"],

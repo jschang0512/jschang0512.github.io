@@ -28,7 +28,7 @@
   function localDay(ts){ const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function money(amount, code){
     const c = CURRENCIES.find((x)=> x.code === code);
-    return (c ? c.symbol : (code || "") + " ") + formatAmt(Number(amount) || 0);
+    return (c ? c.symbol : (code || "") + " ") + sbAmt(Number(amount) || 0, code);
   }
   // 符合的字標出來
   function marked(text){

@@ -25,6 +25,12 @@
     return (SYMBOLS[currency] || (currency ? currency + " " : "")) + txt;
   }
 
+  // 日期寫法跟其他頁一樣：12/30，不是今年才寫年份（這份也給 Service Worker 用，不能靠 sbDay）
+  function day(v){
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || "");
+    return m ? (Number(m[1]) === new Date().getFullYear() ? "" : m[1] + "/") + Number(m[2]) + "/" + Number(m[3]) : v || "";
+  }
+
   function cleanDesc(desc){
     return String(desc || "")
       .replace(/<!--[\s\S]*?-->/gi, "")
@@ -105,6 +111,7 @@
       expNew: "{actor}記了一筆支出", expEdit: "{actor}修改了「{desc}」",
       expAdded: "{actor}把你加入「{desc}」", expRemoved: "{actor}把你從「{desc}」移除", removedBody: "你不用分攤了",
       recur: "{desc}已自動記錄",
+      manyNew: "{actor}記了 {n} 筆支出", manyRecur: "{n} 筆固定支出已自動記錄", manyShare: "你共分攤 {sum}", sep: "、",
       line: "{desc} {amount}", amountChange: "金額 {old} → {amount}",
       share: "（你分攤其中 {share}）", owe: "・你應付 {share} 給{payee}",
       paidMore: "你先付 {paid}，別人欠你 {diff}", paidLess: "你先付 {paid}，還要付 {diff}", paidEven: "你先付 {paid}",
@@ -129,6 +136,7 @@
       expNew: "{actor}さんが支出を記録しました", expEdit: "{actor}さんが「{desc}」を修正しました",
       expAdded: "{actor}さんがあなたを「{desc}」に追加しました", expRemoved: "{actor}さんがあなたを「{desc}」から外しました", removedBody: "あなたの負担はなくなりました",
       recur: "{desc}を自動記録しました",
+      manyNew: "{actor}さんが支出を {n} 件記録しました", manyRecur: "固定費 {n} 件を自動記録しました", manyShare: "あなたの負担は合計 {sum}", sep: "、",
       line: "{desc} {amount}", amountChange: "金額 {old} → {amount}",
       share: "（あなたの負担 {share}）", owe: "・{payee}さんに {share} を支払い",
       paidMore: "{paid} を立て替え、{diff} を受け取る予定", paidLess: "{paid} を立て替え、あと {diff} を支払い", paidEven: "{paid} を立て替え",
@@ -153,6 +161,7 @@
       expNew: "{actor} added an expense", expEdit: "{actor} edited \"{desc}\"",
       expAdded: "{actor} added you to \"{desc}\"", expRemoved: "{actor} removed you from \"{desc}\"", removedBody: "You no longer share this expense",
       recur: "\"{desc}\" was recorded automatically",
+      manyNew: "{actor} added {n} expenses", manyRecur: "{n} fixed costs were recorded automatically", manyShare: "Your share: {sum} in total", sep: ", ",
       line: "{desc} {amount}", amountChange: "Amount {old} → {amount}",
       share: " (your share {share})", owe: " · you owe {payee} {share}",
       paidMore: "You paid {paid}; others owe you {diff}", paidLess: "You paid {paid}; you still owe {diff}", paidEven: "You paid {paid}",
@@ -181,7 +190,7 @@
     const round = (v) => ZERO_DECIMALS.includes(cur) ? Math.round(v) : Math.round(v * 100) / 100;
     const vals = {
       actor: p.actor || L.someone, desc: p.desc || L.item, from: p.from || "?", to: p.to || "?", other: p.other || "?",
-      creditor: p.creditor || L.someone, payee: p.payee || "", date: p.date || "",
+      creditor: p.creditor || L.someone, payee: p.payee || "", date: day(p.date),
       amount: money(p.amount, cur), old: p.old_amount != null ? money(p.old_amount, cur) : "",
       share: money(round(p.share || 0), cur), paid: money(round(p.paid || 0), cur),
       diff: money(Math.abs(round((p.paid || 0) - (p.share || 0))), cur),
@@ -246,7 +255,38 @@
     return null;
   }
 
+  // 同一個人同一天連著記的幾筆，清單上合成一則；固定支出一次自動記好幾筆也一樣。
+  // 只合「新增」：修改、還款（要按收到了）、留言都還是一則一則
+  function mergeKey(n){
+    if(!n || !n.params) return "";
+    const d = new Date(n.created_at), day = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+    if(n.type === "expenses_insert" && n.params.actor && !n.params.removed) return "add|" + n.params.actor + "|" + day;
+    return n.type === "recurring_generated" ? "recur|" + day : "";
+  }
+  function splitbillNotifGroups(list){
+    const out = [];
+    let last = "";
+    (list || []).forEach(n => {
+      const key = mergeKey(n);
+      if(key && key === last) out[out.length - 1].push(n); else out.push([n]);
+      last = key;
+    });
+    return out;
+  }
+  function splitbillNotifMerged(group, lang){
+    const L = TEXT[lang] || TEXT["zh-Hant"], p0 = group[0].params, sums = {};
+    group.forEach(n => { const v = Number(n.params.share) || 0; if(v > 0) sums[n.params.currency] = (sums[n.params.currency] || 0) + v; });
+    const sum = Object.keys(sums).map(c => money(sums[c], c)).join(L.sep);
+    return {
+      title: (group[0].type === "recurring_generated" ? L.manyRecur : L.manyNew).replace("{actor}", () => p0.actor || L.someone).replace("{n}", group.length),
+      body: sum ? L.manyShare.replace("{sum}", () => sum) : "",
+      names: group.map(n => n.params.desc || L.item).join(L.sep)
+    };
+  }
+
   self.splitbillNotifMoney = money;
+  self.splitbillNotifGroups = splitbillNotifGroups;
+  self.splitbillNotifMerged = splitbillNotifMerged;
   self.splitbillNotifParams = splitbillNotifParams;
   self.splitbillNotifText = splitbillNotifText;
 })();

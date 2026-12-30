@@ -17,7 +17,7 @@
 
   // ---------------- 這個月 ----------------
   // off：往回幾個月（0＝這個月）。點「每個月花費」的某個月，整張卡換成那個月
-  function monthCard(el, o, off){
+  function monthCard(el, o, off, early){
     off = off || 0;
     const now = new Date();
     const base = new Date(now.getFullYear(), now.getMonth() - off, 1);
@@ -45,7 +45,7 @@
     const foreign = cur.some(e => (e.currency || "TWD") !== "TWD");
     const pctTxt = pct != null ? "・" + esc(T(isCur ? "dash.vsLast" : "dash.vsPrev", { p: (pct > 0 ? "+" : "") + pct + "%" })) : "";
 
-    let html = `<div class="hd-month-head">
+    let html = (early ? `<p class="hd-new-month">${esc(T("dash.newMonth"))}</p>` : "") + `<div class="hd-month-head">
       <div class="hd-stat"><span class="hd-stat-lb">${esc(T("dash.groupSpend"))}</span><b class="hd-stat-v" data-count="${Math.round(total)}">${esc(money(total))}</b>
         <span class="hd-stat-sub">${esc(T("dash.bills", { n: cur.length }))}${pctTxt}</span></div>
       <div class="hd-stat"><span class="hd-stat-lb">${esc(T("dash.myShare"))}</span><b class="hd-stat-v" data-count="${Math.round(myShare)}">${esc(money(myShare))}</b>
@@ -256,10 +256,16 @@
     });
   }
 
+  // 月初還沒有人記帳：先看上個月，不要整張卡都是 0；記了第一筆就換回這個月
+  function newMonth(o){
+    const now = new Date(), ym = isoDay(now).slice(0, 7), pym = isoDay(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7);
+    const has = m => (o.expenses || []).some(e => realExp(e) && String(e.expense_date || "").startsWith(m));
+    return !has(ym) && has(pym);
+  }
   window.sbHomeDash = {
     render(o){
       const mo = document.getElementById("hdMonth");
-      try { if(mo) monthCard(mo, o, 0); } catch(e){ console.error("home dash month", e); }
+      try { if(mo){ const early = newMonth(o); monthCard(mo, o, early ? 1 : 0, early); } } catch(e){ console.error("home dash month", e); }
     }
   };
 })();

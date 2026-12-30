@@ -64,6 +64,7 @@
 .exp-cat-shopping{ background:#FFF0F6; border-color:#FCC2D7; }
 .exp-cat-medical{ background:#FFE3E3; border-color:#FFA8A8; }
 .exp-cat-network{ background:#EBFBEE; border-color:#B2F2BB; }
+.exp-cat-bills{ background:#F8F0E7; border-color:#E3CDB5; }
 .exp-cat-xcur{ background:#EDF2FF; border-color:#BAC8FF; }
 .exp-cat-general{ background:var(--card); border-color:var(--line); }
 :root[data-theme="dark"] .exp-cat-food{ background:rgba(247,103,7,0.18); border-color:rgba(247,103,7,0.35); }
@@ -76,6 +77,7 @@
 :root[data-theme="dark"] .exp-cat-shopping{ background:rgba(230,73,128,0.18); border-color:rgba(230,73,128,0.35); }
 :root[data-theme="dark"] .exp-cat-medical{ background:rgba(250,82,82,0.18); border-color:rgba(250,82,82,0.35); }
 :root[data-theme="dark"] .exp-cat-network{ background:rgba(64,192,87,0.18); border-color:rgba(64,192,87,0.35); }
+:root[data-theme="dark"] .exp-cat-bills{ background:rgba(160,105,58,0.26); border-color:rgba(190,140,95,0.42); }
 :root[data-theme="dark"] .exp-cat-xcur{ background:rgba(92,124,250,0.18); border-color:rgba(92,124,250,0.35); }
 .debt-flow-amount-pill.settled{
   background:color-mix(in srgb, var(--positive-text) 12%, var(--paper));
@@ -1354,6 +1356,13 @@ html body .cur-card-head h2{ margin:0; }
   justify-content:center;
   white-space:nowrap;
 }
+.exp-year{
+  margin:20px 6px 8px;
+  font-size:16px;
+  font-weight:700;
+  color:var(--ink-soft);
+}
+.exp-year:first-child{ margin-top:4px; }
 .exp-date-group{
   margin-bottom:16px;
 }
@@ -1922,6 +1931,7 @@ html body .cur-card-head h2{ margin:0; }
 }
 .history-live-search-wrap .search-inp {
   width: 100%;
+  text-overflow: ellipsis;
   height: 38px;
   border-radius: 999px;
   border: 1.5px solid var(--line);

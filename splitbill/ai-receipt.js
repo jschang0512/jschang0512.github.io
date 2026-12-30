@@ -543,7 +543,7 @@ CRITICAL TRANSLATION & NAMING GUIDELINES:
             window.showReceiptLightbox({
               imgUrl: data.signedUrl,
               title: deps.getFirstLineDesc(expense.description || "", expense.note || "") || expense.description || "",
-              meta: `${expense.expense_date || ""}　${sym}${deps.formatAmt(expense.amount)}`
+              meta: `${sbDay(expense.expense_date)}　${sym}${deps.formatAmt(expense.amount)}`
             });
           } else {
             window.open(data.signedUrl, "_blank", "noopener");

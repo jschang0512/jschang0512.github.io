@@ -38,11 +38,11 @@
   }
   function dueText(iso){
     const days = dayNumber(iso) - dayNumber(todayIso());
-    if(days < 0) return t("recurring.overdue", { date: iso });
+    if(days < 0) return t("recurring.overdue", { date: sbDay(iso, "short") });
     if(days === 0) return t("summary.dueToday");
     if(days === 1) return t("summary.dueTomorrow");
     if(days <= 30) return t("summary.dueInDays", { days });
-    return iso;
+    return sbDay(iso, "short");
   }
   // 只說「什麼時候」，不說「自動記錄」——金額每期不同的那種到期不會自動記，要有人填
   function whenText(iso){
@@ -56,7 +56,7 @@
   function nextText(tmpl, iso){
     if(!tmpl.variable_amount) return dueText(iso);
     const days = dayNumber(iso) - dayNumber(todayIso());
-    return days < 0 ? t("recurring.waitFill") : days > 30 ? iso : t("recurring.fillDue", { when: whenText(iso) });
+    return days < 0 ? t("recurring.waitFill") : days > 30 ? sbDay(iso, "short") : t("recurring.fillDue", { when: whenText(iso) });
   }
   const memberObj = id => memberRows.find(m => m.id === id) || { id, name: memberById[id] || "?" };
   const perMonth = sbRecurPerMonth;
@@ -71,7 +71,7 @@
   }
   function endText(tmpl){
     if(tmpl.total_count) return t("recurring.tagCount", { done: tmpl.generated_count || 0, total: tmpl.total_count });
-    if(tmpl.end_date) return t("recurring.tagUntil", { date: tmpl.end_date });
+    if(tmpl.end_date) return t("recurring.tagUntil", { date: sbDay(tmpl.end_date, "short") });
     return "";
   }
 
@@ -119,7 +119,7 @@
     if(tmpl.split_mode === "amount") tags.push(t("recurring.splitAmount"));
     const end = endText(tmpl);
     if(end) tags.push(end);
-    if(tmpl.next_amount && tmpl.next_amount_from) tags.push(t("recurring.tagPriceChange", { date: tmpl.next_amount_from, amount: money(tmpl.currency, tmpl.next_amount) }));
+    if(tmpl.next_amount && tmpl.next_amount_from) tags.push(t("recurring.tagPriceChange", { date: sbDay(tmpl.next_amount_from, "short"), amount: money(tmpl.currency, tmpl.next_amount) }));
     const status = ended ? t("recurring.ended") : needsFill(tmpl) ? t("recurring.waitFill") : tmpl.active ? nextText(tmpl, tmpl.next_due_date) : "";
     const fill = needsFill(tmpl) && canEdit;
     return `<article class="fx-item${tmpl.active ? "" : " is-paused"}${fill ? " needs-fill" : ""}" data-id="${tmpl.id}" tabindex="0" role="button" aria-label="${escapeHtml(t("recurring.openDetail", { name: tmpl.description || "" }))}">
@@ -136,7 +136,7 @@
       </div>
       ${tags.length ? `<div class="fx-tags">${tags.map(x => `<span>${escapeHtml(x)}</span>`).join("")}</div>` : ""}
       ${fill ? `<div class="fx-fill">
-        <span>${escapeHtml(t("recurring.fillPending", { date: tmpl.next_due_date }))}</span>
+        <span>${escapeHtml(t("recurring.fillPending", { date: sbDay(tmpl.next_due_date, "short") }))}</span>
         <button type="button" class="sbf-primary fx-fill-btn" data-id="${tmpl.id}">${escapeHtml(t("recurring.fillBtn"))}</button>
       </div>` : ""}
       <div class="fx-bottom">
@@ -439,11 +439,11 @@
     document.getElementById("fxDetailTitle").textContent = tmpl.description || "";
     const ended = isEnded(tmpl);
     const rows = [
-      [t("recurring.dNext"), ended ? t("recurring.ended") : tmpl.active ? `${tmpl.next_due_date}（${weekdayOf(tmpl.next_due_date)}）` + (nextText(tmpl, tmpl.next_due_date) !== tmpl.next_due_date ? `・${nextText(tmpl, tmpl.next_due_date)}` : "") : t("recurring.paused")],
+      [t("recurring.dNext"), ended ? t("recurring.ended") : tmpl.active ? sbDay(tmpl.next_due_date) + (nextText(tmpl, tmpl.next_due_date) !== sbDay(tmpl.next_due_date, "short") ? `・${nextText(tmpl, tmpl.next_due_date)}` : "") : t("recurring.paused")],
       [t("recurring.dInterval"), intervalText(tmpl)],
       [t(tmpl.variable_amount ? "recurring.amountEstimate" : "settings.recurringFormAmountLabel"), money(tmpl.currency, tmpl.amount)],
     ];
-    if(tmpl.next_amount && tmpl.next_amount_from) rows.push([t("recurring.dPriceChange"), t("recurring.tagPriceChange", { date: tmpl.next_amount_from, amount: money(tmpl.currency, tmpl.next_amount) })]);
+    if(tmpl.next_amount && tmpl.next_amount_from) rows.push([t("recurring.dPriceChange"), t("recurring.tagPriceChange", { date: sbDay(tmpl.next_amount_from, "short"), amount: money(tmpl.currency, tmpl.next_amount) })]);
     const end = endText(tmpl);
     if(end) rows.push([t("recurring.endLabel"), end]);
     const payerId = tmpl.payers && tmpl.payers[0] && tmpl.payers[0].member_id;
@@ -458,7 +458,7 @@
       }).join("")}</ul>
       ${canEdit && tmpl.active && !ended ? `<div class="fx-detail-actions">
         ${needsFill(tmpl) ? `<button type="button" class="sbf-primary" id="fxDetailFill">${escapeHtml(t("recurring.fillBtn"))}</button>` : ""}
-        <button type="button" class="sbf-ghost" id="fxDetailSkip">${escapeHtml(t("recurring.skipBtn", { date: tmpl.next_due_date }))}</button>
+        <button type="button" class="sbf-ghost" id="fxDetailSkip">${escapeHtml(t("recurring.skipBtn", { date: sbDay(tmpl.next_due_date, "short") }))}</button>
       </div>` : ""}
       <h3 class="fx-sub">${escapeHtml(t("recurring.dHistory"))}</h3>
       <ul class="fx-history" id="fxHistory"><li class="fx-history-empty">${escapeHtml(t("common.loading"))}</li></ul>`;
@@ -481,7 +481,7 @@
       return;
     }
     list.innerHTML = data.map(e => `<li><a href="currency.html?c=${encodeURIComponent(e.currency)}&openExpense=${encodeURIComponent(e.id)}">
-        <span>${escapeHtml(e.expense_date)}<small>${escapeHtml(weekdayOf(e.expense_date))}</small></span>
+        <span>${escapeHtml(sbDay(e.expense_date))}</span>
         <b>${escapeHtml(money(e.currency, e.amount))}</b>
         <i aria-hidden="true">›</i>
       </a></li>`).join("");
@@ -489,7 +489,7 @@
 
   async function skipPeriod(tmpl){
     const next = sbRecurNextDate(tmpl, tmpl.next_due_date);
-    const ok = await sbConfirm(t("recurring.skipConfirm", { date: tmpl.next_due_date, next }));
+    const ok = await sbConfirm(t("recurring.skipConfirm", { date: sbDay(tmpl.next_due_date, "short"), next: sbDay(next, "short") }));
     if(!ok) return;
     const { data, error } = await sb.from("recurring_expenses")
       .update(sbRecurAdvance(tmpl, { generated: false, todayIso: todayIso() }))
@@ -523,7 +523,7 @@
     if(!needsFill(tmpl)){ openDetail(id); return; }
     fillTmpl = tmpl;
     document.getElementById("fxFillTitle").textContent = t("recurring.fillTitle", { name: tmpl.description || "" });
-    document.getElementById("fxFillWhen").textContent = t("recurring.fillWhen", { date: tmpl.next_due_date, weekday: weekdayOf(tmpl.next_due_date), amount: money(tmpl.currency, tmpl.amount) });
+    document.getElementById("fxFillWhen").textContent = t("recurring.fillWhen", { date: sbDay(tmpl.next_due_date), amount: money(tmpl.currency, tmpl.amount) });
     fillAmt.value = "";
     fillAmt.placeholder = String(tmpl.amount);
     fillMsg.textContent = ""; fillMsg.className = "msg";
@@ -586,7 +586,7 @@
           { label: t("record.payer"), value: memberById[payerId] || "?" },
           { label: t("record.split"), value: shares.length > 1 ? t("receipt.splitAmong", { count: shares.length }) : t("receipt.personalOnly"), people: shares.map(s => memberObj(s.member_id)) },
           ...(myShare ? [{ label: t("record.myShare"), value: money(tmpl.currency, myShare.amount) }] : []),
-          { label: t("record.date"), value: tmpl.next_due_date }
+          { label: t("record.date"), value: sbDay(tmpl.next_due_date) }
         ],
         onEdit: () => { location.href = `currency.html?c=${encodeURIComponent(tmpl.currency)}&openExpense=${encodeURIComponent(exp.id)}`; }
       });
@@ -668,7 +668,7 @@
       .map(m => `<option value="${m}">${t("recurring.monthOption", { month: m })}</option>`).join("");
     weeklyDayWrap.innerHTML = weekdayNames().map((name, i) => `<label><input type="radio" name="recurWeekday" value="${i}"${i === 1 ? " checked" : ""}><span>${escapeHtml(name.replace(/^(星期|週)/, ""))}</span></label>`).join("");
 
-    const SUGGEST_CATEGORY = { rent: "general", utilities: "general", internet: "network", subscription: "ticket", phone: "network" };
+    const SUGGEST_CATEGORY = { rent: "bills", utilities: "bills", internet: "network", subscription: "bills", phone: "network" };
     ["rent", "utilities", "internet", "subscription", "phone"].forEach(key => {
       const b = document.createElement("button");
       b.type = "button";
@@ -779,8 +779,8 @@
       const parts = [];
       if(splitSel.value === "equal") parts.push(t("recurring.previewEach", { each: money(curSel.value, amount / ids.length), n: ids.length }));
       else parts.push(t("recurring.previewSplitN", { n: ids.length }));
-      parts.push(t(variableChk.checked ? "recurring.previewAsk" : "recurring.previewAuto", { date: next, weekday: weekdayOf(next) }));
-      if(endSel.value === "date" && endDateInp.value) parts.push(t("recurring.previewEndDate", { date: endDateInp.value }));
+      parts.push(t(variableChk.checked ? "recurring.previewAsk" : "recurring.previewAuto", { date: sbDay(next) }));
+      if(endSel.value === "date" && endDateInp.value) parts.push(t("recurring.previewEndDate", { date: sbDay(endDateInp.value, "short") }));
       if(endSel.value === "count" && Number(countInp.value) > 0) parts.push(t("recurring.previewCount", { n: Number(countInp.value) }));
       previewEl.textContent = parts.join("・");
       previewEl.classList.remove("hidden");
@@ -795,7 +795,7 @@
       const s = formSchedule();
       const dates = [nextDueToSave()];
       while(dates.length < 6) dates.push(sbRecurNextDate(s, dates[dates.length - 1]));
-      fromSel.innerHTML = dates.map((d, i) => `<option value="${d}">${escapeHtml(t(i === 0 ? "recurring.fromNext" : "recurring.fromOption", { date: d }))}</option>`).join("");
+      fromSel.innerHTML = dates.map((d, i) => `<option value="${d}">${escapeHtml(t(i === 0 ? "recurring.fromNext" : "recurring.fromOption", { date: sbDay(d, "short") }))}</option>`).join("");
       if(dates.includes(keep)) fromSel.value = keep;
       enhanceSelect(fromSel);
     }

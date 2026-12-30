@@ -1468,6 +1468,17 @@ button.dd-btn {
 }
 .notif-item-title{ font-size:13px; font-weight:700; color:var(--ink-soft); }
 .notif-item.unread .notif-item-title{ color:var(--ink); }
+/* 同一個人連著記的幾筆合成一則：點開在原地列出每一筆 */
+.notif-many .notif-item-main{ position:relative; padding-right:18px; }
+.notif-many .notif-item-main::after{
+  content:""; position:absolute; right:0; top:2px; width:14px; height:14px; background-color:var(--btn-primary);
+  -webkit-mask:var(--ico-chevron) center / contain no-repeat; mask:var(--ico-chevron) center / contain no-repeat;
+  transform:rotate(-90deg); transition:transform .18s var(--ease-out);
+}
+.notif-many.is-open .notif-item-main::after{ transform:rotate(90deg); }
+.notif-many-names{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.notif-many.is-open .notif-many-names{ display:none; }
+.notif-sub{ padding:2px 0 6px 20px; }
 .notif-unread-dot{
   display:inline-block;
   width:7px;
@@ -3333,6 +3344,7 @@ html body .tab-indicator, :root[data-theme="dark"] body .tab-indicator{
   --ico-bag:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8h14l-1 13H6L5 8zM9 8V6a3 3 0 0 1 6 0v2'/%3E%3C/svg%3E");
   --ico-pill:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7l7-7zM7 10l7 7'/%3E%3C/svg%3E");
   --ico-wifi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01'/%3E%3C/svg%3E");
+  --ico-home:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 11 12 3.5l8.5 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6'/%3E%3C/svg%3E");
   --ico-eye:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'/%3E%3C/svg%3E");
   --ico-eyeoff:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2'/%3E%3C/svg%3E");
   --ico-belloff:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M8.7 3.9A6 6 0 0 1 18 9c0 3 .7 5 1.4 6.4M17 17H4s2-1.5 2-8a6 6 0 0 1 .3-1.9M10 20a2 2 0 0 0 4 0'/%3E%3C/svg%3E");
@@ -4213,6 +4225,17 @@ html body .notif-card{ max-width:440px; display:flex; flex-direction:column; max
 html body .notif-card-head{ gap:8px; margin-bottom:6px; padding:0 4px; }
 html body .notif-card-head .calc-header-name{ flex:1; min-width:0; font-size:18px; font-weight:700; }
 html body .notif-card-head .link-btn{ min-height:40px; padding:0 6px; white-space:nowrap; }
+/* 小手機：標題自己一行，兩個按鈕排在下面（同一行會把標題擠成一個字一行；手機的 .calc-header-name 通則是 !important） */
+@media (max-width: 379px){
+  html body .notif-card-head{ flex-wrap:wrap; }
+  html body .notif-card-head .calc-header-name{ flex:1 0 calc(100% - 60px) !important; }
+  html body .notif-card-head .link-btn{ order:1; }
+}
+@media (max-width: 479px){
+  html[lang="en"] body .notif-card-head{ flex-wrap:wrap; }
+  html[lang="en"] body .notif-card-head .calc-header-name{ flex:1 0 calc(100% - 60px) !important; }
+  html[lang="en"] body .notif-card-head .link-btn{ order:1; }
+}
 html body .notif-card .notif-panel-list{ flex:1; min-height:0; overflow-y:auto; padding:0; margin:0 -4px; }
 html body .notif-card .notif-item-main{ cursor:pointer; }
 html body .notif-card .notif-item-del{ width:36px; height:36px; flex:none; }

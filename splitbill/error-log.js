@@ -26,8 +26,8 @@
     .replace(/"[^"\n]*"|“[^”\n]*”/g, "\"…\"")
     .replace(/\d{5,}/g, "#")
     .slice(0, n);
-  // 網路斷線、瀏覽器外掛、看不到內容的跨網域錯誤：不是 App 的錯
-  const NOISE = /^(Uncaught )?(Script error\.?$|ResizeObserver loop|AbortError|NetworkError|.*(Failed to fetch|Load failed|NetworkError when|network connection was lost|The operation was aborted|The user aborted|signal is aborted))/i;
+  // 網路斷線、瀏覽器外掛、看不到內容的跨網域錯誤：不是 App 的錯。換頁動畫被跳過（分頁在背景、點得太快）也不是
+  const NOISE = /^(Uncaught )?(Script error\.?$|ResizeObserver loop|AbortError|NetworkError|.*(Failed to fetch|Load failed|NetworkError when|network connection was lost|The operation was aborted|The user aborted|signal is aborted|Skipping view transition|Transition was (skipped|aborted)|ViewTransition))/i;
 
   function token(){
     try{

@@ -395,6 +395,7 @@ const CATEGORY_MAP = {
   shopping: { icon: sbIcon("bag"), get name(){ return categoryDisplayName("shopping", "購物藥妝"); }, type: "shopping", color: "#E64980" },
   medical: { icon: sbIcon("pill"), get name(){ return categoryDisplayName("medical", "醫療藥品"); }, type: "medical", color: "#FA5252" },
   network: { icon: sbIcon("wifi"), get name(){ return categoryDisplayName("network", "網卡通訊"); }, type: "network", color: "#40C057" },
+  bills: { icon: sbIcon("home"), get name(){ return categoryDisplayName("bills", "居家帳單"); }, type: "bills", color: "#A0693A" },
   xcur: { icon: sbIcon("swap"), get name(){ return categoryDisplayName("xcur", "跨幣轉移"); }, type: "xcur", color: "#5C7CFA" }
 };
 window.CATEGORY_MAP = CATEGORY_MAP;
@@ -612,6 +613,87 @@ window.convertToTWD = convertToTWD;
   });
 })();
 
+// ---------- 從名稱猜類別 ----------
+// 1. 找出名稱裡所有認得的詞；短的詞如果整個包在長的詞裡就不算（水費的「水」、蝦皮的「蝦」、Uber Eats 的 Uber）。
+// 2. 英文要整個字才算（steam 裡的 tea、barber 裡的 bar 不算）；中文單一個字只有在詞尾才算（牛肉麵的「麵」）。
+// 3. 分數高的類別贏；一樣高就看誰在後面，因為中文的主角在最後（機場午餐是午餐）。
+// 太籠統的詞（吃、機場、shop…）只有在沒有別的線索時才算數。
+const CAT_WEAK = new Set(["吃", "聚", "買い物", "機場", "空港", "airport", "車站", "駅", "station", "體驗", "預約", "酒精", "meal", "food", "drink", "drinks",
+  "shop", "shopping", "store", "market", "mall", "gift", "gifts", "stay", "room", "suite", "booking", "reservation", "entry", "pass", "tour", "show", "live",
+  "ticket", "tickets", "fare", "air", "fly", "data", "true", "mint", "target", "boots", "gap", "gb", "ee", "er", "ice", "clinic", "服務費", "用品", "押金", "儲值", "加值"]);
+const isWordChar = c => !!c && /[a-z0-9\u00c0-\u024f]/.test(c);
+const isHan = c => !!c && /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(c);
+// 中英文、數字之間補一個空格，比對時英文字就有清楚的頭尾
+const catText = s => normalizeFuzzyText(String(s).replace(/([a-z])\+/gi, "$1 plus ")).replace(/([a-z0-9\u00c0-\u024f]+)/g, " $1 ").replace(/\s+/g, " ").trim();
+let catIndex = null, catIndexOf = null;
+const catGuessed = new Map();
+function buildCatIndex(words){
+  const byFirst = new Map(), latin = [];
+  Object.keys(words).forEach(cat => words[cat].forEach(raw => {
+    const kw = catText(raw);
+    if(!kw) return;
+    const word = isWordChar(kw[0]), n = [...kw.replace(/ /g, "")].length;
+    // 中文字一個抵英文好幾個字母
+    const base = isHan(kw[0]) ? (n >= 4 ? 5 : n === 3 ? 4 : n === 2 ? 3 : 1.5) : (n >= 8 || kw.includes(" ") ? 4 : n >= 4 ? 3 : 2.5);
+    const it = { kw, cat, single: n === 1 && !word, w: CAT_WEAK.has(kw) ? 1 : base };
+    if(!byFirst.has(kw[0])) byFirst.set(kw[0], []);
+    byFirst.get(kw[0]).push(it);
+    if(word && !kw.includes(" ") && kw.length >= 5) latin.push(it);
+  }));
+  return { byFirst, latin };
+}
+function guessCategoryKey(raw){
+  const words = (typeof window !== "undefined" && window.SB_CATEGORY_KEYWORDS) || null;
+  if(!words) return "general";
+  if(catIndexOf !== words){ catIndex = buildCatIndex(words); catIndexOf = words; catGuessed.clear(); }
+  if(catGuessed.has(raw)) return catGuessed.get(raw);
+  const T = catText(raw), found = [];
+  for(let i = 0; i < T.length; i++){
+    const list = catIndex.byFirst.get(T[i]);
+    if(!list || (isWordChar(T[i]) && isWordChar(T[i - 1]))) continue;
+    for(const it of list){
+      if(!T.startsWith(it.kw, i)) continue;
+      let end = i + it.kw.length;
+      if(isWordChar(it.kw[it.kw.length - 1]) && isWordChar(T[end])){
+        const plural = /^(?:es|s)(?![a-z0-9\u00c0-\u024f])/.exec(T.slice(end, end + 3));
+        if(!plural) continue;
+        end += plural[0].length;
+      }
+      if(it.single && isHan(T[end]) && !/[店攤館錢類品跟和與加]/.test(T[end])) continue;
+      found.push({ s: i, e: end, cat: it.cat, w: it.w });
+    }
+  }
+  let hits = found.filter(a => !found.some(b => b.e - b.s > a.e - a.s && b.s <= a.s && b.e >= a.e));
+  // 完全沒有認得的詞：英文字打到一半或打錯一個字母（starbuck、restarant）也猜猜看
+  if(!hits.length){
+    let from = 0;
+    T.split(" ").forEach(tok => {
+      const s = T.indexOf(tok, from); from = s + tok.length;
+      if(tok.length < 5 || !isWordChar(tok[0]) || /\d/.test(tok)) return;
+      catIndex.latin.forEach(it => {
+        const pre = it.kw.startsWith(tok) || (tok.startsWith(it.kw) && it.kw.length >= 6);
+        if(pre || (tok.length >= 6 && it.kw.length >= 6 && editDistance(tok, it.kw) <= 1)) hits.push({ s, e: from, cat: it.cat, w: pre ? 2 : 1.5 });
+      });
+    });
+  }
+  const score = {}, lastAt = {}, seen = new Set();
+  hits.forEach(h => {
+    const k = h.cat + ":" + T.slice(h.s, h.e);
+    if(seen.has(k)) return;
+    seen.add(k);
+    score[h.cat] = (score[h.cat] || 0) + h.w;
+    lastAt[h.cat] = Math.max(lastAt[h.cat] || 0, h.e);
+  });
+  let best = "";
+  Object.keys(score).forEach(c => {
+    if(!best || score[c] > score[best] || (score[c] === score[best] && lastAt[c] > lastAt[best])) best = c;
+  });
+  best = best || "general";
+  if(catGuessed.size > 4000) catGuessed.clear();
+  catGuessed.set(raw, best);
+  return best;
+}
+
 function getCategoryMeta(desc, note, categoryCol){
   // 0. 有真正的 category 欄位資料就直接採用，不用再靠文字猜測
   if(categoryCol && CATEGORY_MAP[categoryCol]) return CATEGORY_MAP[categoryCol];
@@ -633,72 +715,8 @@ function getCategoryMeta(desc, note, categoryCol){
     return CATEGORY_MAP.xcur;
   }
 
-  const norm = normalizeFuzzyText(fullRaw);
-  if(!norm) return CATEGORY_MAP.general;
-
-  const tokens = norm.split(" ").filter(t => t.length > 0);
-
-  // 2. 智慧權重計分系統 (Scoring Engine with Fuzzy Matching)
-  const scores = {};
-  let highestScore = 0;
-  let bestCategory = "general";
-  let bestMatchLen = 0;
-
-  const CATEGORY_KEYWORDS = (typeof window !== "undefined" && window.SB_CATEGORY_KEYWORDS) || null;
-  if(!CATEGORY_KEYWORDS) return CATEGORY_MAP.general;
-  Object.keys(CATEGORY_KEYWORDS).forEach(cat => {
-    scores[cat] = 0;
-    const keywords = CATEGORY_KEYWORDS[cat];
-
-    for(let i = 0; i < keywords.length; i++){
-      const kw = keywords[i].toLowerCase().trim();
-      if(!kw) continue;
-
-      let matched = false;
-      let weight = 0;
-
-      // 1. 完全或子字串包含
-      if(rawClean.includes(kw) || norm.includes(kw)){
-        matched = true;
-        weight = kw.length >= 4 ? 5 : (kw.length >= 2 ? 3 : 1.5);
-      } else {
-        // 2. 單詞 Token 模糊比對（容許拼字前綴、縮寫、小錯字）
-        for(let t = 0; t < tokens.length; t++){
-          const tok = tokens[t];
-          if(tok.length < 3) continue;
-
-          // 前綴比對 (e.g. starbuck vs starbucks, disney vs disneyland)
-          if(tok.length >= 4 && (kw.startsWith(tok) || tok.startsWith(kw))){
-            matched = true;
-            weight = Math.max(weight, 3.5);
-            break;
-          }
-
-          // 編輯距離比對 (容許 1 個錯字，e.g. starbuks vs starbucks, restarant vs restaurant)
-          if(tok.length >= 5 && kw.length >= 5 && editDistance(tok, kw) <= 1){
-            matched = true;
-            weight = Math.max(weight, 3);
-            break;
-          }
-        }
-      }
-
-      if(matched){
-        scores[cat] += weight;
-        if(scores[cat] > highestScore || (scores[cat] === highestScore && kw.length > bestMatchLen)){
-          highestScore = scores[cat];
-          bestCategory = cat;
-          bestMatchLen = kw.length;
-        }
-      }
-    }
-  });
-
-  if(highestScore > 0 && CATEGORY_MAP[bestCategory]){
-    return CATEGORY_MAP[bestCategory];
-  }
-
-  return CATEGORY_MAP.general;
+  const key = guessCategoryKey(fullRaw);
+  return CATEGORY_MAP[key] || CATEGORY_MAP.general;
 }
 
 function getCategoryIcon(desc, categoryCol){
@@ -1225,6 +1243,9 @@ function formatAmt(v){
   const num = Number(v);
   return num.toLocaleString("zh-TW", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
+// 臺幣只寫到元（v1052）：群組首頁、搜尋、成員頁跟 Splitbill 用同一個寫法，同一筆錢才不會有兩個樣子
+function sbAmt(v, code){ return formatAmt(code === "TWD" ? Math.round(Number(v) || 0) : v); }
+window.sbAmt = sbAmt;
 
 // ============================================================
 // ⌨️ 電腦版專屬：鍵盤快捷鍵體系 (Desktop Keyboard Shortcuts)

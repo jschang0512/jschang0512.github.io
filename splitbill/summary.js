@@ -538,8 +538,8 @@ renderNavLinks();
   // 開頁要的資料
   const ASK = {
     bal: () => sb.rpc("member_balances", { p_since: null }),
-    exp: (g) => sb.from("expenses").select("*").eq("group_id", g).order("created_at", { ascending:false }),
-    rep: (g) => sb.from("repayments").select("*").eq("group_id", g).order("created_at", { ascending:false }),
+    exp: (g) => sbAll(() => sb.from("expenses").select("*").eq("group_id", g).order("created_at", { ascending:false })),
+    rep: (g) => sbAll(() => sb.from("repayments").select("*").eq("group_id", g).order("created_at", { ascending:false })),
     fb: (g) => sb.from("feedback").select("*").eq("group_id", g).order("created_at", { ascending:false }),
     rec: (g) => sb.from("recurring_expenses").select("*").eq("group_id", g).eq("active", true)
   };
@@ -736,11 +736,8 @@ renderNavLinks();
 
   // 下拉重新整理：跟登入時載入的是同一批資料
   async function refreshSummary(){
-    repaymentsReq = sbSend(sb.from("repayments").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }));
-    const [expRes, repRes] = await Promise.all([
-      sb.from("expenses").select("*").eq("group_id", myMember.group_id).order("created_at", { ascending:false }),
-      repaymentsReq
-    ]);
+    repaymentsReq = sbSend(ASK.rep(myMember.group_id));
+    const [expRes, repRes] = await Promise.all([ASK.exp(myMember.group_id), repaymentsReq]);
     if(expRes.data){ window.cachedExpenses = expRes.data; window.allGroupExpenses = expRes.data; }
     if(repRes.data){ window.cachedRepayments = repRes.data; window.allGroupRepayments = repRes.data; }
     // 讀不到帳：派派哭著問要不要重試
@@ -883,7 +880,7 @@ renderNavLinks();
     if(diffDays === 0) return t("summary.dueToday");
     if(diffDays === 1) return t("summary.dueTomorrow");
     if(diffDays > 1 && diffDays <= 6) return t("summary.dueInDays", { days: diffDays });
-    return dateStr;
+    return sbDay(dateStr, "short");
   }
 
   // 「今天」卡片：今天要處理或今天發生的事集中在一起——等你填金額的固定支出、今天會自動記的、
@@ -904,7 +901,7 @@ renderNavLinks();
       </a></li>`;
     const rows = [];
     (myRecurring || []).filter(x => x.variable_amount && x.next_due_date <= today).forEach(x => {
-      rows.push(row("recurring.html?fill=" + encodeURIComponent(x.id), "repeat", x.description || "", t("recurring.fillPending", { date: x.next_due_date }), t("recurring.fillBtn"), true));
+      rows.push(row("recurring.html?fill=" + encodeURIComponent(x.id), "repeat", x.description || "", t("recurring.fillPending", { date: sbDay(x.next_due_date, "short") }), t("recurring.fillBtn"), true));
     });
     (myRecurring || []).filter(x => !x.variable_amount && x.next_due_date === today).forEach(x => {
       rows.push(row("recurring.html?show=" + encodeURIComponent(x.id), "repeat", x.description || "", t("summary.todayAutoRecord", { amount: money(x.currency, sbRecurAmount(x)) }), t("summary.todayView"), false));
@@ -916,7 +913,7 @@ renderNavLinks();
     // 今天的活動、今天截止報名：在群組首頁的「活動與投票」
     // 別人替我記的還款，等我確認收到（資料庫還沒有這個欄位時查不到，略過）
     try{
-      const { data: allRep, error: pendErr } = await (repaymentsReq || sb.from("repayments").select("*").eq("group_id", myMember.group_id));
+      const { data: allRep, error: pendErr } = await (repaymentsReq || ASK.rep(myMember.group_id));
       const pend = (allRep || []).filter(r => r.to_member === myMember.id && r.confirm_status === "pending")
         .sort((a, b) => String(b.payment_date || "").localeCompare(String(a.payment_date || ""))).slice(0, 5);
       // 直接在這裡按「收到了／還沒收到」；點文字才跳到那筆還款
@@ -925,7 +922,7 @@ renderNavLinks();
           <span class="sb-today-ico"><span class="sb-ico" style="--ico:var(--ico-wallet)" aria-hidden="true"></span></span>
           <a class="sb-today-text" href="currency.html?c=${encodeURIComponent(r.currency)}&openRepayment=${encodeURIComponent(r.id)}">
             <b>${escapeHtml(t("rc.todayTitle", { name: memberById[r.from_member] || "?", amount: money(r.currency, r.amount) }))}</b>
-            <small>${escapeHtml(r.payment_date || "")}</small>
+            <small>${escapeHtml(sbDay(r.payment_date))}</small>
           </a>
           <span class="sb-today-rc-acts">
             <button type="button" class="rc-btn is-yes" data-v="confirmed"><span class="sb-ico" style="--ico:var(--ico-check)" aria-hidden="true"></span>${escapeHtml(t("rc.gotIt"))}</button>

@@ -2426,8 +2426,10 @@ await test('Splitbill records: own items by name in the detail, one filter for w
     try {
       await p.waitForFunction(() => { const t = document.querySelector('.app-tab[data-tab="history"]'); if (window.memberRows) t.click(); return t.classList.contains('active'); }, null, { timeout: 15000, polling: 300 });
       await p.waitForSelector('#expenseHistory .exp-item[data-id="izakaya"]', { timeout: 15000 });
-      const heads = await p.$$eval('.exp-date-group-title', (l) => l.map((e) => e.innerText));
-      ok(heads.at(-1).includes(Y.slice(0, 4)) && !heads[0].includes(D.slice(0, 4)), 'the year: ' + heads);
+      // the year is written once, above the first day of that year; the days themselves stay on one line
+      const heads = await p.$$eval('#expenseHistory .exp-year, #expenseHistory .exp-date-group-title', (l) => l.map((e) => (e.className === 'exp-year' ? 'Y:' : '') + e.innerText.trim()));
+      const wantY = D.slice(0, 4) === String(new Date().getFullYear()) ? 1 : 2;
+      ok(heads.at(-2) === 'Y:' + Y.slice(0, 4) + '年' && heads.at(-1).startsWith('1/8（') && heads.filter((x) => x.startsWith('Y:')).length === wantY, 'the year: ' + heads.join(' | '));
       // repayments: no date again, no made-up title for a missing note; waiting ones say so, confirmed ones have a tick
       const rep = await p.evaluate(() => ['r1', 'r2'].map((i) => { const e = document.querySelector('.exp-item[data-rid="' + i + '"]'); return e.innerText.replace(/\s+/g, ' ') + (e.querySelector('.rc-ok') ? '✓' : '') + ' ' + [...e.querySelectorAll('.exp-meta > *')].length; }));
       ok(!/支出項目|\d-\d\d/.test(rep.join()) && /等你確認/.test(rep[0]) && / 1$/.test(rep[0]) && /匯到台新/.test(rep[1]) && /✓ 2$/.test(rep[1]), 'the rows: ' + JSON.stringify(rep));
@@ -2535,7 +2537,7 @@ await test('no network and nothing kept: a page that says so, with a way back; i
     await p.waitForSelector('.sb-netpage a[href="/group/index.html"]', { timeout: 8000 });
     ok(/currency/.test((await seen(p)).path), 'left the page');
     await line.up();
-    await p.waitForFunction(() => !document.querySelector('.sb-netpage') && /450/.test(document.body.innerText), null, { timeout: 15000 });
+    await p.waitForFunction(() => document.body && !document.querySelector('.sb-netpage') && /450/.test(document.body.innerText), null, { timeout: 15000 });
   } finally { await p.context().close(); }
 });
 
@@ -2634,6 +2636,53 @@ await test('Splitbill home charts: everyone by name with bars in proportion, whe
       ok(!p.errs.length, p.errs.join('; '));
     } finally { await p.context().close(); }
   }
+});
+
+await test('notifications: one entry for records by one person in a row; opening it shows each one and marks them read', async () => {
+  const server = chartServer([{ d: '2026-12-18', amt: 600 }]), at = (h) => '2026-12-18T' + h + ':00+08:00';
+  const note = (id, type, params, t) => ({ id, member_id: 'm1', group_id: 'g1', type, title: '', body: '', params, is_read: false, created_at: at(t), related_table: null, related_id: null });
+  let list = [note('n1', 'expenses_insert', { actor: '阿明', desc: '晚餐', amount: 1200, share: 600, currency: 'TWD' }, '11:30'), note('n2', 'expenses_insert', { actor: '阿明', desc: '計程車', amount: 520, share: 260, currency: 'TWD' }, '11:00'), note('n3', 'expenses_insert', { actor: '佩佩', desc: '早餐', amount: 160, share: 80, currency: 'TWD' }, '09:00')];
+  server.rest.notifications = (u) => (u.searchParams.get('is_read') === 'eq.false' ? list.filter((n) => !n.is_read) : list);
+  const p = await openStubbed('/splitbill/summary.html', true, server, { signedIn: true, time: NOW });
+  try {
+    await p.waitForFunction(() => document.getElementById('notifBadge')?.textContent === '2', null, { timeout: 15000 });   // entries, not records
+    ok(/阿明記了 2 筆支出/.test(await p.innerText('#unreadNotifAlert')), 'the card on the home: ' + await p.innerText('#unreadNotifAlert'));
+    await p.evaluate(() => window.__sbBell.open()); await p.waitForSelector('.notif-many');
+    const top = () => p.evaluate(() => [...document.querySelectorAll('#notifPanelList .notif-item')].filter((e) => e.checkVisibility()).map((e) => e.querySelector('.notif-item-title').textContent.trim()));
+    ok((await top()).join('|') === '阿明記了 2 筆支出|佩佩記了一筆支出', 'closed: ' + await top());
+    ok(/你共分攤 NT\$860/.test(await p.innerText('.notif-many')) && /晚餐、計程車/.test(await p.innerText('.notif-many')), 'sum and names: ' + await p.innerText('.notif-many'));
+    server.calls.length = 0; await p.click('.notif-many .notif-item-main'); await p.waitForTimeout(400);
+    ok((await top()).length === 4, 'open: ' + await top());
+    ok(server.calls.some((c) => c.endsWith('/notifications?id=in.' + encodeURIComponent('(n1,n2)').replace('(', '%28').replace(')', '%29'))), 'both are marked read, the other is not: ' + server.calls);
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
+});
+
+await test('Splitbill home on the 1st: last month is shown until somebody records something this month', async () => {
+  const old = [{ d: '2026-11-08', amt: 2000 }, { d: '2026-12-09', amt: 400, name: '拉麵' }, { d: '2026-12-30', amt: 900, name: '燒肉' }], first = '2027-01-01T09:30:00+08:00';
+  const see = async (bills) => {
+    const p = await openStubbed('/splitbill/summary.html', true, chartServer(bills), { signedIn: true, time: first });
+    try { await p.waitForSelector('#hdMonth .hd-tr-col', { timeout: 15000 }); await p.waitForTimeout(500);
+      ok(!p.errs.length, p.errs.join('; '));
+      return await p.evaluate(() => ({ title: document.getElementById('hdMonthTitle').textContent.trim(), line: document.querySelector('.hd-new-month')?.textContent || '', card: document.getElementById('hdMonth').innerText.replace(/\s+/g, ' ') }));
+    } finally { await p.context().close(); }
+  };
+  const [empty, begun] = await Promise.all([see(old), see([...old, { d: '2027-01-01', amt: 150, name: '早餐' }])]);
+  ok(/12/.test(empty.title) && empty.line && /NT\$1,300/.test(empty.card), 'nothing yet: ' + JSON.stringify(empty));
+  ok(/^1 ?月/.test(begun.title) && !begun.line && /NT\$150/.test(begun.card), 'one record: ' + JSON.stringify(begun));
+});
+
+await test('more than 1000 records: every one counts (the database answers 1000 at a time)', async () => {
+  const bills = Array.from({ length: 1240 }, (_, i) => ({ d: '2026-' + String(1 + i % 11).padStart(2, '0') + '-' + String(1 + i % 28).padStart(2, '0'), amt: 20 }));
+  const server = chartServer(bills), all = server.rest.expenses; let asked = 0;
+  server.rest.expenses = (u) => { const o = Number(u.searchParams.get('offset') || 0); asked = Math.max(asked, o); return all().slice(o, o + 1000); };
+  const p = await openStubbed('/splitbill/currency.html?c=TWD', true, server, { signedIn: true, time: NOW });
+  try {
+    await p.waitForSelector('td.matrix-cell.has-debt', { timeout: 20000 }); await p.waitForTimeout(500);
+    const debt = await p.evaluate(() => [...document.querySelectorAll('td.matrix-cell.has-debt')].map((e) => e.innerText.trim()).join('|'));
+    ok(asked === 1000 && /^12,400\b/.test(debt), '1240 bills of 20, half each = 12,400: ' + debt + ' (asked up to ' + asked + ')');
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
 });
 
 await test('Splitbill home: the balance of everyone per currency, a button to that page, and 派派 under your own row', async () => {
