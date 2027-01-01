@@ -30,13 +30,13 @@
   const snapshot = ()=> JSON.stringify([state.mine, state.active, state.people, state.trips, state.bal]);
   function writeCache(){
     if(!state.uid || state.partial) return;   // 不要把空的存起來
-    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, wish: state.wish })); }catch(e){}
+    try{ localStorage.setItem(CACHE_PREFIX + state.uid, JSON.stringify({ mine: state.mine, active: state.active, people: state.people, trips: state.trips, bal: state.bal, polls: state.polls, events: state.events, act: state.act, wish: state.wish, notice: state.notice })); }catch(e){}
   }
   function clearCaches(){
     try{ Object.keys(localStorage).forEach((k)=>{ if(k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k); }); }catch(e){}
   }
 
-  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], wish: null, live: false,
+  const state = { uid: null, mine: [], active: null, people: [], trips: [], bal: null, polls: [], events: [], act: [], wish: null, notice: null, live: false,
     of: null,         // 上面這些資料是哪個群組的
     partial: false,   // 主要的資料沒讀到，而且沒有舊的可以先留著：不存到這台裝置
     switching: false };
@@ -51,6 +51,7 @@
     $("home").classList.remove("is-skel");
     renderSwitch();
     renderPeople();
+    renderNotices();
     renderBalance();
     renderTrips();
     renderPolls();
@@ -112,6 +113,52 @@
     $("pollsAll").textContent = T("poll.all");
   }
 
+  /* 公告：還沒按「收到」的整則攤開（最多 2 則），看過的縮成一行；看過又沒置頂的，一週後就不放首頁。最多 3 則。
+     沒有要看的時候只留一行，不佔位子 */
+  function renderNotices(){
+    const sec = $("noteSec"), line = $("noteLine"), d = state.notice, G = window.GPoll;
+    if(!G || !d){ sec.hidden = line.hidden = true; return; }
+    const g = state.active ? "g=" + encodeURIComponent(state.active) : "", url = (q)=> "/group/notice.html" + (q || g ? "?" + [q, g].filter(Boolean).join("&") : "");
+    const on = G.notice.order(d.notices.filter((n)=> !G.notice.ended(n))), todo = on.filter((n)=> G.notice.todo(n, d.me));
+    const big = todo.slice(0, 2), rows = todo.slice(2).concat(on.filter((n)=> !todo.includes(n) && (n.pinned || Date.now() - Date.parse(n.at) < 7 * 86400000))).slice(0, 3 - big.length);
+    const any = big.length + rows.length > 0;
+    sec.hidden = !any; line.hidden = any;
+    line.href = url(d.notices.length ? "" : "new=1");
+    $("noteLineT").textContent = d.notices.length ? T("notice.emptyOld", { n: d.notices.length }) : T("notice.empty");
+    $("noteAdd").href = url("new=1");
+    $("notesAll").href = url(); $("notesAll").hidden = d.notices.length <= big.length + rows.length;
+    $("notesAll").textContent = T("notice.all", { n: d.notices.length });
+    if(!any){ $("notes").replaceChildren(); return; }
+    const who = (n)=> d.members.find((m)=> m.id === n.by), sub = (n)=> [n.pinned ? T("notice.pinned") : "", (who(n) || {}).name || "", ago(n.at)];
+    const face = (m)=>{ const nm = (m || {}).name || "?", pic = m && /^https:\/\//.test(m.avatar || "") ? m.avatar : ""; return h("span", { class: "g-act-av", "data-c": tintOf(nm), "aria-hidden": "true" }, pic ? h("img", { src: pic, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : initials(nm)); };
+    $("notes").replaceChildren(...big.map((n)=>{
+      const got = h("button", { type: "button", class: "btn small n-got", text: T("notice.got") });
+      got.addEventListener("click", ()=> gotNotice(n, got));
+      return h("article", { class: "n-card is-new", "data-id": n.id },
+        h("div", { class: "n-body is-clamped" }, G.linkText(n.body)),
+        h("a", { class: "n-full", href: url("open=" + encodeURIComponent(n.id)), hidden: "", text: T("notice.full") }),
+        h("div", { class: "n-foot" }, h("a", { class: "n-by", href: url("open=" + encodeURIComponent(n.id)) }, face(who(n)), h("span", { text: sub(n).filter(Boolean).join(" · ") })), got));
+    }), ...(rows.length ? [h("div", { class: "sbs-list" }, h("ol", { class: "p-list" }, rows.map((n)=> h("li", { class: "p-row-li" },
+      h("a", { class: "sbs-row sbs-nav p-row", href: url("open=" + encodeURIComponent(n.id)) },
+        h("span", { class: "sbs-body" }, h("span", { class: "sbs-title", text: n.body.split("\n")[0] }), h("span", { class: "sbs-hint", text: sub(n).concat(G.notice.gotText(n)).filter(Boolean).join(" · ") })),
+        h("span", { class: "g-go", "aria-hidden": "true", text: "›" }))))))] : []));
+    // 太長的收在 5 行內，下面多一個「看全文」
+    $("notes").querySelectorAll(".n-body").forEach((b)=>{ b.nextElementSibling.hidden = b.scrollHeight <= b.clientHeight + 2; });
+  }
+  async function gotNotice(n, btn){
+    btn.disabled = true;
+    await ready;
+    const { data, error } = await sb.rpc("notice_update", { p_notice: n.id, p_action: "got" });
+    if(error || (data !== "OK" && data !== "GONE")){ btn.disabled = false; if(typeof showToast === "function") showToast(T("poll.saveFailed")); return; }
+    const d = state.notice;
+    if(d && data === "GONE") d.notices = d.notices.filter((x)=> x.id !== n.id);
+    else if(d) d.notices.forEach((x)=>{ if(x.id === n.id && !x.got.includes(d.me)) x.got.push(d.me); });
+    writeCache();
+    renderNotices();
+    const next = $("notes").querySelector(".n-got, a") || $("noteLine"); next.focus({ preventScroll: true });
+    bell();   // 這則的通知也一起算看過了
+  }
+
   /* 想去清單：幾個地方、最多人想去的是哪個；超過一個才有「抽一個」 */
   function renderWish(){
     const w = state.wish, open = (w && w.wishes || []).filter((x)=> !x.done_at);
@@ -129,10 +176,7 @@
   let actOpen = false;
   const WIDE = window.matchMedia("(min-width: 1180px)");
   if(WIDE.addEventListener) WIDE.addEventListener("change", ()=> renderActivity());
-  function ago(iso){
-    const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
-    return m < 1 ? T("act.now") : m < 60 ? T("act.min", { n: m }) : m < 1440 ? T("act.hour", { n: Math.floor(m / 60) }) : T("act.day", { n: Math.floor(m / 1440) });
-  }
+  const ago = (iso)=> window.GPoll.ago(iso);
   // 依日期分組：今天、昨天、12/10（四）；今天的照舊寫「幾分鐘前」，之前的寫幾點幾分
   function dayKey(d){ return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
   function actDay(iso){
@@ -489,13 +533,14 @@
         .eq("group_id", gid).eq("status", "open").gte("event_date", todayISO()).order("event_date", { ascending: true }).limit(20),
       sb.rpc("group_activity", { p_group_id: gid, p_limit: 12 }),
       Promise.resolve(readBalances()).catch(()=> ({ error: true })),
-      sb.rpc("wish_list", { p_group_id: gid })
+      sb.rpc("wish_list", { p_group_id: gid }),
+      sb.rpc("notice_list", { p_group_id: gid })
     ]);
   }
   /* 讀完才放進 state。回傳 false＝等的時候已經換到別的群組，這份不能用。
      沒讀到的那幾樣：同一個群組就留著原本的（斷線時畫面不會變空），沒有舊的才顯示空的或讀取失敗 */
   async function loadGroup(gid, early){
-    const [people, trips, polls, events, act, bal, wish] = await (early || readGroup(gid));
+    const [people, trips, polls, events, act, bal, wish, notice] = await (early || readGroup(gid));
     if(gid !== state.active) return false;
     const had = state.of === gid, list = (r)=> !r.error && Array.isArray(r.data);
     let missed = false, core = false;   // core：成員、行程、餘額其中一樣沒讀到
@@ -506,6 +551,7 @@
     put("events", list(events), ()=> events.data, []);
     put("act", list(act), ()=> act.data, []);
     put("wish", !wish.error && wish.data && Array.isArray(wish.data.wishes), ()=> ({ wishes: wish.data.wishes }), null);
+    put("notice", !notice.error && notice.data && Array.isArray(notice.data.notices), ()=> notice.data, null);
     if(!useBalances(gid, bal)){ missed = core = true; if(!had) state.bal = null; }
     state.partial = core && (!had || state.partial);
     state.missed = core;
@@ -543,7 +589,7 @@
     if(liveCh){ sb.removeChannel(liveCh); liveCh = null; }
     const poke = ()=>{ clearTimeout(liveTimer); liveTimer = setTimeout(liveRefresh, 500); };
     const on = (table)=> ["postgres_changes", { event: "*", schema: "public", table, filter: "group_id=eq." + gid }, poke];
-    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).on(...on("polls")).on(...on("events"))
+    liveCh = sb.channel("group-home-" + gid).on(...on("expenses")).on(...on("repayments")).on(...on("trips")).on(...on("polls")).on(...on("events")).on(...on("group_notices"))
       .on("postgres_changes", { event: "*", schema: "public", table: "event_registrations" }, poke).subscribe();   // 報名表沒有 group_id；看得到的只有自己群組的（RLS）
   }
   async function liveRefresh(){
@@ -622,7 +668,7 @@
       state.live = true;
       writeCache();
       // 跟畫面上的一樣就不重畫：正在按的東西、開著的選單才不會突然不見
-      if(before === snapshot()){ renderPolls(); renderWish(); renderActivity(); } else renderAll();
+      if(before === snapshot()){ renderNotices(); renderPolls(); renderWish(); renderActivity(); } else renderAll();
       bell();
       paiMoments();
       // 手機上在最上面往下拉：重讀一次（餘額、活動、投票、行程、動態、通知）
@@ -814,6 +860,7 @@
     $("actList").replaceChildren(row(75, 0), row(60, 0), row(68, 0));
     $("actSec").hidden = false;
     $("people").replaceChildren(...[0, 1, 2, 3].map(()=> h("li", { class: "g-skel-av", "aria-hidden": "true" })));
+    $("noteLine").hidden = false;
     $("home").classList.add("is-skel");
   }
 

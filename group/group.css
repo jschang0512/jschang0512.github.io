@@ -823,3 +823,36 @@ html body .g-set-head .title-row.has-pie{ grid-template-columns:minmax(auto, 1fr
 /* 派派說話時，泡泡放不到旁邊的話會蓋在成員那一排上：先整排淡出，收起來就回來，不要露一半 */
 .g-home .g-crew{ transition:background-color .15s ease, opacity .18s ease; }
 html body:has(.sb-pai-bubble:not(.is-side):not(.is-out)) .g-home .g-crew{ opacity:0; pointer-events:none; }
+
+/* ---------- 2027-01-01 公告：首頁最上面（年度回顧和搜尋的下面），公告頁也用同一張卡 ---------- */
+.g-note{ grid-area:note; }
+.n-line{ grid-area:note; }
+.g-note[hidden], .n-full[hidden]{ display:none; }
+html body.g-page .g-home .g-note{ --sec-ico:var(--ico-megaphone); }
+html body .g-note .p-row{ grid-template-columns:minmax(0, 1fr) auto; text-decoration:none; }
+html body .g-note .p-row::before{ left:16px; }
+.g-grid{ grid-template-areas:"note" "bill" "polls" "feat" "trips" "wish" "act" "set"; }
+.g-grid:has(.g-trips.is-solo){ grid-template-areas:"note" "bill" "polls" "trips" "feat" "wish" "act" "set"; }
+@media (min-width: 640px){
+  .g-grid, .g-grid:not(:has(.g-feat:not([hidden]))), .g-grid:has(.g-trips.is-solo){ grid-template-areas:"note note" "bill bill" "left right" "act act" "set set"; }
+}
+/* 沒有要看的公告：一行 */
+html body .n-line{ display:flex; align-items:center; gap:10px; min-height:44px; margin:10px 0 0; padding:0 14px; box-sizing:border-box; border:1.5px dashed var(--card-border); border-radius:16px; color:var(--ink-soft); font-size:15px; text-decoration:none; }
+html body .n-line[hidden]{ display:none; }
+.n-line .sb-ico{ flex:none; width:18px; height:18px; }
+.n-line-t{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .n-line:hover{ border-color:color-mix(in srgb, var(--btn-primary) 45%, var(--card-border)); color:var(--ink); }
+.n-line:focus-visible, .n-by:focus-visible, .n-full:focus-visible, .n-body a:focus-visible{ outline:2px solid var(--btn-primary); outline-offset:2px; border-radius:8px; }
+.g-home.is-skel .n-line{ visibility:hidden; }
+/* 一則公告 */
+.n-card{ padding:16px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
+.n-card + .n-card, .n-card + .sbs-list{ margin-top:10px; }
+.n-card.is-new{ border-color:color-mix(in srgb, var(--btn-primary) 34%, var(--card-border)); background:color-mix(in srgb, var(--btn-primary) 8%, var(--card)); }
+.n-body{ font-size:16px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+.n-body.is-clamped{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; }
+html body .n-body a, html body .n-full{ color:var(--g-acc-ink); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+html body .n-full{ display:inline-block; margin-top:6px; font-size:14px; }
+.n-foot{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; }
+html body .n-by{ display:flex; align-items:center; gap:8px; min-width:0; min-height:36px; color:var(--ink-soft); font-size:13px; text-decoration:none; }
+.n-by > span:last-child{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body .n-got{ flex:none; width:auto; min-width:76px; min-height:40px; margin:0; padding:0 18px; border-radius:999px; white-space:nowrap; }

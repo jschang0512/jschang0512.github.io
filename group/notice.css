@@ -1,0 +1,31 @@
+/* notice.css — 公告頁（/group/notice.html）；一則公告的卡片在 group.css（首頁也用），表單的格子、圓鈕沿用 wish.css */
+.n-list{ display:grid; gap:12px; }
+.n-list .n-card + .n-card{ margin-top:0; }
+.n-page .n-form{ margin-bottom:0; }
+.p-main > .n-form + .n-list{ margin-top:16px; }
+.n-head{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.n-who-at{ flex:1; min-width:0; display:grid; gap:1px; }
+.n-who-at b{ font-size:15px; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+.n-who-at time{ font-size:13px; color:var(--ink-soft); }
+html body .n-head .g-more{ position:static; transform:none; flex:none; margin:-4px -8px -4px 0; }
+html body .n-card .n-menu{ margin:0 0 12px; padding:0; }
+html body .n-menu .sbs-btn{ margin:0; }
+.n-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.n-tag{ padding:3px 10px; border-radius:999px; background:color-mix(in srgb, var(--line) 60%, transparent); color:var(--ink-soft); font-size:12px; font-weight:600; line-height:1.5; }
+.n-tag.is-pin{ background:var(--p-acc); color:var(--btn-primary-fg, #fff); }
+html body .n-who{ display:inline-flex; align-items:center; gap:8px; width:auto; min-width:0; min-height:40px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--ink-soft); font:inherit; font-size:13px; font-weight:600; text-align:left; cursor:pointer; }
+html body .n-who:hover{ color:var(--ink); }
+html body .n-who:focus-visible, html body .n-got:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; border-radius:8px; }
+html body .n-got:focus-visible{ border-radius:999px; }
+html body .n-got .sb-ico{ width:15px; height:15px; margin-right:5px; }
+.n-names{ margin-top:10px; padding-top:10px; border-top:1px solid var(--card-border); font-size:14px; line-height:1.6; color:var(--ink-soft); overflow-wrap:anywhere; }
+.n-names p{ margin:0; }
+.n-card.is-past .n-body{ color:var(--ink-soft); }
+.n-card.is-hit{ outline:2px solid var(--p-acc); outline-offset:2px; }
+/* 表單 */
+html body .n-form textarea{ width:100%; min-width:0; min-height:112px; margin:0; padding:12px; box-sizing:border-box; border:1px solid var(--card-border); border-radius:12px; background:var(--card); color:var(--ink); font:inherit; font-size:16px; line-height:1.6; resize:none; }
+html body .n-form textarea:focus-visible{ outline:2px solid var(--p-acc); outline-offset:1px; }
+.n-lab{ font-size:13px; font-weight:700; color:var(--ink-soft); }
+.n-date[hidden]{ display:none; }
+html body .n-form .w-weigh{ font-size:15px; font-weight:500; color:var(--ink); }
+html body .n-form .w-weigh input{ width:20px; min-height:0; padding:0; }

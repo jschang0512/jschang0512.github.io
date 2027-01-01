@@ -566,6 +566,7 @@ function sbDpOpen(input){
   if(input.disabled) return;
   const btn = input._dpBtn;
   const sheet = window.matchMedia("(max-width: 599px)").matches;
+  const host = btn.closest("dialog[open]") || document.body;   // 在對話框裡要放進對話框，不然會被它蓋住、點不到
   const pop = document.createElement("div");
   pop.className = "dp-pop" + (sheet ? " is-sheet" : "");
   pop.setAttribute("role", "dialog");
@@ -573,10 +574,10 @@ function sbDpOpen(input){
   if(sheet){
     const scrim = document.createElement("div");
     scrim.className = "dp-scrim";
-    document.body.appendChild(scrim);
+    host.appendChild(scrim);
     SB_DP.scrim = scrim;
   }
-  document.body.appendChild(pop);
+  host.appendChild(pop);
   Object.assign(SB_DP, { pop, input, btn });
   btn.setAttribute("aria-expanded", "true");
   if(input.type === "time") sbDpRenderTime(); else {
@@ -1136,8 +1137,8 @@ async function initNotificationBell(sb, myMember){
   const NOTIF_KIND = { expenses_insert: "add", expenses_update: "edit", recurring_generated: "repeat",
     repayments_insert: "repay", repayments_update: "repay", debt_reminder: "remind", event_created: "add",
     recurring_upcoming: "repeat", recurring_need_amount: "repeat", expense_comment: "comment", repayment_disputed: "remind",
-    group_role: "claim", member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", poll_created: "poll", poll_reminder: "remind", poll_closing: "remind", poll_dice: "poll", event_tomorrow: "add", event_deadline: "remind" };
-  const NOTIF_ICON = { poll: "list", add: "receipt", edit: "pencil", repeat: "repeat", repay: "swap", remind: "bell", comment: "message", claim: "users", other: "bell" };
+    group_role: "claim", member_claim_request: "claim", member_claim_approved: "claim", member_claim_rejected: "claim", member_claim_done: "claim", member_claim_undone: "claim", notice_created: "notice", poll_created: "poll", poll_reminder: "remind", poll_closing: "remind", poll_dice: "poll", event_tomorrow: "add", event_deadline: "remind" };
+  const NOTIF_ICON = { notice: "megaphone", poll: "list", add: "receipt", edit: "pencil", repeat: "repeat", repay: "swap", remind: "bell", comment: "message", claim: "users", other: "bell" };
   // 別人替我記的還款，通知上直接放「收到了／還沒收到」（還款 id → 目前狀態）
   let notifRepayStatus = {};
 
@@ -1159,6 +1160,8 @@ async function initNotificationBell(sb, myMember){
       location.href = "/group/members.html" + (id ? "?claim=" + enc(id) : "");
     } else if(table === "groups"){
       location.href = "/group/members.html";
+    } else if(table === "group_notices" && id){
+      location.href = "/group/notice.html?open=" + enc(id) + (myMember.group_id ? "&g=" + enc(myMember.group_id) : "");
     } else if(table === "polls" && id){
       location.href = "/group/poll.html?id=" + enc(id);
     } else if(table === "events"){

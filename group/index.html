@@ -37,10 +37,10 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script>/Android/.test(navigator.userAgent)||document.write('<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">');</script>
 <link rel="stylesheet" href="../splitbill/theme.min.css?v=ea17a01938">
-<link rel="stylesheet" href="../splitbill/shared.min.css?v=b6aa6be893">
+<link rel="stylesheet" href="../splitbill/shared.min.css?v=6e5e8baeb9">
 <link rel="stylesheet" href="../splitbill/index.min.css?v=4da1b4fe93">
 <link rel="stylesheet" href="../splitbill/settings.min.css?v=e670cafc65">
-<link rel="stylesheet" href="group.min.css?v=33f0be3b7a">
+<link rel="stylesheet" href="group.min.css?v=f686b4fde2">
 <script src="../splitbill/error-log.min.js?v=66c0bb5aea"></script>
 <script src="../splitbill/holiday.min.js?v=c2ee49eea0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -55,12 +55,12 @@ window.loadTurnstile = function(){
 };
 if(document.documentElement.classList.contains("g-out")) document.addEventListener("DOMContentLoaded", window.loadTurnstile);
 </script>
-<script src="../splitbill/i18n.min.js?v=a93e794b55"></script>
-<script src="../splitbill/i18n-zh/group-index.min.js?v=5dc971cc76"></script>
+<script src="../splitbill/i18n.min.js?v=344a482b8a"></script>
+<script src="../splitbill/i18n-zh/group-index.min.js?v=9fbeca8518"></script>
 <script src="../splitbill/currencies.min.js?v=5244ef7823"></script>
 <script src="../splitbill/motion.min.js?v=282adb3e12"></script>
-<script src="../splitbill/version.min.js?v=4d6c09eee1"></script>
-<script src="../splitbill/shared-ui.min.js?v=acb6e0a650"></script>
+<script src="../splitbill/version.min.js?v=263cdf7f17"></script>
+<script src="../splitbill/shared-ui.min.js?v=c5eafc433b"></script>
 <script src="../splitbill/paipai.min.js?v=c3baf75894"></script>
 <script src="../splitbill/theme.min.js?v=6f5359e1ee" defer></script>
 </head>
@@ -122,6 +122,17 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
     <a class="g-find" id="findBtn" href="/group/search.html"><span class="sb-ico" style="--ico:var(--ico-search)" aria-hidden="true"></span><span class="g-find-t" data-i18n="search.home">搜尋帳目、活動、行程…</span></a>
 
     <div class="g-body g-grid" id="tiles">
+      <!-- 公告：有要看的才佔一整區，平常只有一行 -->
+      <section class="g-note" id="noteSec" aria-labelledby="noteTitle" hidden>
+        <div class="g-sec">
+          <h2 class="sbs-label" id="noteTitle" data-i18n="notice.title">公告</h2>
+          <a class="sbs-btn" id="noteAdd" href="/group/notice.html?new=1"><span class="sb-ico" style="--ico:var(--ico-plus)" aria-hidden="true"></span><span data-i18n="notice.add">貼公告</span></a>
+        </div>
+        <div id="notes"></div>
+        <div class="g-poll-foot"><a class="g-poll-all" id="notesAll" href="/group/notice.html" hidden></a></div>
+      </section>
+      <a class="n-line" id="noteLine" href="/group/notice.html?new=1" hidden><span class="sb-ico" style="--ico:var(--ico-megaphone)" aria-hidden="true"></span><span class="n-line-t" id="noteLineT" data-i18n="notice.empty">貼公告給大家看</span></a>
+
       <div class="g-bill">
         <div class="g-sec">
           <h2 class="sbs-label" data-i18n="group.splitbill">分帳</h2>
@@ -228,9 +239,9 @@ if(document.documentElement.classList.contains("g-out")) document.addEventListen
   </main>
 </div>
 
-<script src="../splitbill/notif-text.min.js?v=76c913dedf"></script>
-<script src="poll-common.min.js?v=42326d5f3d"></script>
-<script src="group.min.js?v=78692a976b"></script>
+<script src="../splitbill/notif-text.min.js?v=c2fe189856"></script>
+<script src="poll-common.min.js?v=a2546e7d3e"></script>
+<script src="group.min.js?v=fea87ccdc9"></script>
 <script src="../splitbill/app-banner.min.js?v=d6b3d8447d" defer></script>
 <script src="../splitbill/auth.min.js?v=addec76de0"></script>
 <script>

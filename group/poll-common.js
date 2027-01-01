@@ -180,5 +180,29 @@
     });
   }
 
-  window.GPoll = { findPlaces, snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring, ynName, numFmt, median, kindIcon };
+  /* ---------- 公告：首頁和公告頁共用 ---------- */
+  function ago(iso){
+    const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    return m < 1 ? T("act.now") : m < 60 ? T("act.min", { n: m }) : m < 1440 ? T("act.hour", { n: Math.floor(m / 60) }) : T("act.day", { n: Math.floor(m / 1440) });
+  }
+  const isoDay = (plus = 0)=>{ const d = new Date(); d.setDate(d.getDate() + plus); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  // 內文裡的網址變成可以點的連結（只認 http、https；太長的縮短顯示）
+  function linkText(text){
+    const out = []; let at = 0;
+    for(const m of String(text).matchAll(/https?:\/\/[^\s<>"'，。、；！？（）「」『』【】]+/gi)){
+      const url = m[0].replace(/[.,;:!?]+$/, ""), bare = url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+      out.push(text.slice(at, m.index), h("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: url, text: bare.length > 42 ? bare.slice(0, 41) + "…" : bare }));
+      at = m.index + url.length;
+    }
+    return out.concat(text.slice(at)).filter(Boolean);
+  }
+  const notice = {
+    ended: (n)=> !!n.until && n.until < isoDay(),
+    // 要我按「收到」的：還在顯示、不是我貼的、還沒按
+    todo: (n, me)=> !notice.ended(n) && n.by !== me && !n.got.includes(me),
+    order: (list)=> list.slice().sort((a, b)=> Number(b.pinned) - Number(a.pinned) || Date.parse(b.at) - Date.parse(a.at)),
+    gotText: (n)=> n.got.length ? T("notice.nGot", { n: n.got.length }) : ""
+  };
+
+  window.GPoll = { ago, isoDay, linkText, notice, findPlaces, snap, tabs, h, ico, dayLabel, closesText, resultText, state, row, sort, avatar, ring, ynName, numFmt, median, kindIcon };
 })();

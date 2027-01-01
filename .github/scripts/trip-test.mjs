@@ -633,7 +633,7 @@ await test('holiday: the same picture-book header on the group pages and Splitbi
   server.groups = [{ id: 'm1', group_id: 'g1', groups: { name: '美食殿堂' } }];
   server.active = 'g1';
   server.people = { g1: [{ id: 'm1', group_id: 'g1', name: '甲', user_id: 'u1' }] };
-  const p = await openStubbed('/group/members.html?holiday=christmas', true, server, { signedIn: true });
+  const p = await openStubbed('/group/members.html?holiday=christmas', true, server, { signedIn: true, time: new Date('2026-07-15T10:00:00') })   /* an ordinary day: on a real holiday the scene stays after ?holiday=off */;
   try {
     for(const path of ['/group/members.html', '/group/settings.html', '/splitbill/settings.html']){
       if(path !== '/group/members.html') await p.goto(BASE + path);
@@ -1435,6 +1435,10 @@ await test('polls: the starter edits the title and settings; anonymous cannot be
     ok((await p.inputValue('#peTitle')) === '吃什麼' && await p.isChecked('#peMulti') && !(await p.isChecked('#peAnon')), 'the dialog starts from the poll');
     await p.click('.p-edit-dlg .p-close[data-k="custom"]'); await p.evaluate(() => document.querySelector('.p-edit-dlg').scrollTop = 9999);
     if (process.env.SHOT_DIR) { await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOT_DIR + '/poll-edit.png' }); await p.evaluate(() => document.documentElement.removeAttribute('data-theme')); }
+    // the calendar opens on top of the dialog, not under it
+    await p.evaluate(() => document.getElementById('pCloseDate')._dpBtn.click()); await p.waitForSelector('.dp-pop .dp-day'); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => { const d = [...document.querySelectorAll('.dp-pop .dp-day:not(:disabled):not(.is-out)')].pop(), r = d.getBoundingClientRect(); return d.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), 'a day in the calendar can be pressed');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.dp-pop')); ok(await p.evaluate(() => document.querySelector('.p-edit-dlg').open), 'Escape closes the calendar only');
     await p.click('.p-edit-dlg .p-close[data-k="none"]');
     await p.fill('#peTitle', '晚餐吃什麼');
     await p.click('label[for="peMulti"]'); // someone already picked two: can't go back to single
@@ -2069,6 +2073,87 @@ await test('trip page: a sign-in from two hours ago is renewed, so the shared br
       ok(!p.errs.length, p.errs.join('; '));
     } finally { await p.context().close(); }
   }
+});
+
+function noticeRpc(server, { admin = false } = {}) {
+  const N = server.N = { list: [], calls: [], seq: 0 };
+  N.add = (body, o = {}) => { const n = { id: '00000000-0000-4000-a000-' + String(++N.seq).padStart(12, '0'), body, pinned: false, until: null, by: 'm2', at: new Date(Date.now() - 3600000 + N.seq * 1000).toISOString(), edited: null, got: [], ...o }; N.list.unshift(n); return n; };
+  Object.assign(server.rpc, {
+    notice_list: () => ({ me: 'm1', admin, members: [{ id: 'm1', name: '小張', real: true }, { id: 'm2', name: '阿明', real: true }, { id: 'm3', name: '佩佩', real: true }, { id: 'm4', name: '阿德', real: false }], notices: N.list }),
+    notice_save: (b) => { N.calls.push(['save', b]); const n = N.list.find((x) => x.id === b.p_notice); if (!n) return N.add(b.p_body, { by: 'm1', pinned: b.p_pinned, until: b.p_until, at: new Date().toISOString() }).id; if (n.body !== b.p_body) n.edited = new Date().toISOString(); Object.assign(n, { body: b.p_body, pinned: b.p_pinned, until: b.p_until }); if (b.p_again) n.got = []; return n.id; },
+    notice_update: (b) => { N.calls.push(['upd', b]); const n = N.list.find((x) => x.id === b.p_notice); if (!n) return 'GONE'; if (b.p_action === 'got') n.got.push('m1'); if (b.p_action === 'ungot') n.got = n.got.filter((x) => x !== 'm1'); if (/pin/.test(b.p_action)) n.pinned = b.p_action === 'pin'; if (b.p_action === 'remove') N.list = N.list.filter((x) => x !== n); return 'OK'; },
+  });
+  return N;
+}
+const noteShot = async (p, n, full = true) => { if (process.env.SHOT_DIR) { await p.waitForTimeout(700); await p.screenshot({ path: process.env.SHOT_DIR + '/' + n + '.png', fullPage: full }); } };
+await test('notices on the group home: new ones open, read ones one line, nothing to read one quiet row', async () => {
+  const server = pollServer(), N = noticeRpc(server);
+  const p = await openStubbed('/group/index.html', true, server, { signedIn: true });
+  const home = () => p.evaluate(() => ({ sec: !document.getElementById('noteSec').hidden, line: !document.getElementById('noteLine').hidden && document.getElementById('noteLine').textContent.trim(), href: document.getElementById('noteLine').getAttribute('href'),
+    big: [...document.querySelectorAll('#notes .n-card .n-body')].map((x) => x.textContent), rows: [...document.querySelectorAll('#notes .p-row .sbs-title')].map((x) => x.textContent), all: !document.getElementById('notesAll').hidden && document.getElementById('notesAll').textContent, wide: document.documentElement.scrollWidth > innerWidth }));
+  const again = async () => { await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false', null, { timeout: 15000 }); await p.waitForTimeout(150); };
+  try {
+    await p.waitForSelector('#noteLine:not([hidden])', { timeout: 15000 }); await p.waitForFunction(() => document.getElementById('home').getAttribute('aria-busy') === 'false');
+    let s = await home(); ok(!s.sec && /貼公告/.test(s.line) && /new=1/.test(s.href), 'no notices: ' + JSON.stringify(s)); await noteShot(p, 'note-home-none');
+    const day = 86400000;
+    N.add('很久以前的公告', { at: new Date(Date.now() - 20 * day).toISOString(), got: ['m1'] });
+    N.add('過期的集合時間', { until: '2020-01-01' });
+    N.add('這個月的聚餐改到月底', { at: new Date(Date.now() - 2 * day).toISOString(), got: ['m1', 'm3'] });
+    const long = N.add('<b>週六</b>早上 9 點，台北車站東三門集合\n報名表：https://example.test/form?a=1&b=2。\n1. 帶身分證\n2. 帶雨衣\n3. 帶水壺\n4. 帶零錢\n5. 不要遲到');
+    await again(); s = await home();
+    ok(s.sec && !s.line && s.big.length === 1 && s.big[0].startsWith('<b>週六</b>') && s.rows.join() === '這個月的聚餐改到月底' && /4/.test(s.all) && !s.wide, 'one new, one read: ' + JSON.stringify(s));
+    ok(await p.evaluate(() => { const a = document.querySelector('#notes .n-body a'); return a.href === 'https://example.test/form?a=1&b=2' && a.rel.includes('noopener') && !document.querySelector('#notes .n-full').hidden; }), 'the address is a link without the full stop, a long one offers the rest');
+    await noteShot(p, 'note-home-new');
+    await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await noteShot(p, 'note-home-dark'); await p.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+    await p.click('#notes .n-got'); await p.waitForFunction(() => !document.querySelector('#notes .n-card'));
+    s = await home(); ok(s.rows.length === 2 && N.calls.at(-1)[1].p_action === 'got' && N.calls.at(-1)[1].p_notice === long.id, 'pressed: it folds to one line ' + JSON.stringify(s)); ok(await p.evaluate(() => [...document.querySelectorAll('#notes .sbs-title')].every((x) => x.getBoundingClientRect().width > 150)), 'the titles have room'); await noteShot(p, 'note-home-read'); if (process.env.SHOT_DIR) { await p.setViewportSize({ width: 1280, height: 900 }); await noteShot(p, 'note-home-wide', false); await p.setViewportSize({ width: 375, height: 812 }); }
+    N.list = N.list.filter((n) => /很久|過期/.test(n.body)); await again();
+    s = await home(); ok(!s.sec && /2 則/.test(s.line) && !/new=1/.test(s.href), 'only old ones: one row that leads to them ' + JSON.stringify(s));
+    N.list = []; N.add('置頂的老公告', { pinned: true, got: ['m1'], at: new Date(Date.now() - 90 * day).toISOString() }); await again();
+    s = await home(); ok(s.rows.join() === '置頂的老公告', 'a pinned one stays: ' + JSON.stringify(s));
+    ok(!p.errs.length, p.errs.join('; '));
+    // the database does not know notices yet, or the call fails: the home looks as before
+    server.rpc.notice_list = () => ({ __error: 'x' }); await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('group-home:')).forEach((k) => localStorage.removeItem(k))); await again();
+    s = await home(); ok(!s.sec && !s.line, 'hidden when it cannot be read: ' + JSON.stringify(s));
+  } finally { await p.context().close(); }
+});
+await test('notices page: post, pin, set an end date, confirm, edit and ask again, delete', async () => {
+  const server = pollServer(), N = noticeRpc(server), old = N.add('民宿門鎖密碼在群組訊息裡', { got: ['m3'] });
+  const p = await openStubbed('/group/notice.html?g=00000000-0000-4000-8000-0000000000aa&new=1', true, server, { signedIn: true });
+  const card = (id) => '[data-id="' + id + '"] ';
+  try {
+    await p.waitForSelector('.n-form', { timeout: 15000 });
+    await p.click('.n-form [type=submit]'); ok(/請填/.test(await p.textContent('.n-form .g-err')) && !N.calls.length, 'needs words');
+    await p.fill('#nBody', '  週六 9:00 集合\n\n<img src=x onerror=alert(1)>  '); await p.click('.n-form [data-k=pick]');
+    await p.waitForSelector('.n-date:not([hidden])'); ok(await p.evaluate(() => !!document.querySelector('.n-date .dp-btn, .n-date button')), 'the date field is the designed one'); await noteShot(p, 'note-form');
+    await p.click('.n-form [data-k=week]'); await p.check('#nPin'); await p.click('.n-form [type=submit]');
+    await p.waitForFunction(() => !document.querySelector('.n-form') && document.querySelectorAll('.n-card').length === 2);
+    const sent = N.calls.at(-1)[1], mine = N.list[0];
+    ok(sent.p_body === '週六 9:00 集合\n\n<img src=x onerror=alert(1)>' && sent.p_pinned === true && sent.p_notice === null && (Date.parse(sent.p_until) - Date.now()) / 86400000 > 5, 'sent: ' + JSON.stringify(sent));
+    ok(!(await p.$('.n-body img')) && !/new=1/.test(p.url()) && await p.evaluate((id) => document.querySelector('.n-card').dataset.id === id, mine.id), 'text stays text, pinned first, and a reload does not open the form again');
+    ok(!(await p.$(card(mine.id) + '.n-got')) && /還沒有人/.test(await p.textContent(card(mine.id) + '.n-who')), 'nothing to confirm on my own');
+    // someone else's: confirm, see who, take it back; no menu
+    ok(!(await p.$(card(old.id) + '.g-more')), 'not mine, not an admin: no menu');
+    await p.click(card(old.id) + '.n-got'); await p.waitForSelector(card(old.id) + '.n-got[aria-pressed=true]'); ok(/2 人收到/.test(await p.textContent(card(old.id) + '.n-who')), 'counted');
+    await p.click(card(mine.id) + '.n-who'); const names = await p.textContent(card(mine.id) + '.n-names'); ok(/還沒：/.test(names) && /阿明/.test(names) && /佩佩/.test(names) && !/阿德|小張/.test(names), 'who has not: ' + names);
+    await noteShot(p, 'note-page'); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await noteShot(p, 'note-page-dark'); await p.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+    await p.click(card(old.id) + '.n-got'); await p.waitForSelector(card(old.id) + '.n-got[aria-pressed=false]');
+    // edit in place, ask everyone again
+    mine.got = ['m2']; await p.click(card(mine.id) + '.g-more'); await noteShot(p, 'note-menu'); await p.click(card(mine.id) + '.n-menu button:has-text("編輯")');
+    ok(/週六 9:00/.test(await p.inputValue('#nBody')) && await p.isChecked('#nPin') && (await p.getAttribute('.n-form [data-k=pick]', 'aria-checked')) === 'true', 'the form is filled in'); await noteShot(p, 'note-edit');
+    await p.fill('#nBody', '週六改 10:00 集合'); await p.click('.n-form [data-k=always]'); await p.check('#nAgain'); await p.click('.n-form [type=submit]');
+    await p.waitForFunction(() => !document.querySelector('.n-form')); const ed = N.calls.at(-1)[1];
+    ok(ed.p_again === true && ed.p_until === null && ed.p_notice === mine.id && /改過/.test(await p.textContent(card(mine.id) + 'time')) && /還沒有人/.test(await p.textContent(card(mine.id) + '.n-who')), 'saved and asked again');
+    // a half-written form survives a refresh
+    await p.click('.sbf-primary'); await p.fill('#nBody', '寫到一半'); await p.evaluate(() => window.sbRefresh()); await p.waitForTimeout(200); ok((await p.inputValue('#nBody')) === '寫到一半', 'kept'); await p.click('.n-form .btn.secondary');
+    // past ones are folded away; a link from a notification opens them
+    mine.until = '2020-01-01'; await p.evaluate(() => window.sbRefresh()); await p.waitForSelector('.w-done'); ok(await p.evaluate(() => !document.querySelector('.w-done').open), 'folded');
+    await p.goto(BASE + '/group/notice.html?g=00000000-0000-4000-8000-0000000000aa&open=' + mine.id, { waitUntil: 'load' }); await p.waitForSelector('.w-done[open] .n-card.is-hit', { timeout: 15000 });
+    await p.click(card(mine.id) + '.g-more'); await p.click(card(mine.id) + '.g-del'); ok(N.list.length === 2, 'asks first'); await p.click(card(mine.id) + '.g-del'); await p.waitForFunction(() => document.querySelectorAll('.n-card').length === 1);
+    for (const w of [320, 1280]) { await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(150); ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'no sideways scroll at ' + w); if (w > 1000) await noteShot(p, 'note-page-wide'); }
+    for (const lang of ['ja', 'en']) { await p.evaluate((l) => localStorage.setItem('splitbill-lang', l), lang); await p.setViewportSize({ width: 320, height: 800 }); await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.n-card', { timeout: 15000 }); await p.click('.sbf-primary'); await p.waitForTimeout(200); const x = await p.evaluate(() => ({ t: document.getElementById('main').textContent, w: document.documentElement.scrollWidth })); ok(!/notice\.|公告/.test(x.t) && x.w <= 320, lang + ': ' + JSON.stringify(x)); await noteShot(p, 'note-' + lang); }
+    ok(!p.errs.length, p.errs.join('; '));
+  } finally { await p.context().close(); }
 });
 
 await test('group home: two even columns on a computer, one ordered column on a phone; long titles and big amounts fit a 320 px screen', async () => {

@@ -7,6 +7,13 @@
 // ============================================================
 window.SB_RELEASE_NOTES = [
   {
+    version: "1078",
+    date: "2027-01-02",
+    "zh-Hant": ["群組首頁最上面多了「公告」：集合時間、注意事項貼一次，大家打開就看得到，也會收到通知", "看到了就按「收到」，貼的人看得到誰收到了。公告可以置頂，也可以設定顯示到哪一天", "改投票截止日時，日曆被視窗蓋住點不到，修好了"],
+    ja: ["グループのホームのいちばん上に「お知らせ」ができました。集合時間や注意事項を一度書けば、みんなに表示され、通知も届きます", "読んだら「確認しました」を押すと、書いた人に誰が確認したかが伝わります。固定したり、表示する期限を決めたりできます", "投票の締め切りを変えるとき、カレンダーがウィンドウの後ろに隠れて押せなかったのを直しました"],
+    en: ["Notices: post when and where to meet once, and it sits at the top of the group home for everyone, with a notification", "Press “Got it” when you have read one, and the person who posted it can see who has. Notices can be pinned or shown until a date you choose", "Fixed: when changing a poll’s deadline, the calendar was hidden behind the window"]
+  },
+  {
     version: "1077",
     date: "2026-12-30",
     "zh-Hant": ["自動選類別認得更多：多了三千個左右的菜名、日用品、連鎖店、品牌和景點，簡體字和日文漢字也認得", "沒見過的店名，會照你們群組平常最常分的那一類選。選錯改一次就記住", "名稱看不出來時，也會看個人品項和備註寫了什麼"],
