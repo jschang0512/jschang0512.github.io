@@ -1135,7 +1135,7 @@ const bx = (title, inner, say = '', key = '') => `<section class="bx"><h3>${titl
 const kv = (rows) => `<dl class="kv">${rows.filter((x) => x && x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 function ruleFile(r, c) { const files = r[N.ruleFiles] ? r[N.ruleFiles].split(',') : []; return files.find((x) => x.startsWith(c + '_')) || ''; }
 function zoomBtn(src, cap, inner) { return `<button type="button" class="zoom" data-photo="${esc(src)}" data-cap="${esc(cap)}" aria-label="${T('放大照片', 'Enlarge photo')}" title="${T('點一下放大', 'Click to enlarge')}">${inner}</button>`; }
-const TABS = [['sum', '重點', 'Key points'], ['same', '同成分', 'Same drug'], ['rules', '規定', 'NHI rules'], ['calc', '計算', 'Work out'], ['price', '價格', 'Price']];
+const TABS = [['sum', '重點', 'Key points'], ['same', '同成分', 'Same drug'], ['rules', '給付規定', 'NHI rules'], ['calc', '計算', 'Work out'], ['price', '價格', 'Price']];
 const tabsOf = (r) => { const n = rxSameN(r); return TABS.filter(([k]) => (k !== 'rules' || r[N.ruleChapters]) && (k !== 'calc' || rxCalcKind(r) || (r[N.price] > 0 && costKind(r)))).map((t) => (t[0] === 'same' && n ? [t[0], `${t[1]} <i class="n">${n}</i>`, `${t[2]} <i class="n">${n}</i>`] : t)); };
 const ICO = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',

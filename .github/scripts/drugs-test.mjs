@@ -5,7 +5,7 @@
 // CHANNEL=msedge (or chrome) uses an installed browser instead of Playwright's own Chromium.
 // PART=2/3 runs the second third of the tests (every third one), so three can run side by side.
 // FIX=<dir> reads the data from another folder (the default is .github/fixtures/tw-drugs/).
-import { readFileSync, existsSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -1042,11 +1042,28 @@ await test('one ingredient: gathered under strength and form, each fact written 
 });
 await test('an open drug: the figures under a chart are folded and stay as they were left, and normal states are not tagged', async () => {
   const p = await open('?q=A036349100&code=A036349100'); await p.waitForSelector('.detail .tabs');
-  ok((await p.$$eval('.detail .tabs [data-tab]', (b) => b.map((x) => x.textContent.replace(/[\s\d]/g, '')))).join() === '重點,同成分,規定,計算,價格', 'the pages');
+  ok((await p.$$eval('.detail .tabs [data-tab]', (b) => b.map((x) => x.textContent.replace(/[\s\d]/g, '')))).join() === '重點,同成分,給付規定,計算,價格', 'the pages');
   ok(!/給付中|許可證有效/.test(await p.innerText('.detail .d-title')), 'a normal state is tagged: ' + await p.innerText('.detail .d-title'));
   await p.click('.detail [data-tab="price"]'); await p.waitForSelector('.detail .vz-f'); ok(await p.locator('.detail .vz-f[open]').count() === 0 && await p.locator('.detail .vz-f table').count() > 0, 'the figures are not folded');
   const k = await p.locator('.detail .vz-f').first().getAttribute('data-fig'); await p.locator('.detail .vz-f > summary').first().click(); await p.waitForTimeout(150);
   await p.click('.detail .tabs [data-tab="same"]'); await p.click('.detail [data-tab="price"]'); await p.waitForSelector('.detail .vz-f'); ok(await p.locator(`.detail .vz-f[data-fig="${k}"][open]`).count() === 1, 'the open figures were not remembered');
+  return p;
+});
+await test('the weekly build keeps last week\'s claims, recalls and shortages when a site answers with its maintenance page', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tw-drugs-test-')), load = (d, f) => JSON.parse(readFileSync(join(d, f + '.json'))), page = '\n   <html lang="zh-Hant-TW"><head><title>網站維護中</title></head><body>網站維護中</body></html>\n'.repeat(12);
+  try {
+    for (const f of ['meta', 'nhi-paid', 'nhi-rest']) copyFileSync(join(FIX, f + '.json'), join(dir, f + '.json'));
+    mkdirSync(join(dir, 'usage')); for (const n of ['001', '002']) writeFileSync(join(dir, 'usage', 'E41005-' + n + '.csv'), page); writeFileSync(join(dir, 'page.csv'), page);
+    const b = spawnSync(process.execPath, [join(dirname(BUILD), 'tw-drug-watch.mjs'), dir, FIX, '--usage', join(dir, 'usage'), '--recall', join(dir, 'page.csv'), '--short', join(dir, 'page.csv')], { encoding: 'utf8' }); ok(b.status === 0, 'the build stopped: ' + b.stderr);
+    const same = (f, k) => JSON.stringify(load(dir, f)[k]) === JSON.stringify(load(FIX, f)[k]); ok(same('usage', 'years') && same('usage', 'q') && same('alerts', 'recalls'), 'last week\'s data were not kept');
+    ok(Object.keys(load(FIX, 'usage').q).length > 0 && ['usage', 'recalls', 'shortages'].every((x) => load(dir, 'meta').reused.includes(x)), 'not said to be last week\'s: ' + load(dir, 'meta').reused);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+await test('on a phone the pages of an open drug stay in one row, and 給付規定 opens the text of the rule', async () => {
+  const p = await open('?q=A036349100&code=A036349100', true); await p.setViewportSize({ width: 360, height: 740 }); await p.waitForSelector('.detail .tabs [data-tab="rules"]'); await p.waitForTimeout(400);
+  const v = await p.evaluate(() => { const b = [...document.querySelectorAll('.detail .tabs [data-tab]')].map((x) => [x.textContent, x.getBoundingClientRect(), x.scrollWidth > x.clientWidth + 1]); return { n: b.length, rows: new Set(b.map((x) => Math.round(x[1].top))).size, right: Math.max(...b.map((x) => x[1].right)), cut: b.filter((x) => x[2]).map((x) => x[0]), name: document.querySelector('.detail .tabs [data-tab="rules"]').textContent.trim() }; });
+  ok(v.n === 5 && v.rows === 1 && v.right <= 360 && !v.cut.length && v.name === '給付規定', JSON.stringify(v));
+  await p.click('.detail .tabs [data-tab="rules"]'); await p.waitForSelector('.detail [data-rulebox] .rules-txt .txt'); ok((await p.innerText('.detail [data-rulebox] .rules-txt .txt')).length > 40, 'the rule has no text');
   return p;
 });
 await test('an open drug says each fact once: the licence with the key points, the way to the group in its own box, no code-list entry', async () => {

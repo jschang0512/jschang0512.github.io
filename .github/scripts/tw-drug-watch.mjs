@@ -19,7 +19,9 @@ if (!dir || !prevDir) { console.error('usage: tw-drug-watch.mjs <dataDir> <prevD
 const opt = {}; for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const prevJson = (f) => { const p = path.join(prevDir, f); try { return fs.existsSync(p) ? readJson(p) : null; } catch (e) { return null; } };
-const has = (p) => p && fs.existsSync(p) && fs.statSync(p).size > 0;
+// a site under maintenance answers every address with a web page and the code 200: that is not the file, so last week's is kept
+const webPage = (p) => { const fd = fs.openSync(p, 'r'), b = Buffer.alloc(200); try { return /^\s*</.test(b.toString('utf8', 0, fs.readSync(fd, b, 0, 200, 0))); } finally { fs.closeSync(fd); } };
+const has = (p) => p && fs.existsSync(p) && fs.statSync(p).size > 0 && !webPage(p);
 function parseCSV(s) {
   s = s.replace(/^﻿/, '');
   const rows = []; let r = [], f = '', q = false;
@@ -77,10 +79,10 @@ const SUPPLY_COLS = ['date', 'name', 'status', 'alt'];
 
 /* ---------- NHI usage, one file per year (E41005-001 = ROC year 111, …) ---------- */
 let usage = prevJson('usage.json');
-if (opt.usage && fs.existsSync(opt.usage) && fs.readdirSync(opt.usage).some((f) => /\.csv$/i.test(f))) {
+const usageFiles = opt.usage && fs.existsSync(opt.usage) ? fs.readdirSync(opt.usage).filter((f) => /\.csv$/i.test(f) && has(path.join(opt.usage, f))).sort() : [];
+if (usageFiles.length) {
   const years = [], q = {};
-  const files = fs.readdirSync(opt.usage).filter((f) => /\.csv$/i.test(f)).sort();
-  const parsed = files.map((f) => parseCSV(fs.readFileSync(path.join(opt.usage, f), 'utf8'))).filter((t) => t.rows.length);
+  const parsed = usageFiles.map((f) => parseCSV(fs.readFileSync(path.join(opt.usage, f), 'utf8'))).filter((t) => t.rows.length);
   parsed.sort((a, b) => +a.rows[0][0] - +b.rows[0][0]);
   parsed.forEach((t, yi) => {
     const [cy, cc, cf, ct, cm, ctot] = ['費用年', '藥品代碼', '申報起始年月', '申報結束年月', '含包裹支付的醫令量_男性', '含包裹支付的醫令量_合計'].map((k) => col(t, k));
